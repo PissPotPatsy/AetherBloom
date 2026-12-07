@@ -19,6 +19,10 @@ import {
   paintVellWater,
   paintVespera,
   paintWarden,
+  paintWickman,
+  paintMapRiver,
+  paintMapLamp,
+  erodeFine,
   paintWordmark,
 } from './fine';
 
@@ -228,6 +232,30 @@ export const CHOIR = sprite(
   { '#': INK.plum, '.': INK.lilac, ':': INK.dust, '*': INK.gold, o: INK.ember },
 );
 
+export const WICK = sprite(
+  [
+    '    *',
+    '   (o)',
+    '   .#.',
+    '  .###.',
+    '  #:#:#',
+    '  .###.',
+    ' .#####.',
+    '.#######.|',
+    '.##.#.##.|',
+    '.##.#.##.|',
+    '.#######.|',
+    '.##:#:##.|',
+    ' .#####. |',
+    ' .#####. |',
+    ' .##.##. |',
+    ' .##.##. |',
+    ' .##.##.',
+    ' ..   ..',
+  ],
+  { '#': INK.dust, '.': INK.bone, ':': INK.bone, '*': INK.gold, o: INK.ember, '(': INK.brass, ')': INK.brass, '|': INK.brass },
+);
+
 export const ECHO = sprite(
   [
     '    .##.',
@@ -426,6 +454,7 @@ export function drawHero(
   y: number,
   t: number,
   pose: Pose = 'idle',
+  unmade = 0,
 ): void {
   const art = key === 'sera' ? SERA : key === 'ilm' ? ILM : ODALYS;
   let bob = 0;
@@ -455,6 +484,7 @@ export function drawHero(
     if (key === 'sera') paintSera(fine, px, py, t, pose);
     else if (key === 'ilm') paintIlm(fine, px, py, t, pose);
     else paintOdalys(fine, px, py, t, pose);
+    erodeFine(fine, unmade, t);
     fine.resolve(s);
   }
 
@@ -468,7 +498,20 @@ export function drawHero(
     return;
   }
 
-  if (!fineArt) s.sprite(art.rows, px, py, art.map, plate);
+  if (!fineArt) {
+    s.sprite(art.rows, px, py, art.map, plate);
+    // Unmade, in cells: parts of the plate go blank or pale.
+    if (unmade > 0) {
+      for (let r = 0; r < art.rows.length; r++) {
+        for (let c = 0; c < art.rows[r].length; c++) {
+          if (art.rows[r][c] === ' ') continue;
+          const h = hash(c + Math.floor(t * 2) * 3, r);
+          if (h < 0.08 + unmade * 0.1) s.set(px + c, py + r, ' ', INK.ink, INK.ink);
+          else if (h < 0.1 + unmade * 0.2) s.set(px + c, py + r, ':', INK.dust, INK.panel);
+        }
+      }
+    }
+  }
 
   // A pair of eyes, so each silhouette has a face at a glance.
   if (fineArt) {
@@ -534,14 +577,14 @@ export function drawHero(
 
 export function drawFoe(
   s: Screen,
-  key: 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo',
+  key: 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo' | 'wickman',
   x: number,
   y: number,
   t: number,
   pose: Pose = 'idle',
   hurt = false,
 ): void {
-  const art = key === 'sentry' ? SENTRY : key === 'warden' ? WARDEN : key === 'vespera1' ? VESPERA : key === 'vespera2' ? CHOIR : ECHO;
+  const art = foeArt(key);
   let bob = 0;
   if (pose === 'idle') bob = Math.round(Math.sin(t * (key === 'sentry' ? 1.6 : 1.1) + x) * 0.6);
   if (pose === 'windup') bob = -1;
@@ -558,6 +601,7 @@ export function drawFoe(
     else if (key === 'warden') paintWarden(fine, px, py, t, pose === 'cast' || pose === 'windup', hurt);
     else if (key === 'vespera1') paintVespera(fine, px, py, t, pose);
     else if (key === 'vespera2') paintChoir(fine, px, py, t, pose);
+    else if (key === 'wickman') paintWickman(fine, px, py, t, pose, hurt);
     else paintEcho(fine, px, py, t, pose);
     fine.resolve(s);
     return;
@@ -755,6 +799,107 @@ export function heroArt(key: 'sera' | 'ilm' | 'odalys'): Sprite {
   return key === 'sera' ? SERA : key === 'ilm' ? ILM : ODALYS;
 }
 
-export function foeArt(key: 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo'): Sprite {
-  return key === 'sentry' ? SENTRY : key === 'warden' ? WARDEN : key === 'vespera1' ? VESPERA : key === 'vespera2' ? CHOIR : ECHO;
+export function foeArt(key: 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo' | 'wickman'): Sprite {
+  return key === 'sentry' ? SENTRY : key === 'warden' ? WARDEN : key === 'vespera1' ? VESPERA : key === 'vespera2' ? CHOIR : key === 'wickman' ? WICK : ECHO;
+}
+
+// ---------------------------------------------------------------- the map of Vell (Act I)
+
+export interface MapNode {
+  name: string;
+  x: number;
+  y: number;
+  state: 'lit' | 'open' | 'locked' | 'lost';
+  selected: boolean;
+}
+
+/** Where the Lethe-Vell runs across the map, as a row for each column (cells). */
+const riverRow = (c: number): number => 8 + c * 0.42 + Math.sin(c / 9) * 4;
+
+/**
+ * Vell as a night chart: the Lethe-Vell crossing the city, streets as blocks of houses, lamps where
+ * streets are still lit, dotted roads between the districts, and the drowned ones gone grey.
+ */
+export function drawVellMap(s: Screen, t: number, nodes: MapNode[], paths: Array<[number, number]>): void {
+  s.fill(1, 4, 100, 53, INK.ink);
+
+  // Streets: blocks of houses on dry land (pairs of cells, a lane every few rows), windows lit near
+  // districts that hold their light, and grey rubble where the river has already taken a district.
+  for (let r = 5; r < 56; r++) {
+    if (r % 4 === 3) continue; // a lane
+    for (let c = 2; c < 100; c += 3) {
+      if (Math.abs(r - riverRow(c)) < 3.5 || Math.abs(r - riverRow(c + 1)) < 3.5) continue;
+      if (hash(c * 3, r * 5) < 0.3) continue;
+      let bg: number = INK.panel;
+      let ch = hash(c, r * 7) > 0.8 ? '.' : ' ';
+      let ink: number = INK.slate;
+      for (const n of nodes) {
+        const d = Math.hypot((c - n.x) / 1.6, r - n.y);
+        if (d < 8 && n.state === 'lit') {
+          ch = hash(c, r) > 0.35 ? ':' : '.';
+          ink = Math.sin(t * 1.3 + c + r) > -0.7 ? INK.gold : INK.brass;
+        } else if (d < 7 && n.state === 'lost') {
+          bg = INK.ink;
+          ch = hash(c, r) > 0.5 ? ',' : '.';
+          ink = INK.slate;
+        }
+      }
+      s.set(c, r, ch, ink, bg);
+      s.set(c + 1, r, hash(c + 1, r) > 0.85 ? '.' : ' ', ink, bg);
+    }
+  }
+
+  // The river.
+  if (s.fineOn) {
+    paintMapRiver(fine, riverRow, t);
+    fine.resolve(s, -1);
+  } else {
+    for (let c = 1; c < 101; c++) {
+      const cy = riverRow(c);
+      for (let r = Math.round(cy - 2); r <= Math.round(cy + 2); r++) {
+        if (r < 5 || r > 55) continue;
+        s.bg[r * COLS + c] = bayerAt(c, r) < 0.3 ? INK.slate : INK.panel;
+        s.g[r * COLS + c] = 0;
+        if (hash(c, r + Math.floor(t * 2)) > 0.85) s.set(c, r, '~', INK.dust);
+      }
+    }
+  }
+
+  // Roads between districts.
+  for (const [a, b] of paths) {
+    const na = nodes[a];
+    const nb = nodes[b];
+    const steps = Math.max(Math.abs(nb.x - na.x), Math.abs(nb.y - na.y));
+    for (let i = 3; i < steps - 2; i += 2) {
+      const c = Math.round(na.x + ((nb.x - na.x) * i) / steps);
+      const r = Math.round(na.y + ((nb.y - na.y) * i) / steps);
+      const lit = na.state === 'lit' && nb.state !== 'locked' && nb.state !== 'lost';
+      s.set(c, r, '·', lit ? INK.brass : INK.dust);
+    }
+  }
+
+  // The districts: a lamp each, and a name.
+  for (const n of nodes) {
+    if (s.fineOn) {
+      paintMapLamp(fine, n.x, n.y, t, n.state);
+      fine.resolve(s, -1);
+    } else {
+      const ink = n.state === 'lit' ? INK.gold : n.state === 'open' ? INK.brass : n.state === 'lost' ? INK.slate : INK.dust;
+      s.set(n.x, n.y - 1, n.state === 'lit' ? '*' : n.state === 'lost' ? 'x' : 'o', ink, INK.ink);
+      s.set(n.x, n.y, '|', INK.brass, INK.ink);
+    }
+    const label = n.name;
+    const lx = Math.max(2, Math.min(100 - label.length, n.x - Math.floor(label.length / 2)));
+    s.fill(lx - 1, n.y + 2, label.length + 2, 1, INK.ink);
+    const ink = n.selected ? INK.bone : n.state === 'lost' ? INK.slate : n.state === 'locked' ? INK.dust : n.state === 'lit' ? INK.gold : INK.lilac;
+    s.text(lx, n.y + 2, label, ink);
+    if (n.selected) {
+      const on = Math.sin(t * 6) > -0.3;
+      s.set(lx - 2, n.y + 2, on ? '>' : ' ', INK.gold);
+      s.set(n.x - 3, n.y - 3, ',', INK.gold);
+      s.set(n.x + 3, n.y - 3, '.', INK.gold);
+      s.set(n.x - 3, n.y + 1, '`', INK.gold);
+      s.set(n.x + 3, n.y + 1, "'", INK.gold);
+    }
+  }
 }

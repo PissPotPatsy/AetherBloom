@@ -36,17 +36,28 @@ The tone is a melancholy fable with body horror at its edges. Unmaking takes a b
 
 ## What's playable now
 
-The prototype is the battle at **the Drowned Court**, a three-phase fight:
+**Act I: the Lantern City.** A new game opens on a four-page prologue (the lantern rite, the reading sung backwards, the last name, the rising river), then a map of Vell.
 
-1. Two Hollow Sentries and the Choir Warden.
-2. **Vespera, the Veil**: a woman-shaped absence whose veil is her spell list.
-3. **Vespera, the Choir**: three masks fanned around the hole where her head was, calling Echoes into the fight.
+![The map of Vell: two districts lit, the Court of Names open](docs/media/act1-map.png)
 
-Enemies telegraph their moves (the bell swings before Toll, the censer rises before Hush), radiant light wounds the Choir and umbral darkness feeds it, and silence fails on things that are only mouths.
+- **The Oil Market** and **the Ferry Steps** can be fought in either order. Each saved district stays lit on the map, and saving both opens the Court.
+- **The Wick-man**, a new enemy: a Lamplighter whose name went out and who kept burning anyway. Fire does nothing to it; light does. Its *Gutter* unmakes whoever it touches.
+- **Unmade**, a new status that unwrites a party member in three steps: first their last skill ("forgotten"), then their use of items, then their name, which fades to dots in the party window. Their sprite visibly comes apart, more with each step. Ward Salt gives it all back.
+
+![Unmade at 1, 2 and 3: Sera, Ilm and Odalys coming apart](docs/media/act1-unmade.png)
+
+- **Vespera's offer.** At the Court of Names she offers to unsing the party's grief. **Refuse**, and the three-phase battle at the Drowned Court begins:
+    1. Two Hollow Sentries and the Choir Warden.
+    2. **Vespera, the Veil**: a woman-shaped absence whose veil is her spell list.
+    3. **Vespera, the Choir**: three masks fanned around the hole where her head was, calling Echoes into the fight.
+
+  **Accept**, and the game ends with *Release*, a full ending in which nobody is left to remember that anything is gone.
+
+![Vespera's offer at the Court of Names](docs/media/act1-offer.png)
+
+Enemies telegraph their moves (the bell swings before Toll, the censer rises before Hush, the wick gutters before Gutter), radiant light wounds the Choir and umbral darkness feeds it, and silence fails on things that are only mouths.
 
 ![A battle at the Drowned Court: Odalys casts Ember Nova](docs/media/battle.gif)
-
-Act I (a prologue, a map of Vell's districts, new enemies and the Unmade status) is in progress on the `act-1` branch.
 
 ## Fine print
 
@@ -93,8 +104,8 @@ TypeScript and Vite, with no runtime dependencies. Everything is drawn into a 96
 | `src/font.ts` | The hand-made 5 × 8 bitmap face |
 | `src/fine.ts` | The fine-print dot layer and all fine-print art |
 | `src/art.ts` | Sprites, the backdrop, the title screen |
-| `src/game.ts` | The battle: turn order, skills, AI, boss phases |
+| `src/game.ts` | The battle: encounters, turn order, skills, Unmade, AI, boss phases |
 | `src/data.ts` | Heroes, foes, skills, items and the story text |
 | `src/ui.ts` | Command, party and field-notes windows |
 | `src/fx.ts` | Particles, beams and floating numbers |
-| `src/main.ts` | Scenes, input and the view controls |
+| `src/main.ts` | Scenes (title, prologue, map, story pages, battle, results, codex), input and the view controls |

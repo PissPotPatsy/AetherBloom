@@ -1,7 +1,11 @@
-import { drawBackdrop, drawFoe, drawHero, drawQuay, drawTitlePlate, foeArt, heroArt, Sprite } from './art';
+import { MapNode, drawBackdrop, drawFoe, drawHero, drawQuay, drawTitlePlate, drawVellMap, foeArt, heroArt, Sprite } from './art';
 import {
+  ACT_ONE_END,
   CODEX_FOES,
   CODEX_HEROES,
+  DISTRICTS,
+  EncounterId,
+  RELEASE,
   ELEMENT_INK,
   FOES,
   HEROES,
@@ -9,7 +13,7 @@ import {
   Skill,
   Item,
 } from './data';
-import { Action, Battle, FxEvent, Unit } from './game';
+import { Action, Battle, FxEvent, Unit, lostSkill } from './game';
 import { Fx } from './fx';
 import { COLS, INK, PALETTE_HEX, ROWS, Screen, bayerAt } from './render';
 import {
@@ -25,7 +29,7 @@ import {
   drawTargetMarker,
 } from './ui';
 
-type Scene = 'title' | 'prologue' | 'battle' | 'results' | 'defeat' | 'codex';
+type Scene = 'title' | 'prologue' | 'map' | 'plate' | 'battle' | 'results' | 'defeat' | 'codex';
 
 const canvas = document.getElementById('screen') as HTMLCanvasElement;
 const screen = new Screen(canvas);
@@ -65,6 +69,17 @@ let codexIdx = 0;
 
 let optSel = 0;
 let tr: { to: Scene; t: number; swapped: boolean } | null = null;
+
+// Act I: which streets hold their light, where the map cursor is, and which story page is up.
+const saved = new Set<EncounterId>();
+let mapSel = 0;
+let encounter: EncounterId = 'oil';
+type PlateKind = 'district' | 'offer' | 'release' | 'actEnd';
+let plate: PlateKind = 'district';
+let plateId: EncounterId = 'oil';
+let nextPlate: { kind: PlateKind; id: EncounterId } | null = null;
+let plateSel = 0;
+let plateReveal = 0;
 
 const keys: string[] = [];
 
@@ -305,7 +320,7 @@ function go(to: Scene): void {
 }
 
 function newBattle(): void {
-  battle = new Battle();
+  battle = new Battle(0xa17e + saved.size * 7, encounter);
   fx.clear();
   menu = 'command';
   sel = 0;
@@ -321,6 +336,15 @@ function applyScene(to: Scene): void {
   if (to === 'prologue') {
     prologueIdx = 0;
     reveal = 0;
+    saved.clear();
+    mapSel = 0;
+  }
+  if (to === 'plate' && nextPlate) {
+    plate = nextPlate.kind;
+    plateId = nextPlate.id;
+    nextPlate = null;
+    plateSel = 0;
+    plateReveal = 0;
   }
   if (to === 'codex') {
     codexIdx = 0;
@@ -334,6 +358,44 @@ function applyScene(to: Scene): void {
     pendingSkill = null;
     pendingItem = null;
   }
+}
+
+function openPlate(kind: PlateKind, id: EncounterId): void {
+  if (tr) return;
+  nextPlate = { kind, id };
+  go('plate');
+}
+
+function courtOpen(): boolean {
+  return saved.has('oil') && saved.has('ferry');
+}
+
+function districtState(id: EncounterId): MapNode['state'] {
+  if (saved.has(id)) return 'lit';
+  if (id === 'court' && !courtOpen()) return 'locked';
+  return 'open';
+}
+
+/** The map's nodes: the three districts that can still be saved, and two already lost to the river. */
+function mapNodes(): MapNode[] {
+  const nodes: MapNode[] = DISTRICTS.map((d, i) => ({ name: d.name, x: d.x, y: d.y, state: districtState(d.id), selected: i === mapSel }));
+  nodes.push({ name: "LAMPWRIGHTS' ROW", x: 16, y: 11, state: 'lost', selected: false });
+  nodes.push({ name: 'THE CLOCK TOWER', x: 88, y: 50, state: 'lost', selected: false });
+  return nodes;
+}
+
+function plateText(): { kicker: string; title: string; body: string } {
+  if (plate === 'release') return RELEASE;
+  if (plate === 'actEnd') return ACT_ONE_END;
+  const d = DISTRICTS.find((x) => x.id === plateId)!;
+  return { kicker: d.kicker, title: d.title, body: d.body };
+}
+
+function plateLines(): { title: string[]; body: string[]; total: number } {
+  const card = plateText();
+  const title = screen.wrap(card.title, 80);
+  const body = screen.wrap(card.body, 80);
+  return { title, body, total: body.reduce((n, l) => n + l.length, 0) };
 }
 
 function openCodex(): void {
@@ -403,6 +465,9 @@ function update(dt: number): void {
     const total = prologueLines().total;
     reveal = Math.min(total, reveal + dt * 60);
   }
+  if (scene === 'plate') {
+    plateReveal = Math.min(plateLines().total, plateReveal + dt * 60);
+  }
 
   if (scene === 'battle' || scene === 'results' || scene === 'defeat') {
     battle.update(still ? 0 : dt);
@@ -425,14 +490,49 @@ function handleKey(k: string): void {
           prologueIdx += 1;
           reveal = 0;
         } else {
-          newBattle();
-          go('battle');
+          go('map');
         }
       }
-      if (k === 'cancel') {
-        newBattle();
-        go('battle');
+      if (k === 'cancel') go('map');
+      break;
+    case 'map': {
+      const open = DISTRICTS.map((d, i) => (districtState(d.id) === 'locked' ? -1 : i)).filter((i) => i >= 0);
+      const at = Math.max(0, open.indexOf(mapSel));
+      if (k === 'left' || k === 'up') mapSel = open[(at + open.length - 1) % open.length];
+      if (k === 'right' || k === 'down') mapSel = open[(at + 1) % open.length];
+      if (k === 'confirm') {
+        const d = DISTRICTS[mapSel];
+        if (districtState(d.id) === 'locked') break;
+        openPlate(d.id === 'court' ? 'offer' : 'district', d.id);
       }
+      if (k === 'cancel') go('title');
+      break;
+    }
+    case 'plate':
+      if (plate === 'offer' && (k === 'up' || k === 'down' || k === 'left' || k === 'right')) plateSel = (plateSel + 1) % 2;
+      if (k === 'confirm') {
+        const total = plateLines().total;
+        if (plateReveal < total) {
+          plateReveal = total;
+          break;
+        }
+        if (plate === 'district') {
+          encounter = plateId;
+          newBattle();
+          go('battle');
+        } else if (plate === 'offer') {
+          if (plateSel === 0) {
+            encounter = 'court';
+            newBattle();
+            go('battle');
+          } else {
+            openPlate('release', 'court');
+          }
+        } else {
+          go('title');
+        }
+      }
+      if (k === 'cancel' && (plate === 'district' || plate === 'offer')) go('map');
       break;
     case 'codex':
       if (k === 'cancel') go(codexPrev);
@@ -448,18 +548,33 @@ function handleKey(k: string): void {
       if (k === 'down') codexIdx = Math.min(tabLength() - 1, codexIdx + 1);
       break;
     case 'results':
-    case 'defeat':
       if (k === 'up' || k === 'down') optSel = (optSel + 1) % 2;
       if (k === 'cancel') {
-        go('title');
+        saved.add(battle.encounter);
+        go('map');
         break;
       }
       if (k === 'confirm') {
-        if (optSel === 0) openCodex();
-        else {
+        if (optSel === 1) {
+          openCodex();
+          break;
+        }
+        saved.add(battle.encounter);
+        if (battle.encounter === 'court') openPlate('actEnd', 'court');
+        else go('map');
+      }
+      break;
+    case 'defeat':
+      if (k === 'up' || k === 'down') optSel = (optSel + 1) % 2;
+      if (k === 'cancel') {
+        go('map');
+        break;
+      }
+      if (k === 'confirm') {
+        if (optSel === 0) {
           newBattle();
           go('battle');
-        }
+        } else go('map');
       }
       if (k === 'retry') {
         newBattle();
@@ -577,6 +692,7 @@ function handleBattleKey(k: string): void {
       sel = 0;
     }
     if (cmd === 'item') {
+      if (!battle.canUseItems(actor)) return;
       menu = 'item';
       sel = 0;
     }
@@ -600,7 +716,7 @@ function submit(action: Action): void {
 // ------------------------------------------------------------------ fx
 
 function spriteFor(u: Unit): Sprite {
-  return u.side === 'party' ? heroArt(u.def.sprite as 'sera' | 'ilm' | 'odalys') : foeArt(u.def.sprite as 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo');
+  return u.side === 'party' ? heroArt(u.def.sprite as 'sera' | 'ilm' | 'odalys') : foeArt(u.def.sprite as 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo' | 'wickman');
 }
 
 function bounds(u: Unit): { x: number; y: number; w: number; h: number } {
@@ -659,6 +775,8 @@ function render(): void {
   screen.clear();
   if (scene === 'title') drawTitle();
   else if (scene === 'prologue') drawPrologue();
+  else if (scene === 'map') drawMap();
+  else if (scene === 'plate') drawPlate();
   else if (scene === 'battle') drawBattle();
   else if (scene === 'results') drawResults(true);
   else if (scene === 'defeat') drawResults(false);
@@ -743,14 +861,14 @@ function drawPrologue(): void {
     screen.set(137, 29, 'o', INK.gold);
     screen.set(137, 30, '*', INK.ember);
     screen.set(136, 31, '.', INK.ember);
-  } else if (prologueIdx === 3) {
-    drawFoe(screen, 'vespera1', 112, 15, t * 0.6, 'idle');
+  } else if (prologueIdx === 1) {
+    drawFoe(screen, 'vespera1', 112, 15, t * 0.6, 'cast');
   } else {
-    const key = prologueIdx === 1 ? 'sera' : 'ilm';
+    const key = prologueIdx === 2 ? 'sera' : 'ilm';
     const art = heroArt(key);
     drawHero(screen, key, 103 + Math.floor((40 - art.w) / 2), 14 + Math.floor((28 - art.h) / 2), t * 0.7, 'idle');
   }
-  const captions = ['VELL, AT DUSK', 'SERA VELL', 'ILM', 'THE UNMAKING'];
+  const captions = ['VELL, AT DUSK', 'THE READING, BACKWARDS', 'SERA VELL', 'ILM'];
   const cap = captions[prologueIdx];
   screen.text(103 + Math.floor((40 - cap.length) / 2), 43, cap, INK.dust);
 
@@ -795,7 +913,7 @@ function drawBattle(): void {
   }
 
   for (const p of battle.party) {
-    drawHero(screen, p.def.sprite as 'sera' | 'ilm' | 'odalys', p.x + ox, p.y + oy, t, p.pose);
+    drawHero(screen, p.def.sprite as 'sera' | 'ilm' | 'odalys', p.x + ox, p.y + oy, t, p.pose, p.unmade);
   }
 
   if (battle.active && battle.active.hp > 0) {
@@ -846,7 +964,7 @@ function targetList(): Unit[] {
 function hudState(): HudState {
   const active = battle.active;
   const skills = (active?.def.skills ?? []).map((sk) => ({
-    name: sk.name,
+    name: active && lostSkill(active) === sk ? '- forgotten -' : sk.name,
     cost: sk.cost,
     ok: active ? battle.canUseSkill(active, sk) : false,
   }));
@@ -872,10 +990,12 @@ function drawResults(win: boolean): void {
   screen.window(24, 8, 112, 44);
   screen.text(30, 10, win ? 'THE PAGE TURNS' : 'THE PAGE CLOSES', INK.brass);
   screen.hline(30, 12, 100, '-', INK.dust);
+  const court = battle.encounter === 'court';
+  const district = DISTRICTS.find((d) => d.id === battle.encounter);
 
   if (win) {
-    screen.tracked(30, 16, 'THE LANTERN STILL LIT', INK.gold, 1);
-    screen.text(30, 19, 'Vespera is quiet. The water lets go of Vell.', INK.ink);
+    screen.tracked(30, 16, court ? 'THE LANTERN STILL LIT' : 'THE STREET STAYS LIT', INK.gold, 1);
+    screen.text(30, 19, court ? 'Vespera is quiet. The water lets go of Vell.' : `${district?.name ?? 'The street'} holds its light.`, INK.ink);
     screen.hline(30, 22, 100, '-', INK.slate);
     const rows: Array<[string, string]> = [
       ['TURNS', String(battle.turnsTaken)],
@@ -888,21 +1008,26 @@ function drawResults(win: boolean): void {
       screen.text(45, 25 + i * 2, v, INK.ink);
     });
     screen.hline(30, 34, 100, '-', INK.slate);
-    screen.paragraph(30, 36, 100, 'The drowned court folds back into its page. Somewhere beneath the ink, a street remembers its name.', INK.slate, 2);
+    const line = court ? 'The drowned court folds back into its page. Somewhere beneath the ink, a street remembers its name.' : district?.saved ?? '';
+    screen.paragraph(30, 36, 100, line, INK.slate, 2);
   } else {
     screen.tracked(30, 16, 'THE LANTERN GUTTERS', INK.ember, 1);
     screen.text(30, 19, 'The Choir keeps the page.', INK.ink);
     screen.hline(30, 22, 100, '-', INK.slate);
     const advice =
-      battle.phase === 1
-        ? 'Break the bells with storm, and silence the Warden before it silences Ilm.'
-        : battle.phase === 2
-          ? 'Ward before Refrain. Veil Rend follows the drop of her veil.'
-          : 'Answer the breath, not the echoes. A ward before the Chorus buys a turn.';
+      battle.encounter === 'oil'
+        ? 'Light hurts them and fire does nothing. Ward Salt gives back what Gutter unwrites.'
+        : battle.encounter === 'ferry'
+          ? 'Break the bells with storm. Keep Ward Salt for whoever the wick touches.'
+          : battle.phase === 1
+            ? 'Break the bells with storm, and silence the Warden before it silences Ilm.'
+            : battle.phase === 2
+              ? 'Ward before Refrain. Veil Rend follows the drop of her veil.'
+              : 'Answer the breath, not the echoes. A ward before the Chorus buys a turn.';
     screen.paragraph(30, 25, 100, advice, INK.slate, 4);
   }
 
-  const options = ['CODEX', win ? 'AGAIN' : 'RETRY'];
+  const options = win ? ['CONTINUE', 'CODEX'] : ['RETRY', 'MAP'];
   options.forEach((label, i) => {
     const y = 41 + i * 2;
     const active = i === optSel;
@@ -912,8 +1037,110 @@ function drawResults(win: boolean): void {
     }
     screen.text(31, y, label, active ? INK.paper : INK.slate);
   });
-  screen.text(30, 47, 'Z  choose     X  title', INK.dust);
+  screen.text(30, 47, win ? 'Z  choose     X  map' : 'Z  choose     X  map     R  retry', INK.dust);
   screen.text(105, 47, 'fifteen inks · one page', INK.dust);
+}
+
+// ------------------------------------------------------------------ Act I: the map and the story pages
+
+function drawMap(): void {
+  screen.fill(0, 0, COLS, ROWS, INK.ink);
+  screen.text(2, 1, 'ACT I', INK.gold);
+  screen.text(9, 1, 'THE LANTERN CITY', INK.bone);
+  const lit = (['oil', 'ferry'] as EncounterId[]).filter((id) => saved.has(id)).length;
+  const count = `STREETS LIT ${lit}/2`;
+  screen.text(157 - count.length, 1, count, lit === 2 ? INK.gold : INK.dust);
+  screen.hline(0, 2, COLS, '-', INK.slate);
+
+  drawVellMap(screen, t, mapNodes(), [
+    [3, 0],
+    [0, 1],
+    [1, 2],
+    [2, 4],
+  ]);
+
+  const d = DISTRICTS[mapSel];
+  const state = districtState(d.id);
+  screen.window(103, 4, 55, 52, 'VELL');
+  screen.text(106, 8, d.name, INK.ink);
+  screen.tracked(106, 10, d.kicker, INK.brass, 0);
+  screen.hline(105, 12, 50, '-', INK.slate);
+  const status = state === 'lit' ? 'LIT' : state === 'locked' ? 'DARK - light the Oil Market and the Ferry Steps first' : 'DARK';
+  screen.paragraph(106, 14, 49, status, state === 'lit' ? INK.brass : INK.plum, 2);
+  screen.text(106, 17, 'IN THE DARK', INK.gold);
+  screen.paragraph(106, 19, 49, d.foes, INK.slate, 2);
+  screen.text(106, 23, 'THE STREET', INK.gold);
+  screen.paragraph(106, 25, 49, d.id === 'court' ? 'The cathedral where the Choir sang the reading backwards. Vespera waits inside.' : d.body, INK.slate, 9);
+  screen.hline(105, 48, 50, '-', INK.slate);
+  screen.text(106, 50, 'ARROWS  district', INK.dust);
+  screen.text(106, 52, state === 'locked' ? 'Z  (dark)     X  title' : 'Z  enter     X  title', INK.dust);
+}
+
+function drawPlate(): void {
+  drawBackdrop(screen, t, true);
+  const card = plateText();
+  screen.window(12, 10, 136, 36);
+  const label = plate === 'actEnd' ? 'ACT I' : plate === 'release' ? 'AN ENDING' : 'ACT I';
+  screen.text(18, 12, label, INK.brass);
+  screen.tracked(18, 14, card.kicker, INK.brass, 1);
+  const { title, body, total } = plateLines();
+  title.forEach((line, i) => screen.text(18, 17 + i, line, INK.ink));
+  const bodyTop = 17 + title.length + 2;
+  let left = Math.min(total, Math.floor(plateReveal));
+  body.forEach((line, i) => {
+    if (left <= 0) return;
+    const part = line.slice(0, left);
+    screen.text(18, bodyTop + i * 2, part, INK.slate);
+    left -= part.length;
+  });
+
+  // The vignette: who this page is about.
+  screen.fill(103, 13, 40, 29, INK.ink);
+  screen.set(103, 13, ',', INK.dust);
+  screen.set(142, 13, '.', INK.dust);
+  screen.set(103, 41, '`', INK.dust);
+  screen.set(142, 41, "'", INK.dust);
+  let caption = '';
+  if (plate === 'district') {
+    const key = plateId === 'oil' ? 'wickman' : 'sentry';
+    const art = foeArt(key);
+    drawFoe(screen, key, 103 + Math.floor((40 - art.w) / 2), 14 + Math.floor((28 - art.h) / 2), t * 0.7, 'idle');
+    caption = plateId === 'oil' ? 'A WICK-MAN' : 'A HOLLOW SENTRY';
+  } else if (plate === 'offer') {
+    drawFoe(screen, 'vespera1', 112, 15, t * 0.6, plateSel === 1 ? 'cast' : 'idle');
+    caption = 'VESPERA';
+  } else {
+    const art = heroArt('sera');
+    // Release: Sera fades as the page reads; the end of the act: only her hand has gone.
+    const level = plate === 'release' ? Math.min(3, 1 + Math.floor(plateReveal / 70)) : 1;
+    drawHero(screen, 'sera', 103 + Math.floor((40 - art.w) / 2), 14 + Math.floor((28 - art.h) / 2), t * 0.7, 'idle', level);
+    caption = 'SERA VELL';
+  }
+  screen.text(103 + Math.floor((40 - caption.length) / 2), 43, caption, INK.dust);
+
+  const done = plateReveal >= total;
+  if (!done) {
+    screen.text(18, 42, 'PRESS Z TO FINISH THE LINE', INK.dust);
+    return;
+  }
+  if (plate === 'offer') {
+    const opts = ['REFUSE', 'ACCEPT'];
+    opts.forEach((o, i) => {
+      const x = 18 + i * 16;
+      const on = i === plateSel;
+      if (on) screen.set(x - 2, 42, Math.sin(t * 7) > -0.4 ? '>' : ' ', INK.gold);
+      screen.text(x, 42, o, on ? INK.ink : INK.dust);
+    });
+    screen.text(52, 42, plateSel === 0 ? 'fight for the Court' : 'let her unsing your grief', INK.plum);
+  } else if (plate === 'district') {
+    screen.text(18, 42, 'Z  ENTER THE STREET     X  MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
+  } else if (plate === 'release') {
+    screen.text(18, 42, 'THE END  ·  RELEASE', INK.plum);
+    screen.text(52, 42, 'Z  TITLE', INK.dust);
+  } else {
+    screen.text(18, 42, 'TO BE CONTINUED DOWNRIVER', INK.brass);
+    screen.text(52, 42, 'Z  TITLE', INK.dust);
+  }
 }
 
 function drawCodex(): void {

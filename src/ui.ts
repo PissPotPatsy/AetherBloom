@@ -1,6 +1,6 @@
 import { Battle, hasStatus, ItemStack, Unit } from './game';
 import { INK, Screen } from './render';
-import { STATUS_INK, STATUS_LABEL } from './data';
+import { STATUS_INK, STATUS_LABEL, UNMADE_INK } from './data';
 
 export type MenuKind = 'command' | 'skill' | 'item' | 'target';
 
@@ -19,7 +19,7 @@ const COMMANDS = ['Attack', 'Skill', 'Item', 'Defend', 'Flee'];
 export function drawHeader(s: Screen, battle: Battle): void {
   s.fill(0, 0, 160, 3, INK.panel);
   s.text(2, 1, 'AETHERBLOOM', INK.gold);
-  const chapter = battle.phase === 3 ? 'THE CHOIR' : battle.phase === 2 ? 'THE VEIL' : 'THE DROWNED COURT';
+  const chapter = battle.encounter !== 'court' ? battle.place : battle.phase === 3 ? 'THE CHOIR' : battle.phase === 2 ? 'THE VEIL' : 'THE DROWNED COURT';
   s.text(Math.floor((160 - chapter.length) / 2), 1, chapter, INK.bone);
   const round = `ROUND ${String(battle.round).padStart(2, '0')}`;
   s.text(156 - round.length, 1, round, INK.dust);
@@ -49,8 +49,10 @@ export function drawPartyWindow(s: Screen, battle: Battle, t: number): void {
   battle.party.forEach((u, i) => {
     const y = 41 + i * 4;
     const dead = u.hp <= 0;
-    const nameInk = dead ? INK.dust : INK.ink;
-    s.text(42, y, u.def.short.padEnd(7, ' '), nameInk);
+    const nameInk = dead ? INK.dust : u.unmade >= 3 ? INK.dust : INK.ink;
+    // Unmade at 3: the name itself is going; only dots remain where the letters were.
+    const name = u.unmade >= 3 ? '·'.repeat(u.def.short.length) : u.def.short;
+    s.text(42, y, name.padEnd(7, ' '), nameInk);
     const ratio = u.hp / u.def.stats.hp;
     const hpInk = dead ? INK.dust : ratio < 0.3 ? INK.ember : ratio < 0.6 ? INK.brass : INK.sage;
     s.bar(50, y, 11, ratio, hpInk, INK.dust);
@@ -64,13 +66,17 @@ export function drawPartyWindow(s: Screen, battle: Battle, t: number): void {
         s.set(sx, y, STATUS_LABEL[st.kind], STATUS_INK[st.kind]);
         sx += 2;
       }
+      for (let k = 0; k < u.unmade; k++) {
+        s.set(sx, y, 'U', UNMADE_INK);
+        sx += 1;
+      }
     }
     if (u === battle.active && battle.awaiting) {
       s.set(41, y, Math.sin(t * 6) > -0.2 ? '>' : ' ', INK.gold);
     }
   });
   s.hline(42, 53, 53, '-', INK.slate);
-  s.text(42, 54, 'B burn  S slow  H haste  ! silence  W ward  R regen', INK.dust);
+  s.text(42, 54, 'B burn S slow H haste !silence W ward R regen U unmade', INK.dust);
 }
 
 export function drawLogWindow(s: Screen, battle: Battle): void {
@@ -120,6 +126,7 @@ export function drawCommandWindow(s: Screen, battle: Battle, hud: HudState, t: n
       let ok = true;
       if (c === 'Skill' && active) ok = !hasStatus(active, 'silence') && active.def.skills.some((sk) => active.mp >= sk.cost);
       if (c === 'Flee') ok = canFlee;
+      if (c === 'Item' && active) ok = battle.canUseItems(active);
       rows.push({ label: c, ok });
     }
   }

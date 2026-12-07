@@ -94,6 +94,23 @@ export class Fine {
     for (let i = 0; i <= n; i++) this.paint(ax + ((bx - ax) * i) / n, ay + ((by - ay) * i) / n, p);
   }
 
+  /** Unmaking: drop dots and bleach colours in the painted area, by level 1 to 3. */
+  erode(level: number, t: number): void {
+    if (this.x1 < 0 || level <= 0) return;
+    const drift = Math.floor(t * 2);
+    const gone = 0.1 + level * 0.12;
+    const pale = level * 0.18;
+    for (let y = this.y0; y <= this.y1; y++) {
+      for (let x = this.x0; x <= this.x1; x++) {
+        const i = y * FW + x;
+        if (this.dots[i] === EMPTY) continue;
+        const h = hash(x + drift * 3, y + (drift % 7));
+        if (h < gone) this.dots[i] = EMPTY;
+        else if (h < gone + pale && this.dots[i] !== INK.ink) this.dots[i] = INK.dust;
+      }
+    }
+  }
+
   /** A one-dot rim around everything painted since the last resolve, so silhouettes hold on any stock. */
   outline(ink: number): void {
     if (this.x1 < 0) return;
@@ -1180,6 +1197,124 @@ export function paintVellWater(f: Fine, horizon: number, t: number): void {
     for (let x = 0; x < FW; x += len + 3) {
       if (hash(Math.floor((x + drift) / 5), y) < 0.82 + near * 0.1) continue;
       f.line(x, y, x + len, y, near < 0.4 ? INK.slate : INK.panel);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- the Wick-man, in fine print
+
+/**
+ * A Lamplighter whose name went out and who kept burning anyway: a long coat, a lighting pole with
+ * a hook, and where the head should be a lump of running wax with a wick burning on top. No face;
+ * the wax has smoothed it over. Drips run down the coat and fall from the hem. Before Gutter the
+ * flame sinks low and dull; when struck it flares white.
+ */
+export function paintWickman(f: Fine, cellX: number, cellY: number, t: number, pose: FinePose = 'idle', hurt = false): void {
+  const ox = cellX * 2;
+  const oy = cellY * 4;
+  const P = (x: number, y: number): [number, number] => [ox + x, oy + y];
+  const coat = (x: number): number => (x < ox + 5 ? INK.lilac : x > ox + 15 ? INK.slate : INK.dust);
+
+  // Legs and the long coat.
+  f.rect(ox + 5, oy + 66, 3, 6, INK.slate);
+  f.rect(ox + 12, oy + 66, 3, 6, INK.slate);
+  f.poly([P(5, 24), P(15, 24), P(18, 40), P(19, 68), P(1, 68), P(2, 40)], coat);
+  f.line(ox + 10, oy + 30, ox + 10, oy + 67, INK.slate);
+  f.line(ox + 3, oy + 46, ox + 18, oy + 46, INK.brass);
+
+  // The lighting pole and the arm that holds it; the hook lifts on a windup.
+  const lift = pose === 'windup' || pose === 'cast' ? -6 : pose === 'strike' ? 4 : 0;
+  f.line(ox + 20, oy + 10 + lift, ox + 20, oy + 72, INK.brass);
+  f.line(ox + 20, oy + 10 + lift, ox + 17, oy + 6 + lift, INK.brass);
+  f.plot(ox + 16, oy + 7 + lift, INK.brass);
+  thick(f, ox + 14, oy + 26, ox + 19, oy + 40 + Math.round(lift / 2), coat);
+  f.plot(ox + 19, oy + 40 + Math.round(lift / 2), INK.bone);
+
+  // The wax head: smooth, faceless, running.
+  f.ellipse(ox + 10, oy + 15, 4.5, 8, (x, y) => (x > ox + 12 ? INK.bone : (x + y) % 5 === 0 ? INK.bone : INK.paper));
+  f.plot(ox + 8, oy + 14, INK.bone);
+  f.plot(ox + 12, oy + 14, INK.bone);
+  for (let i = 0; i < 4; i++) {
+    const x = ox + 6 + i * 3;
+    const len = 4 + Math.round((Math.sin(t * 0.7 + i * 1.9) + 1) * 4);
+    f.line(x, oy + 20, x, oy + 20 + len, INK.paper);
+  }
+  // The wick.
+  f.line(ox + 10, oy + 5, ox + 10, oy + 7, INK.ink);
+
+  f.outline(INK.ink);
+
+  // The flame: low and dull before Gutter, white when struck, otherwise flickering ember and gold.
+  const low = pose === 'windup' || pose === 'cast';
+  const tall = low ? 1.6 : 3 + Math.sin(t * 9) * 0.6;
+  const outer = hurt ? INK.bone : low ? INK.rose : INK.ember;
+  const inner = hurt ? INK.paper : low ? INK.dust : INK.gold;
+  f.ellipse(ox + 10 + Math.sin(t * 5) * 0.6, oy + 4 - tall + 1, 1.5, tall, outer);
+  f.plot(ox + 10, oy + 4, inner);
+  if (!low) f.plot(ox + 10, oy + 3, inner);
+  // Wax falling from the hem.
+  for (let i = 0; i < 3; i++) {
+    const life = (t * 0.6 + i / 3) % 1;
+    const x = ox + 3 + i * 7;
+    const y = oy + 69 + life * 6;
+    if (f.get(x, Math.round(y)) === EMPTY) f.plot(x, y, INK.bone);
+  }
+}
+
+// ---------------------------------------------------------------- unmaking
+
+/**
+ * Unwrite part of whatever was painted since the last resolve: dots go missing, and more of what is
+ * left loses its colour to dust, more with each level (0 to 3). The pattern crawls slowly, so an unmade
+ * body looks unstable rather than simply speckled.
+ */
+export function erodeFine(f: Fine, level: number, t: number): void {
+  if (level <= 0) return;
+  f.erode(level, t);
+}
+
+// ---------------------------------------------------------------- the map of Vell, in fine print
+
+/** The Lethe-Vell across the map: dark water with drifting ripples and a pale edge where it meets the streets. */
+export function paintMapRiver(f: Fine, rowOf: (c: number) => number, t: number): void {
+  for (let x = 2; x < 202; x++) {
+    const cy = rowOf(x / 2) * 4 + 2;
+    const half = 9 + Math.sin(x / 13) * 2;
+    for (let y = Math.round(cy - half); y <= Math.round(cy + half); y++) {
+      if (y < 20 || y > 223) continue;
+      const edge = Math.abs(y - cy) > half - 1;
+      let ink: number = INK.panel;
+      if (edge) ink = INK.dust;
+      else if ((y + Math.floor(t * 3)) % 4 === 0 && hash(Math.floor((x + t * 4) / 5), y) > 0.7) ink = INK.slate;
+      f.plot(x, y, ink);
+    }
+  }
+}
+
+/** A district's lamp on the map: lit and glowing, open and waiting, locked and dark, or drowned and broken. */
+export function paintMapLamp(f: Fine, cellX: number, cellY: number, t: number, state: 'lit' | 'open' | 'locked' | 'lost'): void {
+  const cx = cellX * 2 + 1;
+  const top = cellY * 4 - 8;
+  const frame = state === 'lost' ? INK.slate : state === 'locked' ? INK.dust : INK.brass;
+  const glass = state === 'lit' ? INK.gold : state === 'open' ? (Math.sin(t * 3) > 0 ? INK.brass : INK.panel) : INK.ink;
+  f.line(cx, top - 2, cx, top - 1, frame);
+  f.rect(cx - 2, top, 5, 2, frame);
+  f.rect(cx - 2, top + 2, 5, 6, frame);
+  f.rect(cx - 1, top + 3, 3, 4, glass);
+  if (state === 'lit') f.plot(cx, top + 4, INK.bone);
+  f.rect(cx - 2, top + 8, 5, 1, frame);
+  if (state === 'lost') {
+    f.plot(cx + 2, top + 1, INK.ink);
+    f.line(cx - 2, top + 9, cx + 3, top + 10, INK.slate);
+  }
+  f.outline(INK.ink);
+  if (state === 'lit') {
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + t * 0.5;
+      const r = 6 + Math.sin(t * 2 + i) * 1.2;
+      const x = cx + Math.cos(a) * r * 0.75;
+      const y = top + 5 + Math.sin(a) * r;
+      if (hash(i, Math.floor(t * 4)) > 0.35 && f.get(Math.round(x), Math.round(y)) === EMPTY) f.plot(x, y, i % 3 ? INK.ember : INK.gold);
     }
   }
 }

@@ -1,4 +1,4 @@
-import { FOES, HEROES, ITEMS, Item, Skill, StatusKind, UnitDef, Element } from './data';
+import { DISTRICTS, EncounterId, FOES, HEROES, ITEMS, Item, Skill, StatusKind, UnitDef, Element } from './data';
 
 export type Pose = 'idle' | 'guard' | 'windup' | 'strike' | 'cast' | 'fallen';
 export type Side = 'party' | 'foes';
@@ -30,6 +30,8 @@ export interface Unit {
   chorusCd: number;
   charging: boolean;
   isEcho: boolean;
+  /** How much of this unit's name has been unwritten, 0 to 3: a skill, then items, then the name itself. */
+  unmade: number;
 }
 
 export interface LogLine {
@@ -84,6 +86,15 @@ const E_VEIL: Skill = { id: 'veilRend', name: 'Veil Rend', cost: 0, element: 'no
 const E_UNMAKE: Skill = { id: 'unmake', name: 'Unmake', cost: 6, element: 'umbral', target: 'foe', power: 8, kind: 'special', desc: '', fx: 'unmake' };
 const E_CHORUS: Skill = { id: 'chorus', name: 'Hollow Chorus', cost: 10, element: 'umbral', target: 'foes', power: 15, kind: 'mag', desc: '', fx: 'chorus' };
 const E_WORD: Skill = { id: 'hollowWord', name: 'Hollow Word', cost: 4, element: 'umbral', target: 'foe', power: 11, kind: 'mag', desc: '', fx: 'hollowWord' };
+const E_GUTTER: Skill = { id: 'gutter', name: 'Gutter', cost: 3, element: 'umbral', target: 'foe', power: 9, kind: 'mag', desc: '', fx: 'lament' };
+
+/** What each stack of Unmade takes, in order. */
+export const UNMADE_STEPS = ['a skill', 'the use of items', 'the name'];
+
+/** The skill a unit has lost to Unmade, if any: the last one it learned. */
+export function lostSkill(u: Unit): Skill | null {
+  return u.unmade >= 1 && u.def.skills.length ? u.def.skills[u.def.skills.length - 1] : null;
+}
 
 // ------------------------------------------------------------------ runner
 
@@ -169,6 +180,7 @@ function makeUnit(def: UnitDef, side: Side, uid: string, x: number, y: number): 
     chorusCd: 2,
     charging: false,
     isEcho: def.id === 'echo',
+    unmade: 0,
   };
 }
 
@@ -191,22 +203,44 @@ export class Battle {
   damageDealt = 0;
   itemsUsed = 0;
   turnsTaken = 0;
+  /** Which fight this is: a district of Vell, or the Court with its boss phases. */
+  readonly encounter: EncounterId;
+  /** The place name shown in the header. */
+  readonly place: string;
   private rng: () => number;
 
-  constructor(seed = 0xa17e) {
+  constructor(seed = 0xa17e, encounter: EncounterId = 'court') {
     this.rng = mulberry32(seed);
+    this.encounter = encounter;
+    this.place = encounter === 'court' ? 'THE DROWNED COURT' : DISTRICTS.find((d) => d.id === encounter)?.name ?? 'VELL';
     this.party = [
       makeUnit(HEROES[0], 'party', 'sera', 104, 17),
       makeUnit(HEROES[1], 'party', 'ilm', 122, 18),
       makeUnit(HEROES[2], 'party', 'odalys', 140, 19),
     ];
-    this.foes = [
-      makeUnit(FOES.sentry, 'foes', 'sentryA', 19, 21),
-      makeUnit(FOES.sentry, 'foes', 'sentryB', 59, 21),
-      makeUnit(FOES.warden, 'foes', 'warden', 36, 13),
-    ];
+    if (encounter === 'oil') {
+      this.foes = [
+        makeUnit(FOES.wickman, 'foes', 'wickA', 18, 18),
+        makeUnit(FOES.wickman, 'foes', 'wickB', 42, 16),
+        makeUnit(FOES.wickman, 'foes', 'wickC', 66, 18),
+      ];
+      this.pushLog('Wax runs between the vats. The wicks turn toward the lantern.', 'lilac');
+    } else if (encounter === 'ferry') {
+      this.foes = [
+        makeUnit(FOES.sentry, 'foes', 'sentryA', 17, 21),
+        makeUnit(FOES.wickman, 'foes', 'wickA', 40, 17),
+        makeUnit(FOES.sentry, 'foes', 'sentryB', 62, 21),
+      ];
+      this.pushLog('The bells come down the steps, tolling for no one.', 'lilac');
+    } else {
+      this.foes = [
+        makeUnit(FOES.sentry, 'foes', 'sentryA', 19, 21),
+        makeUnit(FOES.sentry, 'foes', 'sentryB', 59, 21),
+        makeUnit(FOES.warden, 'foes', 'warden', 36, 13),
+      ];
+      this.pushLog('The court is quiet. The bells are not.', 'lilac');
+    }
     this.items = ITEMS.map((item) => ({ item, count: item.count }));
-    this.pushLog('The court is quiet. The bells are not.', 'lilac');
     this.pushLog('Sera lifts the lantern.', 'gold');
     this.start();
   }
@@ -322,13 +356,28 @@ export class Battle {
   }
 
   canUseSkill(unit: Unit, skill: Skill): boolean {
-    return unit.mp >= skill.cost && !hasStatus(unit, 'silence');
+    return unit.mp >= skill.cost && !hasStatus(unit, 'silence') && lostSkill(unit) !== skill;
+  }
+
+  /** Unmade at 2 or more: the unit can no longer use items. */
+  canUseItems(unit: Unit): boolean {
+    return unit.unmade < 2;
+  }
+
+  /** Unwrite one more piece of a party member's name. */
+  private unmake(t: Unit): void {
+    if (t.side !== 'party' || t.hp <= 0 || t.unmade >= 3) return;
+    t.unmade += 1;
+    const lost = t.unmade === 1 ? `${lostSkill(t)?.name ?? 'a skill'} is forgotten` : t.unmade === 2 ? 'items slip from its hands' : 'its name begins to fade';
+    this.pushLog(`${t.def.short} is unmade: ${lost}.`, 'lilac');
+    this.emit({ kind: 'dissolve', target: t, element: 'umbral' });
   }
 
   submit(action: Action): boolean {
     if (!this.awaiting || !this.active || this.runner) return false;
     const actor = this.active;
-    if (action.kind === 'skill' && actor.mp < action.skill.cost) return false;
+    if (action.kind === 'skill' && !this.canUseSkill(actor, action.skill)) return false;
+    if (action.kind === 'item' && !this.canUseItems(actor)) return false;
     if (action.kind === 'item') {
       const stack = this.items.find((s) => s.item.id === action.item.id);
       if (!stack || stack.count <= 0) return false;
@@ -456,6 +505,7 @@ export class Battle {
         if (t.hp > 0) this.emit({ kind: 'impact', target: t, element: skill.element, spell: skill.id });
       }
       this.landDamage(actor, targets, skill);
+      if (skill.id === 'gutter') for (const t of targets) this.unmake(t);
       if (skill.status) {
         for (const t of targets) {
           if (t.hp <= 0) continue;
@@ -511,6 +561,7 @@ export class Battle {
           continue;
         }
         this.damage(actor, t, Math.max(1, (actor.def.stats.mag * 2 - t.def.stats.res) * skill.power / 14), 'umbral', true);
+        this.unmake(t);
       }
     }
   }
@@ -593,8 +644,10 @@ export class Battle {
         this.pushLog(`${t.def.short} recovers ${t.mp - before} MP.`, 'frost');
       } else {
         t.statuses = [];
+        const remembered = t.unmade > 0;
+        t.unmade = 0;
         this.emit({ kind: 'buff', target: t, element: 'radiant' });
-        this.pushLog(`${t.def.short} is salted clean.`, 'sage');
+        this.pushLog(remembered ? `${t.def.short} is salted clean, and remembers.` : `${t.def.short} is salted clean.`, 'sage');
       }
     }
   }
@@ -632,6 +685,14 @@ export class Battle {
       if (actor.tollCd <= 0 && this.rng() < 0.45) {
         actor.tollCd = 3;
         return { kind: 'skill', skill: E_TOLL, targets: party };
+      }
+      return { kind: 'attack', target: this.pick(this.targetPartyByTaunt()) };
+    }
+
+    if (actor.def.id === 'wickman') {
+      if (actor.mp >= E_GUTTER.cost && this.rng() < 0.4) {
+        actor.mp -= E_GUTTER.cost;
+        return { kind: 'skill', skill: E_GUTTER, targets: [this.pick(this.targetPartyByTaunt())] };
       }
       return { kind: 'attack', target: this.pick(this.targetPartyByTaunt()) };
     }
@@ -716,6 +777,16 @@ export class Battle {
     if (!partyAlive.length) {
       this.outcome = 'lose';
       this.pushLog('The lantern gutters. The page begins to turn.', 'dust');
+      return;
+    }
+
+    if (this.encounter !== 'court') {
+      if (!this.living('foes').length) {
+        this.outcome = 'win';
+        this.pushLog('The street holds its light.', 'gold');
+        return;
+      }
+      this.nextTurn();
       return;
     }
 
