@@ -60,6 +60,22 @@ export const DIM = 16;
 export const PALETTE_HEX: string[] = HEX;
 export const NO_BG = 255;
 
+/** Perceived brightness of each base ink, 0-255. Used when a fine cell must pick its two inks. */
+export const INK_LUM: number[] = HEX.map((h) => {
+  const r = parseInt(h.slice(1, 3), 16);
+  const g = parseInt(h.slice(3, 5), 16);
+  const b = parseInt(h.slice(5, 7), 16);
+  return r * 0.299 + g * 0.587 + b * 0.114;
+});
+
+/**
+ * Fine print: glyph ids from DOT_BASE up are dot glyphs, one per 2x4 dot pattern (256 of them).
+ * Bit k is the dot in column (k & 1) and row (k >> 1). Each dot is 2x2 pixels in the 6x9 cell,
+ * with a one-pixel gutter after each column and a one-pixel foot, like the 5x8 face.
+ */
+export const DOT_BASE = 0x1000;
+export const dotGlyph = (pattern: number): number => DOT_BASE + (pattern & 255);
+
 const CHARS: string[] = [' '];
 const GLYPH_INDEX = new Map<string, number>([[' ', 0]]);
 const MASKS: Uint8Array[] = [new Uint8Array(8)];
@@ -98,6 +114,8 @@ export class Screen {
   readonly g = new Uint16Array(COLS * ROWS);
   readonly fg = new Uint8Array(COLS * ROWS);
   readonly bg = new Uint8Array(COLS * ROWS);
+  /** Fine print: when on, cast and scenery that have fine art draw through the dot layer. */
+  fineOn = false;
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly image: ImageData;
@@ -302,7 +320,18 @@ export class Screen {
             px[p + 5] = col;
           }
         }
-        if (gid) {
+        if (gid >= DOT_BASE) {
+          const pat = gid - DOT_BASE;
+          const col = COLORS[this.fg[i]];
+          for (let k = 0; k < 8; k++) {
+            if (!(pat & (1 << k))) continue;
+            const p = base + (k >> 1) * 2 * PX_W + (k & 1) * 3;
+            px[p] = col;
+            px[p + 1] = col;
+            px[p + PX_W] = col;
+            px[p + PX_W + 1] = col;
+          }
+        } else if (gid) {
           const mask = MASKS[gid];
           const col = COLORS[this.fg[i]];
           for (let yy = 0; yy < 8; yy++) {

@@ -1,0 +1,1185 @@
+// Fine print: a 320x240 dot layer that sits on the 160x60 page.
+//
+// Every cell of the page is still one glyph with one glyph ink and one stock ink. Fine art is
+// painted here at two dots across and four down per cell, then resolved: each cell keeps its
+// two most useful inks and becomes a dot glyph. So the page stays a page of printed characters,
+// with four times the detail across and four times down where the art asks for it.
+
+import { GLYPHS } from './font';
+import { COLS, INK, INK_LUM, NO_BG, ROWS, Screen, bayerAt, dotGlyph } from './render';
+
+export const FW = COLS * 2; // 320
+export const FH = ROWS * 4; // 240
+const EMPTY = 255;
+
+type Paint = number | ((x: number, y: number) => number);
+
+function hash(x: number, y: number): number {
+  let h = Math.imul(x + 11, 374761393) ^ Math.imul(y + 7, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+}
+
+/** A 4x4 ordered threshold at dot resolution, for gradients inside fine art. */
+const dither = (x: number, y: number, ratio: number): boolean => bayerAt(x, y) < ratio;
+
+export class Fine {
+  readonly dots = new Uint8Array(FW * FH).fill(EMPTY);
+  private x0 = FW;
+  private y0 = FH;
+  private x1 = -1;
+  private y1 = -1;
+
+  private touch(x: number, y: number): void {
+    if (x < this.x0) this.x0 = x;
+    if (y < this.y0) this.y0 = y;
+    if (x > this.x1) this.x1 = x;
+    if (y > this.y1) this.y1 = y;
+  }
+
+  get(x: number, y: number): number {
+    if (x < 0 || y < 0 || x >= FW || y >= FH) return EMPTY;
+    return this.dots[y * FW + x];
+  }
+
+  plot(x: number, y: number, ink: number): void {
+    x = Math.round(x);
+    y = Math.round(y);
+    if (x < 0 || y < 0 || x >= FW || y >= FH || ink === EMPTY) return;
+    this.dots[y * FW + x] = ink;
+    this.touch(x, y);
+  }
+
+  private paint(x: number, y: number, p: Paint): void {
+    this.plot(x, y, typeof p === 'number' ? p : p(x, y));
+  }
+
+  rect(x: number, y: number, w: number, h: number, p: Paint): void {
+    for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) this.paint(xx, yy, p);
+  }
+
+  /** Dots are 3px wide and 2px apart in height, so pass rx and ry in dots, not pixels. */
+  ellipse(cx: number, cy: number, rx: number, ry: number, p: Paint): void {
+    for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+      for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+        const dx = (x - cx) / rx;
+        const dy = (y - cy) / ry;
+        if (dx * dx + dy * dy <= 1) this.paint(x, y, p);
+      }
+    }
+  }
+
+  /** Even-odd scanline fill of a closed polygon. */
+  poly(pts: Array<[number, number]>, p: Paint): void {
+    const ys = pts.map((q) => q[1]);
+    const top = Math.floor(Math.min(...ys));
+    const bot = Math.ceil(Math.max(...ys));
+    for (let y = top; y <= bot; y++) {
+      const sy = y + 0.5;
+      const xs: number[] = [];
+      for (let i = 0; i < pts.length; i++) {
+        const [ax, ay] = pts[i];
+        const [bx, by] = pts[(i + 1) % pts.length];
+        if ((ay <= sy && by > sy) || (by <= sy && ay > sy)) xs.push(ax + ((sy - ay) / (by - ay)) * (bx - ax));
+      }
+      xs.sort((a, b) => a - b);
+      for (let k = 0; k + 1 < xs.length; k += 2) {
+        for (let x = Math.ceil(xs[k] - 0.5); x <= Math.floor(xs[k + 1] - 0.5); x++) this.paint(x, y, p);
+      }
+    }
+  }
+
+  line(ax: number, ay: number, bx: number, by: number, p: Paint): void {
+    const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay), 1);
+    for (let i = 0; i <= n; i++) this.paint(ax + ((bx - ax) * i) / n, ay + ((by - ay) * i) / n, p);
+  }
+
+  /** A one-dot rim around everything painted since the last resolve, so silhouettes hold on any stock. */
+  outline(ink: number): void {
+    if (this.x1 < 0) return;
+    const xa = Math.max(0, this.x0 - 1);
+    const ya = Math.max(0, this.y0 - 1);
+    const xb = Math.min(FW - 1, this.x1 + 1);
+    const yb = Math.min(FH - 1, this.y1 + 1);
+    const rim: number[] = [];
+    for (let y = ya; y <= yb; y++) {
+      for (let x = xa; x <= xb; x++) {
+        if (this.get(x, y) !== EMPTY) continue;
+        if (this.get(x - 1, y) !== EMPTY || this.get(x + 1, y) !== EMPTY || this.get(x, y - 1) !== EMPTY || this.get(x, y + 1) !== EMPTY) {
+          rim.push(x, y);
+        }
+      }
+    }
+    for (let i = 0; i < rim.length; i += 2) this.plot(rim[i], rim[i + 1], ink);
+  }
+
+  /**
+   * Turn the painted dots into page cells, then clear them.
+   * Full cells keep their two most common inks: the commoner is the stock, the other the dots,
+   * and any third ink goes to whichever of the two it is closer to in brightness.
+   * Edge cells keep the page's stock beneath, unless the art's own rim ink is there to stand in for it.
+   */
+  resolve(s: Screen, rimInk: number = INK.ink): void {
+    if (this.x1 < 0) return;
+    const cx0 = Math.floor(this.x0 / 2);
+    const cy0 = Math.floor(this.y0 / 4);
+    const cx1 = Math.min(COLS - 1, Math.floor(this.x1 / 2));
+    const cy1 = Math.min(ROWS - 1, Math.floor(this.y1 / 4));
+    const count = new Uint8Array(16);
+    for (let cy = cy0; cy <= cy1; cy++) {
+      for (let cx = cx0; cx <= cx1; cx++) {
+        count.fill(0);
+        let covered = 0;
+        for (let k = 0; k < 8; k++) {
+          const v = this.get(cx * 2 + (k & 1), cy * 4 + (k >> 1));
+          if (v !== EMPTY) {
+            count[v & 15]++;
+            covered++;
+          }
+        }
+        if (!covered) continue;
+        const order = [...Array(15).keys()].filter((i) => count[i]).sort((a, b) => count[b] - count[a] || INK_LUM[a] - INK_LUM[b]);
+        let bg: number;
+        let fg: number;
+        if (covered === 8) {
+          bg = order[0];
+          fg = order[1] ?? order[0];
+        } else if (count[rimInk] && order.length > 1) {
+          // The rim ink stands in for the stock, so the art's own colour can take the dots.
+          bg = rimInk;
+          fg = order.find((i) => i !== rimInk) ?? rimInk;
+        } else {
+          bg = -1;
+          fg = order[0];
+        }
+        let pattern = 0;
+        for (let k = 0; k < 8; k++) {
+          const v = this.get(cx * 2 + (k & 1), cy * 4 + (k >> 1));
+          if (v === EMPTY) continue;
+          const ink = v & 15;
+          const toFg = bg < 0 ? true : Math.abs(INK_LUM[ink] - INK_LUM[fg]) < Math.abs(INK_LUM[ink] - INK_LUM[bg]) || ink === fg;
+          if (toFg && ink !== bg) pattern |= 1 << k;
+        }
+        const i = cy * COLS + cx;
+        if (bg >= 0) {
+          if (pattern === 0) {
+            s.g[i] = 0;
+            s.bg[i] = bg;
+          } else if (pattern === 255) {
+            s.g[i] = 0;
+            s.bg[i] = fg;
+          } else s.setGlyph(cx, cy, dotGlyph(pattern), fg, bg);
+        } else {
+          s.setGlyph(cx, cy, dotGlyph(pattern), fg, s.bg[i] === NO_BG ? undefined : s.bg[i]);
+        }
+      }
+    }
+    for (let y = this.y0; y <= this.y1; y++) this.dots.fill(EMPTY, y * FW + this.x0, y * FW + this.x1 + 1);
+    this.x0 = FW;
+    this.y0 = FH;
+    this.x1 = -1;
+    this.y1 = -1;
+  }
+}
+
+export const fine = new Fine();
+
+// ---------------------------------------------------------------- poses
+
+export type FinePose = 'idle' | 'guard' | 'windup' | 'strike' | 'cast' | 'fallen';
+
+/** A limb or shaft about w dots thick from a to b, thickened across its main direction. */
+function thick(f: Fine, ax: number, ay: number, bx: number, by: number, p: Paint, w = 3): void {
+  const across = Math.abs(bx - ax) * 3 > Math.abs(by - ay) * 2.25;
+  const lo = -Math.floor(w / 2);
+  for (let k = lo; k < lo + w; k++) {
+    if (across) f.line(ax, ay + k, bx, by + k, p);
+    else f.line(ax + k, ay, bx + k, by, p);
+  }
+}
+
+/**
+ * A sword drawn from its crossguard at (gx, gy), blade pointing deg degrees (0 = right, -90 = up),
+ * measured in screen pixels so it keeps its length at any angle. Returns where the hand grips it.
+ */
+function sword(f: Fine, gx: number, gy: number, deg: number): [number, number] {
+  const a = (deg * Math.PI) / 180;
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  const at = (along: number, off = 0): [number, number] => [gx + (c * along - s * off) / 3, gy + (s * along + c * off) / 2.25];
+  for (let p = 2; p <= 100; p += 1.5) {
+    const [x, y] = at(p);
+    f.plot(x, y, INK.bone);
+    if (p > 8 && p < 94) {
+      const [ex, ey] = at(p, 3);
+      f.plot(ex, ey, INK.frost);
+    }
+  }
+  for (let o = -9; o <= 9; o += 1.5) {
+    const [x, y] = at(0, o);
+    f.plot(x, y, INK.brass);
+  }
+  for (let p = -2; p >= -12; p -= 1.5) {
+    const [x, y] = at(p);
+    f.plot(x, y, INK.brass);
+  }
+  const [px, py] = at(-14);
+  f.plot(px, py, INK.gold);
+  return at(-6);
+}
+
+// ---------------------------------------------------------------- Sera, in fine print
+
+/**
+ * Sera Vell at four times the print, 28x72 dots on her 14x18-cell plate. The lantern at her hip is
+ * the key light, so her near side catches it and her far side falls into slate. Each pose is drawn,
+ * not shifted: she lifts the blade on the windup, cuts down and across on the strike, holds it
+ * level across her body on guard, and raises the lantern to cast.
+ */
+export function paintSera(f: Fine, cellX: number, cellY: number, t: number, pose: FinePose = 'idle'): void {
+  const ox = cellX * 2;
+  const oy = cellY * 4;
+  const P = (x: number, y: number): [number, number] => [ox + x, oy + y];
+  const flick = 0.5 + 0.5 * Math.sin(t * 3.9);
+  const sway = Math.sin(t * 1.7);
+  const hem = pose === 'strike' ? -2 : pose === 'windup' ? 1 : Math.round(sway * 1.2);
+
+  // Cloak in flat dust: a two-dot lilac rim where the lantern catches it, a slate band on the far side.
+  const cloakEdge = (y: number): [number, number] => {
+    const v = (y - oy - 18) / 45;
+    return [ox + 10 - Math.min(1, v * 2.2) * 5 - Math.max(0, v - 0.6) * 5, ox + 18 + Math.min(1, v * 2.2) * 5 + Math.max(0, v - 0.6) * 5];
+  };
+  const cloak = (x: number, y: number): number => {
+    const [l, r] = cloakEdge(y);
+    if (x - l < 2) return INK.lilac;
+    if (r - x < 2) return INK.slate;
+    return INK.dust;
+  };
+  f.poly([P(10, 18), P(18, 18), P(22, 27), P(23, 46), P(25 + hem, 63), P(3 + hem, 63), P(5, 46), P(6, 27)], cloak);
+
+  // The robe beneath, a slate wedge with a bone trim on the lit edge, and one fold on the shadow side.
+  f.poly([P(13, 24), P(15, 24), P(17 + hem, 62), P(11 + hem, 62)], INK.slate);
+  f.line(ox + 13, oy + 24, ox + 11 + hem, oy + 62, INK.bone);
+  f.line(ox + 19, oy + 32, ox + 21 + hem, oy + 60, INK.slate);
+
+  // Belt and buckle.
+  f.line(ox + 6, oy + 38, ox + 22, oy + 38, INK.brass);
+  f.plot(ox + 14, oy + 38, INK.gold);
+  f.plot(ox + 13, oy + 38, INK.gold);
+
+  // Hood: a soft point at the crown, the opening in shadow, two gold eyes. It dips into the strike.
+  const hd = pose === 'strike' ? -1 : 0;
+  f.ellipse(ox + 14 + hd, oy + 11, 5.5, 9, (x) => (x < ox + 10 + hd ? INK.lilac : x > ox + 17 + hd ? INK.slate : INK.dust));
+  f.plot(ox + 14 + hd, oy + 1, INK.dust);
+  f.plot(ox + 15 + hd, oy + 0, INK.dust);
+  f.ellipse(ox + 14.5 + hd, oy + 13, 3, 5, INK.ink);
+  f.plot(ox + 13 + hd, oy + 13, INK.gold);
+  f.plot(ox + 16 + hd, oy + 13, INK.gold);
+  f.line(ox + 11 + hd, oy + 9, ox + 11 + hd, oy + 17, INK.bone);
+
+  // Boots under the hem: planted wide on the strike.
+  const stride = pose === 'strike' ? -2 : 0;
+  f.rect(ox + 7 + hem + stride, oy + 64, 5, 6, INK.slate);
+  f.rect(ox + 16 + hem, oy + 64, 5, 6, INK.slate);
+  f.plot(ox + 11 + hem + stride, oy + 68, INK.dust);
+  f.plot(ox + 20 + hem, oy + 68, INK.dust);
+
+  // Lantern arm and lantern: at the hip, or raised high to cast.
+  const [lx, ly] = pose === 'cast' ? [-1, 6] : [2, 44];
+  thick(f, ox + 8, oy + 25, ox + lx + 3, oy + ly - 3, cloak);
+  f.plot(ox + lx + 3, oy + ly - 3, INK.bone);
+  f.line(ox + lx + 1, oy + ly - 1, ox + lx + 4, oy + ly - 1, INK.brass);
+  f.plot(ox + lx + 2, oy + ly - 2, INK.brass);
+  f.rect(ox + lx, oy + ly, 5, 9, INK.brass);
+  f.rect(ox + lx + 1, oy + ly + 1, 3, 7, flick > 0.5 || pose === 'cast' ? INK.gold : INK.brass);
+  f.plot(ox + lx + 2, oy + ly + 4, INK.bone);
+  f.plot(ox + lx + 2, oy + ly + 5, flick > 0.5 ? INK.ember : INK.gold);
+  f.line(ox + lx + 1, oy + ly + 9, ox + lx + 3, oy + ly + 9, INK.brass);
+
+  // Sword arm and sword, by pose.
+  const blade: Record<string, [number, number, number]> = {
+    idle: [26, 51, -90],
+    guard: [24, 36, 180],
+    windup: [24, 14, -55],
+    strike: [2, 34, 160],
+    cast: [26, 51, -90],
+  };
+  const [gx, gy, deg] = blade[pose] ?? blade.idle;
+  // Draw the arm first so the hilt sits over the hand.
+  const a = (deg * Math.PI) / 180;
+  const hx = ox + gx - (Math.cos(a) * 6) / 3;
+  const hy = oy + gy - (Math.sin(a) * 6) / 2.25;
+  thick(f, ox + 20, oy + 25, hx, hy, INK.slate);
+  f.plot(hx, hy, INK.bone);
+  sword(f, ox + gx, oy + gy, deg);
+
+  f.outline(INK.ink);
+
+  // The cut: a frost arc behind the blade on the strike.
+  if (pose === 'strike') {
+    for (let d = -60; d >= -200; d -= 7) {
+      const r = (d * Math.PI) / 180;
+      const x = ox + 16 + (Math.cos(r) * 92) / 3;
+      const y = oy + 24 + (Math.sin(r) * 92) / 2.25;
+      if (f.get(Math.round(x), Math.round(y)) === EMPTY) f.plot(x, y, (d / 7) % 2 ? INK.frost : INK.lilac);
+    }
+  }
+
+  // Lantern light spills past the rim: warm motes that drift and flicker, a wide ring when she casts.
+  const motes = pose === 'cast' ? 14 : 7;
+  for (let i = 0; i < motes; i++) {
+    const ang = t * (pose === 'cast' ? 2.4 : 0.8) + i * ((Math.PI * 2) / motes);
+    const r = (pose === 'cast' ? 9 : 5) + 3 * hash(i, 3);
+    const x = ox + lx + 2 + Math.cos(ang) * r * 0.75;
+    const y = oy + ly + 4 + Math.sin(ang) * r;
+    if (hash(i, Math.floor(t * 6)) > 0.35 && f.get(Math.round(x), Math.round(y)) === EMPTY) f.plot(x, y, i % 3 ? INK.ember : INK.gold);
+  }
+}
+
+// ---------------------------------------------------------------- the drowned moon, in fine print
+
+/** The moon at the old plate's centre, round at last: lit from the upper left, with seas and a cool rim. */
+export function paintMoon(f: Fine, cellX: number, cellY: number): void {
+  const cx = cellX * 2 + 1;
+  const cy = cellY * 4 + 2;
+  const rx = 10.5;
+  const ry = 14;
+  f.ellipse(cx, cy, rx, ry, (x, y) => {
+    const dx = (x - cx) / rx;
+    const dy = (y - cy) / ry;
+    // Flat bone, a frost limb on the side away from the light.
+    return (dx + 0.25) * (dx + 0.25) + (dy + 0.2) * (dy + 0.2) > 1.05 ? INK.frost : INK.bone;
+  });
+  // Seas in flat lilac, so they read as shapes rather than noise.
+  const seas: Array<[number, number, number, number]> = [
+    [-3, -4, 3, 3.4],
+    [3, 3, 2.6, 3.6],
+    [-3, 6, 1.6, 2],
+    [5, -6, 1.3, 1.6],
+  ];
+  for (const [sx, sy, srx, sry] of seas) f.ellipse(cx + sx, cy + sy, srx, sry, INK.lilac);
+}
+
+// ---------------------------------------------------------------- Ilm, in fine print
+
+/**
+ * Ilm, Warden of Storms: narrow, stooped one cell toward the foes, hem eight wide, a book of the
+ * words that remain in his near hand, and a staff that is the tallest point in the party, with a
+ * ring of frost turning above it. He never steps; the hem drifts over a scatter of frost. He lifts
+ * the staff and the book to cast, draws the staff back on the windup and drives it forward to strike.
+ */
+export function paintIlm(f: Fine, cellX: number, cellY: number, t: number, pose: FinePose = 'idle'): void {
+  const ox = cellX * 2;
+  const oy = cellY * 4;
+  const P = (x: number, y: number): [number, number] => [ox + x, oy + y];
+  const drift = Math.sin(t * 1.3);
+  const hemW = Math.round(drift);
+
+  // Robe: sage on the lit edge, teal across, slate on the far side.
+  const robeEdgeL = (y: number): number => ox + 8 - ((y - oy - 17) / 49) * 3;
+  const robe = (x: number, y: number): number => (x - robeEdgeL(y) < 2 ? INK.sage : x > ox + 19 ? INK.slate : INK.teal);
+  f.poly([P(10, 17), P(19, 17), P(21, 30), P(21, 50), P(23 + hemW, 66), P(6 + hemW, 66), P(8, 50), P(8, 30)], robe);
+
+  // A frost sash across the chest and a brass cord at the waist.
+  f.line(ox + 9, oy + 24, ox + 19, oy + 33, INK.frost);
+  f.line(ox + 9, oy + 25, ox + 19, oy + 34, INK.frost);
+  f.line(ox + 8, oy + 38, ox + 21, oy + 38, INK.brass);
+  f.line(ox + 11, oy + 39, ox + 10, oy + 44, INK.brass);
+
+  // Hood, pushed forward of the body: he leans in, and further into a strike.
+  const lean = pose === 'strike' ? -2 : pose === 'windup' ? 1 : 0;
+  f.ellipse(ox + 13 + lean, oy + 10, 5, 8, (x) => (x < ox + 10 + lean ? INK.sage : x > ox + 16 + lean ? INK.slate : INK.teal));
+  f.plot(ox + 12 + lean, oy + 1, INK.teal);
+  f.ellipse(ox + 12.5 + lean, oy + 12, 2.6, 4.2, INK.ink);
+  f.plot(ox + 11 + lean, oy + 12, INK.frost);
+  f.plot(ox + 14 + lean, oy + 12, INK.frost);
+  f.poly([P(11 + lean, 15), P(15 + lean, 15), P(14 + lean, 22), P(12 + lean, 22)], INK.bone);
+  f.plot(ox + 13 + lean, oy + 23, INK.bone);
+
+  // Near arm and the book of names: held open and high to cast.
+  const [bx, by] = pose === 'cast' ? [1, 18] : [3, 33];
+  thick(f, ox + 9, oy + 21, ox + bx + 3, oy + by, robe);
+  f.rect(ox + bx, oy + by, 5, 6, INK.bone);
+  f.line(ox + bx, oy + by, ox + bx, oy + by + 5, INK.plum);
+  f.line(ox + bx + 2, oy + by + 2, ox + bx + 3, oy + by + 2, INK.dust);
+  f.line(ox + bx + 2, oy + by + 4, ox + bx + 3, oy + by + 4, INK.dust);
+
+  // The staff, by pose: base and top.
+  const staves: Record<string, [number, number, number, number]> = {
+    idle: [26, 68, 26, -6],
+    guard: [24, 66, 24, -6],
+    cast: [26, 58, 26, -16],
+    windup: [22, 66, 32, -4],
+    strike: [30, 64, 4, -2],
+  };
+  const [sbx, sby, stx, sty] = staves[pose] ?? staves.idle;
+  const hx = ox + stx + (sbx - stx) * 0.55;
+  const hy = oy + sty + (sby - sty) * 0.55;
+  thick(f, ox + 19, oy + 21, hx, hy, robe);
+  f.line(ox + sbx, oy + sby, ox + stx, oy + sty, INK.brass);
+  f.line(ox + sbx + 1, oy + sby - 2, ox + stx + 1, oy + sty + 2, INK.dust);
+  f.rect(ox + stx - 1, oy + sty - 1, 3, 2, INK.gold);
+  f.plot(hx, hy, INK.bone);
+
+  f.outline(INK.ink);
+
+  // The ring of frost above the staff: near dots frost, far dots lilac. It widens and quickens to cast.
+  const big = pose === 'cast';
+  const rr = big ? 6 : pose === 'guard' ? 3 : 4;
+  const rcx = ox + stx + 0.5;
+  const rcy = oy + sty - (big ? 9 : 7);
+  const n = big ? 14 : 10;
+  for (let i = 0; i < n; i++) {
+    const a = t * (big ? 5 : 1.8) + (i / n) * Math.PI * 2;
+    f.plot(rcx + Math.cos(a) * rr, rcy + Math.sin(a) * rr * 0.55, Math.sin(a) > 0 ? INK.frost : INK.lilac);
+  }
+  f.plot(rcx, rcy, INK.bone);
+  if (big) {
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + t * 3;
+      const r = rr + 2 + ((t * 8 + i) % 4);
+      const x = rcx + Math.cos(a) * r;
+      const y = rcy + Math.sin(a) * r * 0.7;
+      if (f.get(Math.round(x), Math.round(y)) === EMPTY) f.plot(x, y, i % 2 ? INK.frost : INK.bone);
+    }
+  }
+
+  // Frost settling under the hem where his feet should be.
+  for (let i = 0; i < 6; i++) {
+    const x = ox + 8 + i * 3 + Math.round(Math.sin(t * 2 + i) * 1);
+    const y = oy + 68 + ((i + Math.floor(t * 3)) % 3);
+    if (f.get(x, y) === EMPTY) f.plot(x, y, i % 2 ? INK.frost : INK.lilac);
+  }
+}
+
+// ---------------------------------------------------------------- Odalys, in fine print
+
+/**
+ * Odalys Fenn, Ashbinder: shortest of the three, widest stance, left arm wrapped to the elbow,
+ * a flame cupped in that hand, and the ember scarf that trails five cells right in every pose.
+ * She draws the flame to her chest on the windup, throws the wrapped arm out to strike, and
+ * lifts the flame high and wide to cast.
+ */
+export function paintOdalys(f: Fine, cellX: number, cellY: number, t: number, pose: FinePose = 'idle'): void {
+  const ox = cellX * 2;
+  const oy = cellY * 4;
+  const P = (x: number, y: number): [number, number] => [ox + x, oy + y];
+  const flick = 0.5 + 0.5 * Math.sin(t * 5.2);
+
+  // Legs in a wide stance, slate trousers, brass-capped boots. The front foot steps in on a strike.
+  const step = pose === 'strike' ? -3 : 0;
+  f.poly([P(6, 36), P(11, 36), P(8 + step, 56), P(3 + step, 56)], INK.slate);
+  f.poly([P(13, 36), P(18, 36), P(22, 56), P(17, 56)], INK.slate);
+  f.rect(ox + 2 + step, oy + 56, 7, 4, INK.dust);
+  f.rect(ox + 16, oy + 56, 7, 4, INK.dust);
+  f.line(ox + 2 + step, oy + 56, ox + 8 + step, oy + 56, INK.brass);
+  f.line(ox + 16, oy + 56, ox + 22, oy + 56, INK.brass);
+
+  // Jacket: rose where her own flame lights it, plum across, slate on the far side.
+  const coat = (x: number): number => (x < ox + 7 ? INK.rose : x > ox + 16 ? INK.slate : INK.plum);
+  f.poly([P(6, 19), P(18, 19), P(19, 37), P(5, 37)], coat);
+  f.line(ox + 12, oy + 21, ox + 12, oy + 36, INK.ink);
+  f.line(ox + 5, oy + 36, ox + 19, oy + 36, INK.brass);
+  f.plot(ox + 8, oy + 37, INK.gold);
+  f.plot(ox + 16, oy + 37, INK.gold);
+
+  // Head: plum hair, a bone face, ember eyes.
+  f.ellipse(ox + 12, oy + 9, 4.5, 7.5, (x) => (x > ox + 14 ? INK.slate : INK.plum));
+  f.ellipse(ox + 11.5, oy + 11, 2.6, 4, INK.bone);
+  f.plot(ox + 10, oy + 10, INK.ember);
+  f.plot(ox + 13, oy + 10, INK.ember);
+  f.plot(ox + 11, oy + 13, INK.rose);
+  f.line(ox + 8, oy + 3, ox + 15, oy + 3, INK.rose); // hair catching the flame
+
+  // Far arm.
+  f.poly([P(17, 20), P(20, 20), P(22, 33), P(19, 33)], INK.slate);
+  f.plot(ox + 21, oy + 34, INK.bone);
+
+  // The near arm, wrapped from wrist to elbow, by pose: [elbow x, elbow y, hand x, hand y, flame size].
+  const arms: Record<string, [number, number, number, number, number]> = {
+    idle: [3, 28, 2, 36, 3],
+    guard: [4, 28, 5, 34, 2],
+    windup: [3, 28, 9, 28, 4],
+    strike: [-1, 24, -8, 25, 4],
+    cast: [0, 20, -4, 11, 5],
+  };
+  const [ex, ey, hx, hy, fs] = arms[pose] ?? arms.idle;
+  thick(f, ox + 5, oy + 21, ox + ex, oy + ey, coat);
+  thick(f, ox + ex, oy + ey, ox + hx, oy + hy, (x, y) => ((x + y) % 2 ? INK.bone : INK.dust));
+
+  // The scarf: wrapped twice at the throat.
+  f.rect(ox + 7, oy + 16, 11, 3, INK.ember);
+  f.line(ox + 7, oy + 18, ox + 17, oy + 18, INK.rose);
+
+  f.outline(INK.ink);
+
+  // ...then trailing right in a slow wave, longer and wilder when she moves.
+  const wild = pose === 'strike' || pose === 'cast' ? 1.8 : 1;
+  for (let i = 0; i <= 22; i++) {
+    const x = ox + 17 + i;
+    const y = oy + 18 + Math.sin(t * 3 * wild + i * 0.35) * (1 + i * 0.12) * wild;
+    f.plot(x, y, i > 15 ? INK.rose : INK.ember);
+    if (i < 14) f.plot(x, y + 1, i % 4 === 0 ? INK.rose : INK.ember);
+  }
+
+  // The flame in the wrapped hand, and embers climbing off it.
+  const fx = ox + hx - Math.floor(fs / 2);
+  const fy = oy + hy - fs;
+  f.plot(ox + hx, oy + hy, INK.bone);
+  f.rect(fx, fy, fs, fs, flick > 0.5 ? INK.gold : INK.ember);
+  if (fs >= 4) f.rect(fx + 1, fy + 1, fs - 2, fs - 2, INK.bone);
+  f.plot(ox + hx, fy - 1, INK.ember);
+  if (flick > 0.4) f.plot(ox + hx, fy - 2, INK.gold);
+  const sparks = pose === 'cast' ? 12 : pose === 'strike' ? 9 : 6;
+  for (let i = 0; i < sparks; i++) {
+    const life = (t * 0.7 + i / sparks) % 1;
+    let x = ox + hx + Math.sin(t * 2 + i * 2.1) * 2;
+    let y = fy - life * 18;
+    if (pose === 'strike') {
+      // A trail flung back toward her, along the line of the throw.
+      x = ox + hx + life * 14;
+      y = oy + hy - 1 + Math.sin(i * 1.7) * 2;
+    } else if (pose === 'cast') {
+      const a = (i / sparks) * Math.PI * 2 + t * 2;
+      x = ox + hx + Math.cos(a) * (3 + life * 8);
+      y = fy + Math.sin(a) * (3 + life * 8) * 0.8;
+    }
+    if (f.get(Math.round(x), Math.round(y)) === EMPTY) f.plot(x, y, life > 0.6 ? INK.rose : INK.ember);
+  }
+}
+
+// ---------------------------------------------------------------- the Hollow Sentry, in fine print
+
+/**
+ * A bell-headed automaton that never touches the ground. The bell swings on its neck, the slit eye
+ * burns ember (bone when struck), and its shadow sits a cell below the hover.
+ */
+export function paintSentry(f: Fine, cellX: number, cellY: number, t: number, hurt: boolean, pose: FinePose = 'idle'): void {
+  const ox = cellX * 2;
+  const oy = cellY * 4;
+  // The bell swings hard before Toll.
+  const swing = Math.sin(t * (pose === 'cast' ? 5 : 1.6) + cellX) * (pose === 'cast' ? 4.5 : 1.6);
+  const sx = (y: number): number => (swing * (20 - y)) / 20; // the bell pivots at its neck
+
+  // Bell: dome and flared lip, gold where the light rakes it.
+  for (let y = 1; y <= 18; y++) {
+    const half = y < 9 ? Math.sqrt(Math.max(0, 1 - ((9 - y) / 8) ** 2)) * 7 : 7 + ((y - 9) / 9) * 3.5;
+    const cx = ox + 13 + sx(y);
+    for (let x = Math.ceil(cx - half); x <= Math.floor(cx + half); x++) {
+      const u = (x - (cx - half)) / (2 * half);
+      f.plot(x, oy + y, u < 0.22 ? INK.gold : u > 0.78 ? INK.dust : INK.brass);
+    }
+  }
+  f.line(ox + 2 + sx(18), oy + 18, ox + 24 + sx(18), oy + 18, INK.gold);
+  f.line(ox + 6 + sx(6), oy + 6, ox + 20 + sx(6), oy + 6, INK.dust);
+  // The slit eye: an ink slot exactly one print row tall, so the ember burns at full strength.
+  // The slit eye brightens before Strike.
+  const eye = hurt || pose === 'strike' ? INK.bone : pose === 'windup' ? INK.gold : INK.ember;
+  const ex = ox + 8 + Math.round(sx(10) / 2) * 2;
+  f.rect(ex, oy + 8, 10, 4, INK.ink);
+  f.rect(ex + 1, oy + 9, 8, 2, eye);
+  // Clapper and neck.
+  f.ellipse(ox + 13 + sx(20) , oy + 20, 1.5, 1.5, INK.ink);
+  f.rect(ox + 12, oy + 21, 3, 7, INK.brass);
+  f.line(ox + 12, oy + 21, ox + 12, oy + 27, INK.gold);
+
+  // Body: a dust urn lit from the upper left, slate on the far side, a brass band with gold rivets.
+  const shell = (x: number, y: number): number => (x < ox + 7 && y < oy + 40 ? INK.lilac : x > ox + 18 || y > oy + 45 ? INK.slate : INK.dust);
+  f.ellipse(ox + 13, oy + 38, 10, 10, shell);
+  f.poly([[ox + 5, oy + 42], [ox + 21, oy + 42], [ox + 13, oy + 53]], shell);
+  f.line(ox + 3, oy + 37, ox + 23, oy + 37, INK.brass);
+  f.line(ox + 3, oy + 38, ox + 23, oy + 38, INK.brass);
+  for (let x = ox + 5; x <= ox + 21; x += 4) f.plot(x, oy + 37, INK.gold);
+  f.line(ox + 13, oy + 29, ox + 13, oy + 35, INK.slate);
+  f.line(ox + 13, oy + 40, ox + 13, oy + 50, INK.slate);
+
+  f.outline(INK.ink);
+
+  // Its shadow, a cell below the hover: a soft pool on the water, wider when the bell is still.
+  const w = 6 - Math.abs(swing);
+  for (let x = Math.round(ox + 13 - w); x <= Math.round(ox + 13 + w); x++) {
+    if ((x + Math.floor(t * 4)) % 2 === 0) f.plot(x, oy + 57, INK.dust);
+  }
+}
+
+// ---------------------------------------------------------------- the Choir Warden, in fine print
+
+/**
+ * A veiled cantor: a tall mitre, a veil over everything but the mouth (it is a mouth, not a speaker),
+ * nine rows of veil falling and replaced, and a gold censer on a chain that rises before Hush.
+ */
+export function paintWarden(f: Fine, cellX: number, cellY: number, t: number, raised: boolean, hurt: boolean): void {
+  const ox = cellX * 2;
+  const oy = cellY * 4;
+  const P = (x: number, y: number): [number, number] => [ox + x, oy + y];
+  const robe = (x: number): number => (x < ox + 6 ? INK.lilac : x > ox + 20 ? INK.slate : INK.dust);
+
+  // Mitre, trimmed in gold.
+  f.poly([P(13, 0), P(19, 14), P(7, 14)], (x) => (x < ox + 11 ? INK.lilac : x > ox + 15 ? INK.slate : INK.dust));
+  f.line(ox + 13, oy + 2, ox + 13, oy + 12, INK.gold);
+  f.line(ox + 7, oy + 14, ox + 19, oy + 14, INK.gold);
+
+  // The veiled face: ember eyes through the veil, an open mouth beneath it.
+  // Flat slate, so each eye's cell holds just two inks and the ember survives the print.
+  f.ellipse(ox + 13, oy + 21, 6, 7, INK.slate);
+  f.line(ox + 8, oy + 16, ox + 8, oy + 26, INK.dust);
+  f.line(ox + 18, oy + 16, ox + 18, oy + 26, INK.dust);
+  const eye = hurt ? INK.bone : INK.ember;
+  f.rect(ox + 10, oy + 18, 2, 2, eye);
+  f.rect(ox + 15, oy + 18, 2, 2, eye);
+  f.ellipse(ox + 13, oy + 24, 2, 2.6, INK.ink);
+  f.plot(ox + 13, oy + 25, INK.plum);
+
+  // Robe, with two folds and a bone hem.
+  f.poly([P(6, 27), P(20, 27), P(23, 42), P(22, 80), P(4, 80), P(3, 42)], robe);
+  f.line(ox + 9, oy + 34, ox + 8, oy + 78, INK.slate);
+  f.line(ox + 17, oy + 34, ox + 18, oy + 78, INK.slate);
+  f.line(ox + 4, oy + 80, ox + 22, oy + 80, INK.bone);
+
+  // Hands folded at the chain.
+  f.rect(ox + 11, oy + 42, 5, 3, INK.bone);
+
+  // Nine rows of veil falling down the robe, each replaced as it reaches the hem.
+  for (let i = 0; i < 9; i++) {
+    const y = oy + 30 + ((i * 6 + Math.floor(t * 16)) % 48);
+    const x = ox + 6 + ((i * 5) % 14);
+    f.plot(x, y, INK.plum);
+    f.plot(x, y + 1, INK.plum);
+  }
+
+  // The censer on its chain: it swings at rest and rises before Hush.
+  const sw = Math.round(Math.sin(t * 1.2) * 2);
+  const cy = raised ? 70 : 85;
+  f.line(ox + 13, oy + 45, ox + 13 + sw, oy + cy - 3, INK.brass);
+
+  f.outline(INK.ink);
+
+  f.ellipse(ox + 13 + sw, oy + cy, 3, 2.6, (x) => (x < ox + 13 + sw ? INK.gold : INK.brass));
+  f.plot(ox + 13 + sw, oy + cy, Math.sin(t * 6) > 0 ? INK.ember : INK.gold);
+  for (let i = 0; i < 5; i++) {
+    const life = (t * 0.5 + i / 5) % 1;
+    const x = ox + 13 + sw + Math.sin(t * 1.5 + i * 1.7) * (1 + life * 2);
+    const y = oy + cy - 4 - life * 14;
+    if (f.get(Math.round(x), Math.round(y)) === EMPTY) f.plot(x, y, INK.lilac);
+  }
+}
+
+// ---------------------------------------------------------------- Vespera, the Veil, in fine print
+
+/**
+ * A woman-shaped absence. A bone mask under a gold circlet, a plum veil split by lilac seams, and inside
+ * the veil a dark figure-shaped hollow with the last stars of Vell in it. Veil Rend's gold blade stands at
+ * her side, and scraps of veil come away and fall.
+ */
+export function paintVespera(f: Fine, cellX: number, cellY: number, t: number, pose: FinePose = 'idle'): void {
+  const ox = cellX * 2;
+  const oy = cellY * 4;
+  const P = (x: number, y: number): [number, number] => [ox + x, oy + y];
+
+  // The veil.
+  const veil = (x: number): number => (x < ox + 6 ? INK.lilac : x > ox + 26 ? INK.slate : INK.plum);
+  f.poly([P(10, 16), P(22, 16), P(28, 40), P(30, 100), P(2, 100), P(4, 40)], veil);
+  for (let y = oy + 24; y < oy + 100; y++) {
+    const k = (y - oy) * 0.18 + t * 0.6;
+    // The seams burn bone before Refrain, as the veil drops.
+    const seam = pose === 'cast' ? INK.bone : INK.lilac;
+    f.plot(ox + 7 + Math.round(Math.sin(k) * 1.2), y, seam);
+    f.plot(ox + 25 + Math.round(Math.sin(k + 1.4) * 1.2), y, seam);
+  }
+  // A ragged hem, coming apart.
+  for (let x = ox + 2; x <= ox + 30; x++) {
+    if (hash(x, Math.floor(t * 2)) > 0.55) f.plot(x, oy + 101, INK.plum);
+  }
+
+  // The absence: a figure-shaped hollow, with stars.
+  f.ellipse(ox + 16, oy + 30, 3, 4.5, INK.ink);
+  f.poly([P(13, 35), P(19, 35), P(22, 60), P(20, 92), P(12, 92), P(10, 60)], INK.ink);
+  for (let i = 0; i < 9; i++) {
+    const x = ox + 12 + Math.floor(hash(i, 41) * 9);
+    const y = oy + 32 + Math.floor(hash(i, 43) * 56);
+    if (Math.sin(t * 2 + i * 1.9) > -0.2) f.plot(x, y, i % 3 ? INK.dust : INK.bone);
+  }
+
+  // Head, mask and circlet.
+  f.ellipse(ox + 16, oy + 9, 5, 8, (x) => (x < ox + 13 ? INK.lilac : INK.plum));
+  f.ellipse(ox + 16, oy + 11, 3.2, 5, INK.bone);
+  const holes = pose === 'cast' ? INK.ember : INK.ink;
+  f.rect(ox + 14, oy + 10, 1, 2, holes);
+  f.rect(ox + 18, oy + 10, 1, 2, holes);
+  f.line(ox + 15, oy + 15, ox + 17, oy + 15, INK.dust);
+  f.line(ox + 10, oy + 20, ox + 22, oy + 20, INK.gold);
+  f.plot(ox + 16, oy + 19, INK.gold);
+
+  // Veil Rend: a gold blade at her side, gathered high before the cut, then swept low across.
+  const blades: Record<string, [number, number, number, number]> = {
+    windup: [30, 34, 40, 2],
+    strike: [6, 40, 42, 66], // cuts down and across, toward the party on her right
+  };
+  const bl = blades[pose];
+  if (bl) {
+    thick(f, ox + bl[0], oy + bl[1], ox + bl[2], oy + bl[3], INK.gold, 2);
+    f.line(ox + bl[0], oy + bl[1] + 1, ox + bl[2], oy + bl[3] + 1, INK.brass);
+    f.plot(ox + bl[2], oy + bl[3], INK.bone);
+  } else {
+    f.line(ox + 34, oy + 27, ox + 34, oy + 52, INK.gold);
+    f.line(ox + 33, oy + 30, ox + 33, oy + 50, INK.brass);
+    f.plot(ox + 34, oy + 26, INK.bone);
+  }
+
+  f.outline(INK.ink);
+
+  // Scraps of veil drifting down and away.
+  for (let i = 0; i < 12; i++) {
+    const life = (t * 0.35 + hash(i, 7)) % 1;
+    const x = ox + 2 + Math.floor(hash(i, 3) * 30) + Math.sin(t + i) * 2;
+    const y = oy + 30 + life * 74;
+    if (f.get(Math.round(x), Math.round(y)) === EMPTY) f.plot(x, y, i % 2 ? INK.dust : INK.lilac);
+  }
+}
+
+// ---------------------------------------------------------------- Vespera, the Choir, in fine print
+
+/**
+ * Three silhouettes fanned wide from one body, three bone masks on long throats, and a hole where the
+ * head was, with one ember burning in it. When the Choir draws breath, dust lifts off the hem.
+ */
+export function paintChoir(f: Fine, cellX: number, cellY: number, t: number, pose: FinePose = 'idle'): void {
+  const ox = cellX * 2;
+  const oy = cellY * 4;
+  const P = (x: number, y: number): [number, number] => [ox + x, oy + y];
+  const breathe = Math.sin(t * 1.4);
+  // It fans wide to draw breath and cast; the masks crane forward to strike.
+  const fan = Math.round(breathe * 1.5) + (pose === 'cast' ? 4 : 0);
+  const crane = pose === 'windup' || pose === 'strike' ? -3 : 0;
+
+  const body = (x: number): number => (x < ox + 4 ? INK.lilac : x > ox + 34 ? INK.slate : INK.plum);
+  f.poly([P(11, 20), P(27, 20), P(34 + fan, 32), P(38 + fan, 70), P(30, 100), P(8, 100), P(0 - fan, 70), P(4 - fan, 32)], body);
+  f.line(ox + 8, oy + 36, ox + 8, oy + 96, INK.lilac);
+  f.line(ox + 30, oy + 36, ox + 30, oy + 96, INK.lilac);
+  f.line(ox + 19, oy + 44, ox + 19, oy + 98, INK.slate);
+
+  // Three throats rising out of the shoulders, fanned, each ending in a bone mask.
+  const heads: Array<[number, number, number]> = [
+    [7 - fan + crane, 13, 13],
+    [19 + crane, 9, 19],
+    [31 + fan + crane, 13, 25],
+  ];
+  for (const [hx, hy, base] of heads) {
+    for (let w = -1; w <= 1; w++) f.line(ox + hx + w, oy + hy + 4, ox + base + w, oy + 22, INK.plum);
+    f.ellipse(ox + hx, oy + hy, 3, 4.5, INK.bone);
+    f.rect(ox + hx - 2, oy + hy - 1, 1, 2, INK.ink);
+    f.rect(ox + hx + 1, oy + hy - 1, 1, 2, INK.ink);
+    f.line(ox + hx - 1, oy + hy + 2, ox + hx + 1, oy + hy + 2, INK.plum);
+  }
+
+  // The hole where the head was: an open dark in the breast, one ember burning in it.
+  f.ellipse(ox + 19, oy + 33, 4, 6, INK.ink);
+
+  f.outline(INK.ink);
+
+  const glow = Math.sin(t * 5);
+  f.plot(ox + 19, oy + 33, glow > -0.3 ? INK.ember : INK.gold);
+  f.plot(ox + 19, oy + 34, INK.ember);
+  if (pose === 'cast') {
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + t * 2;
+      const x = ox + 19 + Math.cos(a) * 6;
+      const y = oy + 33 + Math.sin(a) * 8;
+      if (f.get(Math.round(x), Math.round(y)) !== INK.ink) f.plot(x, y, i % 2 ? INK.ember : INK.rose);
+    }
+  }
+  if (glow > 0.4) {
+    f.plot(ox + 19, oy + 32, INK.gold);
+    f.plot(ox + 18, oy + 33, INK.rose);
+    f.plot(ox + 20, oy + 33, INK.rose);
+  }
+
+  // Dust lifting off the hem with each breath.
+  for (let i = 0; i < 14; i++) {
+    const life = (t * 0.6 + hash(i, 9)) % 1;
+    const x = ox + 2 + Math.floor(hash(i, 5) * 34);
+    const y = oy + 100 - life * (breathe > 0 ? 22 : 10);
+    if (f.get(Math.round(x), Math.round(y)) === EMPTY) f.plot(x, y, i % 3 ? INK.dust : INK.lilac);
+  }
+}
+
+// ---------------------------------------------------------------- Echo, in fine print
+
+/** A borrowed voice: a small veiled shape whose veil is cut to a fringe that never stops moving. */
+export function paintEcho(f: Fine, cellX: number, cellY: number, t: number, pose: FinePose = 'idle'): void {
+  const ox = cellX * 2;
+  const oy = cellY * 4;
+  const P = (x: number, y: number): [number, number] => [ox + x, oy + y];
+
+  f.poly([P(4, 11), P(12, 11), P(14, 36), P(2, 36)], (x) => (x < ox + 5 ? INK.lilac : x > ox + 12 ? INK.slate : INK.plum));
+  f.ellipse(ox + 8, oy + 6, 3.5, 5.5, (x) => (x < ox + 6 ? INK.lilac : INK.plum));
+  f.ellipse(ox + 8, oy + 8, 2, 3, INK.ink);
+  f.plot(ox + 7, oy + 8, INK.dust);
+  f.plot(ox + 9, oy + 8, INK.dust);
+  // A hand raised toward the mouth.
+  f.plot(ox + 11, oy + 14, INK.bone);
+  f.plot(ox + 11, oy + 13, INK.bone);
+
+  f.outline(INK.ink);
+
+  // Before Hollow Word: rings of borrowed sound leaving the mouth.
+  if (pose === 'cast') {
+    for (let r = 2; r <= 6; r += 2) {
+      for (let a = -0.9; a <= 0.9; a += 0.3) {
+        const x = ox + 5 - Math.cos(a) * (r + ((t * 6) % 2));
+        const y = oy + 9 + Math.sin(a) * r * 1.3;
+        if (f.get(Math.round(x), Math.round(y)) === EMPTY) f.plot(x, y, INK.lilac);
+      }
+    }
+  }
+
+  // The fringe.
+  for (let x = ox + 2; x <= ox + 14; x += 2) {
+    const len = 3 + Math.round((Math.sin(t * 3 + x * 0.9) + 1) * 2.5);
+    for (let k = 1; k <= len; k++) f.plot(x, oy + 36 + k, k > len - 2 ? INK.lilac : INK.plum);
+  }
+}
+
+// ---------------------------------------------------------------- scenery and the title, in fine print
+
+/**
+ * A drowned spire on the same footprint as the cell tower (x, w, h in cells, standing on the horizon):
+ * a pointed roof and a needle in place of the stepped block, a moonlit right edge, and lit windows
+ * on a dot grid, a few of them flickering.
+ */
+export function paintSpire(f: Fine, x: number, w: number, h: number, ink: number, horizon: number, t: number): void {
+  const x0 = x * 2;
+  const x1 = (x + w) * 2 - 1;
+  const base = horizon * 4 - 1;
+  const top = (horizon - h) * 4;
+  const mid = Math.round((x0 + x1) / 2);
+  const roof = Math.min(14, Math.max(6, w * 2));
+  f.rect(x0, top, x1 - x0 + 1, base - top + 1, ink);
+  f.poly([[x0, top + 0.5], [x1 + 1, top + 0.5], [mid + 0.5, top - roof]], ink);
+  f.line(mid, top - roof - 1, mid, top - roof - 6, INK.dust);
+  f.plot(mid, top - roof - 7, INK.brass);
+  // Moonlit edge (the moon is to the right) and buttress ribs on the dark side.
+  f.line(x1, top, x1, base, INK.slate);
+  f.line(x1 - 1, top - 1, mid + 1, top - roof + 1, INK.slate);
+  for (let y = top + 6; y < base; y += 8) f.plot(x0, y, INK.slate);
+  // Windows: pairs of dots on a grid, some lit, one burning gold.
+  for (let y = top + 5; y < base - 6; y += 7) {
+    for (let xx = x0 + 3; xx < x1 - 2; xx += 4) {
+      const hv = hash(xx * 3 + x, y);
+      if (hv > 0.72) {
+        const lit = hv > 0.93 && Math.sin(t * 2.3 + xx) > -0.4;
+        f.plot(xx, y, lit ? INK.gold : INK.brass);
+        f.plot(xx, y + 1, lit ? INK.gold : INK.brass);
+      }
+    }
+  }
+}
+
+/** A double rule with diamond ends and a diamond at the centre, for the title plate and the start card. */
+export function paintRule(f: Fine, x0: number, x1: number, y: number, ink: number, gem: number = INK.gold): void {
+  f.line(x0 + 3, y, x1 - 3, y, ink);
+  f.line(x0 + 3, y + 2, x1 - 3, y + 2, ink);
+  const diamond = (cx: number): void => {
+    f.plot(cx, y - 1, gem);
+    f.line(cx - 1, y, cx + 1, y, gem);
+    f.line(cx - 2, y + 1, cx + 2, y + 1, gem);
+    f.line(cx - 1, y + 2, cx + 1, y + 2, gem);
+    f.plot(cx, y + 3, gem);
+  };
+  diamond(x0 + 1);
+  diamond(x1 - 1);
+  diamond(Math.round((x0 + x1) / 2));
+}
+
+/**
+ * The masthead in fine print: the 5x8 face blown up so each pixel fills one print cell exactly (2x4 dots),
+ * with the dot layer used where cells can't go: diagonals smoothed with corner fills, a slate shadow set
+ * half a cell down and right, and a band of lantern light sweeping slowly across. Gold with a bone top
+ * edge and a brass foot. x must be even. Returns the width in dots.
+ */
+export function paintWordmark(f: Fine, text: string, x: number, y: number, t: number): number {
+  const pw = 2;
+  const ph = 4;
+  const adv = 5 * pw + 2;
+  const width = text.length * adv - 2;
+  const sweep = ((t * 0.22) % 1.5) * (width + 60) - 30;
+  const on = (rows: string[], r: number, c: number): boolean => r >= 0 && r < 8 && c >= 0 && c < 5 && rows[r]?.[c] === '1';
+  const inkAt = (gx: number, gy: number, r: number, dy: number): number => {
+    if (Math.abs(gx - x - sweep + (gy - y) * 0.7) < 4) return INK.bone;
+    if (r === 0 && dy === 0) return INK.bone;
+    return r >= 6 ? INK.brass : INK.gold;
+  };
+  for (const pass of ['shadow', 'ink'] as const) {
+    [...text].forEach((ch, i) => {
+      const rows = (GLYPHS[ch] ?? GLYPHS['?']).trim().split(/\s+/);
+      const lx = x + i * adv;
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 5; c++) {
+          if (!on(rows, r, c)) continue;
+          const px = lx + c * pw;
+          const py = y + r * ph;
+          if (pass === 'shadow') {
+            f.rect(px + 1, py + 2, pw, ph, INK.slate);
+            continue;
+          }
+          for (let dy = 0; dy < ph; dy++) for (let dx = 0; dx < pw; dx++) f.plot(px + dx, py + dy, inkAt(px + dx, py + dy, r, dy));
+          // Smooth the steps of a diagonal: fill the inner corner where two pixels touch only at a point.
+          for (const dc of [-1, 1]) {
+            if (on(rows, r + 1, c + dc) && !on(rows, r, c + dc) && !on(rows, r + 1, c)) {
+              const sx = dc > 0 ? px + pw : px - 1;
+              f.plot(sx, py + ph - 1, inkAt(sx, py + ph - 1, r, 1));
+              f.plot(sx, py + ph - 2, inkAt(sx, py + ph - 2, r, 1));
+              const ux = dc > 0 ? px + pw - 1 : px;
+              f.plot(ux, py + ph, inkAt(ux, py + ph, r + 1, 1));
+            }
+          }
+        }
+      }
+    });
+  }
+  return width;
+}
+
+/**
+ * A hanging lantern on a chain: a brass cap and finial, a glass body barred in brass with a flame
+ * that leans and flickers inside, a base, and a halo of warm motes with sparks climbing off the cap.
+ */
+export function paintTitleLantern(f: Fine, cellX: number, cellY: number, t: number): void {
+  const cx = cellX * 2 + 3;
+  const top = cellY * 4;
+  const flick = Math.sin(t * 4) * 0.5 + Math.sin(t * 9.3) * 0.5;
+  for (let y = top - 14; y < top - 1; y += 2) f.plot(cx, y, INK.brass);
+  f.plot(cx, top - 1, INK.gold);
+  f.poly([[cx - 3, top], [cx + 4, top], [cx + 5, top + 3], [cx - 4, top + 3]], INK.brass);
+  f.rect(cx - 4, top + 3, 9, 12, INK.brass);
+  f.rect(cx - 3, top + 4, 7, 10, INK.gold);
+  // The flame: an ember tongue around a bone core, leaning with the flicker.
+  const lean = Math.round(flick);
+  f.ellipse(cx + lean * 0.5, top + 9, 1.6, 3.2, INK.ember);
+  f.plot(cx + lean, top + 6, INK.ember);
+  f.rect(cx, top + 8, 1, 3, INK.bone);
+  // Bars in front of the glass.
+  f.line(cx - 2, top + 4, cx - 2, top + 13, INK.brass);
+  f.line(cx + 2, top + 4, cx + 2, top + 13, INK.brass);
+  f.rect(cx - 4, top + 15, 9, 2, INK.brass);
+  f.plot(cx, top + 17, INK.gold);
+  f.outline(INK.ink);
+  // Halo and sparks.
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + t * 0.6;
+    const r = 9 + 2 * Math.sin(t * 2 + i);
+    const x = cx + Math.cos(a) * r * 0.75;
+    const y = top + 9 + Math.sin(a) * r;
+    if (hash(i, Math.floor(t * 5)) > 0.4 && f.get(Math.round(x), Math.round(y)) === EMPTY) f.plot(x, y, i % 3 ? INK.ember : INK.gold);
+  }
+  for (let i = 0; i < 5; i++) {
+    const life = (t * 0.5 + i / 5) % 1;
+    const x = cx + Math.sin(t * 2 + i * 1.3) * 2;
+    const y = top - 3 - life * 16;
+    if (f.get(Math.round(x), Math.round(y)) === EMPTY) f.plot(x, y, life > 0.6 ? INK.rose : INK.ember);
+  }
+}
+
+/** A moth of light: a gold body, bone wings that beat, and a short ember trail. */
+export function paintMoth(f: Fine, x: number, y: number, t: number, trail: Array<[number, number]>): void {
+  trail.forEach(([tx, ty], i) => f.plot(tx, ty, i === 0 ? INK.ember : INK.rose));
+  const up = Math.sin(t * 18) > 0;
+  f.plot(x, y, INK.gold);
+  f.plot(x, y + 1, INK.brass);
+  f.plot(x - 1, y + (up ? -1 : 1), INK.bone);
+  f.plot(x + 1, y + (up ? -1 : 1), INK.bone);
+}
+
+/**
+ * The drowned court's water as a mirror: each spire hangs upside down beneath its own base in broken,
+ * rippling rows that thin out with depth, lit windows included, and the moon lays a widening, shivering
+ * road of light down toward the viewer.
+ */
+export function paintReflections(
+  f: Fine,
+  spires: Array<[number, number, number, number]>,
+  horizon: number,
+  moonCell: [number, number],
+  t: number,
+): void {
+  const hy = horizon * 4;
+  // One broken row of reflection per print row, so the water reads as dashes, like the page's own '~'.
+  for (const [x, w, h] of spires) {
+    const depth = Math.round(h * 4 * 0.7);
+    for (let d = 1; d < depth; d += 4) {
+      const shift = Math.round(Math.sin(t * 1.4 + d * 0.45) * 1.5);
+      const fade = d / depth;
+      for (let xx = x * 2; xx < (x + w) * 2; xx++) {
+        if (hash(xx, d + Math.floor(t * 3)) < 0.15 + fade * 0.75) continue;
+        const lit = hash(xx * 3 + x, hy - d) > 0.9;
+        f.plot(xx + shift, hy + d, lit ? INK.brass : INK.slate);
+      }
+    }
+  }
+  const [mx, my] = moonCell;
+  const cx = mx * 2 + 1;
+  for (let k = 1; k < 64; k += 4) {
+    const w = 2 + k * 0.18;
+    const c = cx + Math.sin(t * 2 + k * 0.4) * 2;
+    const ink = k < 16 ? INK.bone : k < 36 ? INK.frost : INK.lilac;
+    for (let xx = Math.round(c - w); xx <= Math.round(c + w); xx++) {
+      if (hash(xx, k + Math.floor(t * 4)) > 0.3) f.plot(xx, hy + k, ink);
+    }
+  }
+  void my;
+}
+
+// ---------------------------------------------------------------- Vell, the drowned city, for the title
+
+/** The title's sky in fine dots: ink overhead, through panel, to a slate haze where the city meets the water. */
+export function paintVellSky(f: Fine, horizon: number): void {
+  const hy = horizon * 4;
+  for (let y = 0; y < hy; y++) {
+    const v = y / hy;
+    for (let x = 0; x < FW; x++) {
+      const b = bayerAt(x, y);
+      let ink: number;
+      if (v < 0.45) ink = b < v / 0.45 * 0.6 ? INK.panel : INK.ink;
+      else if (v < 0.85) ink = b < (v - 0.45) / 0.4 * 0.7 ? INK.slate : INK.panel;
+      else ink = b < (v - 0.85) / 0.15 * 0.35 ? INK.dust : INK.slate;
+      f.plot(x, y, ink);
+    }
+  }
+}
+
+export type Building = { x0: number; x1: number; top: number; roof: 'gable' | 'flat' | 'step' | 'dome' };
+
+/**
+ * Vell's skyline in dots, fixed for the page: a run of narrow houses with gables, stepped gables, domes
+ * and parapets, low under the masthead and taller on either side of it.
+ */
+export function vellSkyline(horizon: number): Building[] {
+  const hy = horizon * 4;
+  const out: Building[] = [];
+  let x = 0;
+  let i = 0;
+  while (x < FW) {
+    const w = 7 + Math.floor(hash(i, 1) * 8);
+    const open = x < 90 || x > 228; // either side of the masthead plate
+    const rise = 9 + Math.floor(hash(i, 2) * (open ? 22 : 14));
+    const r = hash(i, 4);
+    const roof: Building['roof'] = r < 0.45 ? 'gable' : r < 0.65 ? 'step' : r < 0.82 ? 'flat' : 'dome';
+    out.push({ x0: x, x1: Math.min(FW - 1, x + w - 1), top: hy - rise, roof });
+    x += w + (hash(i, 3) > 0.75 ? 2 : 0);
+    i++;
+  }
+  return out;
+}
+
+/** One house: an ink body with a moonlit right edge, its roof, and a few windows, almost all of them dark. */
+function paintHouse(f: Fine, b: Building, hy: number, t: number): void {
+  const { x0, x1, top, roof } = b;
+  const w = x1 - x0 + 1;
+  const mid = (x0 + x1) / 2;
+  f.rect(x0, top, w, hy - top + 2, INK.ink);
+  if (roof === 'gable') {
+    const rise = Math.round((w / 2) * 1.2);
+    f.poly([[x0 - 0.5, top + 0.5], [x1 + 1.5, top + 0.5], [mid + 0.5, top - rise]], INK.ink);
+    f.line(mid + 1, top - rise + 1, x1 + 1, top, INK.slate);
+  } else if (roof === 'step') {
+    for (let k = 0; k < 3; k++) f.rect(x0 + k * 2, top - k * 3 - 3, w - k * 4, 3, INK.ink);
+    f.line(x1 - 4, top - 9, x1 - 4, top - 7, INK.slate);
+  } else if (roof === 'dome') {
+    f.ellipse(mid, top, w / 2, w * 0.55, (_x, y) => (y <= top ? INK.ink : INK.ink));
+    f.plot(Math.round(mid), Math.round(top - w * 0.55) - 1, INK.dust);
+  } else {
+    for (let xx = x0; xx <= x1; xx += 2) f.plot(xx, top - 1, INK.ink);
+  }
+  f.line(x1, top, x1, hy, INK.slate);
+  // Windows: one in a long while still holds a light.
+  for (let y = top + 4; y < hy - 3; y += 6) {
+    for (let xx = x0 + 2; xx < x1 - 1; xx += 3) {
+      const h = hash(xx * 7 + 1, y);
+      if (h > 0.985) {
+        const on = Math.sin(t * 1.7 + xx) > -0.6;
+        f.plot(xx, y, on ? INK.gold : INK.brass);
+        f.plot(xx, y + 1, on ? INK.gold : INK.brass);
+      } else if (h > 0.9) {
+        f.plot(xx, y, INK.panel);
+        f.plot(xx, y + 1, INK.panel);
+      }
+    }
+  }
+}
+
+/**
+ * The Drowned Court: a nave with a steep roof, two bell towers with needles, a lilac rose window,
+ * bells hanging in the tower openings, and the great door already under the water.
+ */
+function paintCourt(f: Fine, cx: number, hy: number, t: number): void {
+  const x0 = cx - 24;
+  const x1 = cx + 24;
+  f.rect(x0 + 4, hy - 34, x1 - x0 - 7, 36, INK.ink);
+  f.poly([[x0 + 3.5, hy - 33.5], [x1 - 2.5, hy - 33.5], [cx + 0.5, hy - 48]], INK.ink);
+  f.line(cx + 1, hy - 47, x1 - 3, hy - 34, INK.slate);
+  for (const tx of [x0, x1 - 10]) {
+    f.rect(tx, hy - 62, 11, 64, INK.ink);
+    f.poly([[tx - 0.5, hy - 61.5], [tx + 11.5, hy - 61.5], [tx + 5.5, hy - 80]], INK.ink);
+    f.line(tx + 5, hy - 81, tx + 5, hy - 86, INK.dust);
+    f.plot(tx + 5, hy - 87, INK.gold);
+    f.line(tx + 10, hy - 62, tx + 10, hy, INK.slate);
+    // The bell opening, and the bell, still swaying.
+    f.rect(tx + 3, hy - 56, 5, 8, INK.panel);
+    f.plot(tx + 5 + Math.round(Math.sin(t * 0.8 + tx) * 0.6), hy - 51, INK.brass);
+    f.plot(tx + 5 + Math.round(Math.sin(t * 0.8 + tx) * 0.6), hy - 50, INK.brass);
+  }
+  // Rose window.
+  f.ellipse(cx, hy - 24, 4.5, 6, INK.lilac);
+  f.ellipse(cx, hy - 24, 2.5, 3.5, INK.plum);
+  f.plot(cx, hy - 24, Math.sin(t * 0.5) > 0 ? INK.gold : INK.brass);
+  for (let k = 0; k < 4; k++) f.line(x0 + 12 + k * 7, hy - 16, x0 + 12 + k * 7, hy - 10, INK.panel);
+}
+
+/** The whole drowned city behind the masthead, the Court on the left and Vell's bell tower on the right. */
+export function paintVell(f: Fine, horizon: number, t: number): void {
+  const hy = horizon * 4;
+  for (const b of vellSkyline(horizon)) paintHouse(f, b, hy, t);
+  paintCourt(f, 64, hy, t);
+  // Vell's bell tower, to the right, under the moon.
+  const bx = 268;
+  f.rect(bx, hy - 58, 9, 60, INK.ink);
+  f.poly([[bx - 1.5, hy - 57.5], [bx + 10.5, hy - 57.5], [bx + 4.5, hy - 72]], INK.ink);
+  f.plot(bx + 4, hy - 73, INK.gold);
+  f.line(bx + 8, hy - 58, bx + 8, hy, INK.slate);
+  // A clock face that stopped when the lamps went out: a brass rim, a dark dial, two bone hands.
+  f.ellipse(bx + 4, hy - 46, 3, 4, INK.brass);
+  f.ellipse(bx + 4, hy - 46, 2, 2.8, INK.panel);
+  f.line(bx + 4, hy - 46, bx + 4, hy - 48, INK.bone);
+  f.line(bx + 4, hy - 46, bx + 5, hy - 46, INK.bone);
+  // Foam where the water bites into the walls.
+  for (let x = 0; x < FW; x++) if (hash(x, Math.floor(t * 2)) > 0.7) f.plot(x, hy - 1, INK.dust);
+}
+
+/** Broken, rippling reflections of the city's houses under the waterline. */
+export function paintCityReflection(f: Fine, horizon: number, t: number): void {
+  const hy = horizon * 4;
+  for (const b of vellSkyline(horizon)) {
+    const depth = Math.round((hy - b.top) * 0.6);
+    for (let d = 3; d < depth; d += 4) {
+      const shift = Math.round(Math.sin(t * 1.4 + d * 0.45 + b.x0) * 1.5);
+      for (let xx = b.x0; xx <= b.x1; xx++) {
+        if (hash(xx, d + Math.floor(t * 3)) < 0.35 + (d / depth) * 0.55) continue;
+        f.plot(xx + shift, hy + d, INK.panel);
+      }
+    }
+  }
+}
+
+/** Dark water for the title: still ink, with short ripple dashes that drift and thin out toward the viewer. */
+export function paintVellWater(f: Fine, horizon: number, t: number): void {
+  const hy = horizon * 4;
+  for (let y = hy + 1; y < FH; y += 3) {
+    const near = (y - hy) / (FH - hy);
+    const len = 2 + Math.round(near * 4);
+    const drift = Math.floor(t * (1 + near * 3));
+    for (let x = 0; x < FW; x += len + 3) {
+      if (hash(Math.floor((x + drift) / 5), y) < 0.82 + near * 0.1) continue;
+      f.line(x, y, x + len, y, near < 0.4 ? INK.slate : INK.panel);
+    }
+  }
+}
