@@ -2,7 +2,7 @@ export type Element = 'none' | 'ember' | 'frost' | 'storm' | 'radiant' | 'umbral
 export type StatusKind = 'burn' | 'slow' | 'haste' | 'silence' | 'ward' | 'regen';
 export type TargetKind = 'foe' | 'foes' | 'ally' | 'allies' | 'self';
 export type HeroKey = 'sera' | 'ilm' | 'odalys';
-export type FoeKey = 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo';
+export type FoeKey = 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo' | 'wickman';
 
 export interface Stats {
   hp: number;
@@ -67,6 +67,9 @@ export const ELEMENT_SIGIL: Record<Element, string> = {
   umbral: ':',
   verdant: ',',
 };
+
+/** Unmade is not a timed status: it is a count of how much of a name has been unwritten (0 to 3). */
+export const UNMADE_INK = 8;
 
 export const STATUS_LABEL: Record<StatusKind, string> = {
   burn: 'B',
@@ -287,6 +290,17 @@ export const FOES: Record<string, UnitDef> = {
     skills: [],
     foe: true,
   },
+  wickman: {
+    id: 'wickman',
+    name: 'Wick-man',
+    short: 'WICK',
+    role: 'A Lamplighter whose name went out',
+    sprite: 'wickman',
+    stats: { hp: 54, mp: 12, atk: 22, def: 14, mag: 18, res: 12, spd: 20, lck: 6 },
+    affinities: { radiant: 1.6, ember: 0, umbral: 0.55 },
+    skills: [],
+    foe: true,
+  },
   echo: {
     id: 'echo',
     name: 'Echo',
@@ -309,25 +323,87 @@ export const ITEMS: Item[] = [
 export const PROLOGUE: Array<{ kicker: string; title: string; body: string }> = [
   {
     kicker: 'THE LANTERN CITY',
-    title: 'Vell kept its name in lamps.',
-    body: 'Every household owned a lantern cut with the family name, and at dusk the whole town was legible from the water. A page of light, laid open on the river.',
+    title: 'Vell kept its names in lamps.',
+    body: "At a child's first dusk the lantern-makers cut its name into a shade and lit it from the family's oldest flame. At dusk the whole city lit at once, and the ferrymen read Vell from the water like a page.",
   },
   {
-    kicker: 'THE CHOIR',
-    title: 'The Choir did not burn it.',
-    body: 'It unwove the names, one at a time. The lamps went out because there was nothing left for them to hold. What it unmakes is never found again.',
+    kicker: 'THE READING',
+    title: 'Once a year, the Choir sang every name.',
+    body: 'In the Court of Names the Choir sang the city, living and dead, so no name would slip back into the river. This year they sang it backwards. Each name they unsang went dark in its lamp, then in its house, then in the faces of the people who loved it.',
   },
   {
-    kicker: 'THE LAST LIGHT',
-    title: 'One lantern would not go out.',
-    body: 'Sera Vell carries it. Ilm keeps the words that remain. Odalys burns what the river left. Three answers, and none of them an answer at all.',
+    kicker: 'THE LAST NAME',
+    title: 'One lamp would not go out.',
+    body: 'At dusk that same night the Lamplighters had cut one more name, for a foundling: Sera. The song unwound the city from its oldest name to its newest, and it never reached the last one.',
   },
   {
-    kicker: 'THE DROWNED COURT',
-    title: 'Vespera offers a kindness.',
-    body: 'Let her unmake your grief, she says, and you will never have to carry it again. The river takes the city one street at a time, and waits for their reply.',
+    kicker: 'THE LETHE-VELL',
+    title: 'The river is rising.',
+    body: 'Ilm drifts through the dark streets, reading names aloud from a drowned book. Odalys burns the dead on the ferry steps before the song can find them. Sera holds the light, and counts the streets still lit.',
   },
 ];
+
+export type EncounterId = 'oil' | 'ferry' | 'court';
+
+/** Act I: the districts of Vell the party can still save, in the order the map lists them. */
+export const DISTRICTS: Array<{
+  id: EncounterId;
+  name: string;
+  kicker: string;
+  title: string;
+  body: string;
+  saved: string;
+  foes: string;
+  x: number;
+  y: number;
+}> = [
+  {
+    id: 'oil',
+    name: 'THE OIL MARKET',
+    kicker: 'WHERE THE POOR KEPT THEIR LAMPS',
+    title: 'The wicks still burn.',
+    body: 'Lamplighters tended the lamps of the poor here. When the names went out, some of them kept burning anyway, with nothing left to light. They walk between the vats now, wax running, looking for a name to hold.',
+    saved: 'The Oil Market stays lit. Ilm reads three names aloud before the water can take them.',
+    foes: 'Wick-men',
+    x: 26,
+    y: 40,
+  },
+  {
+    id: 'ferry',
+    name: 'THE FERRY STEPS',
+    kicker: 'WHERE VELL WAS READ FROM THE WATER',
+    title: 'The bells are ringing nothing.',
+    body: 'Odalys was burning the drowned here when the bell-headed things came down the steps, tolling for names nobody remembers. Something in them was a person once. It still rings at dawn.',
+    saved: 'The Ferry Steps stay lit. Odalys presses the ash of three names into the stone.',
+    foes: 'Hollow Sentries, a Wick-man',
+    x: 58,
+    y: 30,
+  },
+  {
+    id: 'court',
+    name: 'THE COURT OF NAMES',
+    kicker: 'THE DROWNED COURT',
+    title: 'Vespera offers a kindness.',
+    body: '"I sang my own family backwards," she says. "It did not hurt. It does not hurt now. Let me unsing your grief, Sera Vell, and you will never have to carry it again." The river waits for your answer.',
+    saved: 'The Court folds back into its page.',
+    foes: 'Hollow Sentries, the Choir Warden, Vespera',
+    x: 82,
+    y: 15,
+  },
+];
+
+/** Act I's two endings: Release (Sera accepts the offer) and the end of the act after the Court. */
+export const RELEASE = {
+  kicker: 'RELEASE',
+  title: 'Sera puts down the lantern.',
+  body: 'It does not hurt. Ilm closes his book. Odalys lets the fire go out. The river rises over Vell, calm as breath, and no one is left to remember that anything is gone. It is very quiet. It is very kind.',
+};
+
+export const ACT_ONE_END = {
+  kicker: 'END OF ACT I',
+  title: 'One street remembers its name.',
+  body: "The Court folds back into its page, and Vespera goes downriver, unhurried. In the last lit street Sera's hand goes clear as glass. Ilm looks at it a long time. \"You were the last name Vell ever made,\" he says. \"And Vell is all that holds you.\" The Lethe-Vell runs on toward the sea.",
+};
 
 export const CODEX_HEROES: Array<{ key: HeroKey; title: string; text: string; quote: string }> = [
   {
@@ -378,6 +454,13 @@ export const CODEX_FOES: Array<{ key: FoeKey; title: string; stats: string; tell
     stats: 'HP 320 · ATK 30 · DEF 26 · MAG 32 · RES 28 · SPD 28',
     tell: 'The Choir draws breath a turn before the Chorus. The log says so first.',
     note: 'Three silhouettes fanned wide, a hole where the head was. Weak to storm and radiant; absorbs umbral.',
+  },
+  {
+    key: 'wickman',
+    title: 'WICK-MAN',
+    stats: 'HP 54 · ATK 22 · DEF 14 · MAG 18 · RES 12 · SPD 20',
+    tell: 'The flame gutters low before Gutter.',
+    note: 'A Lamplighter whose name went out and who kept burning anyway. Wax runs where the face was. Its Gutter unmakes a little of whoever it touches. Fire does nothing; light does.',
   },
   {
     key: 'echo',
