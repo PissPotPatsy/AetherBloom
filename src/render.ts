@@ -1,0 +1,357 @@
+import { GLYPHS } from './font';
+
+export const COLS = 160;
+export const ROWS = 60;
+export const CELL_W = 6;
+export const CELL_H = 9;
+export const PX_W = COLS * CELL_W; // 960
+export const PX_H = ROWS * CELL_H; // 540
+
+/** The fifteen inks of Aetherbloom. Index order is the palette order. */
+export const INK = {
+  ink: 0,
+  panel: 1,
+  slate: 2,
+  dust: 3,
+  lilac: 4,
+  frost: 5,
+  teal: 6,
+  sage: 7,
+  plum: 8,
+  rose: 9,
+  ember: 10,
+  brass: 11,
+  gold: 12,
+  bone: 13,
+  paper: 14,
+} as const;
+
+const HEX = [
+  '#0F1526',
+  '#17203A',
+  '#2E3A5C',
+  '#4A5578',
+  '#8A8FBE',
+  '#9CC0D6',
+  '#6E9C9B',
+  '#8AAA98',
+  '#6A5478',
+  '#B76C86',
+  '#C9715A',
+  '#A87B4C',
+  '#D8B26C',
+  '#DAD5C6',
+  '#F2EDDF',
+];
+
+function pack(hex: string, mul = 1): number {
+  const r = Math.min(255, Math.round(parseInt(hex.slice(1, 3), 16) * mul));
+  const g = Math.min(255, Math.round(parseInt(hex.slice(3, 5), 16) * mul));
+  const b = Math.min(255, Math.round(parseInt(hex.slice(5, 7), 16) * mul));
+  return (255 << 24) | (b << 16) | (g << 8) | r;
+}
+
+/** Base inks, then dimmed copies at +16 for the printed-plate edge and disabled states. */
+export const COLORS: number[] = [
+  ...HEX.map((h) => pack(h)),
+  ...HEX.map((h) => pack(h, 0.62)),
+];
+export const DIM = 16;
+export const PALETTE_HEX: string[] = HEX;
+export const NO_BG = 255;
+
+const CHARS: string[] = [' '];
+const GLYPH_INDEX = new Map<string, number>([[' ', 0]]);
+const MASKS: Uint8Array[] = [new Uint8Array(8)];
+
+for (const ch of Object.keys(GLYPHS)) {
+  if (ch === ' ') continue;
+  const rows = GLYPHS[ch].trim().split(/\s+/);
+  const mask = new Uint8Array(8);
+  for (let i = 0; i < 8; i++) mask[i] = parseInt(rows[i] ?? '00000', 2);
+  GLYPH_INDEX.set(ch, MASKS.length);
+  CHARS.push(ch);
+  MASKS.push(mask);
+}
+
+export function glyphIndex(ch: string): number {
+  return GLYPH_INDEX.get(ch) ?? GLYPH_INDEX.get('?') ?? 0;
+}
+
+export function glyphChar(id: number): string {
+  return CHARS[id] ?? ' ';
+}
+
+const BAYER = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5],
+];
+
+export function bayerAt(x: number, y: number): number {
+  return BAYER[((y % 4) + 4) % 4][((x % 4) + 4) % 4] / 16;
+}
+
+/** A 160x60 page of printed cells, rasterised to a 960x540 pixel buffer. */
+export class Screen {
+  readonly g = new Uint16Array(COLS * ROWS);
+  readonly fg = new Uint8Array(COLS * ROWS);
+  readonly bg = new Uint8Array(COLS * ROWS);
+  private readonly canvas: HTMLCanvasElement;
+  private readonly ctx: CanvasRenderingContext2D;
+  private readonly image: ImageData;
+  private readonly u32: Uint32Array;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) throw new Error('Canvas unavailable');
+    this.ctx = ctx;
+    this.image = new ImageData(PX_W, PX_H);
+    this.u32 = new Uint32Array(this.image.data.buffer);
+    this.clear();
+  }
+
+  clear(bg: number = NO_BG): void {
+    this.g.fill(0);
+    this.fg.fill(INK.bone);
+    this.bg.fill(bg);
+  }
+
+  /** Fill cells with a background ink (no glyph). */
+  fill(x: number, y: number, w: number, h: number, ink: number): void {
+    for (let r = y; r < y + h; r++) {
+      if (r < 0 || r >= ROWS) continue;
+      const row = r * COLS;
+      for (let c = x; c < x + w; c++) {
+        if (c < 0 || c >= COLS) continue;
+        this.bg[row + c] = ink;
+        this.g[row + c] = 0;
+      }
+    }
+  }
+
+  ditherFill(x: number, y: number, w: number, h: number, a: number, b: number, ratio = 0.5): void {
+    for (let r = y; r < y + h; r++) {
+      if (r < 0 || r >= ROWS) continue;
+      const row = r * COLS;
+      for (let c = x; c < x + w; c++) {
+        if (c < 0 || c >= COLS) continue;
+        this.bg[row + c] = bayerAt(c, r) < ratio ? a : b;
+        this.g[row + c] = 0;
+      }
+    }
+  }
+
+  /** Draw a glyph. The cell keeps whatever background it already had unless one is passed. */
+  set(x: number, y: number, ch: string, fg: number, bg?: number): void {
+    if (x < 0 || x >= COLS || y < 0 || y >= ROWS) return;
+    const i = y * COLS + x;
+    this.g[i] = glyphIndex(ch);
+    this.fg[i] = fg;
+    if (bg !== undefined) this.bg[i] = bg;
+  }
+
+  setGlyph(x: number, y: number, id: number, fg: number, bg?: number): void {
+    if (x < 0 || x >= COLS || y < 0 || y >= ROWS) return;
+    const i = y * COLS + x;
+    this.g[i] = id;
+    this.fg[i] = fg;
+    if (bg !== undefined) this.bg[i] = bg;
+  }
+
+  /** Draw a plain string. Returns the width used. */
+  text(x: number, y: number, s: string, fg: number): number {
+    let cx = x;
+    let cy = y;
+    for (const ch of s) {
+      if (ch === '\n') {
+        cy += 1;
+        cx = x;
+        continue;
+      }
+      this.set(cx, cy, ch, fg);
+      cx += 1;
+    }
+    return cx - x;
+  }
+
+  /** Draw a string with extra cells between characters, for mastheads and kickers. */
+  tracked(x: number, y: number, s: string, fg: number, gap: number): number {
+    let cx = x;
+    for (const ch of s) {
+      this.set(cx, y, ch, fg);
+      cx += 1 + gap;
+    }
+    return cx - x;
+  }
+
+  textWidth(s: string): number {
+    return [...s].length;
+  }
+
+  center(s: string, y: number, fg: number): void {
+    this.text(Math.floor((COLS - this.textWidth(s)) / 2), y, s, fg);
+  }
+
+  /** Paper window with an ASCII frame. */
+  window(x: number, y: number, w: number, h: number, title?: string, opts?: { paper?: number; ink?: number; rule?: number }): void {
+    const paper = opts?.paper ?? INK.paper;
+    const ink = opts?.ink ?? INK.ink;
+    const rule = opts?.rule ?? INK.slate;
+    this.fill(x + 1, y + 1, w - 2, h - 2, paper);
+    for (let c = 1; c < w - 1; c++) {
+      this.set(x + c, y, '-', rule);
+      this.set(x + c, y + h - 1, '-', rule);
+    }
+    for (let r = 1; r < h - 1; r++) {
+      this.set(x, y + r, '|', rule);
+      this.set(x + w - 1, y + r, '|', rule);
+    }
+    this.set(x, y, '+', rule);
+    this.set(x + w - 1, y, '+', rule);
+    this.set(x, y + h - 1, '+', rule);
+    this.set(x + w - 1, y + h - 1, '+', rule);
+    if (title) {
+      // The heading is printed inside the stock, with its own rule beneath.
+      this.text(x + 3, y + 1, title, INK.brass);
+      this.hline(x + 2, y + 2, w - 4, '-', INK.dust);
+    }
+    // Printed shadow on the plate.
+    for (let c = 1; c < w; c++) this.set(x + c, y + h, ' ', ink, INK.ink);
+  }
+
+  hline(x: number, y: number, w: number, ch = '-', fg: number = INK.gold): void {
+    for (let i = 0; i < w; i++) this.set(x + i, y, ch, fg);
+  }
+
+  bar(x: number, y: number, w: number, ratio: number, fg: number, empty: number = INK.dust): number {
+    const filled = Math.max(0, Math.min(w, Math.round(w * ratio)));
+    for (let i = 0; i < w; i++) this.set(x + i, y, i < filled ? '#' : '-', i < filled ? fg : empty);
+    return x + w;
+  }
+
+  sprite(rows: string[], x: number, y: number, map: Record<string, number>, backdrop?: number): void {
+    for (let r = 0; r < rows.length; r++) {
+      const line = rows[r];
+      for (let c = 0; c < line.length; c++) {
+        const ch = line[c];
+        if (ch === ' ' || ch === '') continue;
+        const ink = map[ch] ?? INK.bone;
+        this.set(x + c, y + r, ch, ink, backdrop);
+      }
+    }
+  }
+
+  /** A one-cell stipple around a sprite, so its silhouette reads on a dark page. */
+  halo(rows: string[], x: number, y: number, ink: number): void {
+    const filled = (r: number, c: number): boolean => {
+      if (r < 0 || r >= rows.length) return false;
+      const line = rows[r];
+      if (c < 0 || c >= line.length) return false;
+      return line[c] !== ' ';
+    };
+    for (let r = -1; r <= rows.length; r++) {
+      for (let c = -1; c <= Math.max(...rows.map((line) => line.length)); c++) {
+        if (filled(r, c)) continue;
+        let near = false;
+        for (let dr = -1; dr <= 1 && !near; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            if ((dr || dc) && filled(r + dr, c + dc)) {
+              near = true;
+              break;
+            }
+          }
+        }
+        if (near) this.set(x + c, y + r, '.', ink);
+      }
+    }
+  }
+
+  /** A sprite drawn as silhouette only, for the dead and for plate studies. */
+  silhouette(rows: string[], x: number, y: number, ink: number): void {
+    for (let r = 0; r < rows.length; r++) {
+      const line = rows[r];
+      for (let c = 0; c < line.length; c++) {
+        if (line[c] !== ' ') this.set(x + c, y + r, line[c], ink);
+      }
+    }
+  }
+
+  present(): void {
+    const px = this.u32;
+    px.fill(COLORS[INK.ink]);
+    for (let r = 0; r < ROWS; r++) {
+      const rowBase = r * CELL_H * PX_W;
+      for (let c = 0; c < COLS; c++) {
+        const i = r * COLS + c;
+        const bg = this.bg[i];
+        const gid = this.g[i];
+        if (bg === NO_BG && gid === 0) continue;
+        const base = rowBase + c * CELL_W;
+        if (bg !== NO_BG) {
+          const col = COLORS[bg];
+          for (let yy = 0; yy < CELL_H; yy++) {
+            const p = base + yy * PX_W;
+            px[p] = col;
+            px[p + 1] = col;
+            px[p + 2] = col;
+            px[p + 3] = col;
+            px[p + 4] = col;
+            px[p + 5] = col;
+          }
+        }
+        if (gid) {
+          const mask = MASKS[gid];
+          const col = COLORS[this.fg[i]];
+          for (let yy = 0; yy < 8; yy++) {
+            const bits = mask[yy];
+            if (!bits) continue;
+            const p = base + yy * PX_W;
+            if (bits & 16) px[p] = col;
+            if (bits & 8) px[p + 1] = col;
+            if (bits & 4) px[p + 2] = col;
+            if (bits & 2) px[p + 3] = col;
+            if (bits & 1) px[p + 4] = col;
+          }
+        }
+      }
+    }
+    this.ctx.putImageData(this.image, 0, 0);
+  }
+
+  /** Wrap text to a cell width, preserving explicit newlines. */
+  wrap(s: string, width: number): string[] {
+    const out: string[] = [];
+    for (const para of s.split('\n')) {
+      if (para === '') {
+        out.push('');
+        continue;
+      }
+      let line = '';
+      for (const word of para.split(' ')) {
+        if (line === '') {
+          line = word;
+        } else if (line.length + 1 + word.length <= width) {
+          line += ' ' + word;
+        } else {
+          out.push(line);
+          line = word;
+        }
+      }
+      if (line !== '') out.push(line);
+    }
+    return out;
+  }
+
+  paragraph(x: number, y: number, width: number, s: string, fg: number, maxLines = 99): number {
+    const lines = this.wrap(s, width);
+    const n = Math.min(lines.length, maxLines);
+    for (let i = 0; i < n; i++) this.text(x, y + i, lines[i], fg);
+    return n;
+  }
+}
+
+export const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
+export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;

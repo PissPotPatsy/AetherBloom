@@ -1,0 +1,216 @@
+import { Battle, hasStatus, ItemStack, Unit } from './game';
+import { INK, Screen } from './render';
+import { STATUS_INK, STATUS_LABEL } from './data';
+
+export type MenuKind = 'command' | 'skill' | 'item' | 'target';
+
+export interface HudState {
+  menu: MenuKind;
+  sel: number;
+  active: Unit | null;
+  target: Unit | null;
+  skills: Array<{ name: string; cost: number; ok: boolean }>;
+  items: Array<{ name: string; count: number }>;
+  hint: string;
+}
+
+const COMMANDS = ['Attack', 'Skill', 'Item', 'Defend', 'Flee'];
+
+export function drawHeader(s: Screen, battle: Battle): void {
+  s.fill(0, 0, 160, 3, INK.panel);
+  s.text(2, 1, 'AETHERBLOOM', INK.gold);
+  const chapter = battle.phase === 3 ? 'THE CHOIR' : battle.phase === 2 ? 'THE VEIL' : 'THE DROWNED COURT';
+  s.text(Math.floor((160 - chapter.length) / 2), 1, chapter, INK.bone);
+  const round = `ROUND ${String(battle.round).padStart(2, '0')}`;
+  s.text(156 - round.length, 1, round, INK.dust);
+  s.hline(0, 2, 160, '-', INK.slate);
+}
+
+export function drawQueue(s: Screen, battle: Battle): void {
+  s.fill(0, 3, 160, 1, INK.ink);
+  s.text(2, 3, 'TURN', INK.gold);
+  const upcoming = battle.preview(6);
+  const list = battle.active && battle.active.hp > 0 ? [battle.active, ...upcoming.filter((u) => u !== battle.active)].slice(0, 6) : upcoming;
+  let x = 9;
+  list.forEach((u, i) => {
+    const label = u.def.short;
+    const ink = i === 0 ? INK.gold : u.side === 'party' ? INK.bone : INK.lilac;
+    s.set(x, 3, i === 0 ? '>' : ' ', INK.gold);
+    s.text(x + 2, 3, label, ink);
+    x += label.length + 10;
+    if (i < list.length - 1) {
+      s.set(x - 6, 3, '>', INK.dust);
+    }
+  });
+}
+
+export function drawPartyWindow(s: Screen, battle: Battle, t: number): void {
+  s.window(40, 38, 57, 20, 'PARTY');
+  battle.party.forEach((u, i) => {
+    const y = 41 + i * 4;
+    const dead = u.hp <= 0;
+    const nameInk = dead ? INK.dust : INK.ink;
+    s.text(42, y, u.def.short.padEnd(7, ' '), nameInk);
+    const ratio = u.hp / u.def.stats.hp;
+    const hpInk = dead ? INK.dust : ratio < 0.3 ? INK.ember : ratio < 0.6 ? INK.brass : INK.sage;
+    s.bar(50, y, 11, ratio, hpInk, INK.dust);
+    s.text(62, y, `${String(u.hp).padStart(2, ' ')}/${u.def.stats.hp}`, ratio < 0.3 ? INK.ember : INK.ink);
+    s.text(74, y, `MP ${u.mp}/${u.def.stats.mp}`, u.mp < 8 ? INK.ember : INK.slate);
+    if (dead) {
+      s.text(83, y, 'DOWN', INK.dust);
+    } else {
+      let sx = 83;
+      for (const st of u.statuses.slice(0, 5)) {
+        s.set(sx, y, STATUS_LABEL[st.kind], STATUS_INK[st.kind]);
+        sx += 2;
+      }
+    }
+    if (u === battle.active && battle.awaiting) {
+      s.set(41, y, Math.sin(t * 6) > -0.2 ? '>' : ' ', INK.gold);
+    }
+  });
+  s.hline(42, 53, 53, '-', INK.slate);
+  s.text(42, 54, 'B burn  S slow  H haste  ! silence  W ward  R regen', INK.dust);
+}
+
+export function drawLogWindow(s: Screen, battle: Battle): void {
+  s.window(99, 38, 60, 20, 'FIELD NOTES');
+  const recent = battle.log.slice(-4);
+  const lines: Array<{ text: string; ink: number }> = [];
+  const toneInk: Record<string, number> = {
+    ink: INK.ink,
+    gold: INK.brass,
+    ember: INK.ember,
+    lilac: INK.plum,
+    sage: INK.sage,
+    dust: INK.dust,
+    frost: INK.frost,
+  };
+  for (const entry of recent) {
+    const wrapped = s.wrap(entry.text, 54);
+    for (const line of wrapped) lines.push({ text: line, ink: toneInk[entry.tone] ?? INK.ink });
+  }
+  const tail = lines.slice(-5);
+  tail.forEach((line, i) => s.text(101, 41 + i * 3, line.text, line.ink));
+}
+
+export function drawCommandWindow(s: Screen, battle: Battle, hud: HudState, t: number): void {
+  const title = battle.active && battle.active.side === 'party' ? `COMMAND · ${battle.active.def.short}` : 'COMMAND';
+  s.window(1, 38, 37, 20, title);
+  if (!battle.active || battle.active.side === 'foes') {
+    s.text(3, 42, 'The court takes its turn.', INK.slate);
+    s.text(3, 44, battle.active && battle.active.hp > 0 ? battle.active.def.name : 'The veil moves.', INK.ink);
+    s.text(3, 47, 'Watch the tells.', INK.dust);
+    s.text(3, 55, 'C  codex     F  stillness', INK.dust);
+    return;
+  }
+  const y0 = 42;
+  const rows: Array<{ label: string; ok: boolean; note?: string }> = [];
+
+  if (hud.menu === 'skill') {
+    for (const sk of hud.skills) rows.push({ label: sk.name, ok: sk.ok, note: `${sk.cost}` });
+    rows.push({ label: 'Back', ok: true });
+  } else if (hud.menu === 'item') {
+    for (const it of hud.items) rows.push({ label: it.name, ok: it.count > 0, note: `${it.count}` });
+    rows.push({ label: 'Back', ok: true });
+  } else {
+    const active = battle.active;
+    const canFlee = false;
+    for (const c of COMMANDS) {
+      let ok = true;
+      if (c === 'Skill' && active) ok = !hasStatus(active, 'silence') && active.def.skills.some((sk) => active.mp >= sk.cost);
+      if (c === 'Flee') ok = canFlee;
+      rows.push({ label: c, ok });
+    }
+  }
+
+  if (hud.menu !== 'target') {
+    rows.forEach((row, i) => {
+      if (i > 7) return;
+      const y = y0 + i * 2;
+      const selected = i === hud.sel;
+      if (selected) {
+        s.fill(4, y - 1, 31, 2, INK.ink);
+        s.set(3, y, Math.sin(t * 7) > -0.4 ? '>' : ' ', INK.gold);
+      }
+      const ink = !row.ok ? INK.dust : selected ? INK.paper : INK.slate;
+      s.text(5, y, row.label, ink);
+      if (row.note) s.text(29, y, row.note.padStart(3, ' '), row.ok ? (selected ? INK.bone : INK.slate) : INK.dust);
+      if (row.label === 'Flee') s.text(23, y, 'closed', INK.dust);
+    });
+  }
+
+  if (hud.menu === 'target' && hud.target) {
+    const u = hud.target;
+    s.text(5, 43, `TARGET  ${u.def.short}`, INK.ink);
+    s.text(5, 45, `HP ${u.hp}/${u.def.stats.hp}`, u.hp / u.def.stats.hp < 0.3 ? INK.ember : INK.slate);
+    s.text(5, 47, affinityNote(u), INK.plum);
+  } else if (hud.hint) {
+    const lines = s.wrap(hud.hint, 32).slice(0, 2);
+    lines.forEach((line, i) => s.text(3, 51 + i * 2, line, INK.slate));
+  }
+  s.text(3, 55, 'Z  confirm     X  back', INK.dust);
+}
+
+function affinityNote(u: Unit): string {
+  const parts: string[] = [];
+  const pairs = Object.entries(u.def.affinities) as Array<[string, number]>;
+  for (const [el, m] of pairs) {
+    if (m > 1) parts.push(`WEAK ${el.toUpperCase()}`);
+    else if (m < 0) parts.push(`ABSORB ${el.toUpperCase()}`);
+  }
+  for (const [el, m] of pairs) {
+    if (m > 0 && m < 1) parts.push(`RESIST ${el.toUpperCase()}`);
+  }
+  return parts.slice(0, 2).join(' · ');
+}
+
+export function drawTargetMarker(s: Screen, unit: Unit, t: number, artW: number, artH: number): void {
+  const x = unit.x - 1;
+  const y = unit.y - 1;
+  const w = artW + 1;
+  const h = artH + 1;
+  const ink = hasStatus(unit, 'ward') ? INK.gold : INK.ember;
+  const pulse = Math.sin(t * 8) > -0.3;
+  if (!pulse) return;
+  s.set(x, y, ',', ink);
+  s.set(x + w, y, '.', ink);
+  s.set(x, y + h, '`', ink);
+  s.set(x + w, y + h, "'", ink);
+  for (let i = 1; i < w; i++) {
+    s.set(x + i, y, '-', ink);
+    s.set(x + i, y + h, '-', ink);
+  }
+  for (let i = 1; i < h; i++) {
+    s.set(x, y + i, '|', ink);
+    s.set(x + w, y + i, '|', ink);
+  }
+  // The boss already has its name and HP bar above the body.
+  if (!unit.def.id.startsWith('vespera')) {
+    const label = `${unit.def.short}  ${unit.hp}/${unit.def.stats.hp}`;
+    s.text(Math.max(1, unit.x - 2), Math.max(4, y - 2), label, ink);
+  }
+}
+
+export function drawBossLabel(s: Screen, battle: Battle): void {
+  const boss = battle.foes.find((u) => u.def.id === 'vespera1' || u.def.id === 'vespera2');
+  if (!boss || boss.hp <= 0) return;
+  const name = boss.def.id === 'vespera2' ? 'VESPERA · THE CHOIR' : 'VESPERA · THE VEIL';
+  const hp = `${boss.hp}/${boss.def.stats.hp}`;
+  const width = name.length + 2 + hp.length;
+  const x = Math.max(2, boss.x + Math.floor((20 - name.length) / 2));
+  s.text(x, boss.y - 3, `${name}  ${hp}`, INK.lilac);
+  s.hline(x, boss.y - 2, width, '-', INK.plum);
+  s.bar(x, boss.y - 1, width, boss.hp / boss.def.stats.hp, INK.rose, INK.dust);
+}
+
+export function drawFooter(s: Screen): void {
+  s.fill(0, 58, 160, 2, INK.ink);
+  s.text(2, 59, 'ARROWS  move', INK.dust);
+  s.text(20, 59, 'Z  confirm', INK.dust);
+  s.text(34, 59, 'X  back', INK.dust);
+  s.text(45, 59, 'C  codex', INK.dust);
+  s.text(57, 59, 'F  stillness', INK.dust);
+  s.text(71, 59, 'E  expand', INK.dust);
+  s.text(126, 59, '15 inks · no antialiasing', INK.dust);
+}

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0F1526" />
+    <title>Aetherbloom — a chronicle in small print</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main id="stage">
+      <nav id="view" aria-label="View controls">
+        <button id="sharp" type="button" aria-pressed="false" title="Show the page at native 960 × 540; scroll to pan">1:1</button>
+        <button id="expand" type="button" aria-pressed="false" title="Fullscreen the game (E)">EXPAND</button>
+        <button id="newtab" type="button" title="Open the game in a new tab">NEW TAB</button>
+      </nav>
+      <canvas id="screen" width="960" height="540" tabindex="0" aria-label="Aetherbloom, a turn-based game printed in characters"></canvas>
+      <div id="toast" role="status" aria-live="polite"></div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

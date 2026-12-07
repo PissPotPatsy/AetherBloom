@@ -1,0 +1,807 @@
+import { FOES, HEROES, ITEMS, Item, Skill, StatusKind, UnitDef, Element } from './data';
+
+export type Pose = 'idle' | 'guard' | 'windup' | 'strike' | 'cast' | 'fallen';
+export type Side = 'party' | 'foes';
+export type Tone = 'ink' | 'gold' | 'ember' | 'lilac' | 'sage' | 'dust' | 'frost';
+
+export interface Status {
+  kind: StatusKind;
+  turns: number;
+}
+
+export interface Unit {
+  uid: string;
+  def: UnitDef;
+  side: Side;
+  hp: number;
+  mp: number;
+  statuses: Status[];
+  charge: number;
+  guard: boolean;
+  pose: Pose;
+  x: number;
+  y: number;
+  hurt: number;
+  flash: number;
+  taunt: number;
+  usedHush: boolean;
+  usedKeen: boolean;
+  tollCd: number;
+  chorusCd: number;
+  charging: boolean;
+  isEcho: boolean;
+}
+
+export interface LogLine {
+  text: string;
+  tone: Tone;
+}
+
+export interface FxEvent {
+  kind:
+    | 'cast'
+    | 'hit'
+    | 'heal'
+    | 'buff'
+    | 'death'
+    | 'spawn'
+    | 'telegraph'
+    | 'resist'
+    | 'dissolve'
+    | 'impact';
+  unit?: Unit;
+  target?: Unit;
+  element?: Element;
+  amount?: number;
+  crit?: boolean;
+  spell?: string;
+}
+
+export interface ItemStack {
+  item: Item;
+  count: number;
+}
+
+export type Action =
+  | { kind: 'attack'; target: Unit }
+  | { kind: 'skill'; skill: Skill; targets: Unit[] }
+  | { kind: 'item'; item: Item; targets: Unit[] }
+  | { kind: 'defend' }
+  | { kind: 'flee' }
+  | { kind: 'telegraph' }
+  | { kind: 'echoCall' }
+  | { kind: 'shed' };
+
+// ------------------------------------------------------------------ skills the foes use
+
+const E_STRIKE: Skill = { id: 'strike', name: 'Strike', cost: 0, element: 'none', target: 'foe', power: 6, kind: 'phys', desc: '', fx: 'strike' };
+const E_TOLL: Skill = { id: 'toll', name: 'Toll', cost: 0, element: 'umbral', target: 'foes', power: 0, kind: 'status', status: 'slow', turns: 3, desc: '', fx: 'toll' };
+const E_LAMENT: Skill = { id: 'lament', name: 'Lament', cost: 4, element: 'umbral', target: 'foe', power: 9, kind: 'mag', desc: '', fx: 'lament' };
+const E_HUSH: Skill = { id: 'hush', name: 'Hush', cost: 4, element: 'umbral', target: 'foe', power: 0, kind: 'status', status: 'silence', turns: 2, desc: '', fx: 'hush' };
+const E_KEEN: Skill = { id: 'keen', name: 'Keen', cost: 4, element: 'none', target: 'allies', power: 0, kind: 'buff', status: 'haste', turns: 3, desc: '', fx: 'keen' };
+const E_REFRAIN: Skill = { id: 'refrain', name: 'Refrain', cost: 6, element: 'umbral', target: 'foe', power: 10, kind: 'mag', desc: '', fx: 'refrain' };
+const E_VEIL: Skill = { id: 'veilRend', name: 'Veil Rend', cost: 0, element: 'none', target: 'foe', power: 16, kind: 'phys', desc: '', fx: 'veilRend' };
+const E_UNMAKE: Skill = { id: 'unmake', name: 'Unmake', cost: 6, element: 'umbral', target: 'foe', power: 8, kind: 'special', desc: '', fx: 'unmake' };
+const E_CHORUS: Skill = { id: 'chorus', name: 'Hollow Chorus', cost: 10, element: 'umbral', target: 'foes', power: 15, kind: 'mag', desc: '', fx: 'chorus' };
+const E_WORD: Skill = { id: 'hollowWord', name: 'Hollow Word', cost: 4, element: 'umbral', target: 'foe', power: 11, kind: 'mag', desc: '', fx: 'hollowWord' };
+
+// ------------------------------------------------------------------ runner
+
+export class Runner {
+  t = 0;
+  done = false;
+  duration = 0;
+  onDone: (() => void) | null = null;
+  private beats: Array<{ at: number; fn: () => void }> = [];
+
+  at(time: number, fn: () => void): this {
+    this.beats.push({ at: time, fn });
+    this.duration = Math.max(this.duration, time);
+    return this;
+  }
+
+  update(dt: number): void {
+    if (this.done) return;
+    this.t += dt;
+    this.beats.sort((a, b) => a.at - b.at);
+    while (this.beats.length && this.beats[0].at <= this.t) {
+      const beat = this.beats.shift()!;
+      beat.fn();
+    }
+    if (this.t >= this.duration) {
+      this.done = true;
+      this.onDone?.();
+    }
+  }
+}
+
+// ------------------------------------------------------------------ helpers
+
+export function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function hasStatus(u: Unit, kind: StatusKind): boolean {
+  return u.statuses.some((s) => s.kind === kind);
+}
+
+export function addStatus(u: Unit, kind: StatusKind, turns: number): void {
+  const found = u.statuses.find((s) => s.kind === kind);
+  if (found) found.turns = Math.max(found.turns, turns);
+  else u.statuses.push({ kind, turns });
+}
+
+export function removeStatus(u: Unit, kind: StatusKind): void {
+  u.statuses = u.statuses.filter((s) => s.kind !== kind);
+}
+
+function speedMult(u: Unit): number {
+  if (hasStatus(u, 'haste')) return 1.35;
+  if (hasStatus(u, 'slow')) return 0.65;
+  return 1;
+}
+
+function makeUnit(def: UnitDef, side: Side, uid: string, x: number, y: number): Unit {
+  return {
+    uid,
+    def,
+    side,
+    hp: def.stats.hp,
+    mp: def.stats.mp,
+    statuses: [],
+    charge: 0,
+    guard: false,
+    pose: 'idle',
+    x,
+    y,
+    hurt: 0,
+    flash: 0,
+    taunt: 0,
+    usedHush: false,
+    usedKeen: false,
+    tollCd: 0,
+    chorusCd: 2,
+    charging: false,
+    isEcho: def.id === 'echo',
+  };
+}
+
+// ------------------------------------------------------------------ battle
+
+export class Battle {
+  party: Unit[];
+  foes: Unit[];
+  log: LogLine[] = [];
+  turn = 0;
+  round = 1;
+  private acted = new Set<string>();
+  phase: 1 | 2 | 3 = 1;
+  outcome: 'win' | 'lose' | null = null;
+  active: Unit | null = null;
+  awaiting = false;
+  runner: Runner | null = null;
+  fx: FxEvent[] = [];
+  items: ItemStack[];
+  damageDealt = 0;
+  itemsUsed = 0;
+  turnsTaken = 0;
+  private rng: () => number;
+
+  constructor(seed = 0xa17e) {
+    this.rng = mulberry32(seed);
+    this.party = [
+      makeUnit(HEROES[0], 'party', 'sera', 104, 17),
+      makeUnit(HEROES[1], 'party', 'ilm', 122, 18),
+      makeUnit(HEROES[2], 'party', 'odalys', 140, 19),
+    ];
+    this.foes = [
+      makeUnit(FOES.sentry, 'foes', 'sentryA', 19, 21),
+      makeUnit(FOES.sentry, 'foes', 'sentryB', 59, 21),
+      makeUnit(FOES.warden, 'foes', 'warden', 36, 13),
+    ];
+    this.items = ITEMS.map((item) => ({ item, count: item.count }));
+    this.pushLog('The court is quiet. The bells are not.', 'lilac');
+    this.pushLog('Sera lifts the lantern.', 'gold');
+    this.start();
+  }
+
+  living(side: Side): Unit[] {
+    return (side === 'party' ? this.party : this.foes).filter((u) => u.hp > 0);
+  }
+
+  all(side: Side): Unit[] {
+    return side === 'party' ? this.party : this.foes;
+  }
+
+  pushLog(text: string, tone: Tone = 'ink'): void {
+    this.log.push({ text, tone });
+    if (this.log.length > 40) this.log.shift();
+  }
+
+  emit(ev: FxEvent): void {
+    this.fx.push(ev);
+  }
+
+  /** Simulate the charge race forward without spending it. */
+  preview(count = 6): Unit[] {
+    const living = [...this.living('party'), ...this.living('foes')];
+    const charges = new Map(living.map((u) => [u.uid, u.charge]));
+    const out: Unit[] = [];
+    for (let k = 0; k < count; k++) {
+      let picked: Unit | null = null;
+      for (let tick = 0; tick < 5000 && !picked; tick++) {
+        for (const u of living) charges.set(u.uid, (charges.get(u.uid) ?? 0) + (u.def.stats.spd / 10) * speedMult(u));
+        let bestCharge = -1;
+        for (const u of living) {
+          const c = charges.get(u.uid) ?? 0;
+          if (c >= 100 && (c > bestCharge || (c === bestCharge && picked && u.def.stats.spd > picked.def.stats.spd))) {
+            bestCharge = c;
+            picked = u;
+          }
+        }
+      }
+      if (!picked) break;
+      charges.set(picked.uid, (charges.get(picked.uid) ?? 0) - 100);
+      out.push(picked);
+    }
+    return out;
+  }
+
+  private pickActor(): Unit | null {
+    const living = [...this.living('party'), ...this.living('foes')];
+    if (!living.length) return null;
+    for (let tick = 0; tick < 5000; tick++) {
+      for (const u of living) u.charge += (u.def.stats.spd / 10) * speedMult(u);
+      let picked: Unit | null = null;
+      for (const u of living) {
+        if (u.charge >= 100 && (!picked || u.charge > picked.charge || (u.charge === picked.charge && u.def.stats.spd > picked.def.stats.spd))) {
+          picked = u;
+        }
+      }
+      if (picked) {
+        picked.charge -= 100;
+        return picked;
+      }
+    }
+    return living[0];
+  }
+
+  start(): void {
+    this.nextTurn();
+  }
+
+  private nextTurn(): void {
+    if (this.outcome || this.runner) return;
+    const actor = this.pickActor();
+    if (!actor) return;
+    this.active = actor;
+    this.turnsTaken += 1;
+    if (this.acted.has(actor.uid)) {
+      this.round += 1;
+      this.acted.clear();
+    }
+    this.acted.add(actor.uid);
+    actor.guard = false;
+
+    // Turn-start upkeep.
+    if (hasStatus(actor, 'burn')) {
+      const dmg = Math.max(1, Math.round(actor.def.stats.hp * 0.04));
+      actor.hp = Math.max(0, actor.hp - dmg);
+      this.emit({ kind: 'hit', unit: actor, element: 'ember', amount: dmg });
+      this.pushLog(`${actor.def.short} burns for ${dmg}.`, 'ember');
+      if (actor.hp <= 0) this.kill(actor);
+    }
+    if (hasStatus(actor, 'regen')) {
+      const heal = Math.max(1, Math.round(actor.def.stats.hp * 0.06));
+      actor.hp = Math.min(actor.def.stats.hp, actor.hp + heal);
+      this.emit({ kind: 'heal', unit: actor, amount: heal });
+      this.pushLog(`${actor.def.short} regains ${heal}.`, 'sage');
+    }
+    actor.tollCd = Math.max(0, actor.tollCd - 1);
+    actor.chorusCd = Math.max(0, actor.chorusCd - 1);
+
+    if (actor.hp <= 0) {
+      this.active = null;
+      this.afterAction();
+      return;
+    }
+
+    if (actor.side === 'party') {
+      this.awaiting = true;
+      actor.pose = 'idle';
+    } else {
+      this.awaiting = false;
+      this.perform(actor, this.aiAction(actor));
+    }
+  }
+
+  canUseSkill(unit: Unit, skill: Skill): boolean {
+    return unit.mp >= skill.cost && !hasStatus(unit, 'silence');
+  }
+
+  submit(action: Action): boolean {
+    if (!this.awaiting || !this.active || this.runner) return false;
+    const actor = this.active;
+    if (action.kind === 'skill' && actor.mp < action.skill.cost) return false;
+    if (action.kind === 'item') {
+      const stack = this.items.find((s) => s.item.id === action.item.id);
+      if (!stack || stack.count <= 0) return false;
+    }
+    this.awaiting = false;
+
+    if (action.kind === 'skill') {
+      actor.mp -= action.skill.cost;
+    }
+    if (action.kind === 'item') {
+      const stack = this.items.find((s) => s.item.id === action.item.id)!;
+      stack.count -= 1;
+      this.itemsUsed += 1;
+    }
+    this.perform(actor, action);
+    return true;
+  }
+
+  // ---------------------------------------------------------------- choreography
+
+  private perform(actor: Unit, action: Action): void {
+    const r = new Runner();
+    const isFoe = actor.side === 'foes';
+    const windup = isFoe ? 0.2 : 0.24;
+    const apply = 0.62;
+
+    if (action.kind === 'attack') {
+      r.at(0, () => {
+        actor.pose = 'windup';
+        this.pushLog(`${actor.def.short} strikes.`);
+      });
+      r.at(windup, () => {
+        actor.pose = 'strike';
+        this.emit({ kind: 'cast', unit: actor, element: 'none' });
+      });
+      r.at(apply * 0.62, () => this.landDamage(actor, [action.target], E_STRIKE));
+      r.at(0.8, () => {
+        actor.pose = 'idle';
+      });
+    } else if (action.kind === 'skill') {
+      const skill = action.skill;
+      r.at(0, () => {
+        actor.pose = skill.kind === 'phys' ? 'windup' : 'cast';
+        this.pushLog(`${actor.def.short}: ${skill.name}.`, 'gold');
+        this.emit({ kind: 'cast', unit: actor, element: skill.element, spell: skill.id });
+      });
+      r.at(0.28, () => {
+        if (skill.kind === 'phys') actor.pose = 'strike';
+      });
+      r.at(apply, () => this.landSkill(actor, skill, action.targets));
+      r.at(1.05, () => {
+        actor.pose = 'idle';
+      });
+    } else if (action.kind === 'item') {
+      r.at(0, () => {
+        actor.pose = 'cast';
+        this.pushLog(`${actor.def.short} uses ${action.item.name}.`, 'gold');
+      });
+      r.at(0.35, () => this.landItem(action.item, action.targets));
+      r.at(0.7, () => {
+        actor.pose = 'idle';
+      });
+    } else if (action.kind === 'defend') {
+      r.at(0, () => {
+        actor.guard = true;
+        actor.pose = 'guard';
+        const beforeMp = actor.mp;
+        actor.mp = Math.min(actor.def.stats.mp, actor.mp + 8);
+        const gained = actor.mp - beforeMp;
+        this.pushLog(`${actor.def.short} guards. ${gained > 0 ? `+${gained} MP.` : 'MP full.'}`, 'dust');
+        this.emit({ kind: 'buff', unit: actor, element: 'radiant' });
+      });
+      r.at(0.6, () => {
+        actor.pose = 'idle';
+      });
+    } else if (action.kind === 'flee') {
+      r.at(0, () => {
+        this.pushLog('There is nowhere to run that the Choir is not.', 'lilac');
+      });
+      r.at(0.9, () => {
+        actor.pose = 'idle';
+      });
+    } else if (action.kind === 'telegraph') {
+      r.at(0, () => {
+        actor.pose = 'cast';
+        actor.charging = true;
+        this.emit({ kind: 'telegraph', unit: actor, element: 'umbral' });
+        this.pushLog('The Choir draws breath.', 'lilac');
+      });
+      r.at(1.1, () => {
+        actor.pose = 'idle';
+      });
+    } else if (action.kind === 'echoCall') {
+      r.at(0, () => {
+        actor.pose = 'cast';
+        this.pushLog('Vespera calls, and the Court answers.', 'lilac');
+        this.emit({ kind: 'cast', unit: actor, element: 'umbral' });
+      });
+      r.at(0.6, () => this.spawnEchoes(actor));
+      r.at(1.1, () => {
+        actor.pose = 'idle';
+      });
+    } else if (action.kind === 'shed') {
+      r.at(0, () => {
+        actor.pose = 'cast';
+        this.pushLog(`${actor.def.short} unmakes the silence.`, 'lilac');
+        removeStatus(actor, 'silence');
+        this.emit({ kind: 'dissolve', unit: actor, element: 'umbral' });
+      });
+      r.at(0.9, () => {
+        actor.pose = 'idle';
+      });
+    }
+
+    r.onDone = () => {
+      this.runner = null;
+      this.endTurn(actor);
+    };
+    this.runner = r;
+  }
+
+  private landSkill(actor: Unit, skill: Skill, targets: Unit[]): void {
+    if (skill.kind === 'phys' || skill.kind === 'mag') {
+      for (const t of targets) {
+        if (t.hp > 0) this.emit({ kind: 'impact', target: t, element: skill.element, spell: skill.id });
+      }
+      this.landDamage(actor, targets, skill);
+      if (skill.status) {
+        for (const t of targets) {
+          if (t.hp <= 0) continue;
+          addStatus(t, skill.status, skill.turns ?? 2);
+          this.emit({ kind: 'buff', target: t, element: skill.element });
+        }
+      }
+      return;
+    }
+    if (skill.kind === 'heal') {
+      for (const t of targets) {
+        if (t.hp <= 0) continue;
+        this.heal(actor, t, skill.power);
+        if (skill.status) {
+          addStatus(t, skill.status, skill.turns ?? 3);
+          this.emit({ kind: 'buff', target: t, element: skill.element });
+        }
+      }
+      return;
+    }
+    if (skill.kind === 'buff') {
+      for (const t of targets) {
+        if (skill.status) addStatus(t, skill.status, skill.turns ?? 3);
+        if (skill.id === 'vow') t.taunt = skill.turns ?? 3;
+        this.emit({ kind: 'buff', target: t, element: skill.element });
+      }
+      const word = skill.status === 'haste' ? 'quickens the field' : skill.status === 'regen' ? 'mends the field' : 'sets a ward';
+      this.pushLog(`${actor.def.short} ${word}.`, 'gold');
+      return;
+    }
+    if (skill.kind === 'status') {
+      for (const t of targets) {
+        if (skill.status === 'silence' && (t.def.id === 'warden' || t.def.id === 'vespera2')) {
+          this.pushLog(`${t.def.short} is a mouth, not a speaker. Unaffected.`, 'dust');
+          this.emit({ kind: 'resist', target: t });
+          continue;
+        }
+        if (skill.status) addStatus(t, skill.status, skill.turns ?? 2);
+        this.pushLog(`${t.def.short} is silenced.`, 'lilac');
+        this.emit({ kind: 'buff', target: t, element: 'umbral' });
+      }
+      return;
+    }
+    if (skill.kind === 'special') {
+      for (const t of targets) {
+        const ward = t.statuses.find((s) => s.kind === 'ward');
+        const haste = t.statuses.find((s) => s.kind === 'haste');
+        const strip = ward ?? haste;
+        if (strip) {
+          t.statuses = t.statuses.filter((s) => s !== strip);
+          this.pushLog(`${t.def.short}'s ${strip.kind} is unmade.`, 'lilac');
+          this.emit({ kind: 'dissolve', target: t, element: 'umbral' });
+          continue;
+        }
+        this.damage(actor, t, Math.max(1, (actor.def.stats.mag * 2 - t.def.stats.res) * skill.power / 14), 'umbral', true);
+      }
+    }
+  }
+
+  private landDamage(actor: Unit, targets: Unit[], skill: Skill): void {
+    for (const t of targets) {
+      if (t.hp <= 0) continue;
+      this.damage(actor, t, this.baseDamage(actor, t, skill), skill.element, skill.kind === 'phys');
+    }
+  }
+
+  private baseDamage(actor: Unit, target: Unit, skill: Skill): number {
+    const a = actor.def.stats;
+    const d = target.def.stats;
+    if (skill.kind === 'phys') return Math.max(1, a.atk * 2 - d.def) + skill.power;
+    return Math.max(1, ((a.mag * 2 - d.res) * skill.power) / 14);
+  }
+
+  private damage(actor: Unit, target: Unit, base: number, element: Element, physical: boolean): void {
+    const variance = 0.92 + this.rng() * 0.16;
+    let amount = base * variance;
+    const affinity = target.def.affinities[element] ?? 1;
+    if (affinity < 0) {
+      const heal = Math.max(1, Math.round(amount * 0.5));
+      target.hp = Math.min(target.def.stats.hp, target.hp + heal);
+      this.pushLog(`${target.def.short} absorbs ${heal}.`, 'lilac');
+      this.emit({ kind: 'heal', target, amount: heal, element });
+      return;
+    }
+    if (affinity === 0) {
+      this.pushLog(`${target.def.short} is untouched.`, 'dust');
+      this.emit({ kind: 'resist', target });
+      return;
+    }
+    amount *= affinity;
+    if (target.guard) amount *= 0.5;
+    if (hasStatus(target, 'ward')) amount *= 0.75;
+    const crit = this.rng() < Math.min(0.25, target.def.stats.lck / 400 + actor.def.stats.lck / 800);
+    if (crit) amount *= 1.65;
+    amount = Math.max(1, Math.round(amount));
+    const before = target.hp;
+    target.hp = Math.max(0, target.hp - amount);
+    if (actor.side === 'party') this.damageDealt += before - target.hp;
+    target.hurt = 0.5;
+    target.flash = 0.08;
+    this.emit({ kind: 'hit', target, element, amount, crit });
+    const tag = crit ? ' CRIT' : affinity > 1 ? ' weak' : affinity < 1 ? ' resist' : '';
+    this.pushLog(`${target.def.short} takes ${amount}${tag}.`, affinity > 1 ? 'gold' : 'ink');
+    if (target.hp <= 0) this.kill(target);
+  }
+
+  private heal(actor: Unit, target: Unit, power: number): void {
+    if (target.hp <= 0) return;
+    const amount = Math.round(power + actor.def.stats.mag / 3);
+    const before = target.hp;
+    target.hp = Math.min(target.def.stats.hp, target.hp + amount);
+    const gained = target.hp - before;
+    this.emit({ kind: 'heal', target, amount: gained });
+    this.pushLog(`${target.def.short} regains ${gained}.`, 'sage');
+  }
+
+  private landItem(item: Item, targets: Unit[]): void {
+    for (const t of targets) {
+      if (item.id === 'tonic') {
+        if (t.hp <= 0) {
+          t.hp = Math.round(t.def.stats.hp * 0.25);
+          t.pose = 'idle';
+          this.pushLog(`${t.def.short} is kindled back.`, 'gold');
+          this.emit({ kind: 'heal', target: t, amount: t.hp });
+        } else {
+          const before = t.hp;
+          t.hp = Math.min(t.def.stats.hp, t.hp + 38);
+          this.emit({ kind: 'heal', target: t, amount: t.hp - before });
+          this.pushLog(`${t.def.short} regains ${t.hp - before}.`, 'sage');
+        }
+      } else if (item.id === 'ether') {
+        const before = t.mp;
+        t.mp = Math.min(t.def.stats.mp, t.mp + 14);
+        this.emit({ kind: 'heal', target: t, amount: t.mp - before });
+        this.pushLog(`${t.def.short} recovers ${t.mp - before} MP.`, 'frost');
+      } else {
+        t.statuses = [];
+        this.emit({ kind: 'buff', target: t, element: 'radiant' });
+        this.pushLog(`${t.def.short} is salted clean.`, 'sage');
+      }
+    }
+  }
+
+  private kill(u: Unit): void {
+    u.hp = 0;
+    u.pose = 'fallen';
+    this.emit({ kind: 'death', unit: u });
+    this.pushLog(`${u.def.short} falls.`, 'dust');
+  }
+
+  // ---------------------------------------------------------------- AI
+
+  private targetPartyByTaunt(): Unit[] {
+    const living = this.living('party');
+    const taunter = living.find((u) => u.taunt > 0 && u.hp > 0);
+    if (taunter && this.rng() < 0.7) return [taunter];
+    return living;
+  }
+
+  private pick(list: Unit[]): Unit {
+    return list[Math.floor(this.rng() * list.length)] ?? list[0];
+  }
+
+  private aiAction(actor: Unit): Action {
+    const party = this.living('party');
+    const allies = this.living('foes');
+
+    if (hasStatus(actor, 'silence')) {
+      if (actor.def.id === 'vespera1') return { kind: 'shed' };
+      return { kind: 'attack', target: this.pick(party) };
+    }
+
+    if (actor.def.id === 'sentry') {
+      if (actor.tollCd <= 0 && this.rng() < 0.45) {
+        actor.tollCd = 3;
+        return { kind: 'skill', skill: E_TOLL, targets: party };
+      }
+      return { kind: 'attack', target: this.pick(this.targetPartyByTaunt()) };
+    }
+
+    if (actor.def.id === 'warden') {
+      const casters = party.filter((u) => u.mp >= 8);
+      if (!actor.usedHush && casters.length) {
+        actor.usedHush = true;
+        return { kind: 'skill', skill: E_HUSH, targets: [this.pick(casters)] };
+      }
+      if (!actor.usedKeen && !allies.some((u) => hasStatus(u, 'haste'))) {
+        actor.usedKeen = true;
+        return { kind: 'skill', skill: E_KEEN, targets: allies };
+      }
+      if (this.rng() < 0.5) return { kind: 'skill', skill: E_LAMENT, targets: [this.pick(this.targetPartyByTaunt())] };
+      return { kind: 'attack', target: this.pick(this.targetPartyByTaunt()) };
+    }
+
+    if (actor.def.id === 'vespera1') {
+      const buffed = party.filter((u) => hasStatus(u, 'ward') || hasStatus(u, 'haste'));
+      if (buffed.length && this.rng() < 0.55) {
+        return { kind: 'skill', skill: E_UNMAKE, targets: [buffed[0]] };
+      }
+      const roll = this.rng();
+      if (roll < 0.4) return { kind: 'skill', skill: E_REFRAIN, targets: [this.pick(this.targetPartyByTaunt())] };
+      if (roll < 0.7) return { kind: 'skill', skill: E_VEIL, targets: [this.pick(this.targetPartyByTaunt())] };
+      return { kind: 'skill', skill: E_UNMAKE, targets: [this.pick(party)] };
+    }
+
+    if (actor.def.id === 'vespera2') {
+      if (actor.charging) {
+        actor.charging = false;
+        actor.chorusCd = 3;
+        return { kind: 'skill', skill: E_CHORUS, targets: party };
+      }
+      if (actor.chorusCd <= 0) return { kind: 'telegraph' };
+      const echoes = allies.filter((u) => u.isEcho);
+      if (echoes.length < 2 && this.rng() < 0.35) return { kind: 'echoCall' };
+      return { kind: 'skill', skill: E_WORD, targets: [this.pick(this.targetPartyByTaunt())] };
+    }
+
+    return { kind: 'skill', skill: E_WORD, targets: [this.pick(this.targetPartyByTaunt())] };
+  }
+
+  private spawnEchoes(actor: Unit): void {
+    const echoes = this.foes.filter((u) => u.isEcho && u.hp > 0);
+    if (echoes.length >= 2) return;
+    const spots: Array<[number, number]> = [
+      [17, 23],
+      [70, 23],
+    ];
+    const used = new Set(this.foes.filter((u) => u.hp > 0).map((u) => `${u.x},${u.y}`));
+    let made = 0;
+    for (const [x, y] of spots) {
+      if (made >= 2 - echoes.length) break;
+      if (used.has(`${x},${y}`)) continue;
+      const e = makeUnit(FOES.echo, 'foes', `echo${Math.floor(this.rng() * 9999)}`, x, y);
+      e.isEcho = true;
+      this.foes.push(e);
+      this.emit({ kind: 'spawn', unit: e, element: 'umbral' });
+      used.add(`${x},${y}`);
+      made += 1;
+    }
+    if (made > 0) this.pushLog(made === 1 ? 'An echo takes its place in the fan.' : 'Two echoes take their places in the fan.', 'lilac');
+    void actor;
+  }
+
+  // ---------------------------------------------------------------- turn end
+
+  private endTurn(actor: Unit): void {
+    actor.guard = false;
+    actor.taunt = Math.max(0, actor.taunt - 1);
+    for (const s of actor.statuses) s.turns -= 1;
+    actor.statuses = actor.statuses.filter((s) => s.turns > 0);
+    this.afterAction();
+  }
+
+  private afterAction(): void {
+    if (this.outcome) return;
+
+    const partyAlive = this.living('party');
+    if (!partyAlive.length) {
+      this.outcome = 'lose';
+      this.pushLog('The lantern gutters. The page begins to turn.', 'dust');
+      return;
+    }
+
+    if (this.phase === 1 && this.foes.find((u) => u.def.id === 'warden')!.hp <= 0) {
+      this.transitionToVeil();
+      return;
+    }
+    if (this.phase === 2 && this.foes.find((u) => u.def.id === 'vespera1')?.hp === 0) {
+      this.transitionToChoir();
+      return;
+    }
+    if (this.phase === 3 && this.foes.find((u) => u.def.id === 'vespera2')?.hp === 0) {
+      this.outcome = 'win';
+      this.pushLog('The Choir is quiet. The lantern is still lit.', 'gold');
+      return;
+    }
+
+    this.nextTurn();
+  }
+
+  private transitionToVeil(): void {
+    this.awaiting = false;
+    const r = new Runner();
+    r.at(0, () => {
+      this.pushLog('The bells fall silent, one cell at a time.', 'lilac');
+      for (const f of this.foes) {
+        if (f.def.id === 'sentry' && f.hp > 0) {
+          f.hp = 0;
+          f.pose = 'fallen';
+          this.emit({ kind: 'dissolve', unit: f, element: 'umbral' });
+        }
+      }
+    });
+    r.at(1.1, () => {
+      const v = makeUnit(FOES.vespera1, 'foes', 'vespera1', 38, 8);
+      this.foes.push(v);
+      this.phase = 2;
+      this.pushLog('Vespera steps out of the veil behind them.', 'ember');
+      this.emit({ kind: 'spawn', unit: v, element: 'umbral' });
+      this.emit({ kind: 'telegraph', unit: v });
+    });
+    r.at(1.8, () => {
+      this.active = null;
+    });
+    r.onDone = () => {
+      this.runner = null;
+      this.nextTurn();
+    };
+    this.runner = r;
+  }
+
+  private transitionToChoir(): void {
+    this.awaiting = false;
+    const r = new Runner();
+    r.at(0, () => {
+      this.pushLog('The veil tears along its own seams.', 'lilac');
+      this.emit({ kind: 'dissolve', element: 'umbral' });
+    });
+    r.at(1.0, () => {
+      this.foes = this.foes.filter((u) => u.hp > 0 && u.def.id !== 'vespera1');
+      const v = makeUnit(FOES.vespera2, 'foes', 'vespera2', 34, 8);
+      this.foes.push(v);
+      this.phase = 3;
+      this.pushLog('VESPERA, THE CHOIR.', 'ember');
+      this.emit({ kind: 'spawn', unit: v, element: 'ember' });
+      this.emit({ kind: 'telegraph', unit: v });
+    });
+    r.at(1.9, () => {
+      this.active = null;
+    });
+    r.onDone = () => {
+      this.runner = null;
+      this.nextTurn();
+    };
+    this.runner = r;
+  }
+
+  update(dt: number): void {
+    if (this.runner) this.runner.update(dt);
+    for (const u of [...this.party, ...this.foes]) {
+      u.hurt = Math.max(0, u.hurt - dt);
+      u.flash = Math.max(0, u.flash - dt);
+    }
+  }
+
+  queueNames(): Unit[] {
+    return this.preview(6);
+  }
+}

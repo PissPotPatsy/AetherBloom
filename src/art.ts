@@ -1,0 +1,629 @@
+import { COLS, INK, ROWS, Screen, bayerAt } from './render';
+
+export interface Sprite {
+  rows: string[];
+  map: Record<string, number>;
+  w: number;
+  h: number;
+}
+
+function sprite(rows: string[], map: Record<string, number>): Sprite {
+  return { rows, map, w: Math.max(...rows.map((r) => r.length)), h: rows.length };
+}
+
+// ---------------------------------------------------------------- cast
+
+export const SERA = sprite(
+  [
+    '      .##.',
+    '     .####.',
+    '     .#..#.',
+    '     .####.',
+    '    .######.',
+    '   .########.',
+    '   .###..###.',
+    '   .###..###.',
+    '   .########.',
+    '   .*######..',
+    '   .########.',
+    '   .########.',
+    '   .##....##.',
+    '   .##....##.',
+    '   .##....##.',
+    '  ..##....##..',
+    '  .###....###.',
+    '   ..      ..',
+  ],
+  { '#': INK.dust, '.': INK.bone, ':': INK.lilac, '*': INK.gold, o: INK.ember, '=': INK.brass },
+);
+
+export const ILM = sprite(
+  [
+    '       .##.',
+    '      .####.',
+    '      .#..#.',
+    '      .#..#.',
+    '     .######.',
+    '    .########',
+    '    .###..###',
+    '    .###..###',
+    '    .########',
+    '    .########',
+    '    .########',
+    '    .########',
+    '    .######.',
+    '    .######.',
+    '   .########.',
+    '    .######.',
+    '    .######.',
+  ],
+  { '#': INK.teal, '.': INK.bone, ':': INK.frost, '*': INK.gold, o: INK.frost, '|': INK.brass },
+);
+
+export const ODALYS = sprite(
+  [
+    '     .####.',
+    '    .######.',
+    '    .#.##.#.',
+    '    .######.',
+    '   .########.',
+    '  .###..###.',
+    '  .##....##.',
+    '  .##....##.',
+    '  .########.',
+    '  .##....##.',
+    '  .##....##.',
+    '   .##..##.',
+    '   .##..##.',
+    '   .##..##.',
+    '  .###..###.',
+    '   ..    ..',
+  ],
+  { '#': INK.plum, '.': INK.bone, ':': INK.rose, '*': INK.gold, '~': INK.ember, o: INK.ember },
+);
+
+export const SENTRY = sprite(
+  [
+    '    .----.',
+    '   /      \\',
+    '  |  o  o  |',
+    '  |   --   |',
+    '   \\______/',
+    '     |  |',
+    '     |__|',
+    '   .######.',
+    '  /########\\',
+    ' |##########|',
+    ' |##########|',
+    '  \\########/',
+    "   `######'",
+    '    ......',
+  ],
+  {
+    _: INK.brass,
+    '/': INK.brass,
+    '\\': INK.brass,
+    '|': INK.brass,
+    '-': INK.brass,
+    'o': INK.ember,
+    '.': INK.dust,
+    '#': INK.slate,
+    '`': INK.dust,
+    "'": INK.dust,
+  },
+);
+
+export const WARDEN = sprite(
+  [
+    '      .##.',
+    '     .####.',
+    '     .#oo#.',
+    '    .######.',
+    '   .########.',
+    '   .##.##.##.',
+    '   .########.',
+    '   .#.####.#.',
+    '   .########.',
+    '   .:######:.',
+    '   .####.###.',
+    '   .:######:.',
+    '   .########.',
+    '   .##.##.##.',
+    '   .########.',
+    '   .#.####.#.',
+    '    .######.',
+    '    .######.',
+    '    .##..##.',
+    '    .##..##.',
+    '   ..####..',
+    '   ....*...',
+    '     .*.',
+  ],
+  { '#': INK.dust, '.': INK.bone, ':': INK.slate, o: INK.ember, '*': INK.gold },
+);
+
+export const VESPERA = sprite(
+  [
+    '        .##.',
+    '       .####.',
+    '       .#..#.',
+    '      .######.',
+    '     .########.',
+    '    .##########.',
+    '    .####..####.',
+    '    .###....###.',
+    '    .###....###.',
+    '    .####..####.',
+    '    .##########.',
+    '    .##########.',
+    '    .##########.',
+    '    .##########.',
+    '    .##########.',
+    '    .##########.',
+    '     .########.',
+    '     .########.',
+    '     .########.',
+    '     .########.',
+    '      .######.',
+    '      .######.',
+    '      .##..#.',
+    '      .##..#.',
+    '     ..####..',
+    '     ........',
+  ],
+  { '#': INK.plum, '.': INK.bone, ':': INK.lilac, '*': INK.gold, o: INK.ember, '|': INK.gold },
+);
+
+export const CHOIR = sprite(
+  [
+    '         ...',
+    '        .###.',
+    '       .#####.',
+    '      .##...##.',
+    '     .########.',
+    '    .##########.',
+    '   .############.',
+    '   .####....####.',
+    '  .#####....#####.',
+    '  .#####....#####.',
+    '  .##############.',
+    '  .##############.',
+    '  .##############.',
+    '  .##############.',
+    ' .################.',
+    ' .################.',
+    ' .################.',
+    ' .################.',
+    '  .##############.',
+    '  .##############.',
+    '   .############.',
+    '   .############.',
+    '    .##########.',
+    '     .########.',
+    '      .######.',
+    '       ......',
+  ],
+  { '#': INK.plum, '.': INK.lilac, ':': INK.dust, '*': INK.gold, o: INK.ember },
+);
+
+export const ECHO = sprite(
+  [
+    '    .##.',
+    '   .####.',
+    '   .#..#.',
+    '  .######.',
+    '  .######.',
+    '  .######.',
+    '  .######.',
+    '  .######.',
+    '   .####.',
+    '   .####.',
+    '   .##..',
+    '   ....',
+  ],
+  { '#': INK.plum, '.': INK.lilac, ':': INK.dust },
+);
+
+// ---------------------------------------------------------------- field
+
+const HORIZON = 33;
+
+function hash(x: number, y: number): number {
+  let h = Math.imul(x + 1, 374761393) ^ Math.imul(y + 1, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+}
+
+const STARS: Array<[number, number, number]> = [];
+for (let i = 0; i < 70; i++) {
+  STARS.push([Math.floor(hash(i, 3) * 158) + 1, Math.floor(hash(i, 9) * 24) + 4, hash(i, 17)]);
+}
+
+function tower(s: Screen, x: number, w: number, h: number, ink: number, t: number): void {
+  const top = HORIZON - h;
+  const mid = x + Math.floor(w / 2);
+  s.fill(x, top, w, h, ink);
+  s.fill(mid - 1, top - 2, 2, 2, ink);
+  s.set(mid, top - 3, '|', INK.dust);
+  s.set(mid, top - 4, '*', INK.brass);
+  // A handful of lit windows, so a silhouette still reads as a building.
+  for (let r = top + 3; r < HORIZON - 2; r += 3) {
+    for (let c = x + 2; c < x + w - 2; c += 3) {
+      if (hash(c, r) > 0.74) s.set(c, r, '.', INK.brass);
+    }
+  }
+  const lit = x + 2 + Math.floor(hash(x, h) * Math.max(1, w - 4));
+  const litY = top + 5 + Math.floor(hash(h, x) * Math.max(1, h - 9));
+  s.set(lit, litY, '*', INK.gold);
+  for (let r = top + 4; r < HORIZON; r += 4) s.set(x, r, '|', INK.slate);
+  void t;
+}
+
+export function drawBackdrop(s: Screen, t: number, warm = false): void {
+  // Sky: a slow dither through three inks, darkest at the top and the waterline.
+  const bands: Array<[number, number, number, number]> = [
+    [0, 15, INK.ink, INK.panel],
+    [15, 26, INK.panel, INK.slate],
+    [26, HORIZON, INK.slate, INK.ink],
+  ];
+  for (const [from, to, a, b] of bands) {
+    for (let r = from; r < to; r++) {
+      const p = (r - from) / Math.max(1, to - from);
+      const ratio = p * 0.5;
+      for (let c = 0; c < COLS; c++) {
+        s.bg[r * COLS + c] = bayerAt(c, r) < ratio ? b : a;
+      }
+    }
+  }
+  for (let c = 0; c < COLS; c++) {
+    if (hash(c, 77) > 0.35) s.bg[(HORIZON - 1) * COLS + c] = INK.dust;
+  }
+
+  for (const [x, y, seed] of STARS) {
+    if (y > 23) continue;
+    const tw = Math.sin(t * 0.9 + seed * 12);
+    if (tw > -0.2) s.set(x, y, tw > 0.7 ? '+' : '.', tw > 0.7 ? INK.bone : INK.dust);
+  }
+
+  // The moon, printed as a stippled plate of bone.
+  const mx = 121;
+  const my = 10;
+  const mr = 5;
+  for (let r = -mr; r <= mr; r++) {
+    for (let c = -mr; c <= mr; c++) {
+      const d = Math.sqrt(r * r + c * c);
+      if (d > mr + 0.3) continue;
+      if (d > mr - 0.9) {
+        s.set(mx + c, my + r, 'o', INK.bone);
+      } else if (hash(c + 40, r + 40) > 0.5) {
+        s.set(mx + c, my + r, '.', INK.dust);
+      }
+    }
+  }
+
+  // Drowned spires, kept to the edges so the stage stays legible.
+  tower(s, 1, 11, 21, INK.panel, t);
+  tower(s, 13, 5, 12, INK.ink, t);
+  tower(s, 88, 8, 6, INK.ink, t);
+  tower(s, 154, 6, 15, INK.panel, t);
+
+  // The court's water: dark stock, a little slate settling at the bottom.
+  for (let r = HORIZON; r < ROWS; r++) {
+    const p = (r - HORIZON) / (ROWS - HORIZON);
+    const ratio = 0.03 + p * 0.18;
+    for (let c = 0; c < COLS; c++) {
+      s.bg[r * COLS + c] = bayerAt(c, r) < ratio ? INK.slate : INK.ink;
+    }
+    if ((r - HORIZON) % 3 === 1) {
+      for (let c = 0; c < COLS; c++) {
+        if (hash(c, r * 3) > 0.87) s.set(c, r, '~', hash(c, r) > 0.72 ? INK.teal : INK.dust);
+        else if (hash(c, r * 5) > 0.94) s.set(c, r, '-', INK.dust);
+      }
+    }
+  }
+  for (let r = HORIZON + 1; r < ROWS; r += 2) {
+    const drift = Math.round(Math.sin(t * 0.5 + r) * 1.5);
+    if (hash(r, 2) > 0.4) s.set(mx + drift, r, ':', INK.lilac);
+  }
+
+  // Mist between the spires and the party.
+  for (let i = 0; i < 46; i++) {
+    const x = Math.floor((hash(i, 5) * 200 + t * (3 + hash(i, 7) * 5)) % (COLS + 30)) - 15;
+    const y = 27 + Math.floor(hash(i, 11) * 7);
+    s.set(x, y, hash(i, 13) > 0.5 ? ':' : ',', hash(i, 19) > 0.8 ? INK.lilac : INK.dust);
+  }
+
+
+  if (warm) {
+    // A lantern wash on the near water during the prologue.
+    for (let i = 0; i < 30; i++) {
+      const x = 100 + Math.floor(hash(i, 21) * 40);
+      const y = 32 + Math.floor(hash(i, 23) * 5);
+      s.set(x, y, '.', INK.ember);
+    }
+  }
+}
+
+/** The stone quay the party holds. Drawn under them in battle only. */
+export function drawQuay(s: Screen, t: number): void {
+  const x0 = 98;
+  const w = COLS - x0;
+  s.fill(x0, 35, w, 3, INK.ink);
+  s.hline(x0, 35, w, '-', INK.dust);
+  for (let c = x0 + 3; c < COLS; c += 6) {
+    s.set(c, 36, '|', INK.slate);
+    s.set(c + 1, 36, '|', INK.slate);
+    if (hash(c, 3) > 0.5) s.set(c + 2, 37, '.', INK.slate);
+  }
+  const lx = x0 + 3;
+  s.set(lx, 31, '*', INK.gold);
+  s.set(lx, 32, '|', INK.brass);
+  s.set(lx, 33, 'o', INK.ember);
+  s.set(lx, 34, '|', INK.brass);
+  if (Math.sin(t * 3) > -0.4) s.set(lx - 1, 30, '.', INK.ember);
+}
+
+// ---------------------------------------------------------------- heroes
+
+export type Pose = 'idle' | 'guard' | 'windup' | 'strike' | 'cast' | 'fallen';
+
+export function drawHero(
+  s: Screen,
+  key: 'sera' | 'ilm' | 'odalys',
+  x: number,
+  y: number,
+  t: number,
+  pose: Pose = 'idle',
+): void {
+  const art = key === 'sera' ? SERA : key === 'ilm' ? ILM : ODALYS;
+  let bob = 0;
+  let dx = 0;
+  if (pose === 'idle') bob = Math.round(Math.sin(t * 2.2 + (key === 'ilm' ? 1 : 0)) * 0.5);
+  if (pose === 'guard') bob = 1;
+  if (pose === 'windup') dx = -1;
+  if (pose === 'strike') dx = 3;
+  if (pose === 'cast') bob = -1;
+  if (pose === 'fallen') bob = 6;
+
+  const px = x + dx;
+  const py = y + bob;
+
+  const plate = art.map['#'] ?? INK.panel;
+  if (pose !== 'fallen') {
+    s.silhouette(art.rows, px + 1, py + 1, INK.ink);
+    s.halo(art.rows, px, py, INK.dust);
+  }
+
+  if (pose === 'fallen') {
+    for (let r = 0; r < art.rows.length; r++) {
+      const line = art.rows[r];
+      for (let c = 0; c < line.length; c++) {
+        if (line[c] !== ' ') s.set(px + c, py + r, hash(c, r) > 0.4 ? ':' : '.', INK.dust);
+      }
+    }
+    return;
+  }
+
+  s.sprite(art.rows, px, py, art.map, plate);
+
+  // A pair of eyes, so each silhouette has a face at a glance.
+  if (key === 'sera') {
+    s.set(px + 7, py + 2, 'o', INK.gold);
+    s.set(px + 9, py + 2, 'o', INK.gold);
+  } else if (key === 'ilm') {
+    s.set(px + 8, py + 2, 'o', INK.frost);
+    s.set(px + 10, py + 2, 'o', INK.frost);
+  } else {
+    s.set(px + 6, py + 2, 'o', INK.ember);
+    s.set(px + 8, py + 2, 'o', INK.ember);
+  }
+
+  if (key === 'sera') {
+    // Sword, upright at her right side.
+    for (let r = 3; r < 15; r++) s.set(px + 14, py + r, '|', INK.bone);
+    s.set(px + 14, py + 3, '/', INK.bone);
+    s.set(px + 13, py + 13, '=', INK.brass);
+    s.set(px + 15, py + 13, '=', INK.brass);
+    s.set(px + 14, py + 14, '*', INK.gold);
+    // Lantern glow at the hip.
+    const pulse = 0.5 + 0.5 * Math.sin(t * 3.9);
+    s.set(px + 4, py + 9, 'o', pulse > 0.5 ? INK.ember : INK.brass);
+    s.set(px + 3, py + 9, '*', INK.gold);
+  } else if (key === 'ilm') {
+    // Staff, always taller than he is.
+    for (let r = -1; r < 17; r++) s.set(px + 13, py + r, '|', INK.brass);
+    const ringY = py - 2;
+    s.set(px + 11, ringY, 'o', INK.lilac);
+    s.set(px + 13, ringY, 'o', INK.lilac);
+    s.set(px + 15, ringY, 'o', INK.lilac);
+    s.set(px + 12, ringY - 1, 'o', INK.frost);
+    s.set(px + 14, ringY - 1, 'o', INK.frost);
+    s.set(px + 13, ringY - 2, 'o', INK.frost);
+  } else {
+    // Scarf trailing right, never still.
+    for (let i = 0; i < 6; i++) {
+      const sy = py + 7 + Math.round(Math.sin(t * 3 + i * 0.7));
+      s.set(px + 14 + i, sy, i > 3 ? ',' : '~', i > 3 ? INK.rose : INK.ember);
+    }
+    const ember = 0.5 + 0.5 * Math.sin(t * 5.2);
+    if (ember > 0.6) {
+      s.set(px + 3, py + 5, '*', INK.ember);
+      s.set(px + 11, py + 5, '*', INK.ember);
+    }
+  }
+
+  if (pose === 'guard') {
+    for (let i = -2; i <= 2; i++) s.set(px + 7 + i, py + 18, 'o', INK.gold);
+  }
+  if (pose === 'cast') {
+    const hand = key === 'ilm' ? px + 13 : px + 3;
+    s.set(hand, py + 1, '*', INK.gold);
+    s.set(hand, py, 'o', INK.gold);
+  }
+}
+
+// ---------------------------------------------------------------- foes
+
+export function drawFoe(
+  s: Screen,
+  key: 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo',
+  x: number,
+  y: number,
+  t: number,
+  pose: Pose = 'idle',
+  hurt = false,
+): void {
+  const art = key === 'sentry' ? SENTRY : key === 'warden' ? WARDEN : key === 'vespera1' ? VESPERA : key === 'vespera2' ? CHOIR : ECHO;
+  let bob = 0;
+  if (pose === 'idle') bob = Math.round(Math.sin(t * (key === 'sentry' ? 1.6 : 1.1) + x) * 0.6);
+  if (pose === 'windup') bob = -1;
+  if (pose === 'strike') bob = 1;
+  if (pose === 'cast') bob = -1;
+  if (pose === 'fallen') bob = 4;
+
+  const px = x;
+  const py = y + bob;
+  const plate = art.map['#'] ?? INK.panel;
+  if (pose !== 'fallen') {
+    s.silhouette(art.rows, px + 1, py + 1, INK.ink);
+    s.halo(art.rows, px, py, INK.slate);
+  }
+  s.sprite(art.rows, px, py, art.map, plate);
+
+  if (key === 'sentry') {
+    s.set(px + 5, py + 2, '-', hurt ? INK.bone : INK.ember);
+    s.set(px + 6, py + 2, '-', hurt ? INK.bone : INK.ember);
+    // Its shadow, one cell below the hover.
+    s.set(px + 4, py + 12, '.', INK.dust);
+    s.set(px + 5, py + 12, '.', INK.dust);
+  }
+
+  if (key === 'warden') {
+    // Nine rows of falling veil, replaced as they go, inside the 13-wide body.
+    for (let i = 0; i < 9; i++) {
+      const yy = py + 4 + ((i + Math.floor(t * 8)) % 14);
+      s.set(px + (i % 2 === 0 ? 4 : 10), yy, ':', INK.plum);
+    }
+  }
+
+  if (key === 'vespera1') {
+    // A bone mask, then the veil coming apart in long seams.
+    s.set(px + 9, py + 2, 'o', INK.bone);
+    s.set(px + 11, py + 2, 'o', INK.bone);
+    for (let c = 6; c < 15; c++) s.set(px + c, py + 5, '-', INK.gold);
+    for (let r = 8; r < 21; r += 2) {
+      s.set(px + 5, py + r, ':', INK.lilac);
+      s.set(px + 16, py + r, ':', INK.lilac);
+      s.set(px + 10, py + r, hash(r, 3) > 0.5 ? ':' : ',', INK.dust);
+    }
+    for (let i = 0; i < 14; i++) {
+      const yy = py + 3 + ((i * 3 + Math.floor(t * 10)) % 24);
+      const xx = px + 2 + Math.floor(hash(i, 3) * 15);
+      if (yy > py + 3) s.set(xx, yy, hash(i, 7) > 0.6 ? ':' : ',', INK.dust);
+    }
+    for (let r = 7; r < 13; r++) s.set(px + 17, py + r, '|', INK.gold);
+  }
+
+  if (key === 'vespera2') {
+    const breathe = Math.sin(t * 1.4);
+    // Three throats, three masks, one absence where the head was.
+    for (const [ox, oy] of [[6, 3], [11, 1], [16, 3]] as Array<[number, number]>) {
+      s.set(px + ox, py + oy, 'o', INK.bone);
+      s.set(px + ox, py + oy + 1, ':', INK.plum);
+      s.set(px + ox, py + oy + 2, ',', INK.lilac);
+    }
+    for (let r = 8; r < 24; r += 3) {
+      s.set(px + 4, py + r, ':', INK.lilac);
+      s.set(px + 18, py + r, ':', INK.lilac);
+    }
+    for (let i = 0; i < 10; i++) {
+      const xx = px + 1 + Math.floor(hash(i, 5) * 24);
+      const yy = py + 20 + Math.floor((t * 6 + hash(i, 9) * 8) % 6);
+      s.set(xx, yy, breathe > 0 ? ':' : '%', INK.dust);
+    }
+    s.set(px + 11, py + 3, ' ', INK.ink);
+    s.set(px + 12, py + 3, '*', INK.ember);
+  }
+
+  if (key === 'echo') {
+    s.set(px + 4, py + 2, '.', INK.dust);
+    s.set(px + 5, py + 2, '.', INK.dust);
+  }
+}
+
+// ---------------------------------------------------------------- title
+
+export function drawTitlePlate(s: Screen, t: number): void {
+  drawBackdrop(s, t, true);
+
+  // A slow moth of light above the water.
+  const mothX = 74 + Math.round(Math.sin(t * 0.6) * 9);
+  const mothY = 24 + Math.round(Math.cos(t * 0.9) * 3);
+  s.set(mothX, mothY, '*', INK.gold);
+  s.set(mothX + 1, mothY, '.', INK.bone);
+
+  const title = 'AETHERBLOOM';
+  const gap = 3;
+  const width = title.length * (1 + gap) - gap;
+  const x = Math.floor((COLS - width) / 2);
+  const y = 12;
+  const plateX = x - 9;
+  const plateW = width + 18;
+
+  // A printed title block, so the masthead never fights the dither.
+  s.fill(plateX, y - 3, plateW, 14, INK.ink);
+  s.hline(plateX, y - 3, plateW, '-', INK.slate);
+  s.hline(plateX, y + 10, plateW, '-', INK.slate);
+  s.set(plateX, y - 3, '*', INK.brass);
+  s.set(plateX + plateW - 1, y - 3, '*', INK.brass);
+  s.set(plateX, y + 10, '*', INK.brass);
+  s.set(plateX + plateW - 1, y + 10, '*', INK.brass);
+
+  // Printed shadow, then the ink. One letter catches the lantern.
+  s.tracked(x + 1, y + 1, title, INK.ink, gap);
+  s.tracked(x, y, title, INK.gold, gap);
+  const glint = ((Math.floor(t * 0.9) % title.length) + title.length) % title.length;
+  s.text(x + glint * (1 + gap), y, title[glint], INK.bone);
+
+  s.hline(x, y + 2, width, '-', INK.brass);
+  s.center('a chronicle in small print', y + 4, INK.bone);
+  s.center('the drowned court', y + 7, INK.lilac);
+
+  // Two lanterns at the edges of the plate.
+  lantern(s, 17, 20, t);
+  lantern(s, 139, 22, t + 2.1);
+
+  // The title card at the foot of the page.
+  s.fill(43, 41, 74, 12, INK.ink);
+  s.hline(43, 41, 74, '-', INK.brass);
+  s.hline(43, 52, 74, '-', INK.brass);
+  s.center('PRESS  Z  TO  BEGIN', 43, Math.sin(t * 2.2) > -0.2 ? INK.bone : INK.dust);
+  s.center('C  CODEX    E  EXPAND', 45, INK.gold);
+  s.center('click  to  begin', 48, INK.dust);
+  s.center('a page in fifteen inks', 50, INK.dust);
+}
+
+function lantern(s: Screen, x: number, y: number, t: number): void {
+  s.set(x, y, ',', INK.brass);
+  s.set(x + 1, y, '-', INK.brass);
+  s.set(x + 2, y, '.', INK.brass);
+  s.set(x, y + 1, '|', INK.brass);
+  s.set(x + 1, y + 1, 'o', INK.gold);
+  s.set(x + 2, y + 1, '|', INK.brass);
+  s.set(x, y + 2, '|', INK.brass);
+  s.set(x + 1, y + 2, '*', Math.sin(t * 4) > 0 ? INK.ember : INK.gold);
+  s.set(x + 2, y + 2, '|', INK.brass);
+  s.set(x + 1, y + 3, "'", INK.brass);
+  for (let i = 0; i < 4; i++) {
+    const dx = Math.round(Math.sin(t * 2 + i) * 2);
+    s.set(x + 1 + dx, y - 1 - i, '.', INK.ember);
+  }
+}
+
+export function heroArt(key: 'sera' | 'ilm' | 'odalys'): Sprite {
+  return key === 'sera' ? SERA : key === 'ilm' ? ILM : ODALYS;
+}
+
+export function foeArt(key: 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo'): Sprite {
+  return key === 'sentry' ? SENTRY : key === 'warden' ? WARDEN : key === 'vespera1' ? VESPERA : key === 'vespera2' ? CHOIR : ECHO;
+}

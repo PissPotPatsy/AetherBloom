@@ -1,0 +1,168 @@
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: #080b14;
+  overflow: hidden;
+}
+
+body {
+  display: grid;
+  place-items: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+#stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100vw;
+  height: 100vh;
+  padding: 16px;
+  box-sizing: border-box;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(46, 58, 92, 0.28) 0%, rgba(8, 11, 20, 0) 62%),
+    #080b14;
+}
+
+#screen {
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  box-shadow:
+    0 0 0 1px rgba(216, 178, 108, 0.18),
+    0 30px 80px rgba(0, 0, 0, 0.62);
+  background: #0f1526;
+}
+
+#view {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: min(960px, 100%);
+}
+
+#view button {
+  appearance: none;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid rgba(216, 178, 108, 0.32);
+  border-radius: 2px;
+  background: rgba(15, 21, 38, 0.72);
+  color: #dad5c6;
+  font: inherit;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+#view button:hover,
+#view button:focus-visible {
+  border-color: #d8b26c;
+  color: #f2eddf;
+  outline: none;
+}
+
+#view button[aria-pressed='true'] {
+  border-color: #d8b26c;
+  background: #d8b26c;
+  color: #0f1526;
+}
+
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  z-index: 20;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 8px 12px;
+  border: 1px solid rgba(216, 178, 108, 0.36);
+  background: rgba(8, 11, 20, 0.96);
+  color: #dad5c6;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  line-height: 1.5;
+  text-align: center;
+  opacity: 0;
+  transform: translate(-50%, 6px);
+  transition: opacity 160ms ease, transform 160ms ease;
+  pointer-events: none;
+}
+
+#toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* Native 960 × 540: the page scrolls, and the bar stays in reach. */
+html.one {
+  overflow: auto;
+  scrollbar-color: #6b5a3a #0f1526;
+  scrollbar-width: thin;
+}
+
+html.one::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+html.one::-webkit-scrollbar-track {
+  background: #0f1526;
+}
+
+html.one::-webkit-scrollbar-thumb {
+  background: #6b5a3a;
+  border: 2px solid #0f1526;
+}
+
+html.one::-webkit-scrollbar-thumb:hover {
+  background: #d8b26c;
+}
+
+body.one {
+  display: block;
+  min-width: 960px;
+  overflow: visible;
+}
+
+body.one #stage {
+  width: max(960px, 100vw);
+  min-width: 960px;
+  height: auto;
+  min-height: 100vh;
+  padding: 58px 0 24px;
+  gap: 10px;
+  justify-content: flex-start;
+}
+
+body.one #view {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: 100vw;
+  padding: 10px 8px;
+  box-sizing: border-box;
+  background: #080b14;
+  border-bottom: 1px solid rgba(216, 178, 108, 0.14);
+  z-index: 10;
+}
+
+body.one #screen {
+  width: 960px;
+  height: 540px;
+}
+
+#stage:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  padding: 16px;
+  background: #080b14;
+}
