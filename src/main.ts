@@ -36,6 +36,7 @@ const viewBar = document.getElementById('view') as HTMLElement;
 const sharpBtn = document.getElementById('sharp') as HTMLButtonElement;
 const expandBtn = document.getElementById('expand') as HTMLButtonElement;
 const newTabBtn = document.getElementById('newtab') as HTMLButtonElement;
+const fineBtn = document.getElementById('fine') as HTMLButtonElement;
 const toastEl = document.getElementById('toast') as HTMLElement;
 let oneToOne = false;
 let oneBeforeFull = false;
@@ -122,6 +123,12 @@ window.addEventListener('keydown', (e) => {
   if (document.fullscreenElement && e.key === 'Escape' && !e.repeat) {
     e.preventDefault();
     void toggleExpand();
+    return;
+  }
+  // V toggles fine print, a view setting like E.
+  if ((e.key === 'v' || e.key === 'V') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    setFine(!screen.fineOn, true);
     return;
   }
   // E is a view key, not a game key, so it works even while a control has focus.
@@ -242,9 +249,30 @@ sharpBtn.addEventListener('click', () => {
   setOne(!oneToOne);
 });
 expandBtn.addEventListener('click', () => void toggleExpand());
+
+/** Fine print is a look-only switch: same game, same grid, Sera and the moon drawn through dot glyphs. */
+function setFine(on: boolean, announce: boolean): void {
+  screen.fineOn = on;
+  fineBtn.setAttribute('aria-pressed', String(on));
+  fineBtn.textContent = on ? 'FINE ON' : 'FINE';
+  try {
+    const url = new URL(location.href);
+    if (on) url.searchParams.set('fine', '1');
+    else url.searchParams.delete('fine');
+    history.replaceState(null, '', url);
+  } catch {
+    // Some hosts (sandboxed frames) refuse address changes; the toggle still works.
+  }
+  if (announce) toast(on ? 'Fine print on: the title, every character and the scenery at 4x detail. V to compare.' : 'Fine print off.');
+}
+fineBtn.addEventListener('click', () => {
+  setFine(!screen.fineOn, true);
+  canvas.focus();
+});
+setFine(new URLSearchParams(location.search).get('fine') === '1', false);
 newTabBtn.addEventListener('click', () => {
   const url = new URL(location.href);
-  url.search = '';
+  url.search = screen.fineOn ? '?fine=1' : '';
   url.hash = '';
   const a = document.createElement('a');
   a.href = url.toString();

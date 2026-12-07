@@ -1,4 +1,26 @@
 import { COLS, INK, ROWS, Screen, bayerAt } from './render';
+import {
+  fine,
+  paintChoir,
+  paintCityReflection,
+  paintEcho,
+  paintIlm,
+  paintMoon,
+  paintMoth,
+  paintOdalys,
+  paintReflections,
+  paintRule,
+  paintSentry,
+  paintSera,
+  paintSpire,
+  paintTitleLantern,
+  paintVell,
+  paintVellSky,
+  paintVellWater,
+  paintVespera,
+  paintWarden,
+  paintWordmark,
+} from './fine';
 
 export interface Sprite {
   rows: string[];
@@ -239,6 +261,14 @@ for (let i = 0; i < 70; i++) {
   STARS.push([Math.floor(hash(i, 3) * 158) + 1, Math.floor(hash(i, 9) * 24) + 4, hash(i, 17)]);
 }
 
+/** The drowned spires: x, width and height in cells, and ink. */
+const SPIRES: Array<[number, number, number, number]> = [
+  [1, 11, 21, INK.panel],
+  [13, 5, 12, INK.ink],
+  [88, 8, 6, INK.ink],
+  [154, 6, 15, INK.panel],
+];
+
 function tower(s: Screen, x: number, w: number, h: number, ink: number, t: number): void {
   const top = HORIZON - h;
   const mid = x + Math.floor(w / 2);
@@ -259,7 +289,8 @@ function tower(s: Screen, x: number, w: number, h: number, ink: number, t: numbe
   void t;
 }
 
-export function drawBackdrop(s: Screen, t: number, warm = false): void {
+export function drawBackdrop(s: Screen, t: number, warm = false, title = false): void {
+  const vell = title && s.fineOn;
   // Sky: a slow dither through three inks, darkest at the top and the waterline.
   const bands: Array<[number, number, number, number]> = [
     [0, 15, INK.ink, INK.panel],
@@ -275,8 +306,14 @@ export function drawBackdrop(s: Screen, t: number, warm = false): void {
       }
     }
   }
-  for (let c = 0; c < COLS; c++) {
-    if (hash(c, 77) > 0.35) s.bg[(HORIZON - 1) * COLS + c] = INK.dust;
+  if (vell) {
+    // The title in fine print: a smooth sky instead of the cell dither, and no grey strip at the waterline.
+    paintVellSky(fine, HORIZON);
+    fine.resolve(s, -1);
+  } else {
+    for (let c = 0; c < COLS; c++) {
+      if (hash(c, 77) > 0.35) s.bg[(HORIZON - 1) * COLS + c] = INK.dust;
+    }
   }
 
   for (const [x, y, seed] of STARS) {
@@ -289,7 +326,10 @@ export function drawBackdrop(s: Screen, t: number, warm = false): void {
   const mx = 121;
   const my = 10;
   const mr = 5;
-  for (let r = -mr; r <= mr; r++) {
+  if (s.fineOn) {
+    paintMoon(fine, mx, my);
+    fine.resolve(s, -1);
+  } else for (let r = -mr; r <= mr; r++) {
     for (let c = -mr; c <= mr; c++) {
       const d = Math.sqrt(r * r + c * c);
       if (d > mr + 0.3) continue;
@@ -301,18 +341,26 @@ export function drawBackdrop(s: Screen, t: number, warm = false): void {
     }
   }
 
+  // On the title, the drowned city of Vell stands behind the spires.
+  if (vell) {
+    paintVell(fine, HORIZON, t);
+    fine.resolve(s, -1);
+  }
+
   // Drowned spires, kept to the edges so the stage stays legible.
-  tower(s, 1, 11, 21, INK.panel, t);
-  tower(s, 13, 5, 12, INK.ink, t);
-  tower(s, 88, 8, 6, INK.ink, t);
-  tower(s, 154, 6, 15, INK.panel, t);
+  if (s.fineOn) {
+    for (const [x, w, h, ink] of SPIRES) paintSpire(fine, x, w, h, ink, HORIZON, t);
+    fine.resolve(s, -1);
+  } else {
+    for (const [x, w, h, ink] of SPIRES) tower(s, x, w, h, ink, t);
+  }
 
   // The court's water: dark stock, a little slate settling at the bottom.
   for (let r = HORIZON; r < ROWS; r++) {
     const p = (r - HORIZON) / (ROWS - HORIZON);
     const ratio = 0.03 + p * 0.18;
     for (let c = 0; c < COLS; c++) {
-      s.bg[r * COLS + c] = bayerAt(c, r) < ratio ? INK.slate : INK.ink;
+      s.bg[r * COLS + c] = vell ? INK.ink : bayerAt(c, r) < ratio ? INK.slate : INK.ink;
     }
     if ((r - HORIZON) % 3 === 1) {
       for (let c = 0; c < COLS; c++) {
@@ -321,7 +369,11 @@ export function drawBackdrop(s: Screen, t: number, warm = false): void {
       }
     }
   }
-  for (let r = HORIZON + 1; r < ROWS; r += 2) {
+  if (vell) {
+    paintVellWater(fine, HORIZON, t);
+    fine.resolve(s, -1);
+  }
+  for (let r = HORIZON + 1; r < ROWS && !vell; r += 2) {
     const drift = Math.round(Math.sin(t * 0.5 + r) * 1.5);
     if (hash(r, 2) > 0.4) s.set(mx + drift, r, ':', INK.lilac);
   }
@@ -384,14 +436,26 @@ export function drawHero(
   if (pose === 'strike') dx = 3;
   if (pose === 'cast') bob = -1;
   if (pose === 'fallen') bob = 6;
+  // In fine print the pose itself is drawn, so the plate only lunges toward the foes (they stand to the left).
+  if (s.fineOn && pose === 'windup') dx = 1;
+  if (s.fineOn && pose === 'strike') dx = -3;
 
   const px = x + dx;
   const py = y + bob;
 
   const plate = art.map['#'] ?? INK.panel;
-  if (pose !== 'fallen') {
+  const fineArt = s.fineOn && pose !== 'fallen';
+  if (pose !== 'fallen' && !fineArt) {
     s.silhouette(art.rows, px + 1, py + 1, INK.ink);
     s.halo(art.rows, px, py, INK.dust);
+  }
+
+  if (fineArt) {
+    // Fine print: the rim, the eyes, the lantern and the sword are all in the dot plate.
+    if (key === 'sera') paintSera(fine, px, py, t, pose);
+    else if (key === 'ilm') paintIlm(fine, px, py, t, pose);
+    else paintOdalys(fine, px, py, t, pose);
+    fine.resolve(s);
   }
 
   if (pose === 'fallen') {
@@ -404,10 +468,12 @@ export function drawHero(
     return;
   }
 
-  s.sprite(art.rows, px, py, art.map, plate);
+  if (!fineArt) s.sprite(art.rows, px, py, art.map, plate);
 
   // A pair of eyes, so each silhouette has a face at a glance.
-  if (key === 'sera') {
+  if (fineArt) {
+    // Already printed.
+  } else if (key === 'sera') {
     s.set(px + 7, py + 2, 'o', INK.gold);
     s.set(px + 9, py + 2, 'o', INK.gold);
   } else if (key === 'ilm') {
@@ -418,7 +484,9 @@ export function drawHero(
     s.set(px + 8, py + 2, 'o', INK.ember);
   }
 
-  if (key === 'sera') {
+  if (fineArt) {
+    // Already printed.
+  } else if (key === 'sera') {
     // Sword, upright at her right side.
     for (let r = 3; r < 15; r++) s.set(px + 14, py + r, '|', INK.bone);
     s.set(px + 14, py + 3, '/', INK.bone);
@@ -455,7 +523,7 @@ export function drawHero(
   if (pose === 'guard') {
     for (let i = -2; i <= 2; i++) s.set(px + 7 + i, py + 18, 'o', INK.gold);
   }
-  if (pose === 'cast') {
+  if (pose === 'cast' && !fineArt) {
     const hand = key === 'ilm' ? px + 13 : px + 3;
     s.set(hand, py + 1, '*', INK.gold);
     s.set(hand, py, 'o', INK.gold);
@@ -484,6 +552,16 @@ export function drawFoe(
   const px = x;
   const py = y + bob;
   const plate = art.map['#'] ?? INK.panel;
+  if (s.fineOn && pose !== 'fallen') {
+    // Fine print: every foe has its own dot plate, tells included.
+    if (key === 'sentry') paintSentry(fine, px, py, t, hurt, pose);
+    else if (key === 'warden') paintWarden(fine, px, py, t, pose === 'cast' || pose === 'windup', hurt);
+    else if (key === 'vespera1') paintVespera(fine, px, py, t, pose);
+    else if (key === 'vespera2') paintChoir(fine, px, py, t, pose);
+    else paintEcho(fine, px, py, t, pose);
+    fine.resolve(s);
+    return;
+  }
   if (pose !== 'fallen') {
     s.silhouette(art.rows, px + 1, py + 1, INK.ink);
     s.halo(art.rows, px, py, INK.slate);
@@ -554,6 +632,10 @@ export function drawFoe(
 // ---------------------------------------------------------------- title
 
 export function drawTitlePlate(s: Screen, t: number): void {
+  if (s.fineOn) {
+    drawTitleFine(s, t);
+    return;
+  }
   drawBackdrop(s, t, true);
 
   // A slow moth of light above the water.
@@ -597,6 +679,55 @@ export function drawTitlePlate(s: Screen, t: number): void {
   s.fill(43, 41, 74, 12, INK.ink);
   s.hline(43, 41, 74, '-', INK.brass);
   s.hline(43, 52, 74, '-', INK.brass);
+  s.center('PRESS  Z  TO  BEGIN', 43, Math.sin(t * 2.2) > -0.2 ? INK.bone : INK.dust);
+  s.center('C  CODEX    E  EXPAND', 45, INK.gold);
+  s.center('click  to  begin', 48, INK.dust);
+  s.center('a page in fifteen inks', 50, INK.dust);
+}
+
+/**
+ * The title in fine print: the same page and the same words, with the masthead, the lanterns, the moth,
+ * the rules and the drowned court's reflections drawn at four times the detail.
+ */
+function drawTitleFine(s: Screen, t: number): void {
+  drawBackdrop(s, t, true, true);
+  paintCityReflection(fine, HORIZON, t);
+  paintReflections(fine, SPIRES, HORIZON, [121, 10], t);
+  fine.resolve(s, -1);
+
+  // A moth of light above the water, with a short trail.
+  const moth = (tt: number): [number, number] => [(74 + Math.sin(tt * 0.6) * 9) * 2, (24 + Math.cos(tt * 0.9) * 3) * 4];
+  const [mx, my] = moth(t);
+  paintMoth(fine, Math.round(mx), Math.round(my), t, [moth(t - 0.12), moth(t - 0.24)].map(([a, b]) => [Math.round(a), Math.round(b)]));
+  fine.resolve(s, -1);
+
+  // The masthead plate.
+  const plateX = 45;
+  const plateW = 70;
+  s.fill(plateX, 9, plateW, 17, INK.ink);
+  paintRule(fine, plateX * 2, (plateX + plateW) * 2 - 1, 9 * 4 + 1, INK.brass);
+  paintRule(fine, plateX * 2, (plateX + plateW) * 2 - 1, 25 * 4 + 1, INK.brass);
+  fine.resolve(s, -1);
+
+  const word = 'AETHERBLOOM';
+  const width = word.length * 12 - 2;
+  paintWordmark(fine, word, (COLS - Math.round(width / 2)) & ~1, 11 * 4, t);
+  fine.resolve(s, -1);
+  paintRule(fine, COLS - 40, COLS + 40, 19 * 4 + 1, INK.gold, INK.bone);
+  fine.resolve(s, -1);
+  s.center('a chronicle in small print', 21, INK.bone);
+  s.center('the drowned court', 23, INK.lilac);
+
+  // Two lanterns at the edges of the plate.
+  paintTitleLantern(fine, 17, 20, t);
+  paintTitleLantern(fine, 139, 22, t + 2.1);
+  fine.resolve(s, -1);
+
+  // The title card at the foot of the page.
+  s.fill(43, 41, 74, 12, INK.ink);
+  paintRule(fine, 43 * 2, 117 * 2 - 1, 41 * 4 + 1, INK.brass);
+  paintRule(fine, 43 * 2, 117 * 2 - 1, 52 * 4 + 1, INK.brass);
+  fine.resolve(s, -1);
   s.center('PRESS  Z  TO  BEGIN', 43, Math.sin(t * 2.2) > -0.2 ? INK.bone : INK.dust);
   s.center('C  CODEX    E  EXPAND', 45, INK.gold);
   s.center('click  to  begin', 48, INK.dust);
