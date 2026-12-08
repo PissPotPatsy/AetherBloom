@@ -16,6 +16,8 @@ export interface Status {
 
 export interface Unit {
   uid: string;
+  /** Has called for help already, or came when called: it does not call again. */
+  called?: boolean;
   def: UnitDef;
   side: Side;
   hp: number;
@@ -232,6 +234,17 @@ function speedMult(u: Unit): number {
 /** Sera's big plays spend the Lantern. */
 const LANTERN_SKILLS: Record<string, number> = { lumen: 5, lanternWard: 5 };
 
+/** A hero at an act's strength: what the party would be by then (k is 1 in Act I, 1.5 in Act II, 2.2 in III, 2.9 in IV). */
+export function strengthen(u: Unit, k: number): void {
+  const m = 0.6 + k * 0.4;
+  const st = u.def.stats;
+  u.def = { ...u.def, stats: { ...st, hp: Math.round(st.hp * k), atk: Math.round(st.atk * m), def: Math.round(st.def * m), mag: Math.round(st.mag * m), res: Math.round(st.res * m) } };
+  u.hp = u.def.stats.hp;
+}
+
+/** The party's strength for each act, and for a country by the hardest thing that lives there. */
+export const ACT_STRENGTH = [1, 1, 1.5, 2.2, 2.9];
+
 function makeUnit(def: UnitDef, side: Side, uid: string, x: number, y: number): Unit {
   return {
     uid,
@@ -389,11 +402,7 @@ export class Battle {
       this.pushLog(d.lead, 'lilac');
       // A rehearsal is fought at that act's strength.
       if (bossSetup.scale !== 1) {
-        for (const u of [...this.party, ...this.reserve]) {
-          const k = bossSetup.scale;
-          u.def = { ...u.def, stats: { ...u.def.stats, hp: Math.round(u.def.stats.hp * k), atk: Math.round(u.def.stats.atk * (0.6 + k * 0.4)), def: Math.round(u.def.stats.def * (0.6 + k * 0.4)), mag: Math.round(u.def.stats.mag * (0.6 + k * 0.4)), res: Math.round(u.def.stats.res * (0.6 + k * 0.4)) } };
-          u.hp = u.def.stats.hp;
-        }
+        for (const u of [...this.party, ...this.reserve]) strengthen(u, bossSetup.scale);
       }
     } else if (encounter === 'oil') {
       // The Oil Market: the Wick-mother and the wick-men she keeps lit.
@@ -686,7 +695,9 @@ export class Battle {
       this.round += 1;
       this.acted.clear();
       this.newRound();
-      if (actor.hp <= 0) {
+      // Something at the turn of the round (a bell ringing, a graft drinking) can fell the actor, or
+      // everyone in the light: settle that first, so no one acts at an empty field.
+      if (actor.hp <= 0 || !this.living('party').length || !this.living('foes').length) {
         this.active = null;
         this.afterAction();
         return;
@@ -1514,7 +1525,8 @@ export class Battle {
   private kinAction(actor: Unit, k: KinDef, party: Unit[], allies: Unit[]): Action {
     const usable = k.moves.filter((m) => {
       if (m.kind === 'heal') return actor.hp < actor.def.stats.hp * 0.6;
-      if (m.special === 'call') return allies.length < 4;
+      // Each calls for help once, and what comes when called does not call again.
+      if (m.special === 'call') return allies.length < 4 && !actor.called;
       if (m.special === 'snuff') return this.flame > 0;
       if (m.special === 'steal') return this.items.some((st) => st.count > 0);
       if (m.kind === 'status' && m.status && m.target !== 'self' && m.target !== 'allies') return party.some((u) => !hasStatus(u, m.status!));
@@ -1627,6 +1639,8 @@ export class Battle {
       const spot = spots.find(([x]) => !alive.some((u) => Math.abs(u.x - x) < 12));
       if (!spot) return;
       const u = makeUnit(FOES[k.id], 'foes', `${k.id}${Math.floor(this.rng() * 9999)}`, spot[0], spot[1] - (k.hover ? 6 : 0));
+      actor.called = true;
+      u.called = true;
       this.foes.push(u);
       this.christen(u);
       this.emit({ kind: 'spawn', unit: u, element: 'umbral' });

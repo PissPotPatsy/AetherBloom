@@ -1,0 +1,198 @@
+import type { Element, EncounterId, Skill } from './data';
+import { ACT_STRENGTH, Action, Battle, Unit, bossSetup, roadSetup, strengthen } from './game';
+import { KIN } from './kin';
+import { BOSSES, BOSS_ORDER } from './bosses';
+import { ledgerSnapshot, restoreLedger } from './ledger';
+import { inv } from './shop';
+
+/**
+ * The balance bench: fights played out in an instant by a sensible but plain player (no guards in
+ * time, no team-ups, no lantern tricks; names only when the game spells them out), many times over, so each foe can be measured
+ * against the party at the strength it would have when it meets it.
+ */
+
+export interface SimResult {
+  label: string;
+  runs: number;
+  /** Share of fights won. */
+  win: number;
+  /** Average rounds to the end. */
+  rounds: number;
+  /** Average share of the party's health left at the end of a won fight. */
+  left: number;
+  /** Average heroes fallen in a won fight. */
+  fallen: number;
+  /** Average share of the foes' health left when a fight is lost. */
+  foeLeft: number;
+  /** The first error a fight threw, if any: a bug to fix, not a balance problem. */
+  crash?: string;
+}
+
+const STRIKE_POWER = 6;
+
+function estimate(actor: Unit, target: Unit, kind: 'phys' | 'mag', power: number, element: Element): number {
+  const a = actor.def.stats;
+  const d = target.def.stats;
+  const base = kind === 'phys' ? Math.max(1, a.atk * 2 - d.def) + power : Math.max(1, ((a.mag * 2 - d.res) * power) / 14);
+  const aff = target.def.affinities[element] ?? 1;
+  return aff < 0 ? -base : base * aff;
+}
+
+const tried = new WeakMap<Battle, Set<string>>();
+
+/** A name worth saying now: one the game has told the player about, said once to each foe. */
+function nameToSay(b: Battle, foes: Unit[]): Action | null {
+  const held = new Set(b.namesToSay());
+  const said = tried.get(b) ?? new Set<string>();
+  tried.set(b, said);
+  for (const f of foes) {
+    const boss = BOSSES[f.def.id];
+    // A person under the creature, weak enough to go; or a boss's own name (the three voices).
+    if (f.nameId && held.has(f.nameId) && (boss || f.hp <= f.def.stats.hp * 0.4) && !said.has(`${f.uid}:${f.nameId}`)) {
+      said.add(`${f.uid}:${f.nameId}`);
+      return { kind: 'name', id: f.nameId, target: f };
+    }
+    // A boss whose label is asking for a name: try each held name on it once.
+    if (boss?.named && boss.meter && /SAY|ASKING|NAMES ON IT/.test(boss.meter(f))) {
+      const id = [...held].find((n) => !said.has(`${f.uid}:${n}`));
+      if (id) {
+        said.add(`${f.uid}:${id}`);
+        return { kind: 'name', id, target: f };
+      }
+    }
+  }
+  return null;
+}
+
+/** What a plain, sensible player does with this hero's turn: it takes the game's hints about names. */
+function plainTurn(b: Battle, actor: Unit): Action {
+  const party = b.living('party');
+  const foes = b.living('foes');
+  const named = nameToSay(b, foes);
+  if (named) return named;
+  // Someone close to falling: a tonic, if there is one.
+  const low = party.filter((u) => u.hp < u.def.stats.hp * 0.3).sort((x, y) => x.hp / x.def.stats.hp - y.hp / y.def.stats.hp)[0];
+  const tonic = b.items.find((st) => st.item.id === 'tonic' && st.count > 0);
+  if (low && tonic && b.canUseItems(actor)) return { kind: 'item', item: tonic.item, targets: [low] };
+  // A healing skill for anyone under half.
+  const hurt = party.filter((u) => u.hp < u.def.stats.hp * 0.5).sort((x, y) => x.hp / x.def.stats.hp - y.hp / y.def.stats.hp)[0];
+  const heal = actor.def.skills.find((sk) => sk.kind === 'heal' && b.canUseSkill(actor, sk));
+  if (hurt && heal) return { kind: 'skill', skill: heal, targets: heal.target === 'allies' ? party : [hurt] };
+  // Otherwise the hardest blow it has, at whatever it hurts most (finishing anything it can).
+  let best: Action = { kind: 'attack', target: foes[0] };
+  let bestScore = -Infinity;
+  const consider = (score: number, act: Action): void => {
+    if (score > bestScore) {
+      bestScore = score;
+      best = act;
+    }
+  };
+  for (const f of foes) {
+    const dmg = estimate(actor, f, 'phys', STRIKE_POWER, actor.traits?.strike ?? 'none');
+    consider(dmg >= f.hp ? dmg * 1.5 : dmg, { kind: 'attack', target: f });
+  }
+  for (const sk of actor.def.skills as Skill[]) {
+    if ((sk.kind !== 'phys' && sk.kind !== 'mag') || !sk.power || !b.canUseSkill(actor, sk)) continue;
+    const kind = sk.kind;
+    if (sk.target === 'foes') {
+      const total = foes.reduce((sum, f) => sum + Math.min(f.hp, estimate(actor, f, kind, sk.power, sk.element)), 0);
+      consider(total * 0.95 - sk.cost * 0.4, { kind: 'skill', skill: sk, targets: foes });
+    } else if (sk.target === 'foe') {
+      for (const f of foes) {
+        const dmg = estimate(actor, f, kind, sk.power, sk.element);
+        consider((dmg >= f.hp ? dmg * 1.5 : dmg) - sk.cost * 0.4, { kind: 'skill', skill: sk, targets: [f] });
+      }
+    }
+  }
+  return best;
+}
+
+/** One fight, played to the end. */
+function play(b: Battle): Battle {
+  for (let step = 0; step < 40000 && !b.outcome; step++) {
+    if (b.awaiting && b.active?.side === 'party') {
+      if (!b.submit(plainTurn(b, b.active))) b.submit({ kind: 'defend' });
+    } else b.update(0.1);
+    if (b.round > 60) break;
+  }
+  return b;
+}
+
+/** Many fights against one line-up at one strength. */
+export function bench(label: string, encounter: EncounterId, setup: () => void, k: number, runs = 24): SimResult {
+  const keep = JSON.stringify(inv);
+  const ledger = ledgerSnapshot();
+  let wins = 0;
+  let rounds = 0;
+  let left = 0;
+  let fallen = 0;
+  let foeLeft = 0;
+  let crash: string | undefined;
+  for (let i = 0; i < runs; i++) {
+    setup();
+    const b = new Battle(0x5eed + i * 7919, encounter);
+    if (encounter !== 'boss' && k !== 1) {
+      for (const u of [...b.party, ...b.reserve]) strengthen(u, k);
+    }
+    try {
+      play(b);
+    } catch (e) {
+      crash ??= `${(e as Error).message} @ ${((e as Error).stack ?? '').split('\n').slice(1, 4).map((l) => l.trim()).join(' < ')} [round ${b.round}, log: ${b.log.slice(-3).map((l) => l.text).join(' / ')}]`;
+    }
+    rounds += b.round;
+    const heroes = [...b.party, ...b.reserve];
+    if (b.outcome === 'win') {
+      wins++;
+      left += heroes.reduce((s, u) => s + Math.max(0, u.hp), 0) / heroes.reduce((s, u) => s + u.def.stats.hp, 0);
+      fallen += heroes.filter((u) => u.hp <= 0).length;
+    } else {
+      foeLeft += b.foes.reduce((s, u) => s + Math.max(0, u.hp), 0) / b.foes.reduce((s, u) => s + u.def.stats.hp, 0);
+    }
+    Object.assign(inv, JSON.parse(keep));
+    restoreLedger(ledger);
+  }
+  const r = (n: number): number => Math.round(n * 100) / 100;
+  return { label, runs, win: r(wins / runs), rounds: r(rounds / runs), left: r(wins ? left / wins : 0), fallen: r(wins ? fallen / wins : 0), foeLeft: r(runs - wins ? foeLeft / (runs - wins) : 0), crash };
+}
+
+/** Each creature, met as a pair on the road, by the party at its country's strength. */
+export function benchCreatures(runs = 24, only?: string[]): SimResult[] {
+  return Object.values(KIN)
+    .filter((k) => !only || only.includes(k.id))
+    .map((k) =>
+      bench(
+        k.id,
+        'road',
+        () => {
+          roadSetup.foes = [k.id, k.id];
+          roadSetup.lead = '';
+          roadSetup.place = 'THE BENCH';
+          roadSetup.names = undefined;
+        },
+        ACT_STRENGTH[k.tier],
+        runs,
+      ),
+    );
+}
+
+/** Each boss, at its act's strength, as the codex rehearses it. */
+export function benchBosses(runs = 16, only?: string[]): SimResult[] {
+  return BOSS_ORDER.filter((b) => !['warden', 'vespera1', 'vespera2'].includes(b.id) && (!only || only.includes(b.id))).map((d) =>
+    bench(
+      d.id,
+      'boss',
+      () => {
+        bossSetup.id = d.id;
+        bossSetup.scale = ACT_STRENGTH[d.act];
+        bossSetup.back = 'codex';
+      },
+      ACT_STRENGTH[d.act],
+      runs,
+    ),
+  );
+}
+
+/** The story's own fights of Act I, as written. */
+export function benchStory(runs = 16): SimResult[] {
+  return (['ferry', 'oil', 'court'] as EncounterId[]).map((enc) => bench(enc, enc, () => undefined, 1, runs));
+}

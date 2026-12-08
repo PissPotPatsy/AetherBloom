@@ -165,7 +165,7 @@ Z on the road looks around from wherever you stand. The road saves with the game
 ![The road: a rumour followed to Heron Bend, the Kilnhold seen for the first time, the fight, and the coat brought home](docs/media/the-road.png)
 
 **The bosses.** All sixteen of the story's boss fights now exist, each painted large in fine print with its own way of fighting, and several end with a name instead of a blow:
-- **The Wick-mother** (the Oil Market, Act I): Mother Aubel in her apron, a crown of wicks, lighting her wick-men to heal them and relighting the fallen. Radiant hurts her and makes Sera's lantern gutter. After three rounds Sera knows a name no shade carries: say "Aubel" and she reads Sera's lamp once, and goes.
+- **The Wick-mother** (the Oil Market, Act I): Mother Aubel in her apron, a crown of wicks, lighting her wick-men to heal them and relighting the fallen. Radiant hurts her and makes Sera's lantern gutter. After three rounds Sera knows a name no shade carries: say "Aubel" while she burns strong and it stops her; say it once her wax is half gone and she reads Sera's lamp once, and goes.
 - **The Hour-Keeper** (the Clock Tower): a Sentry welded to the great bell, a clock face on it. It chimes once a turn; every third chime is the hour, and the hour strikes everyone. Count, and guard on the hour.
 - **Hesk Fenn** (the Great Kiln): Odalys's sister feeds the lantern to the Kiln, draining the oil. Odalys hits her twice as hard. Beaten, she steps back into the smoke.
 - **The Censor** (the Stacks): a living blot of ink that cuts commands out of the party's menus one by one; every quarter of it you take off, and every radiant hit, gives a word back.
@@ -175,7 +175,7 @@ Z on the road looks around from wherever you stand. The road saves with the game
 - **The Overgraft**: every root in the orchard knotted into one animal; it grafts one of you in and drinks from them until storm or a Together pulls them free, and grows shardlings.
 - **The Sentry Choir**: three bells in canon; while all three stand, every round ends with them ringing together. Break one and the canon breaks.
 - **Hesk Fenn, slipping**: her name going, she loses herself a little every turn, until she asks Odalys to burn it into a stone. Say it, and it is kept, chosen rather than grabbed.
-- **The three voices**: Vespera's choir-sisters, masks on long throats. Fall one, and if the others still stand two rounds later they sing her back. Their names are in the Choir's roll.
+- **The three voices**: Vespera's choir-sisters, masks on long throats. Fall one, and if the others still stand two rounds later they sing her back. Their names are in the Choir's roll: a name stops a voice, and frees her once she is down to half.
 - **The Leviathan**: armoured in unmade names, so blows do a third. Read a name you know off it and that piece peels away: Dace Rook, Aubel, Ellis Ferrow, and Vespera's mother, father and little brother, which give her grief back.
 - **The Everkept**: the weight itself, in six phases (ink, bells, glass, salt, ash, lamps), each weak to whoever learned that place's lesson: Linnet, storm, storm, Bryn, Odalys, Sera. In the last it speaks in every loving voice.
 The Wick-mother is the Oil Market fight now. The Hour-Keeper, Hesk, the Censor and the Concordance wait on the road at their places. Every boss, the Warden and both of Vespera's forms included, can be rehearsed from the codex's BOSSES tab at the strength the party would have by then.
@@ -193,6 +193,8 @@ The Wick-mother is the Oil Market fight now. The Hour-Keeper, Hesk, the Censor a
 <img src="docs/media/bestiary/wickmother.gif" alt="The Wick-mother" height="160">
 <img src="docs/media/bestiary/leviathan.gif" alt="The Leviathan" height="160">
 </p>
+
+**Balance, measured.** Every fight is now tuned against a bench: a plain, sensible player (no guards in time, no team-ups, no lantern tricks, names only when the game spells them out) plays each creature as a pair on the road, each boss at its act's strength, and each Act I story fight, dozens of times each in an instant, and the stats were fitted until the numbers sat where they should. Before, the party one-shot nearly everything: a pair of creatures lasted a round, and most bosses fell in three. Now a road fight takes three or four rounds and costs a fifth to a third of the party's health; a boss takes ten to sixteen rounds and a plain player wins it about two times in three, so guarding in time, pairing up and naming are what turn a hard fight into a sure one. Bell-hounds, Shardlings and the Leviathan's brood each call for help once, and what comes when called does not call again (a brood pair used to call forever). A true name said to a boss that is still strong now stops it and stings it, the same rule creatures follow; the Wick-mother and the three voices go only once they are down to half. The bench also caught a freeze: when the Sentry Choir's ringing felled the last fighter at the turn of a round, the fight stopped. Fixed.
 
 **The Lantern, names that strike, and the weight of names.** The Lantern is now Sera's light as the city's name, kept from fight to fight (0 to 100): every street saved, boss ended, errand done and name given back fills it; her Lumen Lance and Lantern Ward spend it, and so does relighting a fallen friend with a tonic. As it fails, her edges go clear in fine print, and the battle lantern reaches less far. Saying a foe's true name before it is weak enough to go now strikes it instead: it stops, loses its turn, and takes heavy radiant damage, almost remembering. And names are heavy: past five held, every name the party carries slows everyone in battle, and the party window says so.
 
@@ -284,5 +286,6 @@ TypeScript and Vite, with no runtime dependencies. Everything is drawn into a 96
 | `src/personality.ts` | Voices, pace, battle barks and walking chatter |
 | `src/shop.ts` | Marks, gear, the pack and Nan Tolly's stock |
 | `src/written.ts` | The written world: the light map, the reveal pass, grain, marks, spelled-out spells and name-figures |
+| `src/sim.ts` | The balance bench: whole fights played out in an instant by a plain player, many times over, and measured |
 | `src/lore.ts` | The bestiary's words: what every foe is and why, its attacks, its armour; the numbers are read off the fight data |
 | `src/main.ts` | Scenes (title, walking, prologue pages, map, story pages, battle, results, codex), input and the view controls |

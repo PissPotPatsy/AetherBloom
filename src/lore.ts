@@ -288,7 +288,7 @@ export const LORE: Record<string, Lore> = {
       a('Cuts the Air', 'UMBRAL 9 · ALL', 'Letters cut into the air, falling on everyone.'),
       a('Lights the Wicks', 'HEAL · WICK-MEN', 'Heals her wick-men by 40% and relights a fallen one at half.'),
     ],
-    armour: 'Each radiant hit on her makes Sera’s lantern gutter (-6 oil). Say AUBEL after round three.',
+    armour: 'Each radiant hit on her makes Sera’s lantern gutter (-6 oil). From round four, AUBEL stops her; below half, it frees her.',
   },
   hourkeeper: {
     what: 'A Hollow Sentry welded to the great bell of Vell’s clock tower, above the stopped gearworks. The hands on its face move every turn.',
@@ -387,7 +387,7 @@ export const LORE: Record<string, Lore> = {
       a('Harmony', 'UMBRAL 9 · ALL', 'All three parts at once.'),
       a('Held Note', 'SILENCE 2T · ONE', 'Holds one of you on a single note.'),
     ],
-    armour: 'One that falls is sung back by the others after two rounds. Say each one’s name to release her.',
+    armour: 'One that falls is sung back by the others after two rounds. Her name stops a voice; below half, it frees her.',
   },
   leviathan: {
     what: 'A serpent of every unmade name in the world, rising out of the Ink Sea under a red eclipse, written all over in glyphs. Some of them you know.',

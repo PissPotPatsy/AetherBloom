@@ -605,10 +605,10 @@ export const bossState = st;
 export const BOSSES: Record<string, BossDef> = {
   wickmother: {
     id: 'wickmother', name: 'The Wick-mother', short: 'WICK-MOTHER', role: 'Mother Aubel, become what she cut', actNo: 1, place: 'market', where: 'The Oil Market',
-    lead: 'In the market square, a woman in Aubel’s apron is cutting letters into the air.', w: 30, h: 26, stats: [300, 26, 20, 30, 22, 18], aff: { radiant: 1.6, ember: 0, umbral: 0.55 }, death: 'melt',
+    lead: 'In the market square, a woman in Aubel’s apron is cutting letters into the air.', w: 30, h: 26, stats: [1303, 39, 20, 45, 22, 18], aff: { radiant: 1.6, ember: 0, umbral: 0.55 }, death: 'melt',
     adds: ['wickman', 'wickman'],
     tell: 'Her crown of wicks drops low before she lights her wick-men; the knife goes back before it cuts.',
-    note: 'She lights the wick-men to heal them, and relights the fallen. Radiant hurts her, and every radiant hit makes Sera’s lantern gutter. After three rounds Sera remembers a name no shade carries: say it to her.',
+    note: 'She lights the wick-men to heal them, and relights the fallen. Radiant hurts her, and every radiant hit makes Sera’s lantern gutter. After three rounds Sera remembers a name no shade carries: said while she burns strong it only stops her; once her wax is half gone, it lets her go.',
     paint: paintWickMother,
     start(api) {
       api.log('Wax runs between the vats toward her. Every wick-man turns to the woman in the apron.', 'lilac');
@@ -637,6 +637,13 @@ export const BOSSES: Record<string, BossDef> = {
     },
     named(api, me, id) {
       if (id !== 'aubel') return false;
+      if (me.hp > me.def.stats.hp * 0.5) {
+        // Too much of her is still burning to hear it: the name stops her, and the light bites.
+        me.charge -= 100;
+        api.log('"Aubel." She stops, the knife halfway, almost remembering. The wax is still too hot to hear it all.', 'gold');
+        api.hit(me, me, me.def.stats.hp * 0.12, 'radiant', false);
+        return true;
+      }
       api.log('"Aubel." The face comes back. It looks at Sera’s lamp, and reads it.', 'gold');
       api.log('"Oh. There it is. It suits you." She goes out gently, into ash and cooling wax.', 'gold');
       api.release(me);
@@ -647,7 +654,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   hourkeeper: {
     id: 'hourkeeper', name: 'The Hour-Keeper', short: 'HOUR-KEEPER', role: 'A Sentry welded to the great bell', actNo: 1, place: 'clock', where: 'The Clock Tower',
-    lead: 'Above the stopped gearworks, a Sentry hangs welded to the great bell. The hands on its face begin to move.', w: 30, h: 25, stats: [340, 30, 26, 10, 22, 14], aff: { storm: 1.6, umbral: 0.55, ember: 0.7 }, death: 'shatter',
+    lead: 'Above the stopped gearworks, a Sentry hangs welded to the great bell. The hands on its face begin to move.', w: 30, h: 25, stats: [1134, 40, 26, 13, 22, 14], aff: { storm: 1.6, umbral: 0.55, ember: 0.7 }, death: 'shatter',
     tell: 'It chimes once a turn, and the hand moves round. Every third chime is the hour, and the hour strikes everyone. Count them.',
     note: 'Its attacks come on the chimes. On the first and second it tolls one of you; on the third it strikes the hour across the whole party. Guard on the hour, or turn it with Z as it lands.',
     paint: paintHourKeeper,
@@ -665,7 +672,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   hesk: {
     id: 'hesk', name: 'Hesk Fenn', short: 'HESK', role: 'The Kiln-mother, Odalys’s sister', actNo: 2, place: 'greatkiln', where: 'The Great Kiln',
-    lead: 'Hesk Fenn stands at the Kiln’s mouth with the lantern in her hand. "Let me keep her, Odalys. Ash doesn’t forget."', w: 26, h: 25, stats: [520, 34, 26, 34, 28, 24], aff: { frost: 1.5, ember: 0 }, death: 'collapse',
+    lead: 'Hesk Fenn stands at the Kiln’s mouth with the lantern in her hand. "Let me keep her, Odalys. Ash doesn’t forget."', w: 26, h: 25, stats: [1998, 46, 26, 46, 28, 24], aff: { frost: 1.5, ember: 0 }, death: 'collapse',
     tell: 'She raises the brand before she feeds the Kiln; she draws back before she strikes.',
     note: 'She feeds the lantern to the Kiln: each time, the oil drains and the flame drops. Odalys hits her twice as hard: her sister is the one person she won’t guard against. When she is low, she steps back into the smoke.',
     paint: (f, u) => paintHesk(f, u),
@@ -693,7 +700,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   censor: {
     id: 'censor', name: 'The Censor', short: 'CENSOR', role: 'A living blot of ink that erases', actNo: 2, place: 'stacks', where: 'The Stacks',
-    lead: 'Between the shelves the ink has stood up. Where it touches the pages, the names go white.', w: 32, h: 24, stats: [560, 26, 28, 36, 32, 22], aff: { ember: 1.4, radiant: 1.4, umbral: 0.4 }, death: 'unravel',
+    lead: 'Between the shelves the ink has stood up. Where it touches the pages, the names go white.', w: 32, h: 24, stats: [1344, 44, 28, 61, 32, 22], aff: { ember: 1.4, radiant: 1.4, umbral: 0.4 }, death: 'unravel',
     tell: 'The shears open wide before it cuts a word.',
     note: 'It cuts the party’s commands out of their menus, one by one. Every quarter of its ink you take off gives a word back, and radiant light shows a word again where it was cut.',
     paint: paintCensor,
@@ -718,7 +725,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   concordance: {
     id: 'concordance', name: 'The Concordance', short: 'CONCORDANCE', role: 'Ottilie’s machine, to ring every name at once', actNo: 2, place: 'everbell', where: 'The Ever-Bell',
-    lead: 'Under the Ever-Bell, Ottilie’s machine of brass and ink raises its hammers. "No one will ever be forgotten again."', w: 34, h: 25, stats: [620, 30, 34, 34, 30, 16], aff: { storm: 1.6, frost: 1.2, ember: 0.7 }, death: 'shatter',
+    lead: 'Under the Ever-Bell, Ottilie’s machine of brass and ink raises its hammers. "No one will ever be forgotten again."', w: 34, h: 25, stats: [933, 22, 34, 24, 30, 16], aff: { storm: 1.6, frost: 1.2, ember: 0.7 }, death: 'shatter',
     adds: ['inkscribe', 'inkscribe'],
     tell: 'The gauge climbs a tone every turn. At five, it rings every name at once.',
     note: 'It gathers tones toward ringing everything: the more names the party holds, the harder that lands. Every guard in the party dampens it a tone; storm jars a tone loose. It cannot be fully stopped, only made to ring less.',
@@ -753,7 +760,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   overfedkiln: {
     id: 'overfedkiln', name: 'The Overfed Kiln', short: 'OVERFED KILN', role: 'A fire fed so many names it grew a shape', actNo: 3, place: 'greatkiln', where: 'The Kiln Island',
-    lead: 'The Great Kiln stands up out of its own fire. It shouts the last name it ate.', w: 36, h: 25, stats: [820, 40, 30, 30, 26, 14], aff: { frost: 1.8, storm: 1.2, ember: -1 }, death: 'collapse',
+    lead: 'The Great Kiln stands up out of its own fire. It shouts the last name it ate.', w: 36, h: 25, stats: [1968, 60, 30, 45, 26, 14], aff: { frost: 1.8, storm: 1.2, ember: -1 }, death: 'collapse',
     tell: 'Its kiln-door mouth opens wide before it swallows.',
     note: 'It swallows: a party member loses a piece of their name and it heals. Every third of it you knock off crumbles away, and what is left is faster. Fire feeds it; frost cracks it.',
     paint: paintOverfedKiln,
@@ -778,7 +785,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   register: {
     id: 'register', name: 'The Register', short: 'REGISTER', role: 'What Ottilie Quaire became', actNo: 3, place: 'quire', where: 'The Drowned Registry',
-    lead: 'In the drowned halls a body of ink in a clerk’s collar is writing one name over every wall, and never spelling it the same way.', w: 28, h: 25, stats: [760, 24, 26, 42, 36, 22], aff: { ember: 1.4, radiant: 1.3, frost: 0.7 }, death: 'unravel',
+    lead: 'In the drowned halls a body of ink in a clerk’s collar is writing one name over every wall, and never spelling it the same way.', w: 28, h: 25, stats: [3195, 32, 26, 56, 36, 22], aff: { ember: 1.4, radiant: 1.3, frost: 0.7 }, death: 'unravel',
     tell: 'She lifts the quill before she writes someone down.',
     note: 'She writes the party into her register: whoever is written down is held still for a turn. Once her ink is half spent, her son’s name, read off the Tollhouse wall, can be given back to her.',
     paint: paintRegister,
@@ -807,7 +814,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   overgraft: {
     id: 'overgraft', name: 'The Overgraft', short: 'OVERGRAFT', role: 'Every root in the orchard, knotted into one animal', actNo: 3, place: 'motherpane', where: 'The Glass Reef',
-    lead: 'The roots of the orchard have knotted into one animal. It reaches for you the way a gardener reaches for a cutting.', w: 40, h: 25, stats: [880, 36, 30, 30, 26, 18], aff: { storm: 1.8, ember: 0.6 }, death: 'shatter',
+    lead: 'The roots of the orchard have knotted into one animal. It reaches for you the way a gardener reaches for a cutting.', w: 40, h: 25, stats: [1694, 29, 30, 25, 26, 18], aff: { storm: 1.8, ember: 0.6 }, death: 'shatter',
     tell: 'Its head pulls back, and the roots tighten.',
     note: 'It grafts one of the party in: they are held, and drained to feed it, until someone breaks the graft with storm or Together. Shardlings grow off it.',
     paint: paintOvergraft,
@@ -842,7 +849,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   sentrychoir: {
     id: 'sentrychoir', name: 'The Sentry Choir', short: 'SENTRY CHOIR', role: 'Every Sentry in the sea, ringing over each other', actNo: 3, place: 'everbell', where: 'The Bell Shards',
-    lead: 'Drawn to the broken bell, every Sentry in the sea has come. They begin to ring, one after another, in canon.', w: 18, h: 14, stats: [300, 30, 28, 0, 22, 18], aff: { storm: 1.6, umbral: 0.55 }, death: 'shatter',
+    lead: 'Drawn to the broken bell, every Sentry in the sea has come. They begin to ring, one after another, in canon.', w: 18, h: 14, stats: [720, 36, 28, 0, 22, 18], aff: { storm: 1.6, umbral: 0.55 }, death: 'shatter',
     adds: ['sentrychoir', 'sentrychoir'],
     tell: 'Each bell swings back in turn. When all three are still standing at the end of a round, they ring together.',
     note: 'Three bells in canon. While all three stand, every round ends with them ringing together across the whole party. Break one and the canon breaks.',
@@ -865,7 +872,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   hesk2: {
     id: 'hesk2', name: 'Hesk Fenn, slipping', short: 'HESK', role: 'The Kiln-mother, losing her name', actNo: 3, place: 'greatkiln', where: 'The Kiln Island',
-    lead: 'Hesk is burning the living to keep them. Her own name is slipping: the blank is on her too.', w: 26, h: 25, stats: [600, 36, 26, 36, 28, 22], aff: { frost: 1.5, ember: 0 }, death: 'collapse',
+    lead: 'Hesk is burning the living to keep them. Her own name is slipping: the blank is on her too.', w: 26, h: 25, stats: [3885, 54, 26, 54, 28, 22], aff: { frost: 1.5, ember: 0 }, death: 'collapse',
     tell: 'She raises the brand before she burns someone.',
     note: 'Every turn she loses a little more of herself. When she is low enough to listen, she asks Odalys to burn her name into a stone: say it, and it is kept, chosen rather than grabbed.',
     paint: (f, u) => paintHesk(f, u, true),
@@ -890,10 +897,10 @@ export const BOSSES: Record<string, BossDef> = {
   },
   voices: {
     id: 'voices', name: 'The three voices', short: 'VOICE', role: 'Vespera’s choir-sisters, masks on long throats', actNo: 4, place: 'choir', where: 'The Drowned Choir',
-    lead: 'In the organ loft three masks rise on long throats out of their veils, and take up the parts they sang at the Reading.', w: 18, h: 25, stats: [360, 28, 24, 40, 32, 24], aff: { radiant: 1.6, umbral: -1 }, death: 'unravel',
+    lead: 'In the organ loft three masks rise on long throats out of their veils, and take up the parts they sang at the Reading.', w: 18, h: 25, stats: [379, 26, 24, 37, 32, 24], aff: { radiant: 1.6, umbral: -1 }, death: 'unravel',
     adds: ['voices', 'voices'],
     tell: 'A mask opens its mouth wide before it sings at you.',
-    note: 'Three linked voices. If one falls and the others still stand two rounds later, they sing it back. Bring them down close together, or say their names: each has one in the Choir’s roll.',
+    note: 'Three linked voices. If one falls and the others still stand two rounds later, they sing it back. Bring them down close together, or say their names (each has one in the Choir’s roll): a name stops a voice and stings it, and once she is down to half, it lets her go.',
     paint: paintVoice,
     start(api) {
       let i = 0;
@@ -929,6 +936,12 @@ export const BOSSES: Record<string, BossDef> = {
     },
     named(api, me, id) {
       if (me.nameId !== id) return false;
+      if (me.hp > me.def.stats.hp * 0.5) {
+        me.charge -= 100;
+        api.log(`"${NAMES[id].name}." The mask falters on its note and the song bites back at it, but the others carry her on.`, 'gold');
+        api.hit(me, me, me.def.stats.hp * 0.15, 'radiant', false);
+        return true;
+      }
       st(me).named = 1;
       api.log(`"${NAMES[id].name}." The mask stops singing. It turns to look for Vespera, and goes quiet.`, 'gold');
       api.release(me);
@@ -937,7 +950,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   leviathan: {
     id: 'leviathan', name: 'The Leviathan', short: 'LEVIATHAN', role: 'A serpent of every unmade name', actNo: 4, place: 'inksea', where: 'The Ink Sea',
-    lead: 'Out of the black water, under the red eclipse, a serpent rises written all over in names. Some of them you know.', w: 44, h: 25, stats: [1200, 40, 36, 40, 34, 20], aff: { radiant: 1.4 }, death: 'unravel',
+    lead: 'Out of the black water, under the red eclipse, a serpent rises written all over in names. Some of them you know.', w: 44, h: 25, stats: [2880, 60, 36, 60, 34, 20], aff: { radiant: 1.4 }, death: 'unravel',
     tell: 'It rears its head back before it bites; it opens its mouth of half-words before it speaks.',
     note: 'Its armour is names: while it wears them, blows do a third. Read a name you know off it (Name, to it) and that piece peels away with a blaze of light. Among them: Dace Rook, Aubel, Ellis Ferrow, and Vespera’s family.',
     paint: paintLeviathan,
@@ -979,7 +992,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   everkept: {
     id: 'everkept', name: 'The Everkept', short: 'EVERKEPT', role: 'The weight itself', actNo: 4, place: 'edge', where: 'The Sea’s Edge',
-    lead: 'Out of the aether rises the weight itself: every lamp, ash-stone, glass tree, bell, register page and salted body the world would not put down, fused into one shape that wants nothing ever to end.', w: 42, h: 25, stats: [1600, 42, 34, 42, 34, 18], aff: {}, death: 'unravel',
+    lead: 'Out of the aether rises the weight itself: every lamp, ash-stone, glass tree, bell, register page and salted body the world would not put down, fused into one shape that wants nothing ever to end.', w: 42, h: 25, stats: [2214, 49, 34, 49, 34, 18], aff: {}, death: 'unravel',
     tell: 'The layer that is speaking lights up before it acts.',
     note: 'Its phases are the regions in reverse: ink, bells, glass, salt, ash, lamps. Each is weak to whoever learned that place’s lesson: ink to Linnet, salt to Bryn, ash to Odalys, lamps to Sera, and bells and glass to storm, since Tollen and Wren are not here. In its last phase it speaks in every loving voice.',
     paint: paintEverkept,
@@ -1047,8 +1060,17 @@ export function bossRows(d: BossDef): string[] {
 export const BOSS_EMPTY = EMPTY;
 export { toScript };
 
-// Each boss into the battle's list of foes.
-for (const d of Object.values(BOSSES)) {
-  const [hp, atk, def, mag, res, spd] = d.stats;
-  FOES[d.id] = { id: d.id, name: d.name, short: d.short, role: d.role, sprite: d.id, stats: { hp, mp: 60, atk, def, mag, res, spd, lck: 10 }, affinities: d.aff, skills: [], foe: true };
+/** The balance dials for every boss at once: health, and the force of blows and spells. */
+export const BOSS_TUNE = { hp: 1, atk: 1, mag: 1 };
+/** The same dials for one boss, on top of the shared ones (used by the balance bench while fitting). */
+export const BOSS_TUNE_ID: Record<string, { hp?: number; atk?: number; mag?: number }> = {};
+
+/** Each boss into the battle's list of foes (again, after the dials move). */
+export function registerBosses(): void {
+  for (const d of Object.values(BOSSES)) {
+    const [hp, atk, def, mag, res, spd] = d.stats;
+    const o = BOSS_TUNE_ID[d.id] ?? {};
+    FOES[d.id] = { id: d.id, name: d.name, short: d.short, role: d.role, sprite: d.id, stats: { hp: Math.round(hp * BOSS_TUNE.hp * (o.hp ?? 1)), mp: 60, atk: Math.round(atk * BOSS_TUNE.atk * (o.atk ?? 1)), def, mag: Math.round(mag * BOSS_TUNE.mag * (o.mag ?? 1)), res, spd, lck: 10 }, affinities: d.aff, skills: [], foe: true };
+  }
 }
+registerBosses();

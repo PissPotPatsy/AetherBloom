@@ -1,9 +1,10 @@
 import { MarkStyle, bleed, chip, drawFlyers, drawMarks, light, reveal as revealPage, sceneSnap, shed, spell, tickMarks, written } from './written';
 import { MapNode, drawBackdrop, drawFoe, drawVesperaTurn, drawFolk, drawHero, drawQuay, drawTitlePlate, drawVellMap, foeArt, heroArt, Sprite } from './art';
-import { KIN, kinSize } from './kin';
-import { BOSSES, BOSS_ORDER, bossState } from './bosses';
+import { KIN, KIN_TUNE, KIN_TUNE_ID, kinSize, registerKin } from './kin';
+import { BOSSES, BOSS_ORDER, BOSS_TUNE, BOSS_TUNE_ID, bossState, registerBosses } from './bosses';
 import { Journey, JourneySnap } from './journey';
 import { BOSS_IDS, CREATURE_IDS, Entry, bestiaryEntry } from './lore';
+import { benchBosses, benchCreatures, benchStory } from './sim';
 import { GLYPHS } from './font';
 import {
   ACT_ONE_END,
@@ -18,7 +19,7 @@ import {
   Skill,
   Item,
 } from './data';
-import { Action, Battle, FxEvent, Pose, TURN_TIME, Unit, belowSetup, bossSetup, hasStatus, lostSkill, roadSetup } from './game';
+import { ACT_STRENGTH, Action, Battle, FxEvent, Pose, TURN_TIME, Unit, belowSetup, bossSetup, hasStatus, lostSkill, roadSetup } from './game';
 import { Fx, SwingKind, TravelStyle } from './fx';
 import { Walk } from './walk';
 import { Explore, UnderState } from './explore';
@@ -2854,7 +2855,7 @@ function rehearse(id: string): void {
     return;
   }
   bossSetup.id = id;
-  bossSetup.scale = [1, 1, 1.5, 2.2, 2.9][act];
+  bossSetup.scale = ACT_STRENGTH[act];
   encounter = 'boss';
   newBattle();
   go('battle');
@@ -3017,6 +3018,18 @@ if (debugHook) {
       for (const e of all) for (const ch of JSON.stringify(e)) if (!(ch in GLYPHS) && ch.charCodeAt(0) > 126) missing.add(ch);
       return { entries: all, rows, creatures: CREATURE_IDS, bosses: BOSS_IDS, missing: [...missing] };
     },
+    /** The balance bench: every creature and boss fought many times by a plain player, measured. */
+    /** Move the balance dials for the creatures and bosses, and re-register them. */
+    tune: (kin?: Partial<typeof KIN_TUNE>, boss?: Partial<typeof BOSS_TUNE>, kinIds?: typeof KIN_TUNE_ID, bossIds?: typeof BOSS_TUNE_ID) => {
+      Object.assign(KIN_TUNE, kin ?? {});
+      Object.assign(BOSS_TUNE, boss ?? {});
+      if (kinIds) Object.assign(KIN_TUNE_ID, kinIds);
+      if (bossIds) Object.assign(BOSS_TUNE_ID, bossIds);
+      registerKin();
+      registerBosses();
+      return { kin: KIN_TUNE, boss: BOSS_TUNE };
+    },
+    bench: (what: 'creatures' | 'bosses' | 'story', runs?: number, only?: string[]) => (what === 'story' ? benchStory(runs) : what === 'bosses' ? benchBosses(runs, only) : benchCreatures(runs, only)),
     codexAt: (tab: number, idx: number) => {
       codexTab = tab;
       codexIdx = idx;
