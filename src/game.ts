@@ -89,6 +89,9 @@ const SLOTS: Array<[number, number]> = [
 ];
 
 /** Act I's company: Sera with the two visitors, and Odalys from the Ferry Steps on. */
+/** How long Vespera takes to turn, Veil to Choir. */
+export const TURN_TIME = 6;
+
 export const ACT_ONE_ROSTER: HeroKey[] = ['sera', 'bryn', 'linnet', 'odalys'];
 
 /** Who a fight below the streets is against, set by the exploring scene before the fight starts. */
@@ -219,6 +222,8 @@ export class Battle {
   phase: 1 | 2 | 3 = 1;
   /** Seconds left of the Court's last moment, when the Veil parts and the masks show beneath it. */
   glimpse = 0;
+  /** Seconds left of Vespera turning from the Veil into the Choir (TURN_TIME long). */
+  turning = 0;
   outcome: 'win' | 'lose' | null = null;
   active: Unit | null = null;
   awaiting = false;
@@ -1010,9 +1015,48 @@ export class Battle {
     this.runner = r;
   }
 
+  /** The print room's stage: Vespera, the Veil, alone in the Court. */
+  stageVeil(): void {
+    this.foes = [makeUnit(FOES.vespera1, 'foes', 'vespera1', 38, 8)];
+    this.phase = 2;
+    this.runner = null;
+    this.awaiting = false;
+  }
+
+  /**
+   * The whole turn, Veil to Choir: the opening of her second fight, in the Drowned Choir. She stops
+   * singing, the seams burn, the veil comes down, and three masks turn to look at the party.
+   */
+  turnToChoir(): void {
+    const veil = this.foes.find((u) => u.def.id === 'vespera1');
+    if (!veil) return;
+    this.awaiting = false;
+    this.active = null;
+    const r = new Runner();
+    r.at(0, () => {
+      this.turning = TURN_TIME;
+      veil.pose = 'idle';
+      this.pushLog('Vespera stops singing. The seams of the veil begin to burn.', 'lilac');
+    });
+    r.at(TURN_TIME * 0.4, () => this.pushLog('The veil comes down.', 'lilac'));
+    r.at(TURN_TIME * 0.75, () => this.pushLog('Three masks on long throats turn to look at you.', 'ember'));
+    r.at(TURN_TIME, () => {
+      const c = makeUnit(FOES.vespera2, 'foes', 'vespera2', veil.x - 4, veil.y);
+      this.foes = this.foes.filter((u) => u !== veil);
+      this.foes.push(c);
+      this.pushLog('Vespera, the Choir.', 'ember');
+    });
+    r.onDone = () => {
+      this.runner = null;
+      this.nextTurn();
+    };
+    this.runner = r;
+  }
+
   update(dt: number): void {
     if (this.runner) this.runner.update(dt);
     this.glimpse = Math.max(0, this.glimpse - dt);
+    this.turning = Math.max(0, this.turning - dt);
     for (const u of [...this.party, ...this.foes]) {
       u.hurt = Math.max(0, u.hurt - dt);
       u.flash = Math.max(0, u.flash - dt);

@@ -1,5 +1,5 @@
 import { MarkStyle, bleed, chip, drawFlyers, drawMarks, light, reveal as revealPage, sceneSnap, shed, spell, tickMarks, written } from './written';
-import { MapNode, drawBackdrop, drawFoe, drawFolk, drawHero, drawQuay, drawTitlePlate, drawVellMap, foeArt, heroArt, Sprite } from './art';
+import { MapNode, drawBackdrop, drawFoe, drawVesperaTurn, drawFolk, drawHero, drawQuay, drawTitlePlate, drawVellMap, foeArt, heroArt, Sprite } from './art';
 import {
   ACT_ONE_END,
   CODEX_FOES,
@@ -14,7 +14,7 @@ import {
   Skill,
   Item,
 } from './data';
-import { Action, Battle, FxEvent, Unit, belowSetup, hasStatus, lostSkill } from './game';
+import { Action, Battle, FxEvent, TURN_TIME, Unit, belowSetup, hasStatus, lostSkill } from './game';
 import { Fx, SwingKind, TravelStyle } from './fx';
 import { Walk } from './walk';
 import { Explore, UnderState } from './explore';
@@ -456,6 +456,15 @@ const debugCell = (() => {
     return null;
   }
 })();
+
+/** The glimpse, 2.4 s: the veil parts most of the way, holds a breath on the throats, and closes. */
+function glimpseK(left: number): number {
+  const e = 2.4 - left;
+  const open = 0.78;
+  if (e < 1.1) return open * (e / 1.1) ** 0.8;
+  if (e < 1.6) return open;
+  return open * Math.max(0, 1 - (e - 1.6) / 0.8);
+}
 
 function placeBattle(): void {
   if ((encounter === 'under' || encounter === 'guild') && explore) {
@@ -1668,9 +1677,12 @@ function drawBattle(): void {
       }
       continue;
     }
-    if (battle.glimpse > 0 && f.def.id === 'vespera1' && (battle.glimpse < 2.25 || Math.sin(t * 40) > 0)) {
-      // The Court's last beat: for a breath the veil parts on the masks beneath.
-      drawFoe(screen, 'vespera2', f.x - 4 + ox, f.y + oy, t, 'idle', false);
+    if (battle.glimpse > 0 && f.def.id === 'vespera1') {
+      // The Court's last beat: for a breath the veil parts on the masks beneath, and closes again.
+      drawVesperaTurn(screen, f.x + ox, f.y + oy, t, glimpseK(battle.glimpse));
+    } else if (battle.turning > 0 && f.def.id === 'vespera1') {
+      // The whole turn, Veil to Choir.
+      drawVesperaTurn(screen, f.x + ox, f.y + oy, t, 1 - battle.turning / TURN_TIME);
     } else {
       drawFoe(screen, f.def.sprite as 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo', f.x + ox, f.y + oy, t, f.pose, f.hurt > 0);
     }
@@ -2458,6 +2470,19 @@ if (debugHook) {
     walk: () => walk,
     explore: () => explore,
     startUnder,
+    turnVespera: () => {
+      encounter = 'court';
+      newBattle();
+      applyScene('battle');
+      battle.stageVeil();
+      battle.turnToChoir();
+    },
+    stageVeil: () => {
+      encounter = 'court';
+      newBattle();
+      applyScene('battle');
+      battle.stageVeil();
+    },
     atlas,
     written,
     inv: () => inv,

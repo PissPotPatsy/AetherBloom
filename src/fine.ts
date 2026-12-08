@@ -1314,6 +1314,162 @@ export function paintChoir(f: Fine, cellX: number, cellY: number, t: number, pos
   }
 }
 
+// ---------------------------------------------------------------- Vespera, turning
+
+const seg = (k: number, a: number, b: number): number => Math.max(0, Math.min(1, (k - a) / (b - a)));
+const smooth = (v: number): number => v * v * (3 - 2 * v);
+
+/**
+ * Vespera, the Veil, turning into Vespera, the Choir, at any point k from 0 (the Veil) to 1 (the Choir).
+ * The seams burn bone; the veil splits down them and falls in three panels; the mask cracks and drops
+ * away; the hollow inside her widens into the Choir's body as its stars go out; three throats rise out
+ * of the shoulders one after another, each growing a mask that turns, last, to look at you. Drawn at
+ * the Veil's place; the Choir's own painter stands four cells to the left, and k = 1 matches it.
+ */
+export function paintVesperaTurn(f: Fine, cellX: number, cellY: number, t: number, k: number): void {
+  const ox = cellX * 2;
+  const oy = cellY * 4;
+  const burn = seg(k, 0, 0.14);
+  const drop = smooth(seg(k, 0.12, 0.46));
+  const crack = seg(k, 0.3, 0.42);
+  const fall = smooth(seg(k, 0.4, 0.56));
+  const grow = smooth(seg(k, 0.36, 0.86));
+  const hole = smooth(seg(k, 0.42, 0.62));
+  const necks = [smooth(seg(k, 0.5, 0.7)), smooth(seg(k, 0.6, 0.8)), smooth(seg(k, 0.7, 0.9))];
+  const turn = seg(k, 0.86, 1);
+  const shudder = burn > 0 && drop < 1 ? Math.round(Math.sin(t * 40) * (1 - drop)) : 0;
+  const lerp = (a: number, b: number, v: number): number => a + (b - a) * v;
+
+  // The body: the narrow hollow inside the veil widening into the Choir's fanned shape.
+  const from: Array<[number, number]> = [[13, 22], [19, 22], [21, 34], [22, 60], [20, 96], [12, 96], [10, 60], [11, 34]];
+  const to: Array<[number, number]> = [[3, 20], [19, 20], [26, 32], [30, 70], [22, 100], [0, 100], [-8, 70], [-4, 32]];
+  const pts = from.map(([x, y], i) => [ox + lerp(x, to[i][0], grow), oy + lerp(y, to[i][1], grow)] as [number, number]);
+  // Dot by dot the absence fills with the Choir's cloth; the stars in it go out.
+  // The cloth rises from the hem with a ragged front, filling the absence from the bottom up.
+  const front = oy + 104 - ((grow - 0.15) / 0.75) * 104;
+  f.poly(pts, (x, y) => (y > front + hash(x * 3, y * 5) * 10 - 5 ? (x < ox - 4 ? INK.lilac : x > ox + 26 ? INK.slate : INK.plum) : INK.ink));
+  // While she is mostly absence, a faint lilac edge keeps her shape against the dark.
+  if (grow < 0.7) {
+    const rim = grow < 0.35 ? INK.lilac : INK.dust;
+    for (let i = 0; i < pts.length; i++) {
+      const [ax, ay] = pts[i];
+      const [bx, by] = pts[(i + 1) % pts.length];
+      if (ay < front || by < front) f.line(Math.round(ax), Math.round(ay), Math.round(bx), Math.round(by), rim);
+    }
+  }
+  for (let i = 0; i < 9; i++) {
+    if (hash(i, 77) < grow * 1.4) continue;
+    const x = ox + 12 + Math.floor(hash(i, 41) * 9);
+    const y = oy + 32 + Math.floor(hash(i, 43) * 56);
+    if (Math.sin(t * 2 + i * 1.9) > -0.2) f.plot(x, y, i % 3 ? INK.dust : INK.bone);
+  }
+  if (grow > 0.8) {
+    f.line(ox, oy + 36, ox, oy + 96, INK.lilac);
+    f.line(ox + 22, oy + 36, ox + 22, oy + 96, INK.lilac);
+    f.line(ox + 11, oy + 44, ox + 11, oy + 98, INK.slate);
+  }
+
+  // The veil, in three panels split at the seams, falling and swinging apart.
+  if (drop < 1) {
+    const top = 16 + drop * 84;
+    const panels: Array<[number, number, number, number]> = [
+      [2, 7, -1, INK.lilac],
+      [7, 25, 0, INK.plum],
+      [25, 30, 1, INK.slate],
+    ];
+    for (const [x0, x1, side, ink] of panels) {
+      const sway = side * drop * 6 + shudder;
+      const fallFast = side === 0 ? 1.15 : 0.9;
+      const y0 = oy + Math.min(100, 16 + (top - 16) * fallFast);
+      if (y0 >= oy + 100) continue;
+      const w0 = x0 + (side === 0 ? 3 : 0);
+      const w1 = x1 - (side === 0 ? 3 : 0);
+      f.poly([[ox + w0 + sway * 0.3, y0], [ox + w1 + sway * 0.3, y0], [ox + x1 + sway, oy + 100], [ox + x0 + sway, oy + 100]], ink);
+    }
+    // The seams: lilac, then burning bone, splitting.
+    const seam = burn >= 1 ? INK.bone : burn > 0.4 ? INK.dust : INK.lilac;
+    for (let y = oy + Math.round(top) + 4; y < oy + 100; y++) {
+      const kk = (y - oy) * 0.18 + t * 0.6;
+      f.plot(ox + 7 - drop * 2 + Math.round(Math.sin(kk) * 1.2), y, seam);
+      f.plot(ox + 25 + drop * 2 + Math.round(Math.sin(kk + 1.4) * 1.2), y, seam);
+    }
+  }
+  // The fallen veil, pooled at her feet.
+  if (drop > 0) {
+    for (let x = ox - 4; x <= ox + 34; x++) {
+      const hh = Math.round(drop * (2 + hash(x, 3) * 3) * (1 - turn * 0.6));
+      for (let y = 0; y < hh; y++) f.plot(x, oy + 100 - y, y === hh - 1 ? INK.lilac : INK.plum);
+    }
+  }
+
+  // The head and mask: cracking, then dropping away into the dark.
+  if (fall < 1) {
+    const my = fall * 60;
+    f.ellipse(ox + 16, oy + 9 + my, 5, 8, (x) => (x < ox + 13 ? INK.lilac : INK.plum));
+    f.ellipse(ox + 16, oy + 11 + my, 3.2, 5, INK.bone);
+    f.rect(ox + 14, oy + 10 + my, 1, 2, burn > 0.5 ? INK.ember : INK.ink);
+    f.rect(ox + 18, oy + 10 + my, 1, 2, burn > 0.5 ? INK.ember : INK.ink);
+    if (crack > 0) f.line(ox + 13, oy + 7 + my, ox + 13 + Math.round(crack * 6), oy + 15 + my, INK.ink);
+    f.line(ox + 10, oy + 20 + my * 1.2, ox + 22, oy + 20 + my * 1.2, INK.gold);
+  }
+
+  // The hole in the breast where the head was, opening, an ember kindling in it.
+  const cx = ox + lerp(16, 11, grow);
+  if (hole > 0) f.ellipse(cx, oy + 33, 4 * hole, 6 * hole, INK.ink);
+
+  // Three throats rising, one after another, each growing a mask; last of all the masks turn.
+  const fan = Math.round(Math.sin(t * 1.4) * 1.5 * turn);
+  const heads: Array<[number, number, number]> = [
+    [11, 9, 11],
+    [-1 - fan, 13, 5],
+    [23 + fan, 13, 17],
+  ];
+  heads.forEach(([hx, hy, base], i) => {
+    const p = necks[i];
+    if (p <= 0) return;
+    const bx = ox + base;
+    const by = oy + 22;
+    const x = bx + (ox + hx - bx) * p;
+    const y = by + (oy + hy - by) * p;
+    for (let w = -1; w <= 1; w++) f.line(bx + w, by, x + w, y + 4 * p, INK.plum);
+    if (p > 0.5) {
+      const r = (p - 0.5) * 2;
+      f.ellipse(x, y, 3 * r, 4.5 * r, INK.bone);
+      // The masks come up facing away, and turn.
+      const look = i === 0 ? turn : seg(turn, i * 0.2, 0.6 + i * 0.2);
+      if (look > 0.5) {
+        f.rect(x - 2, y - 1, 1, 2, INK.ink);
+        f.rect(x + 1, y - 1, 1, 2, INK.ink);
+        f.line(x - 1, y + 2, x + 1, y + 2, INK.plum);
+      } else if (r > 0.6) f.line(x - 2, y, x + 2, y, INK.dust);
+    }
+  });
+
+  f.outline(INK.ink);
+
+  if (hole > 0.3) {
+    const glow = Math.sin(t * 5);
+    f.plot(cx, oy + 33, glow > -0.3 ? INK.ember : INK.gold);
+    if (hole > 0.8) f.plot(cx, oy + 34, INK.ember);
+  }
+  // The veil coming away in scraps; then, at the end, the Choir's dust lifting off the hem.
+  const scraps = Math.round(10 + drop * (1 - turn) * 30);
+  for (let i = 0; i < scraps; i++) {
+    const life = (t * 0.5 + hash(i, 7)) % 1;
+    const x = ox + Math.floor(hash(i, 3) * 34) - 2 + Math.sin(t + i) * 3;
+    const y = oy + 20 + life * 82;
+    if (f.get(Math.round(x), Math.round(y)) === EMPTY) f.plot(x, y, i % 2 ? INK.dust : INK.lilac);
+  }
+  if (turn > 0) {
+    for (let i = 0; i < 14; i++) {
+      const life = (t * 0.6 + hash(i, 9)) % 1;
+      const x = ox - 6 + Math.floor(hash(i, 5) * 34);
+      const y = oy + 100 - life * 22 * turn;
+      if (f.get(Math.round(x), Math.round(y)) === EMPTY) f.plot(x, y, i % 3 ? INK.dust : INK.lilac);
+    }
+  }
+}
+
 // ---------------------------------------------------------------- Echo, in fine print
 
 /** A borrowed voice: a small veiled shape whose veil is cut to a fringe that never stops moving. */

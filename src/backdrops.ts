@@ -340,37 +340,112 @@ function drawProps(s: Screen, v: Vista, t: number): void {
   }
 }
 
-/** Inside a cathedral: pillars, the rose window, pews in black water, and the weather on the windows. */
+/**
+ * Inside a cathedral, in depth: the nave goes back bay by bay to the altar under the rose window, the
+ * piers and pointed arches shrinking toward it, tall windows down both walls with the weather outside
+ * running down them, and the pews standing in black water that holds the rose window's light.
+ */
 function drawNave(s: Screen, v: Vista, t: number): void {
-  for (let y = 3; y < HZ; y++) for (let x = 0; x < COLS; x++) s.bg[y * COLS + x] = bayerAt(x, y) < 0.12 ? INK.panel : INK.ink;
-  // Tall windows, with the outside weather streaming down them.
-  for (let i = 0; i < 5; i++) {
-    const x = 8 + i * 32;
-    for (let y = 6; y < 22; y++) {
-      for (let c = 0; c < 5; c++) {
-        const rain = v.outside.rain > 0.1 && (Math.floor(y * 1.7 + c * 3 - t * 18) % 5 === 0);
-        W(s, x + c, y, rain ? '|' : ' ', INK.frost, y === 6 ? INK.slate : weather.flash > 0.5 ? INK.lilac : INK.panel);
+  // The far end sits between the enemies and the party, so the rose window is never hidden.
+  const vx = 74;
+  const vy = 17;
+  const flash = weather.flash > 0.5;
+  for (let y = 3; y < ROWS; y++) for (let x = 0; x < COLS; x++) s.bg[y * COLS + x] = grainAt(x, y) < 0.06 ? INK.panel : INK.ink;
+  const bays = 7;
+  const scale = (a: number): number => 1 / (1 + a * 0.55);
+  // The far wall: the rose window over the altar.
+  const fs = scale(bays);
+  for (let y = Math.round(vy - 30 * fs) - 6; y <= vy + 4; y++) for (let x = Math.round(vx - 76 * fs); x <= vx + 76 * fs; x++) if (y >= 3) s.bg[y * COLS + x] = INK.panel;
+  const rr = 4.5;
+  const ry = vy - 7;
+  for (let r = -rr; r <= rr; r++) {
+    for (let c = -rr * 1.8; c <= rr * 1.8; c++) {
+      const d = Math.sqrt((c / 1.8) ** 2 + r * r);
+      if (d > rr + 0.3) continue;
+      const spoke = Math.abs((Math.atan2(r, c / 1.8) * 4) / Math.PI) % 1 < 0.22;
+      W(s, Math.round(vx + c), Math.round(ry + r), spoke ? '*' : d > rr - 0.8 ? 'o' : '.', spoke ? INK.bone : Math.sin(t * 1.5 + d) > 0 ? INK.lilac : INK.plum, INK.ink);
+    }
+  }
+  if (written.on) light.add(vx, ry + 6, 26, 0.6);
+  // The altar on its steps, two lamps on it, one lit.
+  for (let st = 0; st < 3; st++) for (let c = -7 + st * 2; c <= 7 - st * 2; c++) W(s, vx + c, vy + 3 - st, st === 2 ? '_' : '=', INK.dust, INK.slate);
+  W(s, vx - 3, vy, 'o', Math.sin(t * 7) > -0.6 ? INK.gold : INK.ember, INK.slate);
+  W(s, vx + 3, vy, 'o', INK.slate, INK.slate);
+  if (written.on) light.add(vx - 3, vy + 1, 10, 0.7);
+  // Bays, far to near: piers, pointed arches, windows, and the family lamps on the piers.
+  for (let a = bays - 1; a >= 0; a--) {
+    const sc = scale(a);
+    const next = scale(a + 1);
+    const hw = 76 * sc;
+    const floor = Math.round(vy + 22 * sc);
+    const spring = Math.round(vy - 8 * sc);
+    const apex = vy - 30 * sc;
+    const near = a <= 1;
+    const stone = near ? INK.dust : a <= 3 ? INK.slate : INK.panel;
+    const face = near ? INK.slate : INK.panel;
+    // The windows in this bay, on both walls, with the weather running down them.
+    for (const side of [-1, 1]) {
+      const x0 = Math.round(vx + side * hw * 0.98);
+      const x1 = Math.round(vx + side * 76 * next * 1.02);
+      const top = Math.round(vy - 22 * (sc + next) / 2);
+      const bot = Math.round(vy - 2 * (sc + next) / 2);
+      for (let x = Math.min(x0, x1) + 1; x < Math.max(x0, x1); x++) {
+        const f = (x - Math.min(x0, x1)) / Math.max(1, Math.abs(x1 - x0));
+        const inset = Math.round(Math.abs(x1 - x0) * 0.25);
+        if (x < Math.min(x0, x1) + inset || x > Math.max(x0, x1) - inset) continue;
+        const t0 = Math.round(top + (side < 0 ? f : 1 - f) * 2 * sc);
+        for (let y = t0; y < bot; y++) {
+          const rain = v.outside.rain > 0.1 && Math.floor(y * 1.7 + x * 3 - t * 18) % 5 === 0;
+          W(s, x, y, rain ? '|' : ' ', INK.frost, y === t0 ? INK.slate : flash ? INK.lilac : a > 3 ? INK.panel : INK.slate);
+        }
+        W(s, x, t0 - 1, '^', INK.slate);
       }
     }
-    W(s, x + 2, 5, '^', INK.slate);
-  }
-  // Pillars.
-  for (let i = 0; i < 6; i++) {
-    const x = 2 + i * 32 - 4;
-    for (let y = 3; y < HZ + 2; y++) W(s, x, y, '|', INK.slate, INK.panel);
-  }
-  // The rose window.
-  for (let r = -5; r <= 5; r++) {
-    for (let c = -9; c <= 9; c++) {
-      const d = Math.sqrt((c / 1.7) ** 2 + r * r);
-      if (d > 5.3) continue;
-      const spoke = Math.abs(Math.atan2(r, c / 1.7) * 4) % 1 < 0.2;
-      W(s, 80 + c, 11 + r, spoke ? '*' : d > 4.4 ? 'o' : '.', spoke ? INK.bone : Math.sin(t * 1.5 + d) > 0 ? INK.lilac : INK.plum, INK.ink);
+    // The piers.
+    const pw = Math.max(1, Math.round(5 * sc));
+    for (const side of [-1, 1]) {
+      const px = Math.round(vx + side * hw);
+      for (let y = spring; y <= floor; y++) {
+        for (let w = 0; w < pw; w++) {
+          const x = px + (side < 0 ? -w : w);
+          W(s, x, y, w === 0 ? '|' : ' ', stone, w === 0 ? face : stone);
+        }
+      }
+      // A family lamp on each pier: nearly all of them dark.
+      const ly = Math.round(vy - 1 * sc);
+      const lit = (a * 7 + (side > 0 ? 3 : 0)) % 5 === 0;
+      W(s, px + side * (pw + 0), ly, 'o', lit ? (Math.sin(t * 6 + a) > -0.5 ? INK.gold : INK.ember) : INK.slate);
+      if (lit && written.on) light.add(px + side * pw, ly + 2, 6 * sc + 3, 0.6);
+    }
+    // The pointed arch over the bay, from pier to pier.
+    for (let u = 0; u <= 1; u += 0.5 / Math.max(8, hw)) {
+      const yy = spring - (spring - apex) * Math.sqrt(Math.max(0, 1 - (1 - u) ** 2));
+      for (const side of [-1, 1]) {
+        const x = Math.round(vx + side * hw * (1 - u));
+        const y = Math.round(yy);
+        if (y < 3) continue;
+        W(s, x, y, side < 0 ? (u > 0.9 ? '^' : '/') : u > 0.9 ? '^' : '\\', stone, near ? face : undefined);
+        if (near && y + 1 < spring) W(s, x, y + 1, ' ', stone, INK.panel);
+      }
+    }
+    // The pews, rail by rail, standing in black water; an aisle up the middle.
+    const nextFloor = Math.round(vy + 22 * next);
+    for (let y = nextFloor + 1; y <= floor; y += Math.max(1, Math.round(2 * sc))) {
+      const k = (y - vy) / 22;
+      const outer = 76 * k * 0.85;
+      const inner = 76 * k * 0.16;
+      for (const side of [-1, 1]) for (let x = Math.round(vx + side * inner); side < 0 ? x >= vx + side * outer : x <= vx + side * outer; x += side) W(s, x, y, '_', near ? INK.brass : INK.dust, INK.ink);
     }
   }
-  if (written.on) light.add(80, 18, 30, 0.6);
-  // Lamps on the walls, one for each family; nearly all dark.
-  for (let x = 2; x < COLS; x += 5) for (let y = 24; y < 28; y += 3) W(s, x, y, 'o', (x * 7 + y) % 23 === 0 ? INK.gold : INK.slate);
+  // The water: the rose window's light lying in it, and slow rings.
+  for (let y = vy + 4; y < 40; y++) {
+    for (let x = 0; x < COLS; x++) {
+      const i = y * COLS + x;
+      if (s.g[i]) continue;
+      if (Math.abs(x - vx) < 6 - (y - vy) * 0.08 && Math.sin(t * 2 + y + x * 0.5) > 0.2) W(s, x, y, '~', Math.sin(t + y) > 0 ? INK.lilac : INK.plum);
+      else if (Math.sin(x * 0.4 + y * 1.3 + t * 0.9) > 0.97) W(s, x, y, '~', INK.slate);
+    }
+  }
 }
 
 // ------------------------------------------------------------------ the ground
@@ -825,16 +900,9 @@ export function drawSetPiece(s: Screen, v: Vista, t: number): boolean {
     case 'court':
     case 'choir': {
       drawNave(s, v, t);
-      // The altar on its steps, the two lamps on it (one lit), and the Choir's loft above.
-      box(s, 36, HZ - 3, 22, 4, INK.slate, INK.dust);
-      box(s, 40, HZ - 6, 14, 3, INK.panel, INK.bone);
-      W(s, 43, HZ - 7, 'o', INK.gold);
-      W(s, 50, HZ - 7, 'o', INK.slate);
-      if (written.on) light.add(43, HZ - 6, 16, 0.8);
-      for (let c = 0; c < COLS; c += 6) W(s, c, 4, c % 12 ? '^' : 'n', INK.slate);
       if (lm === 'choir') {
-        // The Drowned Choir's organ, its pipes standing out of the water.
-        for (let i = 0; i < 14; i++) for (let y = 4 + (i % 4) * 2; y < 16; y++) W(s, 110 + i * 3, y, '|', i % 2 ? INK.bone : INK.dust);
+        // The Drowned Choir's organ, its pipes standing out of the water at the far end.
+        for (let i = 0; i < 9; i++) for (let y = 5 + (i % 3); y < 14; y++) W(s, 40 + i * 2 + (i > 4 ? 3 : 0), y, '|', i % 2 ? INK.bone : INK.dust);
       }
       return true;
     }

@@ -9,6 +9,7 @@ import {
   env,
   fine,
   paintChoir,
+  paintVesperaTurn,
   paintCityReflection,
   paintEcho,
   paintBryn,
@@ -964,6 +965,61 @@ export function drawFoe(
     return;
   }
   drawFoeBase(s, key, x, y, t, pose, hurt, dying);
+}
+
+/**
+ * Vespera turning, k from 0 (the Veil) to 1 (the Choir), drawn where the Veil stands. In fine print
+ * it is one continuous painting; in cell print the veil's cells fall away from the top while the
+ * Choir builds up out of the floor, throats and masks last.
+ */
+export function drawVesperaTurn(s: Screen, x: number, y: number, t: number, k: number): void {
+  if (s.fineOn) {
+    paintVesperaTurn(fine, x, y, t, k);
+    fine.resolve(s);
+    return;
+  }
+  const clamp = (v: number): number => Math.max(0, Math.min(1, v));
+  const drop = clamp((k - 0.1) / 0.4) * 1.15;
+  const grow = clamp((k - 0.24) / 0.7) * 1.25;
+  const h = (a: number, b: number): number => {
+    let n = Math.imul(a + 7, 374761393) ^ Math.imul(b + 3, 668265263);
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+  };
+  const choir = CHOIR;
+  const cx = x - 4;
+  for (let r = 0; r < choir.rows.length; r++) {
+    const line = choir.rows[r];
+    for (let c = 0; c < line.length; c++) {
+      const ch = line[c];
+      if (ch === ' ') continue;
+      const order = (1 - r / choir.h) * 0.55 + (Math.abs(c - choir.w / 2) / (choir.w / 2)) * 0.25 + h(r, c) * 0.15 + (r < 7 ? 0.3 : 0);
+      if (grow <= order) continue;
+      const ink = choir.map[ch] ?? INK.plum;
+      s.set(cx + c, y + r, ' ', ink, ink);
+    }
+  }
+  const veil = VESPERA;
+  for (let r = 0; r < veil.rows.length; r++) {
+    const line = veil.rows[r];
+    for (let c = 0; c < line.length; c++) {
+      const ch = line[c];
+      if (ch === ' ') continue;
+      const order = r / veil.h + h(c, r) * 0.15;
+      const ink = veil.map[ch] ?? INK.plum;
+      if (drop > order + 0.08) {
+        // Where the veil was: the absence, with the last stars of Vell in it, until the Choir fills it.
+        const i = (y + r) * COLS + x + c;
+        if (s.bg[i] !== INK.plum && s.bg[i] !== INK.lilac && grow < 1) s.set(x + c, y + r, h(r, c) > 0.85 ? '.' : ' ', INK.bone, ch === '.' ? INK.slate : INK.ink);
+        continue;
+      }
+      if (drop > order) {
+        // Coming away: a scrap, falling.
+        const fy = y + r + Math.round((drop - order) * 60);
+        s.set(x + c + (c < veil.w / 2 ? -1 : 1), fy, ',', INK.lilac);
+      } else s.set(x + c, y + r, ' ', ink, ink);
+    }
+  }
 }
 
 /** How each foe dies: a bell shatters, wax melts, a robe empties, a voice unravels. */

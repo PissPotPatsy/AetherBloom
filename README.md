@@ -129,6 +129,10 @@ Press **G** on the title or the map to open the atlas, move over any cell and pr
 
 ![Under-Vell: Tobin's room, a fight in the tunnels, the drowned Gallery, and the ledger](docs/media/under-vell.png)
 
+**Vespera turns.** Her change from the Veil into the Choir is one continuous animation, not two drawings swapped: the seams burn bone, the veil splits along them and falls in three panels, the mask cracks and drops away, the hollow inside her widens into the Choir's body as its stars go out and the cloth rises from the hem, and three throats come up out of the shoulders one after another, each growing a mask that turns, last, to look at you. It is drawn for any point between the two, so it is as smooth as the screen is fast, in fine print and in cell print. In the Court it plays most of the way for a breath and closes again; the whole turn opens her second fight. The Court itself is drawn in depth now: piers and pointed arches going back bay by bay to the altar under the rose window, windows down both walls with the weather on them, and the pews standing in black water.
+
+![Vespera, the Veil, turning into the Choir in the Drowned Court](docs/media/vespera-turn.gif)
+
 ## The written world (a test of the new art)
 
 Press **N** (or the WRITTEN button) to switch on a test of the game's next look, where everything is drawn in words and light shows the writing. It works on the walking streets and in battle. Toggle it to compare it with the current look.
