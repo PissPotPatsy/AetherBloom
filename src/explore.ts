@@ -76,7 +76,7 @@ const MAP = [
   '##################################################............^.......6..#############..........####',
   '##################################################.......................#############..........####',
   '##################################################.......................#############.........8####',
-  '##################################################.......................#############..........####',
+  '##################################################..Y....................#############..........####',
   '##########################################################,,,,,,,#####################..........####',
   '##########################################################,,,,,,,#####################..........####',
   '##########################################################,,,,,,,#####################.......U..####',
@@ -142,6 +142,8 @@ export class Explore {
   battle: null | { kind: 'under' | 'guild'; foes: string[]; lead: string } = null;
   /** The party has climbed back out. */
   leaving = false;
+  /** The party is going down the old stair, into the Letting Gallery. */
+  descend = false;
   /** The ledger page is open. */
   ledgerOpen = false;
   private ledgerSel = 0;
@@ -348,7 +350,7 @@ export class Explore {
       this.move = Math.min(1, this.move + dt / (this.state === 'drowned' ? 0.2 : 0.11));
       return;
     }
-    if (this.busy || this.ledgerOpen || this.battle || this.leaving) return;
+    if (this.busy || this.ledgerOpen || this.battle || this.leaving || this.descend) return;
     const dir: Dir | null = held4.up ? 'up' : held4.down ? 'down' : held4.left ? 'left' : held4.right ? 'right' : null;
     if (!dir) return;
     this.tryStep(dir);
@@ -412,6 +414,14 @@ export class Explore {
       });
       return;
     }
+    if (ch === 'Y') {
+      // Further down than anyone thought there was: the top of the Letting Stair, and Old Lethe.
+      const been = this.flags.has('letting:came');
+      this.ask(undefined, been ? 'The old stair under the drain room, down to the carved gallery.' : 'Behind the drain room’s back wall, where the stone has slumped, a stair goes on down. It is not the guild’s: the steps are worn in the middle by more feet than Vell has ever had.', ['Go down', 'Stay'], (i) => {
+        if (i === 0) this.descend = true;
+      });
+      return;
+    }
     if (ch === 'U') {
       if (!this.flags.has('met') && this.state === 'dry') {
         this.say(undefined, 'A ladder up through a hatch into the market. Not yet: the valves are still turning.');
@@ -468,7 +478,7 @@ export class Explore {
       const y = this.y + dy;
       if (x < 0 || y < 0 || x >= W || y >= H) continue;
       const ch = this.grid[y][x];
-      if (/[a-hA-Z0-9]/.test(ch) && ch !== 'S' && ch !== 'U' && ch !== 'K') return { x, y, ch };
+      if (/[a-hA-Z0-9]/.test(ch) && ch !== 'S' && ch !== 'U' && ch !== 'K' && ch !== 'Y') return { x, y, ch };
     }
     return null;
   }
@@ -1166,7 +1176,7 @@ export class Explore {
       row(0, (x + y) % 3 ? '    ' : ' .  ', INK.panel, INK.ink);
       row(1, '    ', INK.panel, INK.ink);
       if (OIL.has(ch) || '5678LMNeWwHC'.includes(ch)) put(1, 1, '.', INK.slate, INK.ink);
-      if (ch === 'S' || ch === 'U') row(1, ' .. ', INK.slate, INK.ink);
+      if (ch === 'S' || ch === 'U' || ch === 'Y') row(1, ' .. ', INK.slate, INK.ink);
       return;
     }
     if (OIL.has(ch)) {
@@ -1177,6 +1187,9 @@ export class Explore {
     } else if (ch === 'S') {
       row(0, '/__/', INK.bone, INK.dust);
       row(1, '/__/', INK.dust, INK.slate);
+    } else if (ch === 'Y') {
+      row(0, '\\__\\', INK.frost, INK.panel);
+      row(1, '\\__\\', INK.teal, INK.ink);
     } else if (ch === 'U') {
       row(0, ' |=|', INK.brass, floorBg);
       row(1, ' |=|', INK.brass, floorBg);

@@ -208,9 +208,17 @@ The Wick-mother is the Oil Market fight now. The Hour-Keeper, Hesk, the Censor a
 
 **On a phone.** The game is made to be played on a phone, held sideways. It fills the screen and asks for full screen on the first touch (and again whenever it is lost). In battle there are no buttons at all: the commands are laid out as tiles you touch, and touching a foe or a friend aims at them; touching anywhere else guards as a blow lands, or goes on. A long list of skills turns its page with a *more* tile. Touching the header opens the codex. Everywhere else a faint pad floats over the corners: a cross for walking, Z and X, and C, J, G, R, F, M and full screen.
 
-To install it, open **https://pisspotpatsy.github.io/AetherBloom/** on the phone. On Android, in Chrome, choose *Install app* (or *Add to Home screen*) from the menu. On an iPhone, in Safari, tap Share and then *Add to Home Screen*. It opens from its lantern icon, full screen and sideways, and once opened it keeps working with no signal. Saves live on the phone, in that browser.
+To install it, open **https://pisspotpatsy.github.io/AetherBloom/** on the phone (GitHub Actions rebuilds it on every push to main). On Android, in Chrome, choose *Install app* (or *Add to Home screen*) from the menu. On an iPhone, in Safari, tap Share and then *Add to Home Screen*. It opens from its lantern icon, full screen and sideways, and once opened it keeps working with no signal. Saves live on the phone, in that browser.
 
 ![On a phone: the title filling the screen, battle commands as tiles, aiming by touch, and the road with its pad](docs/media/phone.png)
+
+**The galleries under Vell.** Behind the drain room in Under-Vell, where the stone has slumped, an older stair goes on down, into Old Lethe: the city the river is named for, buried under everything. The first hall at the bottom is the **Letting Gallery**, walked side-on like the streets of Vell, and its walls are carved from end to end with the world's own story: the First Song, the dusk-letting, the one who would not let go, and the Turning. The stone is dark. Light shows it. Sera's lantern lights what is near her in warm gold; the aether breathing up through the floor lights its stretch of wall in cold blue; and Lethe's old glass bowls, set into the pillars, wake when the lantern is held up to them, and keep the light. Wherever light falls, the carvings come out of the stone and *play* (the singers rise, the names drift up into the dusk, the tree grows, the heap of held names gets heavier), and they freeze again when the light moves on. Above each one runs its writing, in Vellish; stand still and Sera lifts the lantern to it, and English sweeps through the letters the way every other written thing in the game reads. Read every wall and Linnet copies the gallery into her ledger: *Pages Off the Wall*, a book for Ilm.
+
+At the gallery's far end a stair as wide as a street goes down to the **Sounding Hall**: a hall so big the lantern finds no wall, where the carvings are on standing stones with the dark between them. In the middle of the floor is the Lens, a ring of glass as wide as a room. A lantern isn't enough to fill it. **Radiance** is: Sera learns it at level 34, and Tamsin Quill sells a copy (to Sera, Linnet or Ilm) for 2400 marks. Cast it at the Lens and the light runs out along the floor, up every carved line, across every stone and on into the dark, and the dark turns out to be Lethe itself: the whole city hanging from the roof of the world, its windows answering, its water running uphill, far towers that are nothing but lights. Every stone reads at once as the light reaches it. The hall stays lit after that, to walk and look at. Its stones tell of the city below, the choir of ten thousand, the First Name under the sea, the Edge, the Unmade Sea, *One with a Lantern*, and the Bloom. In battle, Radiance strikes every foe.
+
+![The Letting Gallery by lantern; the Sounding Hall in the dark; Radiance spreading from the Lens; the hall alight](docs/media/galleries.png)
+
+**Ilm: words for blood.** Ilm's health never grows, not by level and not by anything he wears. He gets stronger in other ways. Some of every blow he takes is paid out of his mana instead of his health while he has mana to pay it. A quarter is paid with the book he starts with, more with better books (Nan's Annotated Book; Tamsin's *Rebound in Saltmere Leather* and *A Cantor's Hymnal*; the Pages Off the Wall), and more again with a Cantor's Stole, up to 80%. His mana, magic, defence and resistance all grow faster than they did. The battle log shows it: *ILM takes 6, and pays 9 in words.* Tamsin Quill now keeps her own gear, separate from Nan's: Ilm's books, the Stole, and a Frost-Hem.
 
 ## The written world (a test of the new art)
 
@@ -271,7 +279,7 @@ Add `?fine=1` to the address to start in fine print.
 | V | Toggle fine print |
 | E | Fullscreen |
 | R | Retry after a defeat |
-| Touch | On a phone: touch a command, then whoever to aim at; anywhere else to guard or go on. Outside battle, the pad |
+| Touch | On a phone: touch a command, then whoever to aim at (the move's explanation shows while you choose); anywhere else to guard or go on. Outside battle, the pad |
 
 ## How it's built
 

@@ -23,6 +23,7 @@ import {
 import { Action, Battle, FxEvent, Pose, TURN_TIME, Unit, belowSetup, bossSetup, hasStatus, lostSkill, roadSetup, partyLevel } from './game';
 import { Fx, SwingKind, TravelStyle } from './fx';
 import { Walk } from './walk';
+import { Gallery } from './gallery';
 import { Explore, UnderState } from './explore';
 import { NAMES, ledgerSnapshot, restoreLedger } from './ledger';
 import { DARK_BORN as DARK_SET, GOALS, GOAL_COST, GOAL_LABEL, Goal, LANTERN_X, hazardFor, pairName, teamDesc } from './tactics';
@@ -31,7 +32,7 @@ import { ENCOUNTER_PLACE, PLACES, cellAt, climateOf, world } from './world';
 import { Vista, drawFooting, drawVista } from './backdrops';
 import { atlas, atlasKey, drawAtlas } from './atlas';
 import { BarkKind, MAP_TALK, NARRATOR, PERSONAS, bark } from './personality';
-import { ACT_ONE_STOCK, GEAR, REWARD, canWear, diff, equipPiece, equippedDef, gear, inv, lightBy, owns, setInventory, traitText, unwear } from './shop';
+import { ACT_ONE_STOCK, TAMSIN_STOCK, GEAR, REWARD, canWear, diff, equipPiece, equippedDef, gear, inv, lightBy, owns, setInventory, traitText, unwear } from './shop';
 import type { HeroKey as Hero } from './data';
 import { ITEMS as ALL_ITEMS } from './data';
 import { audio, TrackId } from './audio';
@@ -53,7 +54,7 @@ import {
   drawTargetMarker,
 } from './ui';
 
-type Scene = 'title' | 'walk' | 'prologue' | 'map' | 'plate' | 'battle' | 'results' | 'defeat' | 'codex' | 'shop' | 'atlas' | 'explore' | 'journey';
+type Scene = 'title' | 'walk' | 'prologue' | 'map' | 'plate' | 'battle' | 'results' | 'defeat' | 'codex' | 'shop' | 'atlas' | 'explore' | 'journey' | 'gallery';
 
 const canvas = document.getElementById('screen') as HTMLCanvasElement;
 const screen = new Screen(canvas);
@@ -83,6 +84,10 @@ let pendingStage: string | null = null;
 let rehearsing = false;
 /** The place being explored on foot, below the streets. */
 let explore: Explore | null = null;
+/** A carved gallery under the world, walked side-on; Under-Vell waits above it. */
+let gallery: Gallery | null = null;
+/** A hall waiting to replace the current one when the fade is at its darkest. */
+let nextHall: (() => void) | null = null;
 const below = (): boolean => battle.encounter === 'under' || battle.encounter === 'guild';
 
 /** Go down into Under-Vell: dry in Act I, drowned in Act III. */
@@ -626,6 +631,7 @@ function sceneMusic(to: Scene): TrackId | null | undefined {
   if (to === 'plate') return 'map';
   if (to === 'battle') return encounter === 'court' || encounter === 'guild' || encounter === 'boss' || encounter === 'oil' ? 'boss' : 'battle';
   if (to === 'explore') return 'map';
+  if (to === 'gallery') return 'map';
   if (to === 'journey') return 'map';
   if (to === 'results') return 'victory';
   if (to === 'defeat') return 'defeat';
@@ -822,6 +828,10 @@ function update(dt: number): void {
     if (!tr.swapped && tr.t >= 0.2) {
       applyScene(tr.to);
       tr.swapped = true;
+      if (nextHall) {
+        nextHall();
+        nextHall = null;
+      }
     }
     if (tr.t >= 0.42) tr = null;
     if (scene === 'battle' && !battle.awaiting) battle.update(dt);
@@ -884,6 +894,24 @@ function update(dt: number): void {
       explore.leaving = false;
       explore = null;
       go('map');
+    } else if (explore.descend) {
+      explore.descend = false;
+      gallery = new Gallery('letting', explore.flags);
+      go('gallery');
+    }
+  }
+  if (scene === 'gallery' && gallery && !tr) {
+    gallery.update(still || overlay ? 0 : dt, overlay ? { left: false, right: false } : held);
+    if (gallery.leaving) {
+      gallery = null;
+      go('explore');
+    } else if (gallery.next && explore) {
+      // A stair to another hall: the scene stays a gallery, so cross-fade by hand.
+      const n = gallery.next;
+      gallery.next = null;
+      const flags = explore.flags;
+      tr = { to: 'gallery', t: 0, swapped: false };
+      nextHall = () => (gallery = new Gallery(n.id, flags, n.atEnd));
     }
   }
 
@@ -967,6 +995,15 @@ function handleKey(k: string): void {
       if (k === 'confirm') titleConfirm();
       break;
     }
+    case 'gallery':
+      if (!gallery) break;
+      if (k === 'cancel' && !gallery.busy) {
+        overlay = { kind: 'pause', sel: 0 };
+        audio.sfx('confirm');
+        break;
+      }
+      gallery.key(k);
+      break;
     case 'explore':
       if (!explore) break;
       if (k === 'cancel' && !explore.busy && !explore.ledgerOpen) {
@@ -1879,6 +1916,7 @@ function render(): void {
   if (scene === 'title') drawTitle();
   else if (scene === 'walk') walk.draw(screen, t);
   else if (scene === 'explore' && explore) explore.draw(screen, t);
+  else if (scene === 'gallery' && gallery) gallery.draw(screen, t);
   else if (scene === 'prologue') drawPrologue();
   else if (scene === 'map') drawMap();
   else if (scene === 'atlas') drawAtlas(screen, t);
@@ -2360,7 +2398,8 @@ function hudState(): HudState {
     const it = battle.items[sel];
     if (it) hint = it.item.desc;
   } else if (menu === 'target') {
-    hint = 'Choose a target.';
+    // What is being aimed, said again while choosing who at: on a phone this is where it is read.
+    hint = pendingSkill ? `${pendingSkill.name.toUpperCase()}  ${pendingSkill.desc}` : pendingItem ? pendingItem.desc : 'Choose a target.';
   } else if (menu === 'switch') {
     const w = battle.waiting()[sel];
     hint = w ? `${w.def.name}, ${w.def.role.toLowerCase()}. Steps in and acts now.` : 'Back to the commands.';
@@ -2597,7 +2636,8 @@ function shopRows(): ShopRow[] {
     });
   }
   if (shopTab === 1 || shopTab === 2) {
-    const ids = shopTab === 1 ? ACT_ONE_STOCK.weapons : ACT_ONE_STOCK.wear;
+    const stock = shopKeeper === 'tamsin' ? TAMSIN_STOCK : ACT_ONE_STOCK;
+    const ids = shopTab === 1 ? stock.weapons : stock.wear;
     return ids.map((id) => {
       const g = gear(id)!;
       const n = owns(id);
@@ -3366,6 +3406,14 @@ if (debugHook) {
     },
     walk: () => walk,
     explore: () => explore,
+    gallery: () => gallery,
+    /** Straight into a gallery under Under-Vell (dry), for tests and pictures. */
+    enterGallery: (id = 'letting') => {
+      if (!explore) explore = new Explore('dry', storyFlags);
+      gallery = new Gallery(id, explore.flags);
+      tr = null;
+      go('gallery');
+    },
     startUnder,
     turnVespera: () => {
       encounter = 'court';

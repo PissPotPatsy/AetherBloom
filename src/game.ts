@@ -1349,6 +1349,13 @@ export class Battle {
     const crit = this.rng() < Math.min(0.35, target.def.stats.lck / 400 + actor.def.stats.lck / 800 + (actor.traits?.crit ?? 0));
     if (crit) amount *= 1.65;
     amount = Math.max(1, Math.round(amount));
+    // Words for blood: some of the blow is paid out of mana instead, while there is mana to pay it.
+    let paid = 0;
+    if (target.traits?.words && target.mp > 0) {
+      paid = Math.min(target.mp, Math.round(amount * target.traits.words));
+      target.mp -= paid;
+      amount -= paid;
+    }
     const before = target.hp;
     target.hp = Math.max(0, target.hp - amount);
     if (actor.side === 'party') this.damageDealt += before - target.hp;
@@ -1356,7 +1363,7 @@ export class Battle {
     target.flash = 0.08;
     this.emit({ kind: 'hit', target, element, amount, crit });
     const tag = crit ? ' CRIT' : affinity > 1 ? ' weak' : affinity < 1 ? ' resist' : '';
-    this.pushLog(`${target.def.short} takes ${amount}${tag}.`, affinity > 1 ? 'gold' : 'ink');
+    this.pushLog(paid ? `${target.def.short} takes ${amount}${tag}, and pays ${paid} in words.` : `${target.def.short} takes ${amount}${tag}.`, paid ? 'lilac' : affinity > 1 ? 'gold' : 'ink');
     if (target.hp > 0 && target.thorns > 0 && physical && actor.hp > 0 && actor.side !== target.side) {
       addStatus(actor, 'burn', 2);
       this.pushLog(`${actor.def.short} catches fire on the ward.`, 'ember');

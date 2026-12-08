@@ -59,7 +59,7 @@ const GROWTH: Record<HeroKey, Partial<Record<keyof Stats, number>>> = {
   linnet: { hp: 0.9, mp: 1.35, atk: 0.8, def: 0.9, mag: 1.15, res: 1.1, spd: 1.05 },
   odalys: { hp: 0.9, mp: 1.2, atk: 0.9, def: 0.9, mag: 1.2, res: 0.95, spd: 1.05 },
   // Ilm is losing his words: his mana grows, his health never does.
-  ilm: { hp: 0, mp: 1.4, atk: 0.75, def: 0.85, mag: 1.25, res: 1.2, spd: 0.95 },
+  ilm: { hp: 0, mp: 1.5, atk: 0.75, def: 1.0, mag: 1.3, res: 1.35, spd: 0.95 },
 };
 
 /** A hero's own stats at a level, before what they wear and carry. */
@@ -103,6 +103,7 @@ export const LEARN: Record<HeroKey, Array<[number, Skill]>> = {
     [13, sk('kindle', 'Kindle', 'heal', 'radiant', 'ally', 30, 9, 'glintward', 'A little of the lamp’s warmth, kept going. Heals, then Regen 3.', 'regen', 3)],
     [21, sk('beacon', 'Beacon', 'buff', 'radiant', 'allies', 0, 16, 'haste', 'She lifts the lantern high and they find each other by it. Haste 3, everyone.', 'haste', 3)],
     [29, sk('lumenArc', 'Lumen Arc', 'phys', 'radiant', 'foe', 30, 14, 'lumen', 'The Lance, drawn round in a full circle first. Radiant.')],
+    [34, sk('radiance', 'Radiance', 'mag', 'radiant', 'foes', 20, 26, 'lumen', 'The lantern opened all the way, the light it keeps let out at once. Radiant, every foe. Below the world, it lights the walls.')],
     [38, sk('duskLight', 'Last Light of Dusk', 'mag', 'radiant', 'foes', 16, 22, 'lumen', 'The colour Vell was the evening before. Radiant, every foe.')],
     [48, sk('relight', 'Relight', 'heal', 'radiant', 'allies', 30, 24, 'glintward', 'Every lamp in the company lit again from hers. Heals everyone.')],
     [60, sk('rowLamp', 'Lamp of the Row', 'phys', 'radiant', 'foe', 48, 22, 'lumen', 'Lampwrights’ Row, all of it, in one blow. Radiant.')],
@@ -174,6 +175,7 @@ export const TOMES: Tome[] = [
   { id: 't_glassrain', price: 600, keeper: 'tamsin', who: ['linnet', 'ilm'], skill: sk('glassRain', 'Glass Rain', 'mag', 'radiant', 'foes', 12, 16, 'lumen', 'Petals off the Orchard, falling edge first. Radiant, every foe.') },
   { id: 't_weirsong', price: 700, keeper: 'tamsin', who: ['ilm', 'odalys'], skill: sk('weirSong', 'Weir-song', 'mag', 'frost', 'foes', 14, 18, 'brineHook', 'What the eel-catchers sing to bring the water up. Frost, then Slow 1, every foe.', 'slow', 1) },
   { id: 't_glaze', price: 760, keeper: 'tamsin', who: ['sera', 'bryn'], skill: sk('kilnGlaze', 'Kiln-glaze', 'buff', 'ember', 'allies', 0, 16, 'wardAll', 'The glaze the Kiln puts on its tablets so they never crack. Ward 2, everyone.', 'ward', 2) },
+  { id: 't_radiance', price: 2400, keeper: 'tamsin', who: ['sera', 'linnet', 'ilm'], skill: sk('radiance', 'Radiance', 'mag', 'radiant', 'foes', 20, 26, 'lumen', 'A lamplighter’s last spell, written down by one who never had a lantern. Radiant, every foe. Below the world, it lights the walls.') },
   { id: 't_griefjar', price: 1200, keeper: 'tamsin', who: ['linnet'], skill: sk('griefJar', 'A Jar of Grief', 'mag', 'umbral', 'foe', 48, 20, 'blot', 'A name someone sold to stop hurting. Opening it at something is a way of letting it go. Umbral.') },
 ];
 

@@ -232,7 +232,9 @@ export function drawCommandWindow(s: Screen, battle: Battle, hud: HudState, t: n
     s.text(5, 45, `HP ${u.hp}/${u.def.stats.hp}`, u.hp / u.def.stats.hp < 0.3 ? INK.ember : INK.slate);
     s.text(5, 47, affinityNote(u), INK.plum);
     if (u.side === 'foes') s.text(5, 49, battle.lit(u) ? 'IN THE LIGHT' : 'IN THE DARK · may miss', battle.lit(u) ? INK.brass : INK.dust);
-  } else if (hud.hint) {
+    // What is being aimed, so it can be read before it is let go.
+    if (hud.hint && hud.hint !== 'Choose a target.') s.wrap(hud.hint, 33).slice(0, 3).forEach((line, i) => s.text(3, 51 + i, line, INK.slate));
+  } else if (hud.hint && !touchMenu.on) {
     // Under the list: room for a longer account when the list is short or set tight.
     const step = rows.length > 5 ? 1 : 2;
     const top = Math.max(y0 + Math.min(8, rows.length) * step + 1, rows.length > 5 ? 0 : 51);

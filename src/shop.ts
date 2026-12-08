@@ -30,6 +30,8 @@ export interface Traits {
   keep?: number;
   /** Their healing heals this much more. */
   heals?: number;
+  /** Words for blood: this share of every blow they take is paid out of their mana instead, while it lasts. */
+  words?: number;
 }
 
 export interface Gear {
@@ -52,14 +54,17 @@ export const GEAR: Gear[] = [
   { id: 'bryn0', name: 'Barge Hook', slot: 'weapon', who: 'bryn', price: 0, bonus: {}, desc: 'An iron hook worn smooth on salt sacks.' },
   { id: 'linnet0', name: "Clerk's Pen", slot: 'weapon', who: 'linnet', price: 0, bonus: {}, desc: 'A steel nib from the Registry, still inky.' },
   { id: 'odalys0', name: 'Pyre Brand', slot: 'weapon', who: 'odalys', price: 0, bonus: {}, desc: 'A torch of bound reeds, lit from the pyre.' },
-  { id: 'ilm0', name: 'Book of Storms', slot: 'weapon', who: 'ilm', price: 0, bonus: {}, desc: 'His own book. Fewer pages than it had.' },
+  { id: 'ilm0', name: 'Book of Storms', slot: 'weapon', who: 'ilm', price: 0, bonus: {}, traits: { words: 0.25 }, desc: 'His own book. Fewer pages than it had. He pays for blows out of it.' },
   // Weapons.
   { id: 'sera1', name: 'Wick-Steel Blade', slot: 'weapon', who: 'sera', price: 320, bonus: { atk: 5 }, traits: { strike: 'radiant', blend: 0.6 }, desc: 'Steel quenched in lamp oil. It cuts with light, which the Choir cannot bear.' },
   { id: 'sera2', name: 'Brass Lantern-Blade', slot: 'weapon', who: 'sera', price: 600, bonus: { atk: 8, mag: 4 }, traits: { strike: 'radiant', blend: 0.8, power: { radiant: 0.25 }, crit: 0.05 }, desc: 'A lamplighter-captain’s blade, a little lamp set in the guard.' },
   { id: 'bryn1', name: 'Salt-Iron Hook', slot: 'weapon', who: 'bryn', price: 200, bonus: { atk: 6, def: 2 }, traits: { onHit: { status: 'slow', chance: 0.3, turns: 2 } }, desc: 'Iron cured in brine. What it catches, it holds back.' },
   { id: 'linnet1', name: 'Registry Nib', slot: 'weapon', who: 'linnet', price: 220, bonus: { mag: 6, res: 2 }, traits: { onHit: { status: 'silence', chance: 0.2, turns: 2 }, mpTurn: 2 }, desc: 'A senior clerk’s nib. It writes before you finish thinking, and strikes out what it disagrees with.' },
   { id: 'odalys1', name: 'Kiln Brand', slot: 'weapon', who: 'odalys', price: 240, bonus: { mag: 7 }, traits: { power: { ember: 0.25 }, onHit: { status: 'burn', chance: 0.3, turns: 3 } }, desc: 'Fired in a kiln on the Downs. It never quite goes out.' },
-  { id: 'ilm1', name: 'Annotated Book', slot: 'weapon', who: 'ilm', price: 260, bonus: { mag: 6, mp: 8 }, traits: { mpTurn: 3, power: { storm: 0.2 } }, desc: 'Someone else’s notes in the margins. They help.' },
+  { id: 'ilm1', name: 'Annotated Book', slot: 'weapon', who: 'ilm', price: 260, bonus: { mag: 6, mp: 8 }, traits: { mpTurn: 3, power: { storm: 0.2 }, words: 0.35 }, desc: 'Someone else’s notes in the margins. They help.' },
+  { id: 'ilm2', name: 'Rebound in Saltmere Leather', slot: 'weapon', who: 'ilm', price: 900, bonus: { mag: 12, mp: 20, res: 6 }, traits: { mpTurn: 4, power: { storm: 0.25 }, words: 0.45, start: [{ status: 'ward', turns: 2 }] }, desc: 'His book, sewn into salted leather by someone in Saltmere who did not ask what it was. Salt keeps things.' },
+  { id: 'ilm3', name: 'A Cantor’s Hymnal', slot: 'weapon', who: 'ilm', price: 1600, bonus: { mag: 20, mp: 32, res: 10, def: 4 }, traits: { mpTurn: 5, power: { storm: 0.3 }, words: 0.55, immune: ['silence'] }, desc: 'A Choir hymnal, his old order’s, with every hymn crossed out and the weather written in over it.' },
+  { id: 'ilm_wall', name: 'Pages Off the Wall', slot: 'weapon', who: 'ilm', price: 0, bonus: { mag: 16, mp: 28, res: 8 }, traits: { mpTurn: 4, power: { storm: 0.2 }, words: 0.5, keep: 0.3 }, desc: 'The Letting Gallery, copied in Linnet’s hand in the old script. Read aloud, it is the oldest song there is.' },
   // Wearables.
   { id: 'gloves', name: 'Wax-Cloth Gloves', slot: 'wear', price: 90, bonus: { atk: 2, spd: 2 }, traits: { crit: 0.08 }, desc: 'A lamplighter’s gloves. Hot wax runs off them, and so does a blade.' },
   { id: 'oilskin', name: 'Oilskin Coat', slot: 'wear', price: 120, bonus: { def: 5 }, traits: { immune: ['slow'] }, desc: 'Keeps out the river, mostly. Nothing drags at the hem.' },
@@ -69,6 +74,9 @@ export const GEAR: Gear[] = [
   { id: 'veil', name: 'Mourning Veil', slot: 'wear', price: 200, bonus: { res: 5 }, guard: { umbral: 0.6 }, traits: { immune: ['silence'] }, desc: 'Worn to the Reading by a widow. The dark finds it hard to see through, and no hymn can hush it.' },
   { id: 'coin', name: "Ferryman's Coin", slot: 'wear', price: 180, bonus: { spd: 3, lck: 4 }, traits: { start: [{ status: 'haste', turns: 2 }] }, desc: 'A fare never paid, on a cord. Whoever wears it is always first to the boat.' },
   { id: 'ribbon', name: 'Choir Ribbon', slot: 'wear', price: 190, bonus: { mp: 10, res: 2 }, traits: { mpTurn: 3 }, desc: 'Lilac silk from a cantor’s sleeve. It hums very quietly.' },
+  { id: 'stole', name: 'Cantor’s Stole', slot: 'wear', price: 520, bonus: { mp: 18, res: 6, def: 3 }, guard: { umbral: 0.75 }, traits: { words: 0.15, mpTurn: 2 }, desc: 'Grey silk with the Choir’s words embroidered out. Whoever wears it pays for a little of every blow in breath.' },
+  { id: 'frosthem', name: 'Frost-Hem', slot: 'wear', price: 640, bonus: { def: 8, res: 8 }, guard: { frost: 0.6, storm: 0.75 }, traits: { start: [{ status: 'ward', turns: 2 }] }, desc: 'A hem of frost that does not melt, cut from the edge of a storm. It turns aside what the weather throws.' },
+  { id: 'lensglass', name: 'Lens-glass', slot: 'wear', price: 0, bonus: { mp: 20, res: 10, mag: 4 }, guard: { umbral: 0.6 }, traits: { mpTurn: 3, start: [{ status: 'regen', turns: 3 }] }, desc: 'A sliver of the Sounding Hall’s Lens, warm, keeping a little of the light Radiance put into it.' },
   { id: 'apron', name: "Baker's Apron", slot: 'wear', price: 150, bonus: { hp: 10, def: 2 }, traits: { heals: 0.3, start: [{ status: 'regen', turns: 2 }] }, desc: 'Floured, patched, kind. Whoever wears it mends people better.' },
 ];
 
@@ -82,6 +90,7 @@ export function traitText(g: Gear): string[] {
   if (t.onHit) out.push(`Hits may ${verb(t.onHit.status)} the foe (${Math.round(t.onHit.chance * 100)}%).`);
   if (t.start) for (const st of t.start) out.push(`Starts every fight with ${name(st.status)}.`);
   if (t.mpTurn) out.push(`+${t.mpTurn} MP every turn.`);
+  if (t.words) out.push(`Pays ${Math.round(t.words * 100)}% of every blow in mana instead of health.`);
   if (t.crit) out.push(`+${Math.round(t.crit * 100)}% critical blows.`);
   if (t.power) for (const [el, v] of Object.entries(t.power)) out.push(`${el.charAt(0).toUpperCase() + el.slice(1)} skills +${Math.round((v ?? 0) * 100)}%.`);
   if (t.immune) out.push(`Cannot be ${t.immune.map((st) => (st === 'slow' ? 'slowed' : st === 'burn' ? 'burned' : st === 'silence' ? 'silenced' : st)).join(' or ')}.`);
@@ -102,8 +111,14 @@ export const ACT_ONE_STOCK = {
     { id: 'draught', price: 95 },
     { id: 'oil', price: 120 },
   ],
-  weapons: ['sera1', 'sera2', 'bryn1', 'linnet1', 'odalys1'],
+  weapons: ['sera1', 'sera2', 'bryn1', 'linnet1', 'odalys1', 'ilm1'],
   wear: ['gloves', 'oilskin', 'apron', 'wool', 'cloak', 'shawl', 'coin', 'ribbon', 'veil'],
+};
+
+/** Tamsin Quill's gear on the road: what people sold her that was too strange to keep. */
+export const TAMSIN_STOCK = {
+  weapons: ['ilm2', 'ilm3'],
+  wear: ['stole', 'frosthem', 'veil', 'ribbon'],
 };
 
 /** What each fight pays, in marks. */
@@ -194,7 +209,8 @@ export function equippedDef(key: HeroKey, lv = levelOf(key)): UnitDef {
   const base = HEROES.find((h) => h.id === key)!;
   const b = bonusOf(key);
   const stats = grownStats(key, lv);
-  for (const k of STAT_KEYS) stats[k] += b[k] ?? 0;
+  // Ilm's health never grows: not by level, not by anything he wears.
+  for (const k of STAT_KEYS) if (!(key === 'ilm' && k === 'hp')) stats[k] += b[k] ?? 0;
   const wear = gear(inv.equip[key].wear);
   return { ...base, stats, skills: [...skillsAt(key, lv), ...tomeSkills(inv.spells?.[key] ?? [])], affinities: { ...base.affinities, ...(wear?.guard ?? {}) } };
 }
@@ -265,6 +281,7 @@ export function traitsOf(key: HeroKey): Traits {
     if (t.immune) out.immune = [...(out.immune ?? []), ...t.immune];
     if (t.keep) out.keep = Math.max(out.keep ?? 0, t.keep);
     if (t.heals) out.heals = (out.heals ?? 0) + t.heals;
+    if (t.words) out.words = Math.min(0.8, (out.words ?? 0) + t.words);
   }
   return out;
 }
