@@ -2360,6 +2360,7 @@ if (debugHook) {
     },
     battle: () => battle,
     walk: () => walk,
+    atlas,
     written,
     inv: () => inv,
     audio,
