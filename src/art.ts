@@ -6,6 +6,9 @@ import {
   paintCityReflection,
   paintEcho,
   paintBryn,
+  paintCloseFace,
+  paintFolk,
+  FolkStyle,
   paintIlm,
   paintLinnet,
   paintMoon,
@@ -504,6 +507,7 @@ export function drawHero(
   t: number,
   pose: Pose = 'idle',
   unmade = 0,
+  opts: { flip?: boolean; lantern?: boolean } = {},
 ): void {
   const art = heroArt(key);
   let bob = 0;
@@ -530,12 +534,13 @@ export function drawHero(
 
   if (fineArt) {
     // Fine print: the rim, the eyes, the lantern and the sword are all in the dot plate.
-    if (key === 'sera') paintSera(fine, px, py, t, pose);
+    if (key === 'sera') paintSera(fine, px, py, t, pose, opts.lantern !== false);
     else if (key === 'ilm') paintIlm(fine, px, py, t, pose);
     else if (key === 'bryn') paintBryn(fine, px, py, t, pose);
     else if (key === 'linnet') paintLinnet(fine, px, py, t, pose);
     else paintOdalys(fine, px, py, t, pose);
     erodeFine(fine, unmade, t);
+    if (opts.flip) fine.mirror();
     fine.resolve(s);
   }
 
@@ -594,6 +599,7 @@ export function drawHero(
     s.set(px + 15, py + 13, '=', INK.brass);
     s.set(px + 14, py + 14, '*', INK.gold);
     // Lantern glow at the hip.
+    if (opts.lantern === false) return;
     const pulse = 0.5 + 0.5 * Math.sin(t * 3.9);
     s.set(px + 4, py + 9, 'o', pulse > 0.5 ? INK.ember : INK.brass);
     s.set(px + 3, py + 9, '*', INK.gold);
@@ -641,6 +647,80 @@ export function drawHero(
     s.set(hand, py + 1, '*', INK.gold);
     s.set(hand, py, 'o', INK.gold);
   }
+}
+
+// ---------------------------------------------------------------- the people of Vell
+
+const FOLK = sprite(
+  [
+    '    .###.',
+    '   .#####.',
+    '   .#...#.',
+    '   .#...#.',
+    '    .###.',
+    '  .#######.',
+    '  .###.###.',
+    '  .#######.',
+    '  .#######.',
+    '  .###.###.',
+    '  .#######.',
+    '  .#######.',
+    '  .#######.',
+    '   .##.##.',
+    '   .##.##.',
+    '   ..  ..',
+  ],
+  { '#': INK.dust, '.': INK.bone },
+);
+
+export const FOLK_W = 12;
+export const FOLK_H = 16;
+
+/** Anyone in Vell, 12x16 cells: dot art in fine print, a plain plate in cells. */
+export function drawFolk(s: Screen, x: number, y: number, t: number, style: FolkStyle, flip = false): void {
+  if (s.fineOn) {
+    paintFolk(fine, x, y, t, style);
+    if (flip) fine.mirror();
+    fine.resolve(s);
+    return;
+  }
+  s.silhouette(FOLK.rows, x + 1, y + 1, INK.ink);
+  s.sprite(FOLK.rows, x, y, { '#': style.coat, '.': style.trim }, style.coat);
+  if (style.head !== 'hood') for (let c = 4; c < 7; c++) for (let r = 2; r < 4; r++) s.set(x + c, y + r, ' ', INK.bone, INK.bone);
+  if (!style.smooth) {
+    s.set(x + 4, y + 2, '.', style.head === 'hood' ? INK.gold : INK.ink);
+    s.set(x + 6, y + 2, '.', style.head === 'hood' ? INK.gold : INK.ink);
+  } else if (style.smooth === 'mouth') s.set(x + 5, y + 3, '-', INK.ember);
+  if (style.prop === 'lamps') {
+    s.set(x + 1, y + 10, 'o', INK.ember);
+    s.set(x + 10, y + 10, 'o', INK.ember);
+  }
+  if (style.prop === 'shade') s.set(x + 1, y + 7, '#', INK.brass);
+  if (style.prop === 'pole') for (let r = -2; r < 16; r++) s.set(x + 1, y + r, '|', INK.brass);
+}
+
+/** A face at close-up scale in a framed plate, coming apart as level goes from 0 to 1. */
+export function drawCloseup(s: Screen, x: number, y: number, w: number, h: number, t: number, level: number): void {
+  s.fill(x, y, w, h, INK.ink);
+  for (let c = x; c < x + w; c++) {
+    s.set(c, y, '-', INK.dust);
+    s.set(c, y + h - 1, '-', INK.dust);
+  }
+  const cx = (x + w / 2) * 2;
+  const cy = (y + h / 2) * 4 + 10;
+  if (s.fineOn) {
+    paintCloseFace(fine, cx, cy, t, level);
+    fine.resolve(s);
+    return;
+  }
+  const mx = Math.floor(x + w / 2);
+  const my = Math.floor(y + h / 2);
+  for (let r = -6; r <= 6; r++) for (let c = -8; c <= 8; c++) if ((c / 8) ** 2 + (r / 6.5) ** 2 <= 1) s.set(mx + c, my + r, ' ', INK.bone, INK.bone);
+  if (level < 0.4) {
+    s.set(mx - 3, my - 1, 'o', INK.ink, INK.bone);
+    s.set(mx + 3, my - 1, 'o', INK.ink, INK.bone);
+  }
+  if (level < 0.7) s.text(mx - 2, my + 3, '---', INK.rose);
 }
 
 // ---------------------------------------------------------------- foes

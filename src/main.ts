@@ -15,6 +15,7 @@ import {
 } from './data';
 import { Action, Battle, FxEvent, Unit, lostSkill } from './game';
 import { Fx } from './fx';
+import { Walk } from './walk';
 import { COLS, INK, PALETTE_HEX, ROWS, Screen, bayerAt } from './render';
 import {
   HudState,
@@ -29,7 +30,7 @@ import {
   drawTargetMarker,
 } from './ui';
 
-type Scene = 'title' | 'prologue' | 'map' | 'plate' | 'battle' | 'results' | 'defeat' | 'codex';
+type Scene = 'title' | 'walk' | 'prologue' | 'map' | 'plate' | 'battle' | 'results' | 'defeat' | 'codex';
 
 const canvas = document.getElementById('screen') as HTMLCanvasElement;
 const screen = new Screen(canvas);
@@ -49,6 +50,10 @@ let toastTimer: number | undefined;
 let scene: Scene = 'title';
 let codexPrev: Scene = 'title';
 let battle = new Battle();
+let walk = new Walk();
+let storyFlags = new Set<string>();
+/** Movement keys held down, for walking. */
+const held = { left: false, right: false };
 let t = 0;
 let still = false;
 
@@ -129,7 +134,16 @@ function mapKey(k: string): string | null {
 canvas.tabIndex = 0;
 canvas.addEventListener('pointerdown', () => {
   canvas.focus();
-  if (scene === 'title' && !tr) go('prologue');
+  if (scene === 'title' && !tr) go('walk');
+});
+
+window.addEventListener('keyup', (e) => {
+  const a = mapKey(e.key);
+  if (a === 'left' || a === 'right') held[a] = false;
+});
+window.addEventListener('blur', () => {
+  held.left = false;
+  held.right = false;
 });
 
 window.addEventListener('keydown', (e) => {
@@ -155,6 +169,7 @@ window.addEventListener('keydown', (e) => {
   if (document.activeElement instanceof HTMLButtonElement) return;
   const a = mapKey(e.key);
   if (!a) return;
+  if (a === 'left' || a === 'right') held[a] = true;
   if (['up', 'down', 'left', 'right', 'confirm'].includes(a)) e.preventDefault();
   if (e.repeat) return;
   keys.push(a);
@@ -332,11 +347,19 @@ function newBattle(): void {
 function applyScene(to: Scene): void {
   scene = to;
   keys.length = 0;
+  if (to === 'walk') {
+    walk = new Walk();
+    walk.onDone = () => {
+      // What the player did in the prologue, kept for the chapters that pay it off (Maud's wick, in Chapter 3).
+      storyFlags = new Set(walk.flags);
+      go('prologue');
+    };
+    saved.clear();
+    mapSel = 0;
+  }
   if (to === 'prologue') {
     prologueIdx = 0;
     reveal = 0;
-    saved.clear();
-    mapSel = 0;
   }
   if (to === 'plate' && nextPlate) {
     plate = nextPlate.kind;
@@ -446,8 +469,9 @@ function update(dt: number): void {
   }
 
   if (scene === 'title' && anyKey && !tr) {
-    go('prologue');
+    go('walk');
   }
+  if (scene === 'walk') walk.update(still ? 0 : dt, held);
 
   if (scene === 'battle') {
     if (battle.awaiting && !wasAwaiting) {
@@ -483,6 +507,9 @@ function update(dt: number): void {
 function handleKey(k: string): void {
   switch (scene) {
     case 'title':
+      break;
+    case 'walk':
+      walk.key(k);
       break;
     case 'prologue':
       if (k === 'confirm') {
@@ -790,6 +817,7 @@ function handleFx(ev: FxEvent): void {
 function render(): void {
   screen.clear();
   if (scene === 'title') drawTitle();
+  else if (scene === 'walk') walk.draw(screen, t);
   else if (scene === 'prologue') drawPrologue();
   else if (scene === 'map') drawMap();
   else if (scene === 'plate') drawPlate();
@@ -1322,6 +1350,8 @@ if (debugHook) {
       applyScene(to);
     },
     battle: () => battle,
+    walk: () => walk,
+    storyFlags: () => storyFlags,
     screen,
     state: () => ({ scene, phase: battle.phase, outcome: battle.outcome, awaiting: battle.awaiting }),
   };

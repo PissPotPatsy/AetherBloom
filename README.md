@@ -42,7 +42,19 @@ The tone is a melancholy fable with body horror at its edges. Unmaking takes a b
 
 ## What's playable now
 
-**Act I: the Lantern City.** A new game opens on a four-page prologue (the lantern rite, the reading sung backwards, the last name, and the three who walked out of the Court), then a map of Vell.
+**The prologue: the Reading.** A new game opens in Vell at dusk, on foot. The streets are drawn side-on, a screen and a half wide each, with the party at full size in front of the houses: Lampwrights' Row, the Oil Market and the Ferry Steps. Sera has no name yet (the name field reads "—"). Mother Aubel is cutting the last letters into a shade she won't let you read; the baker's lamp carries six names; Maud Ferrow's husband's lamp keeps guttering, and you can trim its wick or hurry on. Bryn Harrow is unloading salt at the Steps and Linnet Crane is lost in the market, and once you've met them they walk with you. Dace Rook is waiting with the altar lamps.
+
+![Lampwrights' Row at dusk, Mother Aubel at her workshop](docs/media/walk-row.png)
+
+In the Court of Names the Choir files in, Vespera sings, and Aubel lights the new lamp: the name falls across the floor in light, and every menu fills in. Then Vespera begins again from the end. The oldest lamps go out row by row, a man's face smooths over in the game's first fine-print close-up, Dace turns round with only a mouth left to say "Sera, run," and the river comes in under the doors. Aubel puts the lamp in Sera's hands, and the last part of the prologue is a run back through the streets you just walked, with the dark coming down the street behind you.
+
+![The naming: SERA, in light, at the altar](docs/media/walk-naming.png)
+
+![The first close-up: a face smoothing over](docs/media/walk-closeup.png)
+
+![The run: the dark following the party down the Oil Market](docs/media/walk-run.png)
+
+**Act I: the Lantern City.** The prologue's four printed pages play over the black (the last is the three who walked out of the Court), then a map of Vell.
 
 ![The prologue's last page: Bryn and Linnet](docs/media/act1-prologue.png)
 
@@ -95,8 +107,8 @@ Add `?fine=1` to the address to start in fine print.
 
 | Key | Action |
 | --- | --- |
-| Arrows / WASD | Move |
-| Z / Enter / Space | Confirm |
+| Arrows / WASD | Move; hold left or right to walk |
+| Z / Enter / Space | Confirm; talk or look when walking |
 | X / Esc / Backspace | Back |
 | C | Codex: party, bestiary and the fifteen inks |
 | F | Stillness: pause all motion |
@@ -118,4 +130,5 @@ TypeScript and Vite, with no runtime dependencies. Everything is drawn into a 96
 | `src/data.ts` | Heroes, foes, skills, items and the story text |
 | `src/ui.ts` | Command, party and field-notes windows |
 | `src/fx.ts` | Particles, beams and floating numbers |
-| `src/main.ts` | Scenes (title, prologue, map, story pages, battle, results, codex), input and the view controls |
+| `src/walk.ts` | Walking scenes: the streets of Vell side-on, people, talk and choices, the Court and the run |
+| `src/main.ts` | Scenes (title, walking, prologue pages, map, story pages, battle, results, codex), input and the view controls |

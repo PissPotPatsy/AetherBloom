@@ -1,0 +1,1022 @@
+import { COLS, INK, ROWS, Screen, bayerAt } from './render';
+import { FOLK_H, drawCloseup, drawFoe, drawFolk, drawHero } from './art';
+import { FolkStyle, fine, paintWordmark } from './fine';
+import type { HeroKey } from './data';
+
+/**
+ * Walking scenes: Vell seen side-on, a street at a time, with the party drawn at full size in front of
+ * the houses. The prologue is the first use: the city at dusk, the Reading in the Court, and the run.
+ */
+
+export type StreetId = 'row' | 'market' | 'steps' | 'court';
+
+interface House {
+  x: number;
+  w: number;
+  h: number;
+  ink: number;
+  door?: number;
+  sign?: string;
+}
+
+interface Lamp {
+  x: number;
+  y: number;
+  id: string;
+  /** A lamp that keeps failing (Maud Ferrow's husband's): it gutters unless its wick was trimmed. */
+  gutter?: boolean;
+}
+
+interface Npc {
+  id: string;
+  name: string;
+  x: number;
+  style?: FolkStyle;
+  hero?: HeroKey;
+}
+
+interface Street {
+  name: string;
+  width: number;
+  houses: House[];
+  lamps: Lamp[];
+  npcs: Npc[];
+  /** Places to look at that are not people. */
+  spots: Array<{ id: string; x: number; label: string }>;
+  left?: { to: StreetId; at: number };
+  right?: { to: StreetId; at: number };
+}
+
+const FEET = 44;
+const SPEED = 30;
+
+const AUBEL: FolkStyle = { coat: INK.dust, trim: INK.lilac, head: 'bun', hair: INK.bone, apron: INK.brass, prop: 'shade' };
+const PRENTICE: FolkStyle = { coat: INK.slate, trim: INK.dust, head: 'cap', hair: INK.plum, prop: 'none' };
+const BAKER: FolkStyle = { coat: INK.plum, trim: INK.rose, head: 'cap', hair: INK.bone, apron: INK.bone, prop: 'loaf' };
+const MAUD: FolkStyle = { coat: INK.slate, trim: INK.lilac, head: 'shawl', prop: 'none' };
+const DACE: FolkStyle = { coat: INK.dust, trim: INK.lilac, head: 'cap', hair: INK.brass, prop: 'lamps' };
+const PEW_A: FolkStyle = { coat: INK.teal, trim: INK.sage, head: 'cap', hair: INK.slate, prop: 'none' };
+const PEW_B: FolkStyle = { coat: INK.rose, trim: INK.ember, head: 'bun', hair: INK.plum, prop: 'none' };
+const FERRY: FolkStyle = { coat: INK.panel, trim: INK.slate, head: 'hood', prop: 'pole' };
+
+const STREETS: Record<StreetId, Street> = {
+  row: {
+    name: "LAMPWRIGHTS' ROW",
+    width: 300,
+    houses: [
+      { x: 2, w: 50, h: 34, ink: INK.panel, door: 20, sign: 'THE LAMPLIGHTERS' },
+      { x: 56, w: 26, h: 26, ink: INK.slate, door: 9, sign: 'SHADES' },
+      { x: 85, w: 32, h: 29, ink: INK.panel, door: 12, sign: 'AUBEL' },
+      { x: 120, w: 24, h: 24, ink: INK.slate, door: 8 },
+      { x: 147, w: 30, h: 31, ink: INK.panel, door: 11, sign: 'WICKS' },
+      { x: 180, w: 22, h: 25, ink: INK.slate, door: 7 },
+      { x: 205, w: 32, h: 28, ink: INK.panel, door: 12, sign: 'BRASS' },
+      { x: 240, w: 26, h: 24, ink: INK.slate, door: 9 },
+      { x: 269, w: 31, h: 30, ink: INK.panel, door: 11 },
+    ],
+    lamps: [
+      { x: 16, y: 22, id: 'hall' },
+      { x: 54, y: 24, id: 'r1' },
+      { x: 83, y: 23, id: 'r2' },
+      { x: 145, y: 24, id: 'r3' },
+      { x: 203, y: 24, id: 'r4' },
+      { x: 238, y: 25, id: 'r5' },
+      { x: 267, y: 24, id: 'r6' },
+    ],
+    npcs: [
+      { id: 'aubel', name: 'MOTHER AUBEL', x: 104, style: AUBEL },
+      { id: 'prentice', name: 'AN APPRENTICE', x: 214, style: PRENTICE },
+    ],
+    spots: [{ id: 'hall', x: 24, label: "the Lamplighters' hall" }],
+    right: { to: 'market', at: 10 },
+  },
+  market: {
+    name: 'THE OIL MARKET',
+    width: 320,
+    houses: [
+      { x: 4, w: 30, h: 26, ink: INK.slate, door: 11 },
+      { x: 37, w: 36, h: 30, ink: INK.panel, door: 14, sign: 'BREAD' },
+      { x: 76, w: 26, h: 24, ink: INK.slate, door: 9, sign: 'OIL' },
+      { x: 105, w: 30, h: 28, ink: INK.panel, door: 11 },
+      { x: 150, w: 30, h: 27, ink: INK.slate, door: 11, sign: 'FERROW' },
+      { x: 183, w: 28, h: 31, ink: INK.panel, door: 10 },
+      { x: 214, w: 34, h: 26, ink: INK.slate, door: 13, sign: 'OIL' },
+      { x: 251, w: 30, h: 30, ink: INK.panel, door: 11 },
+      { x: 284, w: 34, h: 25, ink: INK.slate, door: 12 },
+    ],
+    lamps: [
+      { x: 35, y: 24, id: 'baker' },
+      { x: 74, y: 25, id: 'm1' },
+      { x: 148, y: 25, id: 'maud', gutter: true },
+      { x: 212, y: 25, id: 'm2' },
+      { x: 282, y: 26, id: 'm3' },
+    ],
+    npcs: [
+      { id: 'baker', name: 'THE BAKER', x: 46, style: BAKER },
+      { id: 'maud', name: 'MAUD FERROW', x: 160, style: MAUD },
+      { id: 'linnet', name: 'A CLERK', x: 246, hero: 'linnet' },
+    ],
+    spots: [{ id: 'bakerLamp', x: 30, label: "the baker's lamp" }],
+    left: { to: 'row', at: 282 },
+    right: { to: 'steps', at: 12 },
+  },
+  steps: {
+    name: 'THE FERRY STEPS',
+    width: 340,
+    houses: [],
+    lamps: [
+      { x: 30, y: 30, id: 's1' },
+      { x: 120, y: 30, id: 's2' },
+      { x: 210, y: 30, id: 's3' },
+    ],
+    npcs: [
+      { id: 'bryn', name: 'A BARGEWOMAN', x: 80, hero: 'bryn' },
+      { id: 'dace', name: 'DACE ROOK', x: 196, style: DACE },
+    ],
+    spots: [
+      { id: 'ferry', x: 140, label: 'the ferrymen' },
+      { id: 'court', x: 296, label: 'the Court of Names' },
+    ],
+    left: { to: 'market', at: 300 },
+  },
+  court: {
+    name: 'THE COURT OF NAMES',
+    width: 160,
+    houses: [],
+    lamps: [],
+    npcs: [{ id: 'ilm', name: 'AN OLD MAN', x: 142, hero: 'ilm' }],
+    spots: [{ id: 'altar', x: 74, label: 'the altar' }],
+  },
+};
+
+type Step =
+  | { kind: 'say'; who?: string; text: string }
+  | { kind: 'choice'; who?: string; text: string; options: string[]; on: (i: number) => void }
+  | { kind: 'wait'; s: number }
+  | { kind: 'do'; fn: () => void };
+
+interface Walker {
+  x: number;
+  facing: 1 | -1;
+}
+
+function hash(x: number, y: number): number {
+  let h = Math.imul(x + 1, 374761393) ^ Math.imul(y + 1, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+}
+
+/** 'MOTHER AUBEL' as 'Mother Aubel', 'THE BAKER' as 'the baker'. */
+function titled(name: string): string {
+  return name
+    .toLowerCase()
+    .split(' ')
+    .map((w) => (['the', 'a', 'an'].includes(w) ? w : w[0].toUpperCase() + w.slice(1)))
+    .join(' ');
+}
+
+export class Walk {
+  street: StreetId = 'row';
+  x = 60;
+  facing: 1 | -1 = 1;
+  moving = false;
+  named = false;
+  lantern = false;
+  /** The run: Vell going dark behind the party, street by street. */
+  running = false;
+  done = false;
+  onDone: (() => void) | null = null;
+  readonly flags = new Set<string>();
+  readonly followers: Array<{ key: HeroKey; w: Walker }> = [];
+
+  private queue: Step[] = [];
+  private reveal = 0;
+  /** The last line spoken, kept on the page while a scene plays out between lines. */
+  private lastLine: { who?: string; text: string } | null = null;
+  private choiceSel = 0;
+  private waitLeft = 0;
+  private fade = 0;
+  private fadeDir = 0;
+  private pending: (() => void) | null = null;
+  private darkX = 0;
+  private darkDelay = 0;
+  private caught = 0;
+  private bubbleT = 0;
+  private fallen = false;
+
+  // The Court.
+  private courtStage = 0;
+  private choir: Array<{ x: number; to: number }> = [];
+  private vespera = false;
+  private aubelX = -20;
+  private altarLit = false;
+  private nameT = 0;
+  private darkRows = 0;
+  private pewSmooth = false;
+  private daceSmooth = false;
+  private closeup = -1;
+  private water = 46;
+
+  constructor() {
+    this.say(undefined, 'Vell, at dusk. Tonight is the Reading, and tonight the Lamplighters\u2019 girl is to be named.');
+  }
+
+  // ------------------------------------------------------------------ script
+
+  private say(who: string | undefined, text: string): void {
+    this.queue.push({ kind: 'say', who, text });
+  }
+
+  private wait(s: number): void {
+    this.queue.push({ kind: 'wait', s });
+  }
+
+  private act(fn: () => void): void {
+    this.queue.push({ kind: 'do', fn });
+  }
+
+  private me(): string {
+    return this.named ? 'SERA' : '\u2014';
+  }
+
+  get busy(): boolean {
+    return this.queue.length > 0 || this.fadeDir !== 0;
+  }
+
+  private nearest(): { id: string; label: string; x: number } | null {
+    const st = STREETS[this.street];
+    const cx = this.x + 7;
+    let best: { id: string; label: string; x: number } | null = null;
+    let bd = 12;
+    for (const n of st.npcs) {
+      if (n.id === 'linnet' && this.flags.has('linnet')) continue;
+      if (n.id === 'bryn' && this.flags.has('bryn')) continue;
+      if (n.id === 'aubel' && this.street === 'row' && this.running) continue;
+      if (this.running && n.id !== 'dace') continue;
+      const d = Math.abs(n.x + 6 - cx);
+      if (d < bd) {
+        bd = d;
+        best = { id: n.id, label: titled(n.name), x: n.x };
+      }
+    }
+    for (const sp of this.running ? [] : st.spots) {
+      const d = Math.abs(sp.x - cx);
+      if (d < bd) {
+        bd = d;
+        best = { id: sp.id, label: sp.label, x: sp.x };
+      }
+    }
+    return best;
+  }
+
+  private talk(id: string): void {
+    const me = this.me();
+    if (this.running) {
+      if (id === 'dace') this.say('DACE', 'Sera, run.');
+      return;
+    }
+    switch (id) {
+      case 'aubel':
+        if (!this.flags.has('aubel')) {
+          this.say('MOTHER AUBEL', "There you are. No, don't look. Don't\u2014 there. You looked at the shade, not the letters. Good girl.");
+          this.say('MOTHER AUBEL', '\u201cA name you read before it\u2019s burning is only spelling.\u201d My mother said that, and she cut half the names on this street.');
+          this.say(me, 'Is it a good one?');
+          this.say('MOTHER AUBEL', "It's yours. That's the only kind there is. Go on down to the Ferry Steps: Dace has the altar lamps and he'll lose them without you. I'll bring this when it's lit.");
+          this.act(() => this.flags.add('aubel'));
+        } else this.say('MOTHER AUBEL', 'Go on. The Steps. Last light.');
+        break;
+      case 'prentice':
+        this.say('AN APPRENTICE', "Mother Aubel's been at that one shade since noon. Whoever it's for, she likes them.");
+        break;
+      case 'hall':
+        this.say(undefined, "The Lamplighters' hall. The door is open and the hall is empty: everyone has gone down to the Court for the Reading.");
+        break;
+      case 'baker':
+        this.say('THE BAKER', "Evening, Lamplighters' girl! Tonight's the night, eh? Come by after. I'll have something warm for whatever they call you.");
+        break;
+      case 'bakerLamp':
+        this.say(undefined, 'Six names on one shade, cut small to fit: the baker, his wife, four children. The newest is still bright brass.');
+        break;
+      case 'maud':
+        if (this.flags.has('wick')) {
+          this.say('MAUD FERROW', 'There he is. Steady as anything. Go on, you\u2019ll be late.');
+          break;
+        }
+        if (this.flags.has('wickLeft')) {
+          this.say('MAUD FERROW', 'Go on, love. The Reading won\u2019t wait.');
+          break;
+        }
+        this.say('MAUD FERROW', "My husband's lamp keeps guttering. Forty years it's burned steady, and this week it won't stay lit.");
+        this.queue.push({
+          kind: 'choice',
+          who: 'MAUD FERROW',
+          text: 'You know lamps, don\u2019t you? You\u2019re one of theirs.',
+          options: ['Trim the wick', 'Leave it, and hurry on'],
+          on: (i) => {
+            if (i === 0) {
+              this.flags.add('wick');
+              this.queue.unshift({ kind: 'say', who: 'MAUD FERROW', text: 'You pinch the wick short and the flame stands up straight. \u201cThere. There he is.\u201d' });
+            } else {
+              this.flags.add('wickLeft');
+              this.queue.unshift({ kind: 'say', who: 'MAUD FERROW', text: 'No, you\u2019re right. Go on, you\u2019ll be late.' });
+            }
+          },
+        });
+        break;
+      case 'linnet':
+        this.say('A CLERK', "Excuse me, the Court of Names? I've been sent from Quire to copy the Reading, and every street in this city is called Lamp-something.");
+        this.say(me, 'Follow me.');
+        this.say('LINNET', "Linnet Crane, clerk of the Registry. Thank you. And you are\u2026 sorry, I didn't catch your name.");
+        this.say(me, "I don't have one yet. Tonight.");
+        this.say('LINNET', '(writing) Then I\u2019ll leave a space.');
+        this.act(() => this.join('linnet'));
+        break;
+      case 'bryn':
+        this.say('A BARGEWOMAN', "Mind the salt, it bites. You're a Lamplighter? Good. Tell me where they want forty pounds of festival salt and I'll carry it there myself. I'm sick of this boat.");
+        this.say(me, 'The Court. I\u2019m going now.');
+        this.say('BRYN', 'Bryn Harrow, Saltmere. At home we keep names in salt. Lamps seem very exposed.');
+        this.act(() => this.join('bryn'));
+        break;
+      case 'ferry':
+        this.say(undefined, "A ferryman poles past, reading the lit windows under his breath. He doesn't look at you. They never do.");
+        break;
+      case 'dace':
+        if (!this.flags.has('dace')) {
+          this.say('DACE ROOK', 'There you are! Two lamps for the altar, and I\u2019m carrying both, thank you.');
+          this.say('DACE ROOK', 'Tonight you get a name, and I get to be the first to get it wrong.');
+          this.act(() => this.flags.add('dace'));
+        } else this.say('DACE ROOK', 'Come on. Last light.');
+        break;
+      case 'court': {
+        const missing: string[] = [];
+        if (!this.flags.has('aubel')) missing.push('Mother Aubel wanted to see you first, on the Row.');
+        if (!this.flags.has('dace')) missing.push('Dace has the altar lamps. He is somewhere on the Steps.');
+        if (!this.flags.has('linnet')) missing.push('Someone in the Oil Market looked lost: a clerk, asking for the Court.');
+        if (!this.flags.has('bryn')) missing.push('There is a salt barge tied up at the Steps, and a bargewoman looking for the Court.');
+        if (missing.length) {
+          this.say(undefined, `The great doors of the Court stand open on lamplight. ${missing[0]}`);
+          break;
+        }
+        this.say(undefined, 'The great doors stand open on lamplight. Inside, the whole city is waiting.');
+        this.act(() => this.go('court', 22, 1));
+        break;
+      }
+      case 'ilm':
+        this.say(undefined, 'In the back pew a hooded old man sits an inch above the floor. There is frost on the boards beneath him. No one else looks at him.');
+        break;
+      case 'altar':
+        if (this.courtStage === 0) this.reading();
+        break;
+    }
+  }
+
+  private join(key: HeroKey): void {
+    this.flags.add(key);
+    this.followers.push({ key, w: { x: this.x - this.facing * 14 * (this.followers.length + 1), facing: this.facing } });
+  }
+
+  private go(to: StreetId, at: number, facing: 1 | -1): void {
+    this.fadeDir = 1;
+    this.pending = () => {
+      this.street = to;
+      this.x = at;
+      this.facing = facing;
+      this.followers.forEach((f, i) => {
+        f.w.x = at - facing * 14 * (i + 1);
+        f.w.facing = facing;
+      });
+      if (this.running) {
+        this.darkX = STREETS[to].width + 16;
+        this.darkDelay = 0.5;
+      }
+    };
+  }
+
+  // ------------------------------------------------------------------ the Reading
+
+  private reading(): void {
+    this.courtStage = 1;
+    this.x = 50;
+    this.facing = 1;
+    this.followers.forEach((f, i) => {
+      f.w.x = 6 + i * 16;
+      f.w.facing = 1;
+    });
+    this.say(undefined, 'Lamps line every wall of the Court, one for each family in Vell, the oldest at the top.');
+    this.act(() => {
+      this.choir = [168, 178, 188, 198].map((x, i) => ({ x, to: [44, 56, 100, 112][i] }));
+    });
+    this.wait(1.6);
+    this.act(() => (this.vespera = true));
+    this.say(undefined, 'The Choir files in, veiled. The youngest cantor steps to the front, and when she sings it is the most beautiful sound you have ever heard.');
+    this.act(() => (this.aubelX = -14));
+    this.wait(1.8);
+    this.say(undefined, 'At the last light of dusk, Mother Aubel sets the new lamp on the altar and lights it from the Lamplighters\u2019 oldest flame.');
+    this.act(() => {
+      this.altarLit = true;
+      this.nameT = 4.2;
+    });
+    this.wait(1.4);
+    this.say(undefined, 'The shade turns, and the name falls across the floor in light.');
+    this.act(() => (this.named = true));
+    this.say('SERA', '\u2026Sera.');
+    this.wait(0.6);
+    this.say(undefined, 'Vespera finishes the year\u2019s newest name. She pauses. Then she begins again, from the end.');
+    this.act(() => (this.darkRows = 0.01));
+    this.wait(2.6);
+    this.act(() => {
+      this.pewSmooth = true;
+      this.closeup = 0;
+    });
+    this.wait(3.2);
+    this.act(() => (this.closeup = -1));
+    this.say(undefined, "A man in the front pew looks up, and his face is smooth: brow, nose and mouth gone soft as unworked wax. No one screams. Not yet. They don't understand what they're seeing.");
+    this.wait(1.4);
+    this.act(() => (this.daceSmooth = true));
+    this.say(undefined, 'Three rows from the bottom, the Rooks\u2019 lamp goes out. Dace turns to you with nothing left to turn with.');
+    this.say('DACE', 'Sera, run.');
+    this.say('DACE', 'Sera, run.');
+    this.act(() => (this.water = 45));
+    this.wait(1.2);
+    this.say(undefined, 'Black water comes in under the doors. Mother Aubel takes the lamp from the altar, closes your hands around it, and pushes you toward the Lamplighters\u2019 door.');
+    this.say('MOTHER AUBEL', "It's yours. It's the only thing in this city that is.");
+    this.act(() => {
+      this.lantern = true;
+      this.altarLit = false;
+      this.running = true;
+      this.flags.add('run');
+    });
+    this.say(undefined, 'Run.');
+    this.act(() => this.go('steps', 286, -1));
+  }
+
+  // ------------------------------------------------------------------ input
+
+  key(k: string): void {
+    const head = this.queue[0];
+    if (this.fadeDir !== 0 || this.done) return;
+    if (head && (head.kind === 'say' || head.kind === 'choice')) {
+      if (head.kind === 'choice' && this.reveal >= head.text.length) {
+        if (k === 'up' || k === 'left') this.choiceSel = (this.choiceSel + head.options.length - 1) % head.options.length;
+        if (k === 'down' || k === 'right') this.choiceSel = (this.choiceSel + 1) % head.options.length;
+      }
+      if (k === 'confirm') {
+        if (this.reveal < head.text.length) this.reveal = head.text.length;
+        else {
+          this.queue.shift();
+          this.lastLine = { who: head.who, text: head.text };
+          this.reveal = 0;
+          if (head.kind === 'choice') {
+            const pick = this.choiceSel;
+            this.choiceSel = 0;
+            head.on(pick);
+          }
+        }
+      }
+      return;
+    }
+    if (head) return;
+    if (k === 'confirm') {
+      const n = this.nearest();
+      if (n) this.talk(n.id);
+    }
+  }
+
+  // ------------------------------------------------------------------ update
+
+  update(dt: number, held: { left: boolean; right: boolean }): void {
+    if (this.fadeDir !== 0) {
+      this.fade += this.fadeDir * dt * 4;
+      if (this.fade >= 1 && this.fadeDir > 0) {
+        this.fade = 1;
+        this.pending?.();
+        this.pending = null;
+        this.fadeDir = this.done ? 0 : -1;
+      } else if (this.fade <= 0 && this.fadeDir < 0) {
+        this.fade = 0;
+        this.fadeDir = 0;
+      }
+    }
+    if (this.done) return;
+
+    // The script.
+    while (this.queue.length) {
+      const head = this.queue[0];
+      if (head.kind === 'do') {
+        this.queue.shift();
+        head.fn();
+        continue;
+      }
+      if (head.kind === 'wait') {
+        if (this.waitLeft <= 0) this.waitLeft = head.s;
+        this.waitLeft -= dt;
+        if (this.waitLeft <= 0) {
+          this.waitLeft = 0;
+          this.queue.shift();
+          continue;
+        }
+      }
+      break;
+    }
+    const head = this.queue[0];
+    if (head && (head.kind === 'say' || head.kind === 'choice')) this.reveal = Math.min(head.text.length, this.reveal + dt * 60);
+
+    // The Court's own clockwork.
+    for (const c of this.choir) c.x += Math.sign(c.to - c.x) * Math.min(Math.abs(c.to - c.x), dt * 26);
+    if (this.aubelX > -20 && this.aubelX < 60) this.aubelX = Math.min(60, this.aubelX + dt * 30);
+    this.nameT = Math.max(0, this.nameT - dt);
+    if (this.darkRows > 0 && this.darkRows < 7) this.darkRows = Math.min(7, this.darkRows + dt * 1.1);
+    if (this.closeup >= 0) this.closeup = Math.min(1, this.closeup + dt / 2.6);
+    if (this.water < 46 && this.water > 34) this.water -= dt * 4;
+    this.bubbleT += dt;
+
+    // Walking.
+    const st = STREETS[this.street];
+    const free = !this.queue.length && this.fadeDir === 0 && !this.fallen && (this.street !== 'court' || this.courtStage === 0);
+    const dir = free ? (held.left ? -1 : 0) + (held.right ? 1 : 0) : 0;
+    this.moving = dir !== 0;
+    if (dir !== 0) {
+      this.facing = dir > 0 ? 1 : -1;
+      this.x += dir * dt * (this.running ? SPEED * 1.15 : SPEED);
+    }
+    const minX = 0;
+    const maxX = st.width - 14;
+    if (this.x < minX) {
+      this.x = minX;
+      if (st.left && dir < 0) this.exit('left');
+    }
+    if (this.x > maxX) {
+      this.x = maxX;
+      if (st.right && dir > 0) this.exit('right');
+    }
+    if (this.street === 'court' && this.courtStage === 0) this.x = Math.max(14, Math.min(128, this.x));
+
+    // Followers keep a few paces behind.
+    this.followers.forEach((f, i) => {
+      if (this.street === 'court' && this.courtStage > 0) return;
+      const target = this.x - this.facing * 14 * (i + 1);
+      const d = target - f.w.x;
+      if (Math.abs(d) > 1) {
+        f.w.x += Math.sign(d) * Math.min(Math.abs(d), dt * (this.running ? SPEED * 1.25 : SPEED * 1.1));
+        f.w.facing = d > 0 ? 1 : -1;
+      } else f.w.facing = this.facing;
+    });
+
+    // The run: the dark follows, a lamp at a time.
+    if (this.running && this.street !== 'court' && !this.fallen) {
+      if (this.darkDelay > 0) this.darkDelay -= dt;
+      else this.darkX -= dt * 28;
+      if (this.darkX < this.x + 10 && !this.queue.length && this.fadeDir === 0) {
+        this.caught += 1;
+        this.say(undefined, this.caught === 1 ? 'The dark catches the hem of your cloak, and for a moment you cannot remember which way the hall is. Run.' : 'Run.');
+        const entry = this.street === 'steps' ? 286 : this.street === 'market' ? 300 : 280;
+        this.act(() => this.go(this.street, entry, -1));
+      }
+      if (this.street === 'row' && this.x < 26 && !this.fallen) this.finish();
+    }
+  }
+
+  private exit(side: 'left' | 'right'): void {
+    if (this.busy) return;
+    const st = STREETS[this.street];
+    const e = side === 'left' ? st.left : st.right;
+    if (!e) return;
+    if (this.running && side === 'right') {
+      this.say(undefined, 'The water is already over that street. Run the other way.');
+      return;
+    }
+    this.go(e.to, e.at, side === 'left' ? -1 : 1);
+  }
+
+  private finish(): void {
+    this.fallen = true;
+    this.say(undefined, "You reach the Lamplighters' hall, and fall. The water closes over the step behind you. The lamp in your hands is still burning.");
+    this.act(() => {
+      this.done = true;
+      this.fadeDir = 1;
+      this.pending = () => this.onDone?.();
+    });
+  }
+
+  // ------------------------------------------------------------------ drawing
+
+  draw(s: Screen, t: number): void {
+    s.fill(0, 0, COLS, ROWS, INK.ink);
+    const st = STREETS[this.street];
+    const cam = this.street === 'court' ? 0 : Math.max(0, Math.min(st.width - COLS, Math.round(this.x + 7 - 76)));
+
+    if (this.street === 'court') this.drawCourt(s, t);
+    else this.drawStreet(s, t, st, cam);
+
+    // People, back to front: the people of the street, the followers, then Sera.
+    for (const n of st.npcs) {
+      if (this.street === 'court') continue;
+      if ((n.id === 'linnet' || n.id === 'bryn') && this.flags.has(n.id)) continue;
+      if (this.running && n.id !== 'dace') continue;
+      if (n.id === 'aubel' && this.running) continue;
+      const sx = n.x - cam;
+      if (sx < -16 || sx > COLS) continue;
+      if (n.hero) drawHero(s, n.hero, sx, FEET - 18 + (n.hero === 'bryn' ? 2 : 0), t, 'idle', 0, { flip: false });
+      else if (n.style) {
+        const style = n.id === 'dace' && this.running ? { ...n.style, smooth: 'mouth' as const, prop: 'none' as const } : n.style;
+        drawFolk(s, sx, FEET - FOLK_H, t, style, false);
+        if (n.id === 'dace' && this.running && Math.sin(this.bubbleT * 2.2) > -0.2) this.bubble(s, sx + 3, FEET - FOLK_H - 3, 'Sera, run.');
+      }
+    }
+    if (!(this.street === 'court' && this.courtStage > 0)) {
+      for (const f of this.followers) this.drawWalker(s, f.key, f.w.x - cam, f.w.facing, t, true);
+    }
+    const bob = this.moving ? (Math.floor(t * 8) % 2) : 0;
+    if (this.fallen) drawHero(s, 'sera', Math.round(this.x - cam), FEET - 18, t, 'fallen');
+    else drawHero(s, 'sera', Math.round(this.x - cam), FEET - 18 - bob, t, 'idle', 0, { flip: this.facing > 0, lantern: this.lantern });
+
+    if (this.running && this.street !== 'court') this.drawDark(s, cam, t);
+
+    // The close-up of the first unmade face.
+    if (this.closeup >= 0) drawCloseup(s, 56, 6, 48, 30, t, this.closeup);
+
+    // The name, falling across the floor in light.
+    if (this.nameT > 0 && this.nameT < 4.0) {
+      if (s.fineOn) {
+        paintWordmark(fine, 'SERA', 2 * 69, 4 * 33, t * 3);
+        fine.resolve(s, -1);
+      } else s.tracked(72, 36, 'S E R A', INK.gold, 1);
+    }
+
+    this.drawHeader(s, st);
+    this.drawBox(s, t);
+
+    if (this.fade > 0) {
+      for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+          if (bayerAt(x, y) < this.fade) {
+            const i = y * COLS + x;
+            s.g[i] = 0;
+            s.bg[i] = INK.ink;
+          }
+        }
+      }
+    }
+  }
+
+  private drawWalker(s: Screen, key: HeroKey, sx: number, facing: number, t: number, moving: boolean): void {
+    if (sx < -16 || sx > COLS) return;
+    const bob = moving && this.moving ? Math.floor(t * 8 + sx) % 2 : 0;
+    drawHero(s, key, Math.round(sx), FEET - 18 + (key === 'bryn' ? 2 : 0) - bob, t, 'idle', 0, { flip: facing > 0 });
+  }
+
+  private bubble(s: Screen, x: number, y: number, text: string): void {
+    const w = text.length + 2;
+    s.fill(x, y, w, 1, INK.bone);
+    s.text(x + 1, y, text, INK.ink);
+    s.set(x + 1, y + 1, 'v', INK.bone);
+  }
+
+  private drawSky(s: Screen, cam: number, t: number, dark: boolean): void {
+    for (let r = 3; r < FEET; r++) {
+      const p = (r - 3) / (FEET - 3);
+      for (let c = 0; c < COLS; c++) s.bg[r * COLS + c] = bayerAt(c, r) < p * 0.45 ? INK.panel : INK.ink;
+    }
+    for (let i = 0; i < 50; i++) {
+      const x = Math.floor(hash(i, 3) * 400 - cam * 0.1) % COLS;
+      const y = 4 + Math.floor(hash(i, 9) * 12);
+      if (x >= 0 && Math.sin(t * 0.9 + i) > -0.3) s.set(x, y, hash(i, 5) > 0.8 ? '+' : '.', hash(i, 5) > 0.8 ? INK.bone : INK.dust);
+    }
+    // Far roofs of the city, moving slower than the street.
+    const off = cam * 0.35;
+    let bx = -Math.floor(off % 600);
+    for (let i = 0; bx < COLS && i < 80; i++) {
+      const w = 7 + Math.floor(hash(i, 4) * 10);
+      const h = 4 + Math.floor(hash(i, 1) * 8) + (hash(i, 6) > 0.9 ? 6 : 0);
+      const top = 24 - h;
+      for (let c = 0; c < w; c++) {
+        const x = bx + c;
+        if (x < 0 || x >= COLS) continue;
+        // A pitched roof or a flat one, then the wall down to the street.
+        const pitch = hash(i, 8) > 0.5 ? Math.min(c, w - 1 - c) : 2;
+        const roof = top - Math.min(2, pitch);
+        for (let r = roof; r < 30; r++) s.bg[r * COLS + x] = INK.panel;
+      }
+      for (let k = 0; k < 2; k++) {
+        const wx = bx + 1 + Math.floor(hash(i, k + 11) * (w - 2));
+        const wy = top + 1 + Math.floor(hash(i, k + 21) * Math.max(1, h - 1));
+        if (wx >= 0 && wx < COLS && !dark && hash(i, k + 31) > 0.3) s.set(wx, wy, '.', hash(i, k) > 0.5 ? INK.gold : INK.brass, INK.panel);
+      }
+      bx += w + (hash(i, 9) > 0.7 ? 2 : 0);
+    }
+  }
+
+  private drawStreet(s: Screen, t: number, st: Street, cam: number): void {
+    this.drawSky(s, cam, t, this.running);
+    if (this.street === 'steps') this.drawRiver(s, t, cam);
+
+    for (const h of st.houses) {
+      const sx = h.x - cam;
+      if (sx + h.w < 0 || sx > COLS) continue;
+      const top = FEET - h.h;
+      const darkHere = this.running && h.x + h.w / 2 > this.darkX;
+      // Roof: a gable in dust over the wall.
+      const peak = Math.floor(h.w / 2);
+      for (let r = 0; r < Math.min(6, peak); r++) {
+        const y = top - 6 + r;
+        const half = Math.floor(((r + 1) / 6) * peak);
+        for (let c = peak - half; c <= peak + half; c++) {
+          const x = sx + c;
+          if (x < 0 || x >= COLS) continue;
+          s.set(x, y, c === peak - half ? '/' : c === peak + half ? '\\' : ' ', INK.dust, INK.slate);
+        }
+      }
+      s.fill(Math.max(0, sx), top, Math.min(h.w, COLS - Math.max(0, sx) - Math.max(0, -sx)), h.h, h.ink);
+      for (let r = top; r < FEET; r++) {
+        for (let c = 0; c < h.w; c++) {
+          const x = sx + c;
+          if (x < 0 || x >= COLS) continue;
+          if (hash(h.x + c, r) > 0.93) s.set(x, r, '.', INK.dust, h.ink);
+        }
+      }
+      // Windows: lit gold, or dark once the run has passed them.
+      for (let wy = top + 3; wy < FEET - 14; wy += 8) {
+        for (let wx = 3; wx < h.w - 6; wx += 9) {
+          if (h.door !== undefined && Math.abs(wx + 2 - h.door - 3) < 6 && wy > FEET - 22) continue;
+          const lit = !darkHere && hash(h.x + wx, wy) > 0.2;
+          for (let r = 0; r < 4; r++) {
+            for (let c = 0; c < 5; c++) {
+              const x = sx + wx + c;
+              if (x < 0 || x >= COLS) continue;
+              const frame = r === 0 || c === 0 || c === 4;
+              if (frame) s.set(x, wy + r, c === 0 || c === 4 ? '|' : '_', INK.dust, h.ink);
+              else s.set(x, wy + r, lit && (r + c) % 2 === 0 ? ':' : ' ', INK.gold, lit ? INK.brass : INK.ink);
+            }
+          }
+        }
+      }
+      if (h.door !== undefined) {
+        const dx = sx + h.door;
+        for (let r = FEET - 12; r < FEET; r++) {
+          for (let c = 0; c < 7; c++) {
+            const x = dx + c;
+            if (x < 0 || x >= COLS) continue;
+            const edge = c === 0 || c === 6;
+            s.set(x, r, edge ? '|' : r === FEET - 12 ? '_' : ' ', INK.brass, INK.ink);
+          }
+        }
+      }
+      if (h.sign) {
+        const tx = sx + Math.floor((h.w - h.sign.length) / 2);
+        const ty = top + 1;
+        s.fill(Math.max(0, tx - 1), ty, h.sign.length + 2, 1, INK.slate);
+        s.text(tx, ty, h.sign, INK.bone);
+      }
+    }
+
+    for (const l of st.lamps) {
+      const sx = l.x - cam;
+      if (sx < -2 || sx > COLS + 1) continue;
+      const out = this.running && l.x > this.darkX;
+      const gutter = l.gutter && !this.flags.has('wick') && Math.sin(t * 7) + Math.sin(t * 2.3) > 0.6;
+      s.set(sx, l.y - 2, '_', INK.brass);
+      s.set(sx + 1, l.y - 2, '|', INK.brass);
+      s.set(sx, l.y - 1, '|', INK.brass);
+      if (out) {
+        // Maud's lamp: if its wick was trimmed, a little of it holds even in the dark.
+        const holds = l.gutter && this.flags.has('wick');
+        s.set(sx, l.y, 'o', holds ? INK.ember : INK.slate);
+        continue;
+      }
+      s.set(sx, l.y, 'o', gutter ? INK.brass : INK.gold, INK.ink);
+      if (!gutter) {
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + t;
+          const gx = Math.round(sx + Math.cos(a) * 2.5);
+          const gy = Math.round(l.y + Math.sin(a) * 1.3);
+          if (gx >= 0 && gx < COLS && (i + Math.floor(t * 4)) % 3) s.set(gx, gy, '.', INK.ember);
+        }
+      }
+    }
+
+    // The street: cobbles and a gutter.
+    for (let r = FEET; r < FEET + 2; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const wx = c + cam;
+        s.set(c, r, r === FEET ? (hash(wx, r) > 0.5 ? '_' : '.') : hash(wx, r) > 0.7 ? ',' : ' ', INK.slate, INK.panel);
+      }
+    }
+
+    // The Court of Names, closing the Steps.
+    if (this.street === 'steps') this.drawCourtFront(s, t, 250 - cam);
+  }
+
+  private drawRiver(s: Screen, t: number, cam: number): void {
+    // The far bank, then the river, then the quay wall the steps go down.
+    for (let r = 28; r < 40; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const wx = c + cam;
+        s.bg[r * COLS + c] = INK.ink;
+        if ((r - 28) % 3 === 1 && hash(wx, r) > 0.82) s.set(c, r, '~', hash(wx + 3, r) > 0.6 ? INK.teal : INK.dust);
+        if (!this.running && hash(wx, r * 7) > 0.97) s.set(c, r, '.', INK.ember);
+      }
+    }
+    for (let r = 40; r < FEET; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const wx = c + cam;
+        const stairs = (wx % 60) < 10;
+        s.set(c, r, stairs ? '=' : hash(wx, r) > 0.8 ? '.' : ' ', INK.dust, stairs ? INK.slate : INK.panel);
+      }
+    }
+    // Ferrymen poling past on the water, reading the windows.
+    for (let i = 0; i < 2; i++) {
+      const bx = Math.round(((t * (6 + i * 3) + i * 170) % 420) - 40 - cam * 0.8);
+      if (bx < -12 || bx > COLS) continue;
+      s.text(bx, 37, '\\________/', INK.brass);
+      s.set(bx + 4, 35, 'o', INK.dust);
+      s.set(bx + 4, 36, '#', INK.slate);
+      for (let r = 30; r < 37; r++) s.set(bx + 7 - Math.floor((r - 30) / 3), r, '/', INK.brass);
+    }
+    // Bryn's salt barge, tied up.
+    const bx = 64 - cam;
+    if (bx > -40 && bx < COLS) {
+      s.text(bx, 39, '\\' + '_'.repeat(30) + '/', INK.brass);
+      for (let i = 0; i < 6; i++) s.text(bx + 3 + i * 4, 38, '()', INK.bone);
+      for (let r = 30; r < 38; r++) s.set(bx + 26, r, '|', INK.brass);
+    }
+  }
+
+  private drawCourtFront(s: Screen, t: number, sx: number): void {
+    if (sx > COLS) return;
+    const top = 4;
+    for (let r = top; r < FEET; r++) {
+      for (let c = 0; c < 90; c++) {
+        const x = sx + c;
+        if (x < 0 || x >= COLS) continue;
+        const tower = c < 14 || c > 72;
+        if (!tower && r < top + 8) continue;
+        s.set(x, r, hash(x + 500, r) > 0.9 ? '.' : ' ', INK.dust, tower ? INK.panel : INK.slate);
+      }
+    }
+    // Rose window.
+    const rx = sx + 43;
+    const ry = top + 16;
+    for (let r = -5; r <= 5; r++) {
+      for (let c = -8; c <= 8; c++) {
+        const d = (c / 8) ** 2 + (r / 5) ** 2;
+        const x = rx + c;
+        if (x < 0 || x >= COLS || d > 1) continue;
+        s.set(x, ry + r, d > 0.7 ? 'o' : (c + r) % 2 ? '+' : '*', d > 0.7 ? INK.lilac : Math.sin(t + c) > 0 ? INK.lilac : INK.plum, INK.ink);
+      }
+    }
+    // The great doors, open on lamplight.
+    for (let r = FEET - 16; r < FEET; r++) {
+      for (let c = 33; c < 53; c++) {
+        const x = sx + c;
+        if (x < 0 || x >= COLS) continue;
+        const edge = c === 33 || c === 52;
+        s.set(x, r, edge ? '|' : r === FEET - 16 ? '_' : hash(c, r) > 0.7 ? ':' : ' ', edge ? INK.brass : INK.gold, edge ? INK.ink : this.running ? INK.ink : INK.brass);
+      }
+    }
+    s.text(sx + 30, top + 26, 'THE COURT OF NAMES', INK.bone);
+  }
+
+  private drawDark(s: Screen, cam: number, t: number): void {
+    // Past the edge of the dark, the street is ink; the edge itself crawls.
+    const edge = Math.round(this.darkX - cam);
+    for (let r = 3; r < FEET + 2; r++) {
+      const wob = Math.round(Math.sin(r * 0.7 + t * 5) * 1.5);
+      for (let c = Math.max(0, edge + wob); c < COLS; c++) {
+        const i = r * COLS + c;
+        const k = c - edge - wob;
+        if (k < 3 && bayerAt(c, r) > k / 3) continue;
+        s.g[i] = 0;
+        s.bg[i] = INK.ink;
+      }
+    }
+  }
+
+  private drawCourt(s: Screen, t: number): void {
+    for (let r = 3; r < FEET; r++) for (let c = 0; c < COLS; c++) s.bg[r * COLS + c] = bayerAt(c, r) < 0.15 ? INK.panel : INK.ink;
+    // Pillars, and the lamps of every family between them.
+    for (let p = 0; p < 6; p++) {
+      const px = p * 31 + 2;
+      for (let r = 3; r < FEET; r++) {
+        s.set(px, r, '|', INK.slate, INK.panel);
+        s.set(px + 1, r, ' ', INK.slate, INK.panel);
+        s.set(px + 2, r, '|', INK.slate, INK.panel);
+      }
+    }
+    for (let row = 0; row < 7; row++) {
+      const y = 6 + row * 4;
+      for (let c = 7; c < COLS - 4; c += 5) {
+        if (c % 31 < 5) continue;
+        const dark = this.darkRows > 0 && row < this.darkRows;
+        if (dark) s.set(c, y, '.', INK.slate);
+        else {
+          s.set(c, y, 'o', (c + row + Math.floor(t * 2)) % 7 ? INK.gold : INK.ember);
+          if ((c + row) % 3 === 0) s.set(c, y - 1, '.', INK.ember);
+        }
+      }
+    }
+    // The rose window above the altar.
+    for (let r = -3; r <= 3; r++) {
+      for (let c = -6; c <= 6; c++) {
+        const d = (c / 6) ** 2 + (r / 3) ** 2;
+        if (d <= 1) s.set(80 + c, 4 + r + 1, d > 0.6 ? 'o' : '*', d > 0.6 ? INK.lilac : INK.plum, INK.ink);
+      }
+    }
+    // The altar and the new lamp.
+    s.fill(73, FEET - 6, 14, 6, INK.slate);
+    s.hline(73, FEET - 6, 14, '=', INK.brass);
+    s.set(79, FEET - 8, '_', INK.brass);
+    s.set(79, FEET - 7, this.altarLit ? 'o' : '.', this.altarLit ? INK.gold : INK.dust, INK.ink);
+    if (this.altarLit) for (let i = 0; i < 8; i++) s.set(79 + Math.round(Math.cos(i + t * 2) * 3), FEET - 7 + Math.round(Math.sin(i + t * 2) * 1.5), '.', INK.gold);
+
+    // The floor, and the water coming in over it.
+    for (let c = 0; c < COLS; c++) {
+      s.set(c, FEET, '_', INK.slate, INK.panel);
+      s.set(c, FEET + 1, hash(c, 3) > 0.6 ? ',' : ' ', INK.slate, INK.panel);
+    }
+
+    // The Choir, filing in; Vespera at the front.
+    for (const c of this.choir) if (c.x < COLS) drawFoe(s, 'echo', Math.round(c.x), 20, t, this.vespera ? 'cast' : 'idle');
+    if (this.vespera) drawFoe(s, 'vespera1', 72, 14, t, this.darkRows > 0 ? 'cast' : 'idle');
+
+    // The congregation, and the party in its pew.
+    drawFolk(s, 24, FEET - FOLK_H, t, this.pewSmooth ? { ...PEW_A, smooth: 'blank' } : PEW_A);
+    drawFolk(s, 118, FEET - FOLK_H, t, this.darkRows >= 3 ? { ...PEW_B, smooth: 'blank' } : PEW_B);
+    drawFolk(s, 96, FEET - FOLK_H, t, this.daceSmooth ? { ...DACE, smooth: 'mouth', prop: 'none' } : DACE);
+    if (this.daceSmooth && Math.sin(this.bubbleT * 2.2) > -0.2) this.bubble(s, 98, FEET - FOLK_H - 3, 'Sera, run.');
+    if (this.aubelX > -20) drawFolk(s, Math.round(this.aubelX), FEET - FOLK_H, t, AUBEL, true);
+    drawHero(s, 'ilm', 142, FEET - 18, t, 'idle');
+    for (let i = 0; i < 5; i++) s.set(144 + i * 2, FEET - 1, (i + Math.floor(t * 3)) % 2 ? '*' : '.', INK.frost);
+    if (this.courtStage > 0) {
+      drawHero(s, 'bryn', 4, FEET - 16, t, 'idle', 0, { flip: true });
+      drawHero(s, 'linnet', 40, FEET - 18, t, this.darkRows > 0 ? 'cast' : 'idle', 0, { flip: true });
+    } else {
+      for (const f of this.followers) this.drawWalker(s, f.key, f.w.x, f.w.facing, t, true);
+    }
+
+    if (this.water < 46) {
+      const top = Math.round(this.water);
+      for (let r = top; r < FEET + 2; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (r === top && hash(c, Math.floor(t * 4)) > 0.5) s.set(c, r, '~', INK.teal, INK.ink);
+          else if (r > top) s.set(c, r, hash(c + Math.floor(t * 3), r) > 0.85 ? '~' : ' ', INK.teal, INK.ink);
+        }
+      }
+    }
+  }
+
+  private drawHeader(s: Screen, st: Street): void {
+    s.fill(0, 0, COLS, 3, INK.panel);
+    s.text(2, 1, 'NAME', INK.dust);
+    s.text(8, 1, this.named ? 'SERA VELL' : '\u2014', this.named ? INK.gold : INK.bone);
+    s.text(Math.floor((COLS - st.name.length) / 2), 1, st.name, INK.bone);
+    const right = this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
+    s.text(157 - right.length, 1, right, this.running ? INK.ember : INK.dust);
+    s.hline(0, 2, COLS, '-', INK.slate);
+  }
+
+  private drawBox(s: Screen, t: number): void {
+    const head = this.queue[0];
+    s.window(2, 47, 156, 12, head && (head.kind === 'say' || head.kind === 'choice') && head.who ? head.who : undefined);
+    if (head && (head.kind === 'say' || head.kind === 'choice')) {
+      const lines = s.wrap(head.text, 148);
+      let left = Math.floor(this.reveal);
+      lines.slice(0, 3).forEach((line, i) => {
+        if (left <= 0) return;
+        const part = line.slice(0, left);
+        s.text(5, 50 + i * 2, part, head.who ? INK.ink : INK.plum);
+        left -= part.length;
+      });
+      const done = this.reveal >= head.text.length;
+      if (head.kind === 'choice' && done) {
+        head.options.forEach((o, i) => {
+          const x = 5 + i * 34;
+          const on = i === this.choiceSel;
+          if (on) s.set(x - 2, 56, Math.sin(t * 7) > -0.4 ? '>' : ' ', INK.gold);
+          s.text(x, 56, o, on ? INK.ink : INK.dust);
+        });
+      } else if (done) s.set(153, 56, Math.sin(t * 5) > 0 ? 'v' : ' ', INK.gold);
+      return;
+    }
+    if (head && this.lastLine) {
+      // Between lines of a scene: the last line stays, quieter, and nothing asks for a key.
+      s.wrap(this.lastLine.text, 148)
+        .slice(0, 3)
+        .forEach((line, i) => s.text(5, 50 + i * 2, line, INK.dust));
+      return;
+    }
+    if (!head) this.lastLine = null;
+    const n = this.nearest();
+    if (this.running) s.text(5, 50, 'RUN.  The hall is at the far end of the Row.', Math.sin(t * 6) > -0.2 ? INK.ember : INK.plum);
+    else if (this.street === 'court') s.text(5, 50, 'The whole city is here. Take your place at the altar when you are ready.', INK.slate);
+    else s.text(5, 50, this.hint(), INK.slate);
+    if (n) s.text(5, 54, `Z  ${n.id === 'altar' ? 'take your place at the altar' : ['hall', 'bakerLamp', 'ferry', 'court', 'ilm'].includes(n.id) ? `look at ${n.label}` : `talk to ${n.label}`}`, INK.ink);
+    s.text(120, 56, 'ARROWS  walk', INK.dust);
+  }
+
+  private hint(): string {
+    if (!this.flags.has('aubel')) return 'Mother Aubel is in her workshop on the Row.';
+    if (!this.flags.has('dace')) return 'Dace is waiting at the Ferry Steps with the altar lamps, past the Oil Market.';
+    if (!this.flags.has('linnet') || !this.flags.has('bryn')) return 'The Reading starts at the last light. Visitors are still looking for the Court.';
+    return 'The Court of Names is at the far end of the Ferry Steps.';
+  }
+}
