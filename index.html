@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Aetherbloom" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <meta name="theme-color" content="#0F1526" />
+    <meta name="claude:search" content="Aetherbloom: a melancholy ASCII fable RPG in a 160x60 grid of printed characters. Sera the Lantern Knight and her company walk out of drowned Vell into the river country: turn-based battles with timed guards, team-ups, true names and a failing lantern, levels to 99, spells for sale, mana that stays spent on the road until a Waystone. Playable on a phone held sideways, full screen, with battles driven by touch." />
+    <title>Aetherbloom — a chronicle in small print</title>
+    <script type="module" crossorigin src="./assets/index-CkoYdbRP.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-C5MhMVLI.css">
+  </head>
+  <body>
+    <main id="stage">
+      <nav id="view" aria-label="View controls">
+        <button id="sharp" type="button" aria-pressed="false" title="Show the page at native 960 × 540; scroll to pan">1:1</button>
+        <button id="fine" type="button" aria-pressed="false" title="Fine print: the title, every character and the scenery at four times the detail (V)">FINE</button>
+        <button id="written" type="button" aria-pressed="false" title="The written world: a test of the new art, everything drawn in words and revealed by light (N)">WRITTEN</button>
+        <button id="expand" type="button" aria-pressed="false" title="Fullscreen the game (E)">EXPAND</button>
+        <button id="newtab" type="button" title="Open the game in a new tab">NEW TAB</button>
+      </nav>
+      <canvas id="screen" width="960" height="540" tabindex="0" aria-label="Aetherbloom, a turn-based game printed in characters"></canvas>
+      <div id="toast" role="status" aria-live="polite"></div>
+      <!-- Touch controls: shown on a phone or tablet, the same keys as the keyboard. -->
+      <div id="pad" aria-label="Touch controls">
+        <div class="dpad">
+          <button data-key="up" class="up" aria-label="Up">&#9650;</button>
+          <button data-key="left" class="left" aria-label="Left">&#9664;</button>
+          <button data-key="right" class="right" aria-label="Right">&#9654;</button>
+          <button data-key="down" class="down" aria-label="Down">&#9660;</button>
+        </div>
+        <div class="keys">
+          <button data-key="codex" aria-label="Codex (C)">C</button>
+          <button data-key="journey" aria-label="The road (J)">J</button>
+          <button data-key="atlas" aria-label="Atlas (G)">G</button>
+          <button data-key="retry" aria-label="Retry (R)">R</button>
+          <button data-key="still" aria-label="Stillness (F)">F</button>
+          <button data-key="mute" aria-label="Sound (M)">M</button>
+          <button data-key="full" aria-label="Fullscreen">&#9974;</button>
+        </div>
+        <div class="ab">
+          <button data-key="cancel" class="b" aria-label="Back (X)">X</button>
+          <button data-key="confirm" class="a" aria-label="Confirm (Z)">Z</button>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>
