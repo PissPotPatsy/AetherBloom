@@ -1,4 +1,4 @@
-import { Element, HEROES, HeroKey, ITEMS, Stats, UnitDef } from './data';
+import { Element, HEROES, HeroKey, ITEMS, Stats, StatusKind, UnitDef } from './data';
 
 /**
  * Money, gear and the shop. Vell's money is marks: small brass coins, each stamped with a cut letter.
@@ -6,6 +6,28 @@ import { Element, HEROES, HeroKey, ITEMS, Stats, UnitDef } from './data';
  */
 
 export type Slot = 'weapon' | 'wear';
+
+/** What a piece does beyond the numbers. Every trait a hero carries is merged into one set in battle. */
+export interface Traits {
+  /** Plain attacks strike with this element. */
+  strike?: Element;
+  /** Attacks and skills that land may leave this on the foe. */
+  onHit?: { status: StatusKind; chance: number; turns: number };
+  /** Begins every fight with these. */
+  start?: Array<{ status: StatusKind; turns: number }>;
+  /** MP back at the start of each of their turns. */
+  mpTurn?: number;
+  /** Added chance of a critical blow. */
+  crit?: number;
+  /** Skills of an element hit harder by this much (0.25 = a quarter more). */
+  power?: Partial<Record<Element, number>>;
+  /** Statuses that cannot take hold of them. */
+  immune?: StatusKind[];
+  /** Chance to shrug off being unmade. */
+  keep?: number;
+  /** Their healing heals this much more. */
+  heals?: number;
+}
 
 export interface Gear {
   id: string;
@@ -17,6 +39,7 @@ export interface Gear {
   bonus: Partial<Stats>;
   /** Wearables that turn part of one element aside: the multiplier on damage of that kind. */
   guard?: Partial<Record<Element, number>>;
+  traits?: Traits;
   desc: string;
 }
 
@@ -28,20 +51,42 @@ export const GEAR: Gear[] = [
   { id: 'odalys0', name: 'Pyre Brand', slot: 'weapon', who: 'odalys', price: 0, bonus: {}, desc: 'A torch of bound reeds, lit from the pyre.' },
   { id: 'ilm0', name: 'Book of Storms', slot: 'weapon', who: 'ilm', price: 0, bonus: {}, desc: 'His own book. Fewer pages than it had.' },
   // Weapons.
-  { id: 'sera1', name: 'Wick-Steel Blade', slot: 'weapon', who: 'sera', price: 220, bonus: { atk: 6 }, desc: 'Steel quenched in lamp oil. It holds an edge in the dark.' },
-  { id: 'sera2', name: 'Brass Lantern-Blade', slot: 'weapon', who: 'sera', price: 420, bonus: { atk: 9, mag: 4 }, desc: 'A lamplighter-captain’s blade, a little lamp set in the guard.' },
-  { id: 'bryn1', name: 'Salt-Iron Hook', slot: 'weapon', who: 'bryn', price: 200, bonus: { atk: 6, def: 2 }, desc: 'Iron cured in brine. Rust will not take it.' },
-  { id: 'linnet1', name: 'Registry Nib', slot: 'weapon', who: 'linnet', price: 220, bonus: { mag: 6, res: 2 }, desc: 'A senior clerk’s nib. It writes before you finish thinking.' },
-  { id: 'odalys1', name: 'Kiln Brand', slot: 'weapon', who: 'odalys', price: 240, bonus: { mag: 7 }, desc: 'Fired in a kiln on the Downs. It never quite goes out.' },
-  { id: 'ilm1', name: 'Annotated Book', slot: 'weapon', who: 'ilm', price: 260, bonus: { mag: 6, mp: 8 }, desc: 'Someone else’s notes in the margins. They help.' },
+  { id: 'sera1', name: 'Wick-Steel Blade', slot: 'weapon', who: 'sera', price: 220, bonus: { atk: 6 }, traits: { strike: 'radiant' }, desc: 'Steel quenched in lamp oil. It cuts with light, which the Choir cannot bear.' },
+  { id: 'sera2', name: 'Brass Lantern-Blade', slot: 'weapon', who: 'sera', price: 420, bonus: { atk: 9, mag: 4 }, traits: { strike: 'radiant', power: { radiant: 0.25 }, crit: 0.05 }, desc: 'A lamplighter-captain’s blade, a little lamp set in the guard.' },
+  { id: 'bryn1', name: 'Salt-Iron Hook', slot: 'weapon', who: 'bryn', price: 200, bonus: { atk: 6, def: 2 }, traits: { onHit: { status: 'slow', chance: 0.3, turns: 2 } }, desc: 'Iron cured in brine. What it catches, it holds back.' },
+  { id: 'linnet1', name: 'Registry Nib', slot: 'weapon', who: 'linnet', price: 220, bonus: { mag: 6, res: 2 }, traits: { onHit: { status: 'silence', chance: 0.2, turns: 2 }, mpTurn: 2 }, desc: 'A senior clerk’s nib. It writes before you finish thinking, and strikes out what it disagrees with.' },
+  { id: 'odalys1', name: 'Kiln Brand', slot: 'weapon', who: 'odalys', price: 240, bonus: { mag: 7 }, traits: { power: { ember: 0.25 }, onHit: { status: 'burn', chance: 0.3, turns: 3 } }, desc: 'Fired in a kiln on the Downs. It never quite goes out.' },
+  { id: 'ilm1', name: 'Annotated Book', slot: 'weapon', who: 'ilm', price: 260, bonus: { mag: 6, mp: 8 }, traits: { mpTurn: 3, power: { storm: 0.2 } }, desc: 'Someone else’s notes in the margins. They help.' },
   // Wearables.
-  { id: 'gloves', name: 'Wax-Cloth Gloves', slot: 'wear', price: 90, bonus: { atk: 2, spd: 2 }, desc: 'A lamplighter’s gloves. Hot wax runs off them.' },
-  { id: 'oilskin', name: 'Oilskin Coat', slot: 'wear', price: 120, bonus: { def: 5 }, desc: 'Keeps out the river, mostly.' },
-  { id: 'wool', name: 'Salted Wool', slot: 'wear', price: 140, bonus: { def: 2, hp: 14 }, desc: 'A Saltmere jersey. It smells of the sea and it is very warm.' },
-  { id: 'cloak', name: "Lamplighter's Cloak", slot: 'wear', price: 160, bonus: { def: 3, res: 4 }, desc: 'Grey, hooded, lined against the cold of the long rounds.' },
-  { id: 'shawl', name: 'Ember-Stitched Shawl', slot: 'wear', price: 170, bonus: { mag: 2, res: 2 }, guard: { ember: 0.6 }, desc: 'Stitched with ash-thread. Fire slides off it.' },
-  { id: 'veil', name: 'Mourning Veil', slot: 'wear', price: 200, bonus: { res: 5 }, guard: { umbral: 0.6 }, desc: 'Worn to the Reading by a widow. The dark finds it hard to see through.' },
+  { id: 'gloves', name: 'Wax-Cloth Gloves', slot: 'wear', price: 90, bonus: { atk: 2, spd: 2 }, traits: { crit: 0.08 }, desc: 'A lamplighter’s gloves. Hot wax runs off them, and so does a blade.' },
+  { id: 'oilskin', name: 'Oilskin Coat', slot: 'wear', price: 120, bonus: { def: 5 }, traits: { immune: ['slow'] }, desc: 'Keeps out the river, mostly. Nothing drags at the hem.' },
+  { id: 'wool', name: 'Salted Wool', slot: 'wear', price: 140, bonus: { def: 2, hp: 14 }, traits: { keep: 0.4 }, desc: 'A Saltmere jersey. Salt keeps things; it keeps you too.' },
+  { id: 'cloak', name: "Lamplighter's Cloak", slot: 'wear', price: 160, bonus: { def: 3, res: 4 }, traits: { start: [{ status: 'ward', turns: 3 }] }, desc: 'Grey, hooded, lined against the cold of the long rounds. It goes into every fight already warded.' },
+  { id: 'shawl', name: 'Ember-Stitched Shawl', slot: 'wear', price: 170, bonus: { mag: 2, res: 2 }, guard: { ember: 0.6 }, traits: { immune: ['burn'], power: { ember: 0.15 } }, desc: 'Stitched with ash-thread. Fire slides off it.' },
+  { id: 'veil', name: 'Mourning Veil', slot: 'wear', price: 200, bonus: { res: 5 }, guard: { umbral: 0.6 }, traits: { immune: ['silence'] }, desc: 'Worn to the Reading by a widow. The dark finds it hard to see through, and no hymn can hush it.' },
+  { id: 'coin', name: "Ferryman's Coin", slot: 'wear', price: 180, bonus: { spd: 3, lck: 4 }, traits: { start: [{ status: 'haste', turns: 2 }] }, desc: 'A fare never paid, on a cord. Whoever wears it is always first to the boat.' },
+  { id: 'ribbon', name: 'Choir Ribbon', slot: 'wear', price: 190, bonus: { mp: 10, res: 2 }, traits: { mpTurn: 3 }, desc: 'Lilac silk from a cantor’s sleeve. It hums very quietly.' },
+  { id: 'apron', name: "Baker's Apron", slot: 'wear', price: 150, bonus: { hp: 10, def: 2 }, traits: { heals: 0.3, start: [{ status: 'regen', turns: 2 }] }, desc: 'Floured, patched, kind. Whoever wears it mends people better.' },
 ];
+
+/** What a piece does, in a line or two of plain words for the stall. */
+export function traitText(g: Gear): string[] {
+  const t = g.traits ?? {};
+  const out: string[] = [];
+  const verb = (st: StatusKind): string => (st === 'slow' ? 'slow' : st === 'burn' ? 'burn' : st === 'silence' ? 'silence' : st);
+  const name = (st: StatusKind): string => st.charAt(0).toUpperCase() + st.slice(1);
+  if (t.strike) out.push(`Attacks strike with ${t.strike}.`);
+  if (t.onHit) out.push(`Hits may ${verb(t.onHit.status)} the foe (${Math.round(t.onHit.chance * 100)}%).`);
+  if (t.start) for (const st of t.start) out.push(`Starts every fight with ${name(st.status)}.`);
+  if (t.mpTurn) out.push(`+${t.mpTurn} MP every turn.`);
+  if (t.crit) out.push(`+${Math.round(t.crit * 100)}% critical blows.`);
+  if (t.power) for (const [el, v] of Object.entries(t.power)) out.push(`${el.charAt(0).toUpperCase() + el.slice(1)} skills +${Math.round((v ?? 0) * 100)}%.`);
+  if (t.immune) out.push(`Cannot be ${t.immune.map((st) => (st === 'slow' ? 'slowed' : st === 'burn' ? 'burned' : st === 'silence' ? 'silenced' : st)).join(' or ')}.`);
+  if (t.keep) out.push(`${Math.round(t.keep * 100)}% chance to resist being unmade.`);
+  if (t.heals) out.push(`Heals ${Math.round(t.heals * 100)}% more.`);
+  if (g.guard) for (const [el, v] of Object.entries(g.guard)) out.push(`Takes ${Math.round((1 - (v ?? 1)) * 100)}% less ${el}.`);
+  return out;
+}
 
 export const gear = (id: string | null): Gear | undefined => (id ? GEAR.find((g) => g.id === id) : undefined);
 
@@ -55,7 +100,7 @@ export const ACT_ONE_STOCK = {
     { id: 'oil', price: 120 },
   ],
   weapons: ['sera1', 'sera2', 'bryn1', 'linnet1', 'odalys1'],
-  wear: ['gloves', 'oilskin', 'wool', 'cloak', 'shawl', 'veil'],
+  wear: ['gloves', 'oilskin', 'apron', 'wool', 'cloak', 'shawl', 'coin', 'ribbon', 'veil'],
 };
 
 /** What each fight pays, in marks. */
@@ -165,4 +210,28 @@ export function owns(id: string): number {
     if (inv.equip[k].wear === id) n++;
   }
   return n;
+}
+
+/** Everything a hero's weapon and wear do, merged. */
+export function traitsOf(key: HeroKey): Traits {
+  const e = inv.equip[key];
+  const out: Traits = {};
+  for (const g of [gear(e.weapon), gear(e.wear)]) {
+    const t = g?.traits;
+    if (!t) continue;
+    if (t.strike) out.strike = t.strike;
+    if (t.onHit) out.onHit = t.onHit;
+    if (t.start) out.start = [...(out.start ?? []), ...t.start];
+    if (t.mpTurn) out.mpTurn = (out.mpTurn ?? 0) + t.mpTurn;
+    if (t.crit) out.crit = (out.crit ?? 0) + t.crit;
+    if (t.power) {
+      const power: Partial<Record<Element, number>> = { ...(out.power ?? {}) };
+      for (const [el, v] of Object.entries(t.power) as Array<[Element, number]>) power[el] = (power[el] ?? 0) + v;
+      out.power = power;
+    }
+    if (t.immune) out.immune = [...(out.immune ?? []), ...t.immune];
+    if (t.keep) out.keep = Math.max(out.keep ?? 0, t.keep);
+    if (t.heals) out.heals = (out.heals ?? 0) + t.heals;
+  }
+  return out;
 }

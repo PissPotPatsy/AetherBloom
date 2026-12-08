@@ -1,4 +1,4 @@
-import { COLS, INK, ROWS, Screen, bayerAt } from './render';
+import { COLS, INK, ROWS, Screen, bayerAt, toScript } from './render';
 import { FOLK_H, drawCloseup, drawFoe, drawFolk, drawHero } from './art';
 import { FolkStyle, fine, paintWordmark } from './fine';
 import type { HeroKey } from './data';
@@ -262,6 +262,9 @@ export class Walk {
   private caught = 0;
   private bubbleT = 0;
   private lastWriteT = 0;
+  private lastDrawT = 0;
+  private drawDt = 0;
+  private readonly signRead = new Map<string, number>();
   private markClock = 0;
   private markSeed = 0;
   private fallen = false;
@@ -743,6 +746,8 @@ export class Walk {
   // ------------------------------------------------------------------ drawing
 
   draw(s: Screen, t: number): void {
+    this.drawDt = Math.min(0.1, Math.max(0, t - this.lastDrawT));
+    this.lastDrawT = t;
     s.fill(0, 0, COLS, ROWS, INK.ink);
     const st = STREETS[this.street];
     let cam = this.street === 'court' ? 0 : Math.max(0, Math.min(st.width - COLS, Math.round(this.x + 7 - 76)));
@@ -938,7 +943,7 @@ export class Walk {
               else if (W) {
                 // A lit window shows the family's name, in the lamp's own light.
                 const name = (h.sign ?? FAMILIES[(st.houses.indexOf(h) * 5 + st.width) % FAMILIES.length]).toUpperCase();
-                const ch = r === 2 && c === 2 ? name[(wx + wy) % name.length] : (r + c) % 2 ? '\'' : ' ';
+                const ch = r === 2 && c === 2 ? toScript(name[(wx + wy) % name.length]) : (r + c) % 2 ? '\'' : ' ';
                 s.set(x, wy + r, lit ? ch : ' ', lit ? (r === 2 && c === 2 ? INK.paper : INK.gold) : INK.ink, lit ? INK.brass : INK.ink);
               } else s.set(x, wy + r, lit && (r + c) % 2 === 0 ? ':' : ' ', INK.gold, lit ? INK.brass : INK.ink);
             }
@@ -960,7 +965,12 @@ export class Walk {
         const tx = sx + Math.floor((h.w - h.sign.length) / 2);
         const ty = top + 1;
         s.fill(Math.max(0, tx - 1), ty, h.sign.length + 2, 1, INK.slate);
-        s.text(tx, ty, h.sign, INK.bone);
+        // Signs are in Vellish. Standing near one reads it, and English sweeps through; walk on and it fades back.
+        const key = `${this.street}:${h.x}`;
+        const near = Math.abs(this.x + 7 - (h.x + h.w / 2)) < h.w / 2 + 6;
+        const read = Math.max(0, Math.min(h.sign.length + 1, (this.signRead.get(key) ?? 0) + (near ? 1 : -0.5) * this.drawDt * 24));
+        this.signRead.set(key, read);
+        s.sweep(tx, ty, h.sign, read, INK.bone, INK.gold, INK.paper);
         // Signs are the street's own words: they hold their light.
         if (W) light.add(tx + h.sign.length / 2, ty, h.sign.length / 2 + 3, 0.6);
       }
@@ -991,7 +1001,7 @@ export class Walk {
           const a = (i / n) * Math.PI * 2 + t * 0.6;
           const gx = Math.round(sx + Math.cos(a) * 3.5);
           const gy = Math.round(l.y + Math.sin(a) * 1.6);
-          if (gx >= 0 && gx < COLS && !(gutter && i % 2)) s.set(gx, gy, letters[(i + Math.floor(t * 0.5)) % letters.length], i % 3 ? INK.ember : INK.gold);
+          if (gx >= 0 && gx < COLS && !(gutter && i % 2)) s.set(gx, gy, toScript(letters[(i + Math.floor(t * 0.5)) % letters.length]), i % 3 ? INK.ember : INK.gold);
         }
       } else if (!gutter) {
         for (let i = 0; i < 6; i++) {
@@ -1050,7 +1060,7 @@ export class Walk {
         // Whole words, not letters: the sky is a page with lines of it worn away.
         if (hash3(Math.floor((c + drift + r * 11) / 9), r, 17) > density) continue;
         const ch = HYMN[(c + drift + r * 11) % HYMN.length];
-        if (ch !== ' ') s.set(c, r, ch, ink);
+        if (ch !== ' ') s.set(c, r, toScript(ch), ink);
       }
     }
     // Stars: the full stops of the sky.
@@ -1077,7 +1087,7 @@ export class Walk {
         if (x < 0 || x >= COLS) continue;
         const pitch = hash(i, 8) > 0.5 ? Math.min(c, w - 1 - c) : 2;
         const roof = top - Math.min(2, pitch);
-        for (let r = roof; r < 31; r++) grain(s, x, r, r === roof ? 0.75 : 0.22 + (r - roof) * 0.015, farInk, L === 'dawn' ? INK.plum : base, 3);
+        for (let r = roof; r < 31; r++) grain(s, x, r, r === roof ? 0.75 : (L === 'dawn' ? 0.1 : 0.22) + (r - roof) * 0.012, farInk, L === 'dawn' ? INK.plum : base, 3);
       }
       for (let k = 0; k < 2; k++) {
         const wx = bx + 1 + Math.floor(hash(i, k + 11) * (w - 2));
@@ -1144,7 +1154,7 @@ export class Walk {
           for (let c = 0; c < COLS; c++) {
             if (hash3(Math.floor((c + off) / 8), r, 41) > 0.6) continue;
             const ch = RIVER[(c + off) % RIVER.length];
-            if (ch !== ' ') s.set(c, r, ch, hash3(Math.floor((c + off) / 8), r, 43) > 0.7 ? INK.teal : INK.slate);
+            if (ch !== ' ') s.set(c, r, toScript(ch), hash3(Math.floor((c + off) / 8), r, 43) > 0.7 ? INK.teal : INK.slate);
           }
         } else for (let c = 0; c < COLS; c++) if (hash3(c + off, r, 45) > 0.88) s.set(c, r, '~', INK.panel);
       }
@@ -1338,7 +1348,11 @@ export class Walk {
           paintWordmark(fine, 'VELL', 2 * 69, 4 * 11 + 2, t);
           fine.resolve(s, -1);
         } else s.tracked(74, 14, 'V E L L', INK.gold, 1);
-        if (a > 0.6) s.center('THE EVENING OF THE READING', 23, INK.bone);
+        if (a > 0.6) {
+          // The card is written in Vellish first; English comes through it as the camera settles.
+          const line = 'THE EVENING OF THE READING';
+          s.sweep(Math.floor((COLS - line.length) / 2), 23, line, Math.max(0, (this.intro - 1.8) * 12), INK.bone, INK.brass, INK.gold);
+        }
       }
       return;
     }
@@ -1371,13 +1385,12 @@ export class Walk {
     const head = this.queue[0];
     s.window(2, 47, 156, 12, head && (head.kind === 'say' || head.kind === 'choice') && head.who ? head.who : undefined);
     if (head && (head.kind === 'say' || head.kind === 'choice')) {
+      // The line arrives in the world's own script, and the reading sweeps English through it.
       const lines = s.wrap(head.text, 148);
       let left = Math.floor(this.reveal);
       lines.slice(0, 3).forEach((line, i) => {
-        if (left <= 0) return;
-        const part = line.slice(0, left);
-        s.text(5, 50 + i * 2, part, head.who ? INK.ink : INK.plum);
-        left -= part.length;
+        s.sweep(5, 50 + i * 2, line, Math.max(0, left), head.who ? INK.ink : INK.plum, INK.brass);
+        left -= line.length;
       });
       const done = this.reveal >= head.text.length;
       if (head.kind === 'choice' && done) {

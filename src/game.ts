@@ -1,5 +1,5 @@
 import { DISTRICTS, EncounterId, FOES, HeroKey, ITEMS, Item, Skill, StatusKind, UnitDef, Element } from './data';
-import { equippedDef, inv } from './shop';
+import { Traits, equippedDef, inv, traitsOf } from './shop';
 
 export type Pose = 'idle' | 'guard' | 'windup' | 'strike' | 'cast' | 'fallen';
 export type Side = 'party' | 'foes';
@@ -33,6 +33,8 @@ export interface Unit {
   isEcho: boolean;
   /** How much of this unit's name has been unwritten, 0 to 3: a skill, then items, then the name itself. */
   unmade: number;
+  /** What a hero's weapon and wear do beyond the numbers. */
+  traits?: Traits;
 }
 
 export interface LogLine {
@@ -154,6 +156,7 @@ export function hasStatus(u: Unit, kind: StatusKind): boolean {
 }
 
 export function addStatus(u: Unit, kind: StatusKind, turns: number): void {
+  if (u.traits?.immune?.includes(kind)) return;
   const found = u.statuses.find((s) => s.kind === kind);
   if (found) found.turns = Math.max(found.turns, turns);
   else u.statuses.push({ kind, turns });
@@ -232,7 +235,11 @@ export class Battle {
       // Each hero comes in with what they carry and wear.
       const def = equippedDef(key);
       const [x, y] = SLOTS[Math.min(i, SLOTS.length - 1)];
-      return makeUnit(def, 'party', key, x, y);
+      const u = makeUnit(def, 'party', key, x, y);
+      u.traits = traitsOf(key);
+      // Gear that goes into the fight already working: a warded cloak, a coin that hurries you.
+      for (const st of u.traits.start ?? []) addStatus(u, st.status, st.turns);
+      return u;
     });
     this.party = units.slice(0, SLOTS.length);
     this.reserve = units.slice(SLOTS.length);
@@ -357,6 +364,7 @@ export class Battle {
       this.emit({ kind: 'heal', unit: actor, amount: heal });
       this.pushLog(`${actor.def.short} regains ${heal}.`, 'sage');
     }
+    if (actor.traits?.mpTurn && actor.hp > 0) actor.mp = Math.min(actor.def.stats.mp, actor.mp + actor.traits.mpTurn);
     actor.tollCd = Math.max(0, actor.tollCd - 1);
     actor.chorusCd = Math.max(0, actor.chorusCd - 1);
 
@@ -421,6 +429,11 @@ export class Battle {
   /** Unwrite one more piece of a party member's name. */
   private unmake(t: Unit): void {
     if (t.side !== 'party' || t.hp <= 0 || t.unmade >= 3) return;
+    if (t.traits?.keep && this.rng() < t.traits.keep) {
+      this.pushLog(`${t.def.short} keeps their name. The salt holds.`, 'sage');
+      this.emit({ kind: 'resist', target: t });
+      return;
+    }
     t.unmade += 1;
     const lost = t.unmade === 1 ? `${lostSkill(t)?.name ?? 'a skill'} is forgotten` : t.unmade === 2 ? 'items slip from its hands' : 'its name begins to fade';
     this.pushLog(`${t.def.short} is unmade: ${lost}.`, 'lilac');
@@ -467,7 +480,9 @@ export class Battle {
         actor.pose = 'strike';
         this.emit({ kind: 'cast', unit: actor, element: 'none' });
       });
-      r.at(apply * 0.62, () => this.landDamage(actor, [action.target], E_STRIKE));
+      // A weapon can give a plain attack an element: a wick-steel blade cuts with light.
+      const strike = actor.traits?.strike ? { ...E_STRIKE, element: actor.traits.strike } : E_STRIKE;
+      r.at(apply * 0.62, () => this.landDamage(actor, [action.target], strike));
       r.at(0.8, () => {
         actor.pose = 'idle';
       });
@@ -678,9 +693,10 @@ export class Battle {
       return;
     }
     amount *= affinity;
+    if (element !== 'none') amount *= 1 + (actor.traits?.power?.[element] ?? 0);
     if (target.guard) amount *= 0.5;
     if (hasStatus(target, 'ward')) amount *= 0.75;
-    const crit = this.rng() < Math.min(0.25, target.def.stats.lck / 400 + actor.def.stats.lck / 800);
+    const crit = this.rng() < Math.min(0.35, target.def.stats.lck / 400 + actor.def.stats.lck / 800 + (actor.traits?.crit ?? 0));
     if (crit) amount *= 1.65;
     amount = Math.max(1, Math.round(amount));
     const before = target.hp;
@@ -692,11 +708,20 @@ export class Battle {
     const tag = crit ? ' CRIT' : affinity > 1 ? ' weak' : affinity < 1 ? ' resist' : '';
     this.pushLog(`${target.def.short} takes ${amount}${tag}.`, affinity > 1 ? 'gold' : 'ink');
     if (target.hp <= 0) this.kill(target);
+    else if (actor.traits?.onHit && this.rng() < actor.traits.onHit.chance) {
+      const o = actor.traits.onHit;
+      const before = hasStatus(target, o.status);
+      addStatus(target, o.status, o.turns);
+      if (!before && hasStatus(target, o.status)) {
+        this.pushLog(`${target.def.short} is ${o.status === 'slow' ? 'slowed' : o.status === 'burn' ? 'burning' : o.status === 'silence' ? 'silenced' : o.status}.`, 'lilac');
+        this.emit({ kind: 'buff', target, element: o.status === 'burn' ? 'ember' : 'umbral' });
+      }
+    }
   }
 
   private heal(actor: Unit, target: Unit, power: number): void {
     if (target.hp <= 0) return;
-    const amount = Math.round(power + actor.def.stats.mag / 3);
+    const amount = Math.round((power + actor.def.stats.mag / 3) * (1 + (actor.traits?.heals ?? 0)));
     const before = target.hp;
     target.hp = Math.min(target.def.stats.hp, target.hp + amount);
     const gained = target.hp - before;

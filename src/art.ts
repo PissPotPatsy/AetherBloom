@@ -1,5 +1,5 @@
 import { darker, figureBegin, figureEnd, grain, hash3, inscribe, light, skySnap, written } from './written';
-import { COLS, INK, ROWS, Screen, bayerAt } from './render';
+import { COLS, INK, ROWS, Screen, bayerAt, toScript } from './render';
 import type { HeroKey } from './data';
 import {
   fine,
@@ -391,7 +391,7 @@ function drawBackdropWritten(s: Screen, t: number, warm: boolean): void {
       const chunk = Math.floor((c + drift + r * 13) / 9);
       if (hash3(chunk, r, 23) > density) continue;
       const ch = NIGHT_HYMN[(c + drift + r * 13) % NIGHT_HYMN.length];
-      if (ch !== ' ') s.set(c, r, ch, ink);
+      if (ch !== ' ') s.set(c, r, toScript(ch), ink);
     }
   }
   for (const [x, y, seed] of STARS) {
@@ -425,7 +425,7 @@ function drawBackdropWritten(s: Screen, t: number, warm: boolean): void {
     const mid = x + Math.floor(w / 2);
     for (let r = top + 1; r < HORIZON; r++) {
       const ch = title[(r - top - 1) % (title.length + 3)];
-      if (ch && ch !== ' ') s.set(mid, r, ch, INK.bone);
+      if (ch && ch !== ' ') s.set(mid, r, toScript(ch), INK.bone);
       if (w > 5) {
         s.set(x, r, '|', INK.dust);
         s.set(x + w - 1, r, '|', INK.dust);
@@ -448,13 +448,13 @@ function drawBackdropWritten(s: Screen, t: number, warm: boolean): void {
         const chunk = Math.floor((c + off) / 7);
         if (hash3(chunk, r, 29) > 0.55) continue;
         const ch = DROWNED[(c + off) % DROWNED.length];
-        if (ch !== ' ') s.set(c, r, ch, hash3(chunk, r, 31) > 0.7 ? INK.teal : INK.slate);
+        if (ch !== ' ') s.set(c, r, toScript(ch), hash3(chunk, r, 31) > 0.7 ? INK.teal : INK.slate);
       }
     } else {
       for (let c = 0; c < COLS; c++) if (hash3(c + Math.floor(t * 2), r, 33) > 0.9) s.set(c, r, '~', INK.panel);
     }
     const wob = Math.round(Math.sin(t * 0.7 + r) * 1.2);
-    if (k % 2 === 1 || hash3(r, 1, 3) > 0.5) s.set(mx + wob, r, word[(r + Math.floor(t)) % word.length], INK.lilac);
+    if (k % 2 === 1 || hash3(r, 1, 3) > 0.5) s.set(mx + wob, r, toScript(word[(r + Math.floor(t)) % word.length]), INK.lilac);
   }
 
   // Mist between the spires and the party: loose words.

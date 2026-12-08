@@ -1,4 +1,4 @@
-import { COLS, DOT_BASE, INK, INK_LUM, NO_BG, ROWS, Screen, dotGlyph, glyphIndex } from './render';
+import { COLS, DOT_BASE, INK, INK_LUM, NO_BG, ROWS, Screen, dotGlyph, glyphChar, glyphIndex, isScriptGlyph, toScript } from './render';
 
 /**
  * The written world: an art direction where everything on the page is made of writing.
@@ -106,9 +106,10 @@ export const sceneSnap = new Snap();
 
 // ------------------------------------------------------------------ writing materials
 
-/** Write a run of text across a span of cells as a material: letters of `text`, set like a page. */
-export function inscribe(s: Screen, x: number, y: number, w: number, text: string, fg: number, phase = 0): void {
-  if (!text) return;
+/** Write a run of text across a span of cells as a material: letters of `text` in Vellish, set like a page. */
+export function inscribe(s: Screen, x: number, y: number, w: number, english: string, fg: number, phase = 0): void {
+  if (!english) return;
+  const text = toScript(english);
   for (let c = 0; c < w; c++) {
     const xx = x + c;
     if (xx < 0 || xx >= COLS || y < 0 || y >= ROWS) continue;
@@ -151,7 +152,11 @@ export function reveal(s: Screen, y0: number, y1: number, t: number): void {
       const isDot = g >= DOT_BASE;
       const tone = g && !isDot ? s.fg[i] : bg === NO_BG ? INK.ink : isDot ? s.fg[i] : darker(bg, -1);
       if (L >= 0.62) {
-        if (L > 1.0 && g && !isDot) s.fg[i] = darker(s.fg[i], -1);
+        if (L > 1.0 && g && !isDot) {
+          s.fg[i] = darker(s.fg[i], -1);
+          // In the lantern's full light the writing can be read: Vellish turns to English.
+          if (isScriptGlyph(g) && L > 1.15) s.g[i] = glyphIndex(String.fromCharCode(glyphChar(g).charCodeAt(0) - 0xe000 + 97));
+        }
         continue;
       }
       if (L >= 0.4) {
@@ -232,7 +237,7 @@ export function shed(style: MarkStyle, x: number, y: number, seed: number, word?
   if (marks.length > 220) return;
   const st = STYLE[style];
   const r = hash3(seed, 1, 9);
-  const ch = word ? word[seed % word.length] : st.chars[Math.floor(r * st.chars.length)];
+  const ch = word ? toScript(word[seed % word.length]) : st.chars[Math.floor(r * st.chars.length)];
   marks.push({
     x: x + (hash3(seed, 2, 9) - 0.5) * st.spread * 2,
     y,
@@ -275,11 +280,12 @@ export function nameOver(s: Screen, cx: number, y: number, name: string, ink: nu
   if (L < 0.3) return;
   const x = Math.round(cx - name.length / 2);
   const tone = L > 0.8 ? ink : L > 0.55 ? darker(ink, 1) : darker(ink, 2);
+  // Close in the light a name reads in English; at the edge of it, only in Vellish, coming and going.
+  const shown = L > 0.8 ? name : toScript(name);
   for (let k = 0; k < name.length; k++) {
     if (name[k] === ' ') continue;
-    // At the edge of the light the letters come and go.
     if (L < 0.55 && hash3(x + k, y, 5) > (L - 0.3) * 4) continue;
-    s.set(x + k, y, name[k], tone);
+    s.set(x + k, y, shown[k], tone);
   }
 }
 
@@ -328,13 +334,19 @@ export function drawFlyers(s: Screen, t: number): void {
         y = f.y1 - 1;
         const fade = (age - f.dur) / 1.6;
         if (fade > 0.85) continue;
+        // Landed, the word is read: it sweeps from Vellish into English, left to right.
+        const readTo = (age - f.dur) * 40;
+        if (i >= readTo) {
+          s.set(Math.round(x), Math.round(y), toScript(ch), f.ink, darker(f.ink, 3));
+          continue;
+        }
         s.set(Math.round(x), Math.round(y), ch, fade > 0.6 ? darker(f.ink, 2) : fade > 0.3 ? darker(f.ink, 1) : INK.paper, fade < 0.3 ? darker(f.ink, 3) : undefined);
         continue;
       }
       // In flight each letter is printed on a dark slug, with a faint trail behind it.
       const rx = Math.round(x);
       const ry = Math.round(y);
-      s.set(rx, ry, ch, i === 0 ? INK.paper : f.ink, INK.ink);
+      s.set(rx, ry, toScript(ch), i === 0 ? INK.paper : f.ink, INK.ink);
       const back = Math.sign(f.x1 - f.x0) || 1;
       s.set(rx - back, ry, '·', darker(f.ink, 2));
     }
@@ -392,7 +404,7 @@ export function figureEnd(s: Screen, name: string): void {
       if (s.bg[i] === figBg[i] && s.g[i] === figG[i]) continue; // not part of the figure
       // Alternate rows only, like lines of writing on cloth.
       if ((r - y) % 2 === 1) continue;
-      s.g[i] = glyphIndex(letters[k % letters.length]);
+      s.g[i] = glyphIndex(toScript(letters[k % letters.length]));
       s.fg[i] = darker(s.bg[i], -1);
       k++;
     }

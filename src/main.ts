@@ -17,7 +17,7 @@ import {
 import { Action, Battle, FxEvent, Unit, lostSkill } from './game';
 import { Fx } from './fx';
 import { Walk } from './walk';
-import { ACT_ONE_STOCK, GEAR, REWARD, canWear, diff, equipPiece, equippedDef, gear, inv, owns, setInventory, unwear } from './shop';
+import { ACT_ONE_STOCK, GEAR, REWARD, canWear, diff, equipPiece, equippedDef, gear, inv, owns, setInventory, traitText, unwear } from './shop';
 import type { HeroKey as Hero } from './data';
 import { ITEMS as ALL_ITEMS } from './data';
 import { audio, TrackId } from './audio';
@@ -1140,10 +1140,9 @@ function drawPrologue(): void {
   const bodyTop = 17 + title.length + 2;
   let left = Math.min(total, Math.floor(reveal));
   body.forEach((line, i) => {
-    if (left <= 0) return;
-    const part = line.slice(0, left);
-    screen.text(18, bodyTop + i * 2, part, INK.slate);
-    left -= part.length;
+    // Pages are written in the world's own script; reading them sweeps English through.
+    screen.sweep(18, bodyTop + i * 2, line, Math.max(0, left), INK.slate, INK.brass);
+    left -= line.length;
   });
 
   // The printed vignette, on its own block of ink.
@@ -1640,25 +1639,31 @@ function drawShop(): void {
   if (shopTab === 3 && row?.hero) {
     screen.text(109, 8, row.hero.toUpperCase(), INK.ink);
     screen.paragraph(109, 10, 46, statLine(row.hero), INK.slate, 3);
-    const g = gear(row.id);
-    if (g) {
-      screen.text(109, 15, g.name, INK.brass);
-      screen.paragraph(109, 17, 46, g.desc, INK.slate, 4);
-    }
+    const e = inv.equip[row.hero];
+    [gear(e.weapon), gear(e.wear)].forEach((g, k) => {
+      if (!g) return;
+      const y = 14 + k * 6;
+      screen.text(109, y, g.name, INK.brass);
+      traitText(g)
+        .slice(0, 4)
+        .forEach((line, i) => screen.text(109, y + 1 + i, line, INK.plum));
+    });
     const spare = inv.pack.map((id) => gear(id)?.name).filter(Boolean);
-    screen.text(109, 24, 'IN THE PACK', INK.gold);
-    screen.paragraph(109, 26, 46, spare.length ? spare.join(', ') : 'nothing spare', INK.slate, 8);
+    screen.text(109, 27, 'IN THE PACK', INK.gold);
+    screen.paragraph(109, 29, 46, spare.length ? spare.join(', ') : 'nothing spare', INK.slate, 8);
     return;
   }
   const g = gear(shopPick ? shopPick.id : row?.id ?? null);
   if (!g) return;
   screen.text(109, 8, g.name, INK.ink);
   screen.paragraph(109, 10, 46, g.desc, INK.slate, 3);
-  const guard = g.guard ? Object.keys(g.guard).map((e) => `turns aside ${e}`).join(', ') : '';
-  if (guard) screen.text(109, 14, guard, INK.plum);
-  screen.text(109, 17, shopPick ? 'WHO WEARS IT' : 'FOR EACH OF THEM', INK.gold);
+  // What it does beyond the numbers.
+  traitText(g)
+    .slice(0, 4)
+    .forEach((line, i) => screen.text(109, 14 + i, line, INK.plum));
+  screen.text(109, 19, shopPick ? 'WHO WEARS IT' : 'FOR EACH OF THEM', INK.gold);
   SHOP_PARTY.forEach((h, i) => {
-    const y = 20 + i * 4;
+    const y = 21 + i * 4;
     const on = shopPick?.sel === i;
     if (on) {
       screen.fill(108, y, 48, 1, INK.ink);
@@ -1681,7 +1686,7 @@ function drawShop(): void {
     }
   });
   if (shopPick) {
-    const y = 20 + SHOP_PARTY.length * 4;
+    const y = 21 + SHOP_PARTY.length * 4;
     const on = shopPick.sel === SHOP_PARTY.length;
     if (on) {
       screen.fill(108, y, 48, 1, INK.ink);
@@ -1741,10 +1746,9 @@ function drawPlate(): void {
   const bodyTop = 17 + title.length + 2;
   let left = Math.min(total, Math.floor(plateReveal));
   body.forEach((line, i) => {
-    if (left <= 0) return;
-    const part = line.slice(0, left);
-    screen.text(18, bodyTop + i * 2, part, INK.slate);
-    left -= part.length;
+    // Pages are written in the world's own script; reading them sweeps English through.
+    screen.sweep(18, bodyTop + i * 2, line, Math.max(0, left), INK.slate, INK.brass);
+    left -= line.length;
   });
 
   // The vignette: who this page is about.

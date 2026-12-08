@@ -90,6 +90,21 @@ for (const ch of Object.keys(GLYPHS)) {
   MASKS.push(mask);
 }
 
+/** The Vellish script lives at U+E000 (a) to U+E019 (z). */
+const SCRIPT_LO = GLYPH_INDEX.get('\uE000') ?? -1;
+const SCRIPT_HI = GLYPH_INDEX.get('\uE019') ?? -1;
+export const isScriptGlyph = (gid: number): boolean => gid >= SCRIPT_LO && gid <= SCRIPT_HI;
+
+/** English letters written in the Vellish script; everything else (numbers, stops, spaces) as it is. */
+export function toScript(s: string): string {
+  let out = '';
+  for (const ch of s) {
+    const c = ch.toLowerCase().charCodeAt(0);
+    out += c >= 97 && c <= 122 ? String.fromCharCode(0xe000 + c - 97) : ch;
+  }
+  return out;
+}
+
 export function glyphIndex(ch: string): number {
   return GLYPH_INDEX.get(ch) ?? GLYPH_INDEX.get('?') ?? 0;
 }
@@ -177,6 +192,20 @@ export class Screen {
     this.g[i] = id;
     this.fg[i] = fg;
     if (bg !== undefined) this.bg[i] = bg;
+  }
+
+  /**
+   * A line of the world's own writing, being read: the first `english` characters are in English, the
+   * rest still in the Vellish script, and the letter at the front of the reading glints as it turns.
+   */
+  sweep(x: number, y: number, line: string, english: number, fg: number, scriptFg: number, glint: number = INK.ember): void {
+    const n = Math.max(0, Math.min(line.length, Math.floor(english)));
+    for (let k = 0; k < line.length; k++) {
+      const ch = line[k];
+      if (ch === ' ') continue;
+      if (k < n) this.set(x + k, y, ch, k >= n - 1 && n < line.length ? glint : fg);
+      else this.set(x + k, y, toScript(ch), scriptFg);
+    }
   }
 
   /** Draw a plain string. Returns the width used. */
@@ -344,6 +373,8 @@ export class Screen {
             if (bits & 2) px[p + 3] = col;
             if (bits & 1) px[p + 4] = col;
           }
+          // Vellish letters in a word share one rail: close the gap to the next letter.
+          if (c + 1 < COLS && isScriptGlyph(gid) && isScriptGlyph(this.g[i + 1])) px[base + 5] = col;
         }
       }
     }
