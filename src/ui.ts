@@ -2,7 +2,7 @@ import { Battle, hasStatus, ItemStack, Unit } from './game';
 import { INK, Screen } from './render';
 import { STATUS_INK, STATUS_LABEL, UNMADE_INK } from './data';
 
-export type MenuKind = 'command' | 'skill' | 'item' | 'target';
+export type MenuKind = 'command' | 'skill' | 'item' | 'target' | 'switch';
 
 export interface HudState {
   menu: MenuKind;
@@ -12,9 +12,10 @@ export interface HudState {
   skills: Array<{ name: string; cost: number; ok: boolean }>;
   items: Array<{ name: string; count: number }>;
   hint: string;
+  reserves: Array<{ name: string; hp: string }>;
 }
 
-const COMMANDS = ['Attack', 'Skill', 'Item', 'Defend', 'Flee'];
+const COMMANDS = ['Attack', 'Skill', 'Item', 'Defend', 'Switch'];
 
 export function drawHeader(s: Screen, battle: Battle): void {
   s.fill(0, 0, 160, 3, INK.panel);
@@ -75,6 +76,18 @@ export function drawPartyWindow(s: Screen, battle: Battle, t: number): void {
       s.set(41, y, Math.sin(t * 6) > -0.2 ? '>' : ' ', INK.gold);
     }
   });
+  // Whoever is waiting out of the fight, on one line under the three in it.
+  const waiting = battle.reserve;
+  if (waiting.length) {
+    let x = 42;
+    s.text(x, 52, 'WAITING', INK.dust);
+    x += 9;
+    for (const u of waiting) {
+      const label = u.hp > 0 ? `${u.def.short} ${u.hp}/${u.def.stats.hp}` : `${u.def.short} DOWN`;
+      s.text(x, 52, label, u.hp > 0 ? INK.slate : INK.dust);
+      x += label.length + 3;
+    }
+  }
   s.hline(42, 53, 53, '-', INK.slate);
   s.text(42, 54, 'B burn S slow H haste !silence W ward R regen U unmade', INK.dust);
 }
@@ -119,13 +132,15 @@ export function drawCommandWindow(s: Screen, battle: Battle, hud: HudState, t: n
   } else if (hud.menu === 'item') {
     for (const it of hud.items) rows.push({ label: it.name, ok: it.count > 0, note: `${it.count}` });
     rows.push({ label: 'Back', ok: true });
+  } else if (hud.menu === 'switch') {
+    for (const r of hud.reserves) rows.push({ label: r.name, ok: true, note: r.hp });
+    rows.push({ label: 'Back', ok: true });
   } else {
     const active = battle.active;
-    const canFlee = false;
     for (const c of COMMANDS) {
       let ok = true;
       if (c === 'Skill' && active) ok = !hasStatus(active, 'silence') && active.def.skills.some((sk) => active.mp >= sk.cost);
-      if (c === 'Flee') ok = canFlee;
+      if (c === 'Switch') ok = battle.waiting().length > 0;
       if (c === 'Item' && active) ok = battle.canUseItems(active);
       rows.push({ label: c, ok });
     }
@@ -142,8 +157,7 @@ export function drawCommandWindow(s: Screen, battle: Battle, hud: HudState, t: n
       }
       const ink = !row.ok ? INK.dust : selected ? INK.paper : INK.slate;
       s.text(5, y, row.label, ink);
-      if (row.note) s.text(29, y, row.note.padStart(3, ' '), row.ok ? (selected ? INK.bone : INK.slate) : INK.dust);
-      if (row.label === 'Flee') s.text(23, y, 'closed', INK.dust);
+      if (row.note) s.text(35 - Math.max(3, row.note.length), y, row.note.padStart(3, ' '), row.ok ? (selected ? INK.bone : INK.slate) : INK.dust);
     });
   }
 

@@ -1,4 +1,4 @@
-import { DISTRICTS, EncounterId, FOES, HEROES, ITEMS, Item, Skill, StatusKind, UnitDef, Element } from './data';
+import { DISTRICTS, EncounterId, FOES, HEROES, HeroKey, ITEMS, Item, Skill, StatusKind, UnitDef, Element } from './data';
 
 export type Pose = 'idle' | 'guard' | 'windup' | 'strike' | 'cast' | 'fallen';
 export type Side = 'party' | 'foes';
@@ -73,6 +73,16 @@ export type Action =
   | { kind: 'telegraph' }
   | { kind: 'echoCall' }
   | { kind: 'shed' };
+
+/** Where the three fighters stand, left to right; a reserve takes the slot of whoever it replaces. */
+const SLOTS: Array<[number, number]> = [
+  [104, 17],
+  [122, 18],
+  [140, 19],
+];
+
+/** Act I's company: Sera with the two visitors, and Odalys from the Ferry Steps on. */
+export const ACT_ONE_ROSTER: HeroKey[] = ['sera', 'bryn', 'linnet', 'odalys'];
 
 // ------------------------------------------------------------------ skills the foes use
 
@@ -188,12 +198,16 @@ function makeUnit(def: UnitDef, side: Side, uid: string, x: number, y: number): 
 
 export class Battle {
   party: Unit[];
+  /** Companions waiting out of the fight; Switch trades one for whoever is acting. */
+  reserve: Unit[] = [];
   foes: Unit[];
   log: LogLine[] = [];
   turn = 0;
   round = 1;
   private acted = new Set<string>();
   phase: 1 | 2 | 3 = 1;
+  /** Seconds left of the Court's last moment, when the Veil parts and the masks show beneath it. */
+  glimpse = 0;
   outcome: 'win' | 'lose' | null = null;
   active: Unit | null = null;
   awaiting = false;
@@ -209,15 +223,17 @@ export class Battle {
   readonly place: string;
   private rng: () => number;
 
-  constructor(seed = 0xa17e, encounter: EncounterId = 'court') {
+  constructor(seed = 0xa17e, encounter: EncounterId = 'court', roster: HeroKey[] = ACT_ONE_ROSTER) {
     this.rng = mulberry32(seed);
     this.encounter = encounter;
     this.place = encounter === 'court' ? 'THE DROWNED COURT' : DISTRICTS.find((d) => d.id === encounter)?.name ?? 'VELL';
-    this.party = [
-      makeUnit(HEROES[0], 'party', 'sera', 104, 17),
-      makeUnit(HEROES[1], 'party', 'ilm', 122, 18),
-      makeUnit(HEROES[2], 'party', 'odalys', 140, 19),
-    ];
+    const units = roster.map((key, i) => {
+      const def = HEROES.find((h) => h.id === key)!;
+      const [x, y] = SLOTS[Math.min(i, SLOTS.length - 1)];
+      return makeUnit(def, 'party', key, x, y);
+    });
+    this.party = units.slice(0, SLOTS.length);
+    this.reserve = units.slice(SLOTS.length);
     if (encounter === 'oil') {
       this.foes = [
         makeUnit(FOES.wickman, 'foes', 'wickA', 18, 18),
@@ -232,6 +248,7 @@ export class Battle {
         makeUnit(FOES.sentry, 'foes', 'sentryB', 62, 21),
       ];
       this.pushLog('The bells come down the steps, tolling for no one.', 'lilac');
+      if (this.reserve.some((u) => u.def.id === 'odalys')) this.pushLog('Odalys stands by her pyre. Switch, and she steps in.', 'ember');
     } else {
       this.foes = [
         makeUnit(FOES.sentry, 'foes', 'sentryA', 19, 21),
@@ -362,6 +379,40 @@ export class Battle {
   /** Unmade at 2 or more: the unit can no longer use items. */
   canUseItems(unit: Unit): boolean {
     return unit.unmade < 2;
+  }
+
+  /** Reserves who could step in now. */
+  waiting(): Unit[] {
+    return this.reserve.filter((u) => u.hp > 0);
+  }
+
+  /** Switch: a reserve takes the acting fighter's place and acts at once; the fighter steps back. */
+  switchIn(incoming: Unit): boolean {
+    const out = this.active;
+    if (!this.awaiting || this.runner || !out || out.side !== 'party' || incoming.hp <= 0) return false;
+    const r = this.reserve.indexOf(incoming);
+    const slot = this.party.indexOf(out);
+    if (r < 0 || slot < 0) return false;
+    this.swap(slot, r);
+    incoming.charge = out.charge;
+    this.acted.delete(out.uid);
+    this.acted.add(incoming.uid);
+    this.active = incoming;
+    this.pushLog(`${incoming.def.short} steps in for ${out.def.short}.`, 'gold');
+    return true;
+  }
+
+  private swap(slot: number, r: number): void {
+    const out = this.party[slot];
+    const incoming = this.reserve[r];
+    incoming.x = out.x;
+    incoming.y = out.y;
+    incoming.pose = 'idle';
+    out.guard = false;
+    out.pose = out.hp > 0 ? 'idle' : 'fallen';
+    this.party[slot] = incoming;
+    this.reserve[r] = out;
+    this.emit({ kind: 'spawn', unit: incoming, element: 'radiant' });
   }
 
   /** Unwrite one more piece of a party member's name. */
@@ -527,6 +578,18 @@ export class Battle {
       return;
     }
     if (skill.kind === 'buff') {
+      if (skill.id === 'saltLine') {
+        for (const t of targets) {
+          if (t.hp <= 0) continue;
+          t.statuses = t.statuses.filter((st) => st.kind !== 'burn' && st.kind !== 'slow' && st.kind !== 'silence');
+          addStatus(t, 'ward', skill.turns ?? 2);
+          const remembered = t.unmade > 0;
+          t.unmade = Math.max(0, t.unmade - 1);
+          this.emit({ kind: 'buff', target: t, element: 'radiant' });
+          this.pushLog(remembered ? `${t.def.short} is salted, and remembers a little.` : `${t.def.short} is salted and warded.`, 'sage');
+        }
+        return;
+      }
       for (const t of targets) {
         if (skill.status) addStatus(t, skill.status, skill.turns ?? 3);
         if (skill.id === 'vow') t.taunt = skill.turns ?? 3;
@@ -538,6 +601,7 @@ export class Battle {
     }
     if (skill.kind === 'status') {
       for (const t of targets) {
+        this.emit({ kind: 'impact', target: t, element: skill.element, spell: skill.id });
         if (skill.status === 'silence' && (t.def.id === 'warden' || t.def.id === 'vespera2')) {
           this.pushLog(`${t.def.short} is a mouth, not a speaker. Unaffected.`, 'dust');
           this.emit({ kind: 'resist', target: t });
@@ -546,6 +610,20 @@ export class Battle {
         if (skill.status) addStatus(t, skill.status, skill.turns ?? 2);
         this.pushLog(`${t.def.short} is silenced.`, 'lilac');
         this.emit({ kind: 'buff', target: t, element: 'umbral' });
+      }
+      return;
+    }
+    if (skill.kind === 'special' && skill.id === 'errata') {
+      for (const t of targets) {
+        if (t.hp <= 0) continue;
+        this.emit({ kind: 'impact', target: t, element: skill.element, spell: skill.id });
+        const struck = t.statuses.find((st) => st.kind === 'haste' || st.kind === 'ward' || st.kind === 'regen');
+        if (struck) {
+          t.statuses = t.statuses.filter((st) => st !== struck);
+          this.pushLog(`${actor.def.short} strikes out ${t.def.short}'s ${struck.kind}.`, 'gold');
+        } else {
+          this.damage(actor, t, this.baseDamage(actor, t, { ...skill, kind: 'mag' }), 'none', false);
+        }
       }
       return;
     }
@@ -773,7 +851,18 @@ export class Battle {
   private afterAction(): void {
     if (this.outcome) return;
 
-    const partyAlive = this.living('party');
+    let partyAlive = this.living('party');
+    if (!partyAlive.length && this.waiting().length) {
+      // Everyone in the light has fallen: whoever is waiting steps into it.
+      this.party.forEach((u, slot) => {
+        const r = this.reserve.findIndex((w) => w.hp > 0);
+        if (u.hp <= 0 && r >= 0) {
+          this.swap(slot, r);
+          this.pushLog(`${this.party[slot].def.short} steps into the light.`, 'gold');
+        }
+      });
+      partyAlive = this.living('party');
+    }
     if (!partyAlive.length) {
       this.outcome = 'lose';
       this.pushLog('The lantern gutters. The page begins to turn.', 'dust');
@@ -794,13 +883,9 @@ export class Battle {
       this.transitionToVeil();
       return;
     }
-    if (this.phase === 2 && this.foes.find((u) => u.def.id === 'vespera1')?.hp === 0) {
-      this.transitionToChoir();
-      return;
-    }
-    if (this.phase === 3 && this.foes.find((u) => u.def.id === 'vespera2')?.hp === 0) {
-      this.outcome = 'win';
-      this.pushLog('The Choir is quiet. The lantern is still lit.', 'gold');
+    const veil = this.foes.find((u) => u.def.id === 'vespera1');
+    if (this.phase === 2 && veil && veil.hp <= veil.def.stats.hp * 0.2) {
+      this.transitionToGlimpse(veil);
       return;
     }
 
@@ -838,34 +923,44 @@ export class Battle {
     this.runner = r;
   }
 
-  private transitionToChoir(): void {
+  /**
+   * The Court's last beat: with the Veil almost down she stops singing, the veil parts for a breath on the
+   * three masks beneath (her second form, fought in the Drowned Choir), and she walks out downriver.
+   */
+  private transitionToGlimpse(veil: Unit): void {
     this.awaiting = false;
+    this.active = null;
     const r = new Runner();
     r.at(0, () => {
-      this.pushLog('The veil tears along its own seams.', 'lilac');
-      this.emit({ kind: 'dissolve', element: 'umbral' });
+      veil.pose = 'idle';
+      this.pushLog('Vespera stops singing.', 'lilac');
     });
-    r.at(1.0, () => {
-      this.foes = this.foes.filter((u) => u.hp > 0 && u.def.id !== 'vespera1');
-      const v = makeUnit(FOES.vespera2, 'foes', 'vespera2', 34, 8);
-      this.foes.push(v);
-      this.phase = 3;
-      this.pushLog('VESPERA, THE CHOIR.', 'ember');
-      this.emit({ kind: 'spawn', unit: v, element: 'ember' });
-      this.emit({ kind: 'telegraph', unit: v });
+    r.at(0.8, () => {
+      this.glimpse = 2.4;
+      this.pushLog('For a breath the veil parts: three masks on long throats, where her head should be.', 'lilac');
+      this.emit({ kind: 'telegraph', unit: veil, element: 'umbral' });
     });
-    r.at(1.9, () => {
-      this.active = null;
+    r.at(3.4, () => {
+      this.pushLog('"Not tonight."', 'ember');
+    });
+    r.at(4.2, () => {
+      this.emit({ kind: 'dissolve', unit: veil, element: 'umbral' });
+      this.foes = this.foes.filter((u) => u !== veil);
+      this.pushLog('She walks out across the water, downriver, unhurried.', 'lilac');
+    });
+    r.at(5.0, () => {
+      this.outcome = 'win';
+      this.pushLog('The Court is quiet. The lantern is still lit.', 'gold');
     });
     r.onDone = () => {
       this.runner = null;
-      this.nextTurn();
     };
     this.runner = r;
   }
 
   update(dt: number): void {
     if (this.runner) this.runner.update(dt);
+    this.glimpse = Math.max(0, this.glimpse - dt);
     for (const u of [...this.party, ...this.foes]) {
       u.hurt = Math.max(0, u.hurt - dt);
       u.flash = Math.max(0, u.flash - dt);

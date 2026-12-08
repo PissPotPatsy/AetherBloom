@@ -209,6 +209,30 @@ export class Fx {
       case 'wardAll':
         this.ring(x, y, INK.gold, 4, 16, 'o');
         break;
+      case 'brineHook':
+        this.beam(x + 16, y - 6, x + 1, y, INK.bone, '~', 0.22);
+        this.burst(x, y, INK.frost, 12, 10, 4);
+        break;
+      case 'hookSweep':
+        for (let i = 0; i < 22; i++) {
+          const a = Math.PI * (0.15 + (i / 22) * 0.7);
+          this.spawn(x + Math.cos(a) * 26, y + 4 + Math.sin(a) * 4, -Math.cos(a) * 14, 0, 0.45, i % 2 ? '~' : '_', i % 3 ? INK.brass : INK.bone, 0);
+        }
+        this.shake = 0.12;
+        break;
+      case 'ledgerLine':
+        this.beam(x + 18, y - 1, x - 6, y - 1, INK.plum, '_', 0.3);
+        this.burst(x, y, INK.dust, 8, 7, 2);
+        break;
+      case 'blot':
+        for (let i = 0; i < 16; i++) {
+          this.spawn(x + (Math.random() - 0.5) * 6, y - 2 + (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 6, 2 + Math.random() * 4, 0.7, i % 2 ? '#' : '%', INK.plum, 4);
+        }
+        break;
+      case 'errata':
+        this.beam(x - 6, y - 4, x + 6, y + 4, INK.ember, 'x', 0.24);
+        this.beam(x - 6, y + 4, x + 6, y - 4, INK.ember, 'x', 0.24);
+        break;
       case 'hollowWord':
         this.burst(x, y, INK.plum, 10, 8, 3);
         break;

@@ -1,7 +1,7 @@
 export type Element = 'none' | 'ember' | 'frost' | 'storm' | 'radiant' | 'umbral' | 'verdant';
 export type StatusKind = 'burn' | 'slow' | 'haste' | 'silence' | 'ward' | 'regen';
 export type TargetKind = 'foe' | 'foes' | 'ally' | 'allies' | 'self';
-export type HeroKey = 'sera' | 'ilm' | 'odalys';
+export type HeroKey = 'sera' | 'bryn' | 'linnet' | 'odalys' | 'ilm';
 export type FoeKey = 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo' | 'wickman';
 
 export interface Stats {
@@ -209,6 +209,84 @@ const ASHSTEP: Skill = {
   fx: 'haste',
 };
 
+const SALT_LINE: Skill = {
+  id: 'saltLine',
+  name: 'Salt Line',
+  cost: 7,
+  element: 'radiant',
+  target: 'ally',
+  power: 0,
+  kind: 'buff',
+  status: 'ward',
+  turns: 2,
+  desc: 'Clears burn, slow and silence, gives back one Unmade, then Ward 2.',
+  fx: 'saltLine',
+};
+
+const BRINE_HOOK: Skill = {
+  id: 'brineHook',
+  name: 'Brine Hook',
+  cost: 5,
+  element: 'frost',
+  target: 'foe',
+  power: 12,
+  kind: 'phys',
+  status: 'slow',
+  turns: 2,
+  desc: 'Hooks a foe off its feet. Frost, physical, then Slow 2.',
+  fx: 'brineHook',
+};
+
+const HOOK_SWEEP: Skill = {
+  id: 'hookSweep',
+  name: 'Hook Sweep',
+  cost: 10,
+  element: 'none',
+  target: 'foes',
+  power: 0,
+  kind: 'phys',
+  desc: 'The barge hook swung low across every foe.',
+  fx: 'hookSweep',
+};
+
+const LEDGER_LINE: Skill = {
+  id: 'ledgerLine',
+  name: 'Ledger Line',
+  cost: 4,
+  element: 'none',
+  target: 'foe',
+  power: 13,
+  kind: 'mag',
+  desc: 'A ruled line of ink, drawn through a foe.',
+  fx: 'ledgerLine',
+};
+
+const BLOT: Skill = {
+  id: 'blot',
+  name: 'Blot',
+  cost: 6,
+  element: 'umbral',
+  target: 'foe',
+  power: 0,
+  kind: 'status',
+  status: 'silence',
+  turns: 2,
+  desc: 'Ink over the mouth: Silence 2. The Choir is immune.',
+  fx: 'blot',
+};
+
+const ERRATA: Skill = {
+  id: 'errata',
+  name: 'Errata',
+  cost: 8,
+  element: 'none',
+  target: 'foe',
+  power: 10,
+  kind: 'special',
+  desc: "Strikes out a foe's haste, ward or regen. If it has none, the ink cuts instead.",
+  fx: 'errata',
+};
+
 export const HEROES: UnitDef[] = [
   {
     id: 'sera',
@@ -219,6 +297,28 @@ export const HEROES: UnitDef[] = [
     stats: { hp: 118, mp: 38, atk: 34, def: 30, mag: 14, res: 20, spd: 21, lck: 16 },
     affinities: {},
     skills: [VOW, LUMEN, LANTERN_WARD],
+    foe: false,
+  },
+  {
+    id: 'bryn',
+    name: 'Bryn Harrow',
+    short: 'BRYN',
+    role: 'Salt-barge hand',
+    sprite: 'bryn',
+    stats: { hp: 112, mp: 34, atk: 30, def: 28, mag: 12, res: 22, spd: 19, lck: 14 },
+    affinities: {},
+    skills: [SALT_LINE, BRINE_HOOK, HOOK_SWEEP],
+    foe: false,
+  },
+  {
+    id: 'linnet',
+    name: 'Linnet Crane',
+    short: 'LINNET',
+    role: 'Ink-clerk of Quire',
+    sprite: 'linnet',
+    stats: { hp: 84, mp: 56, atk: 12, def: 16, mag: 34, res: 30, spd: 25, lck: 16 },
+    affinities: {},
+    skills: [LEDGER_LINE, BLOT, ERRATA],
     foe: false,
   },
   {
@@ -338,8 +438,8 @@ export const PROLOGUE: Array<{ kicker: string; title: string; body: string }> = 
   },
   {
     kicker: 'THE LETHE-VELL',
-    title: 'The river is rising.',
-    body: 'Ilm drifts through the dark streets, reading names aloud from a drowned book. Odalys burns the dead on the ferry steps before the song can find them. Sera holds the light, and counts the streets still lit.',
+    title: 'Three walked out of the Court.',
+    body: "Two visitors left beside her, untouched: Bryn Harrow, whose name is kept in salt in Saltmere, and Linnet Crane, whose name is written in Quire's ink. The song never reached them. Now the river is rising, and Sera holds the light and counts the streets still lit.",
   },
 ];
 
@@ -358,51 +458,45 @@ export const DISTRICTS: Array<{
   y: number;
 }> = [
   {
-    id: 'oil',
-    name: 'THE OIL MARKET',
-    kicker: 'WHERE THE POOR KEPT THEIR LAMPS',
-    title: 'The wicks still burn.',
-    body: 'Lamplighters tended the lamps of the poor here. When the names went out, some of them kept burning anyway, with nothing left to light. They walk between the vats now, wax running, looking for a name to hold.',
-    saved: 'The Oil Market stays lit. Ilm reads three names aloud before the water can take them.',
-    foes: 'Wick-men',
-    x: 26,
-    y: 40,
-  },
-  {
     id: 'ferry',
     name: 'THE FERRY STEPS',
     kicker: 'WHERE VELL WAS READ FROM THE WATER',
-    title: 'The bells are ringing nothing.',
-    body: 'Odalys was burning the drowned here when the bell-headed things came down the steps, tolling for names nobody remembers. Something in them was a person once. It still rings at dawn.',
-    saved: 'The Ferry Steps stay lit. Odalys presses the ash of three names into the stone.',
+    title: 'A woman is burning the dead.',
+    body: 'Odalys Fenn is lashing the drowned onto a pyre barge before the song can find them. Bell-headed things are coming down the steps, tolling for names nobody remembers. "If they\'re ash, they\'re kept," she says, not looking up. "If you want to stand there, stand downwind."',
+    saved: 'The Ferry Steps stay lit. Odalys pays the ferryman with a stranger\'s name off her arm, and steps aboard with you. Odalys joins the party.',
     foes: 'Hollow Sentries, a Wick-man',
     x: 58,
     y: 30,
   },
   {
+    id: 'oil',
+    name: 'THE OIL MARKET',
+    kicker: 'WHERE THE POOR KEPT THEIR LAMPS',
+    title: 'The wicks still burn.',
+    body: 'Lamplighters tended the lamps of the poor here. When the names went out, some of them kept burning anyway, with nothing left to light. They walk between the vats now, wax running, looking for a name to hold.',
+    saved: 'The Oil Market stays lit. Linnet writes down three names before the water can take them.',
+    foes: 'Wick-men',
+    x: 26,
+    y: 40,
+  },
+  {
     id: 'court',
     name: 'THE COURT OF NAMES',
     kicker: 'THE DROWNED COURT',
-    title: 'Vespera offers a kindness.',
-    body: '"I sang my own family backwards," she says. "It did not hurt. It does not hurt now. Let me unsing your grief, Sera Vell, and you will never have to carry it again." The river waits for your answer.',
+    title: 'Vespera asks for nothing yet.',
+    body: 'She does not attack. She speaks to each of them by what they carry. To Sera: "You were named an hour before the end. You don\'t owe this city a lifetime." To Odalys: "Your arm aches with people you never met." To Linnet: "Ask your Registrar what forever weighs." To Bryn: "You\'re a long way from your salt." Then the bells begin.',
     saved: 'The Court folds back into its page.',
-    foes: 'Hollow Sentries, the Choir Warden, Vespera',
+    foes: 'Hollow Sentries, the Choir Warden, Vespera, the Veil',
     x: 82,
     y: 15,
   },
 ];
 
-/** Act I's two endings: Release (Sera accepts the offer) and the end of the act after the Court. */
-export const RELEASE = {
-  kicker: 'RELEASE',
-  title: 'Sera puts down the lantern.',
-  body: 'It does not hurt. Ilm closes his book. Odalys lets the fire go out. The river rises over Vell, calm as breath, and no one is left to remember that anything is gone. It is very quiet. It is very kind.',
-};
-
+/** The last page of Act I, after the Court. */
 export const ACT_ONE_END = {
   kicker: 'END OF ACT I',
   title: 'One street remembers its name.',
-  body: "The Court folds back into its page, and Vespera goes downriver, unhurried. In the last lit street Sera's hand goes clear as glass. Ilm looks at it a long time. \"You were the last name Vell ever made,\" he says. \"And Vell is all that holds you.\" The Lethe-Vell runs on toward the sea.",
+  body: "The Court folds back into its page, and Lampwrights' Row remembers its name. The old man who was reading it out of the water closes his book and comes down to the boat: Ilm joins the party. At dawn Sera can see the steps through her hand. \"You were the last name Vell ever made,\" Ilm says. \"And Vell is all that holds you.\"",
 };
 
 export const CODEX_HEROES: Array<{ key: HeroKey; title: string; text: string; quote: string }> = [
@@ -411,6 +505,18 @@ export const CODEX_HEROES: Array<{ key: HeroKey; title: string; text: string; qu
     title: 'SERA VELL · LANTERN KNIGHT',
     text: 'Tallest of the party by one cell, though Ilm\'s staff rises above her helm. Pauldrons six wide. Cloak flares left, never across the sword arm. The lantern at her right hip is the only warm light on her outline.',
     quote: '"Hold the light steady. Everything else is arithmetic."',
+  },
+  {
+    key: 'bryn',
+    title: 'BRYN HARROW · SALT-BARGE HAND',
+    text: 'Broad and short, oilskin coat, a knit cap, salt crusting her sleeves. The barge hook is taller than she is, its head curled back like a question. Her name is kept in salt at home, so the Reading never reached it.',
+    quote: '"At home we keep names in salt. Lamps seem very exposed."',
+  },
+  {
+    key: 'linnet',
+    title: 'LINNET CRANE · INK-CLERK',
+    text: 'Narrowest of the party: a long clerk\'s coat, a bone collar, her hair pinned up, spectacles. A ledger in one hand and a quill in the other, fingertips black with ink. She copied the Reading as it went backwards.',
+    quote: '"I write things down. It\'s the only thing my hands know."',
   },
   {
     key: 'ilm',
