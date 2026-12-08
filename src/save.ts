@@ -1,0 +1,70 @@
+import type { EncounterId, HeroKey } from './data';
+import type { Light, StreetId } from './walk';
+
+/** Where a walking scene stood when it was saved. */
+export interface WalkSnap {
+  street: StreetId;
+  x: number;
+  facing: 1 | -1;
+  flags: string[];
+  followers: HeroKey[];
+  named: boolean;
+  lantern: boolean;
+  light: Light;
+}
+
+export interface SaveData {
+  v: 1;
+  when: number;
+  /** Shown in the slot list. */
+  place: string;
+  chapter: 'prologue' | 'act1';
+  saved: EncounterId[];
+  story: string[];
+  walk?: WalkSnap;
+}
+
+export const SLOTS = 3;
+const key = (slot: number): string => `aetherbloom.save.${slot}`;
+
+export function readSlot(slot: number): SaveData | null {
+  try {
+    const raw = localStorage.getItem(key(slot));
+    if (!raw) return null;
+    const data = JSON.parse(raw) as SaveData;
+    return data && data.v === 1 && (data.chapter === 'prologue' || data.chapter === 'act1') ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Saves live in this browser only; false if the browser refuses storage. */
+export function writeSlot(slot: number, data: SaveData): boolean {
+  try {
+    localStorage.setItem(key(slot), JSON.stringify(data));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function latestSlot(): number {
+  let best = -1;
+  let when = -1;
+  for (let i = 0; i < SLOTS; i++) {
+    const d = readSlot(i);
+    if (d && d.when > when) {
+      when = d.when;
+      best = i;
+    }
+  }
+  return best;
+}
+
+export function slotLabel(d: SaveData | null): string {
+  if (!d) return '- empty -';
+  const date = new Date(d.when);
+  const stamp = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  const chapter = d.chapter === 'prologue' ? 'PROLOGUE' : `ACT I  ${d.saved.filter((s) => s !== 'court').length}/2 LIT`;
+  return `${chapter.padEnd(16, ' ')}${d.place.padEnd(22, ' ')}${stamp}`;
+}

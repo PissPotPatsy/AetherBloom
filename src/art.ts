@@ -9,6 +9,7 @@ import {
   paintCloseFace,
   paintFolk,
   FolkStyle,
+  PoseBlend,
   paintIlm,
   paintLinnet,
   paintMoon,
@@ -497,7 +498,7 @@ export function drawQuay(s: Screen, t: number): void {
 
 // ---------------------------------------------------------------- heroes
 
-export type Pose = 'idle' | 'guard' | 'windup' | 'strike' | 'cast' | 'fallen';
+export type Pose = 'idle' | 'guard' | 'windup' | 'strike' | 'cast' | 'fallen' | 'walk';
 
 export function drawHero(
   s: Screen,
@@ -507,12 +508,13 @@ export function drawHero(
   t: number,
   pose: Pose = 'idle',
   unmade = 0,
-  opts: { flip?: boolean; lantern?: boolean } = {},
+  opts: { flip?: boolean; lantern?: boolean; blend?: PoseBlend } = {},
 ): void {
   const art = heroArt(key);
   let bob = 0;
   let dx = 0;
   if (pose === 'idle') bob = Math.round(Math.sin(t * 2.2 + (key === 'ilm' ? 1 : 0)) * 0.5);
+  if (pose === 'walk') bob = Math.abs(Math.sin(t * 11)) > 0.7 ? -1 : 0;
   if (pose === 'guard') bob = 1;
   if (pose === 'windup') dx = -1;
   if (pose === 'strike') dx = 3;
@@ -534,11 +536,12 @@ export function drawHero(
 
   if (fineArt) {
     // Fine print: the rim, the eyes, the lantern and the sword are all in the dot plate.
-    if (key === 'sera') paintSera(fine, px, py, t, pose, opts.lantern !== false);
-    else if (key === 'ilm') paintIlm(fine, px, py, t, pose);
-    else if (key === 'bryn') paintBryn(fine, px, py, t, pose);
-    else if (key === 'linnet') paintLinnet(fine, px, py, t, pose);
-    else paintOdalys(fine, px, py, t, pose);
+    const b = opts.blend;
+    if (key === 'sera') paintSera(fine, px, py, t, pose, opts.lantern !== false, b);
+    else if (key === 'ilm') paintIlm(fine, px, py, t, pose, b);
+    else if (key === 'bryn') paintBryn(fine, px, py, t, pose, b);
+    else if (key === 'linnet') paintLinnet(fine, px, py, t, pose, b);
+    else paintOdalys(fine, px, py, t, pose, b);
     erodeFine(fine, unmade, t);
     if (opts.flip) fine.mirror();
     fine.resolve(s);
@@ -825,9 +828,9 @@ export function drawFoe(
 
 // ---------------------------------------------------------------- title
 
-export function drawTitlePlate(s: Screen, t: number): void {
+export function drawTitlePlate(s: Screen, t: number, menu?: TitleMenu): void {
   if (s.fineOn) {
-    drawTitleFine(s, t);
+    drawTitleFine(s, t, menu);
     return;
   }
   drawBackdrop(s, t, true);
@@ -873,17 +876,14 @@ export function drawTitlePlate(s: Screen, t: number): void {
   s.fill(43, 41, 74, 12, INK.ink);
   s.hline(43, 41, 74, '-', INK.brass);
   s.hline(43, 52, 74, '-', INK.brass);
-  s.center('PRESS  Z  TO  BEGIN', 43, Math.sin(t * 2.2) > -0.2 ? INK.bone : INK.dust);
-  s.center('C  CODEX    E  EXPAND', 45, INK.gold);
-  s.center('click  to  begin', 48, INK.dust);
-  s.center('a page in fifteen inks', 50, INK.dust);
+  titleCard(s, t, menu);
 }
 
 /**
  * The title in fine print: the same page and the same words, with the masthead, the lanterns, the moth,
  * the rules and the drowned court's reflections drawn at four times the detail.
  */
-function drawTitleFine(s: Screen, t: number): void {
+function drawTitleFine(s: Screen, t: number, menu?: TitleMenu): void {
   drawBackdrop(s, t, true, true);
   paintCityReflection(fine, HORIZON, t);
   paintReflections(fine, SPIRES, HORIZON, [121, 10], t);
@@ -922,10 +922,27 @@ function drawTitleFine(s: Screen, t: number): void {
   paintRule(fine, 43 * 2, 117 * 2 - 1, 41 * 4 + 1, INK.brass);
   paintRule(fine, 43 * 2, 117 * 2 - 1, 52 * 4 + 1, INK.brass);
   fine.resolve(s, -1);
-  s.center('PRESS  Z  TO  BEGIN', 43, Math.sin(t * 2.2) > -0.2 ? INK.bone : INK.dust);
-  s.center('C  CODEX    E  EXPAND', 45, INK.gold);
-  s.center('click  to  begin', 48, INK.dust);
-  s.center('a page in fifteen inks', 50, INK.dust);
+  titleCard(s, t, menu);
+}
+
+export interface TitleMenu {
+  options: string[];
+  sel: number;
+}
+
+/** The title card's text: the menu (Continue, New game, Load), or the old prompt if there is none. */
+function titleCard(s: Screen, t: number, menu?: TitleMenu): void {
+  if (!menu) {
+    s.center('PRESS  Z  TO  BEGIN', 43, Math.sin(t * 2.2) > -0.2 ? INK.bone : INK.dust);
+  } else {
+    const y0 = menu.options.length > 1 ? 43 : 44;
+    menu.options.forEach((o, i) => {
+      const on = i === menu.sel;
+      const label = on ? `>  ${o}  <` : o;
+      s.center(label, y0 + i * 2, on ? (Math.sin(t * 2.2) > -0.4 ? INK.bone : INK.gold) : INK.dust);
+    });
+  }
+  s.center('C  CODEX    E  EXPAND    M  SOUND', 50, INK.gold);
 }
 
 function lantern(s: Screen, x: number, y: number, t: number): void {

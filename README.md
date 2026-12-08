@@ -50,6 +50,12 @@ In the Court of Names the Choir files in, Vespera sings, and Aubel lights the ne
 
 ![The naming: SERA, in light, at the altar](docs/media/walk-naming.png)
 
+**Cutscenes.** When someone speaks, the bars come down and the scene cuts to them. Their fine-print portrait is lit and moves its mouth while the line prints; whoever is listening stays dimmed opposite. Faces change with the moment: Sera's tear on her own name, Dace's blank face, Aubel crying when she gives up the lamp. Some beats cut away to an insert instead, such as the shade Aubel won't let you read, or two pairs of hands around the lamp. The prologue opens on a pan across the roofs under a VELL title card.
+
+![The Reading as a cutscene](docs/media/reading-cutscene.gif)
+
+![A cutscene shot: Sera lit and speaking, Aubel listening](docs/media/cutscene-portraits.png)
+
 ![The first close-up: a face smoothing over](docs/media/walk-closeup.png)
 
 ![The run: the dark following the party down the Oil Market](docs/media/walk-run.png)
@@ -78,6 +84,12 @@ The act runs in order, and each street the party saves stays lit on the map:
 Enemies telegraph their moves (the bell swings before Toll, the censer rises before Hush, the wick gutters before Gutter), radiant light wounds the Choir and umbral darkness feeds it, and silence fails on things that are only mouths.
 
 ![Vespera at the Court of Names, asking for nothing yet](docs/media/act1-court.png)
+
+**Sound and music.** Everything is synthesised live in the browser (Web Audio, no sound files): bells, flute, plucked strings, bass, pads, a wordless choir and a single voice, through a stone-room reverb. Each place and moment has its own slow, minor-key theme: a music box on the title, a waltz for Vell at dusk, the choir for the Reading, the same melody played backwards when Vespera starts from the end, a heartbeat for the run, and the Court for the boss. Menus, footsteps, each spell element, the naming and every lamp going out have their own sounds. **M** mutes, and the choice is remembered.
+
+**Save and load.** Three slots, kept in the browser. Press **X** while walking or on the map to pause and save; the title offers Continue (the newest save) and Load. A save made mid-street puts you back on that street, at that spot, with whoever was walking with you.
+
+**Animation.** Every pose change is eased between frames instead of snapping: the guard, the wind-up and the strike blend into each other, and walking has a real stride for the whole party and the people of Vell. Scenes can be lit for dusk, dawn or day.
 
 ## Fine print
 
@@ -109,7 +121,8 @@ Add `?fine=1` to the address to start in fine print.
 | --- | --- |
 | Arrows / WASD | Move; hold left or right to walk |
 | Z / Enter / Space | Confirm; talk or look when walking |
-| X / Esc / Backspace | Back |
+| X / Esc / Backspace | Back; pause and save when walking or on the map |
+| M | Sound on or off |
 | C | Codex: party, bestiary and the fifteen inks |
 | F | Stillness: pause all motion |
 | V | Toggle fine print |
@@ -130,5 +143,8 @@ TypeScript and Vite, with no runtime dependencies. Everything is drawn into a 96
 | `src/data.ts` | Heroes, foes, skills, items and the story text |
 | `src/ui.ts` | Command, party and field-notes windows |
 | `src/fx.ts` | Particles, beams and floating numbers |
-| `src/walk.ts` | Walking scenes: the streets of Vell side-on, people, talk and choices, the Court and the run |
+| `src/walk.ts` | Walking scenes: the streets of Vell side-on, people, talk and choices, cutscene framing, the Court and the run |
+| `src/portraits.ts` | Fine-print cutscene portraits with expressions and talking mouths, and cutaway inserts |
+| `src/audio.ts` | The synthesiser, the themes, the sequencer and every sound effect |
+| `src/save.ts` | Save slots |
 | `src/main.ts` | Scenes (title, walking, prologue pages, map, story pages, battle, results, codex), input and the view controls |

@@ -16,6 +16,9 @@ import {
 import { Action, Battle, FxEvent, Unit, lostSkill } from './game';
 import { Fx } from './fx';
 import { Walk } from './walk';
+import { audio, TrackId } from './audio';
+import { SLOTS, SaveData, WalkSnap, latestSlot, readSlot, slotLabel, writeSlot } from './save';
+import type { PoseBlend } from './fine';
 import { COLS, INK, PALETTE_HEX, ROWS, Screen, bayerAt } from './render';
 import {
   HudState,
@@ -52,6 +55,12 @@ let codexPrev: Scene = 'title';
 let battle = new Battle();
 let walk = new Walk();
 let storyFlags = new Set<string>();
+/** A saved walk to put back on the next walking scene, instead of a new game. */
+let restoreWalk: WalkSnap | null = null;
+let titleSel = 0;
+/** The pause menu and the save slots, drawn over whatever scene is up. */
+type Overlay = { kind: 'pause'; sel: number } | { kind: 'slots'; mode: 'save' | 'load'; sel: number; back: 'pause' | 'title' } | null;
+let overlay: Overlay = null;
 /** Movement keys held down, for walking. */
 const held = { left: false, right: false };
 let t = 0;
@@ -133,8 +142,9 @@ function mapKey(k: string): string | null {
 
 canvas.tabIndex = 0;
 canvas.addEventListener('pointerdown', () => {
+  audio.unlock();
   canvas.focus();
-  if (scene === 'title' && !tr) go('walk');
+  if (scene === 'title' && !tr && !overlay) titleConfirm();
 });
 
 window.addEventListener('keyup', (e) => {
@@ -147,6 +157,13 @@ window.addEventListener('blur', () => {
 });
 
 window.addEventListener('keydown', (e) => {
+  audio.unlock();
+  // M mutes and unmutes the sound and the music.
+  if ((e.key === 'm' || e.key === 'M') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    toast(audio.toggleMute() ? 'Sound off. M to turn it back on.' : 'Sound on.');
+    return;
+  }
   // Esc leaves the expanded view first, rather than backing out of a game menu.
   if (document.fullscreenElement && e.key === 'Escape' && !e.repeat) {
     e.preventDefault();
@@ -344,17 +361,35 @@ function newBattle(): void {
   wasAwaiting = false;
 }
 
+/** The music for each scene; the walking scenes and the Court choose their own as they play. */
+function sceneMusic(to: Scene): TrackId | null | undefined {
+  if (to === 'title') return 'title';
+  if (to === 'prologue') return 'title';
+  if (to === 'map') return 'map';
+  if (to === 'plate') return 'map';
+  if (to === 'battle') return encounter === 'court' ? 'boss' : 'battle';
+  if (to === 'results') return 'victory';
+  if (to === 'defeat') return 'defeat';
+  return undefined;
+}
+
 function applyScene(to: Scene): void {
   scene = to;
   keys.length = 0;
+  const m = sceneMusic(to);
+  if (m !== undefined) audio.music(m);
   if (to === 'walk') {
-    walk = new Walk();
+    walk = restoreWalk ? Walk.restore(restoreWalk) : new Walk();
+    restoreWalk = null;
     walk.onDone = () => {
       // What the player did in the prologue, kept for the chapters that pay it off (Maud's wick, in Chapter 3).
       storyFlags = new Set(walk.flags);
       go('prologue');
     };
-    saved.clear();
+    if (!walk.flags.size) {
+      saved.clear();
+      storyFlags = new Set();
+    }
     mapSel = 0;
   }
   if (to === 'prologue') {
@@ -461,6 +496,15 @@ function update(dt: number): void {
       continue;
     }
     anyKey = true;
+    if (overlay) {
+      overlayKey(k);
+      continue;
+    }
+    if (scene !== 'walk') {
+      if (k === 'up' || k === 'down' || k === 'left' || k === 'right') audio.sfx('move');
+      else if (k === 'confirm') audio.sfx('confirm');
+      else if (k === 'cancel') audio.sfx('back');
+    }
     if (k === 'codex') {
       openCodex();
       return;
@@ -468,10 +512,7 @@ function update(dt: number): void {
     handleKey(k);
   }
 
-  if (scene === 'title' && anyKey && !tr) {
-    go('walk');
-  }
-  if (scene === 'walk') walk.update(still ? 0 : dt, held);
+  if (scene === 'walk') walk.update(still || overlay ? 0 : dt, overlay ? { left: false, right: false } : held);
 
   if (scene === 'battle') {
     if (battle.awaiting && !wasAwaiting) {
@@ -489,10 +530,14 @@ function update(dt: number): void {
 
   if (scene === 'prologue') {
     const total = prologueLines().total;
+    const before = Math.floor(reveal);
     reveal = Math.min(total, reveal + dt * 60);
+    if (Math.floor(reveal) > before) audio.sfx('text');
   }
   if (scene === 'plate') {
+    const before = Math.floor(plateReveal);
     plateReveal = Math.min(plateLines().total, plateReveal + dt * 60);
+    if (Math.floor(plateReveal) > before) audio.sfx('text');
   }
 
   if (scene === 'battle' || scene === 'results' || scene === 'defeat') {
@@ -506,9 +551,19 @@ function update(dt: number): void {
 
 function handleKey(k: string): void {
   switch (scene) {
-    case 'title':
+    case 'title': {
+      const opts = titleOptions();
+      if (k === 'up' || k === 'left') titleSel = (titleSel + opts.length - 1) % opts.length;
+      if (k === 'down' || k === 'right') titleSel = (titleSel + 1) % opts.length;
+      if (k === 'confirm') titleConfirm();
       break;
+    }
     case 'walk':
+      if (k === 'cancel' && !walk.busy) {
+        overlay = { kind: 'pause', sel: 0 };
+        audio.sfx('confirm');
+        break;
+      }
       walk.key(k);
       break;
     case 'prologue':
@@ -534,7 +589,7 @@ function handleKey(k: string): void {
         if (districtState(d.id) === 'locked') break;
         openPlate(d.id === 'court' ? 'court' : 'district', d.id);
       }
-      if (k === 'cancel') go('title');
+      if (k === 'cancel') overlay = { kind: 'pause', sel: 0 };
       break;
     }
     case 'plate':
@@ -605,6 +660,146 @@ function handleKey(k: string): void {
       handleBattleKey(k);
       break;
   }
+}
+
+// ------------------------------------------------------------------ title menu, pause, save and load
+
+function titleOptions(): string[] {
+  return latestSlot() >= 0 ? ['CONTINUE', 'NEW GAME', 'LOAD'] : ['NEW GAME'];
+}
+
+function titleConfirm(): void {
+  const opts = titleOptions();
+  const pick = opts[Math.min(titleSel, opts.length - 1)];
+  audio.sfx('confirm');
+  if (pick === 'CONTINUE') loadSlot(latestSlot());
+  else if (pick === 'LOAD') overlay = { kind: 'slots', mode: 'load', sel: Math.max(0, latestSlot()), back: 'title' };
+  else {
+    restoreWalk = null;
+    go('walk');
+  }
+}
+
+function pauseOptions(): Array<{ label: string; ok: boolean }> {
+  const canSave = scene === 'map' || (scene === 'walk' && walk.canSave);
+  return [
+    { label: 'RESUME', ok: true },
+    { label: 'SAVE', ok: canSave },
+    { label: 'LOAD', ok: true },
+    { label: audio.muted ? 'SOUND: OFF' : 'SOUND: ON', ok: true },
+    { label: 'TITLE', ok: true },
+  ];
+}
+
+function overlayKey(k: string): void {
+  if (!overlay) return;
+  if (overlay.kind === 'pause') {
+    const opts = pauseOptions();
+    if (k === 'up') overlay.sel = (overlay.sel + opts.length - 1) % opts.length;
+    if (k === 'down') overlay.sel = (overlay.sel + 1) % opts.length;
+    if (k === 'up' || k === 'down') audio.sfx('move');
+    if (k === 'cancel') {
+      overlay = null;
+      audio.sfx('back');
+      return;
+    }
+    if (k !== 'confirm') return;
+    const pick = opts[overlay.sel];
+    if (!pick.ok) {
+      audio.sfx('deny');
+      toast('You can save while walking freely, and on the map.');
+      return;
+    }
+    audio.sfx('confirm');
+    if (pick.label === 'RESUME') overlay = null;
+    else if (pick.label === 'SAVE') overlay = { kind: 'slots', mode: 'save', sel: Math.max(0, latestSlot()), back: 'pause' };
+    else if (pick.label === 'LOAD') overlay = { kind: 'slots', mode: 'load', sel: Math.max(0, latestSlot()), back: 'pause' };
+    else if (pick.label.startsWith('SOUND')) audio.toggleMute();
+    else {
+      overlay = null;
+      go('title');
+    }
+    return;
+  }
+  if (k === 'up') overlay.sel = (overlay.sel + SLOTS - 1) % SLOTS;
+  if (k === 'down') overlay.sel = (overlay.sel + 1) % SLOTS;
+  if (k === 'up' || k === 'down') audio.sfx('move');
+  if (k === 'cancel') {
+    overlay = overlay.back === 'pause' ? { kind: 'pause', sel: 0 } : null;
+    audio.sfx('back');
+    return;
+  }
+  if (k !== 'confirm') return;
+  if (overlay.mode === 'save') {
+    const ok = writeSlot(overlay.sel, currentSave());
+    audio.sfx(ok ? 'save' : 'deny');
+    toast(ok ? `Saved to slot ${overlay.sel + 1}.` : 'This browser would not keep the save.');
+    if (ok) overlay = null;
+  } else {
+    if (!readSlot(overlay.sel)) {
+      audio.sfx('deny');
+      return;
+    }
+    loadSlot(overlay.sel);
+  }
+}
+
+function currentSave(): SaveData {
+  const base = { v: 1 as const, when: Date.now(), saved: [...saved], story: [...storyFlags] };
+  if (scene === 'walk') return { ...base, chapter: 'prologue', place: walk.placeName, walk: walk.snapshot() };
+  return { ...base, chapter: 'act1', place: 'THE MAP OF VELL' };
+}
+
+function loadSlot(slot: number): void {
+  const d = readSlot(slot);
+  if (!d) return;
+  overlay = null;
+  saved.clear();
+  for (const id of d.saved) saved.add(id);
+  storyFlags = new Set(d.story);
+  audio.sfx('save');
+  if (d.chapter === 'prologue' && d.walk) {
+    restoreWalk = d.walk;
+    go('walk');
+  } else go('map');
+}
+
+function drawOverlay(): void {
+  if (!overlay) return;
+  // Dim the page beneath to a dark print of itself.
+  for (let i = 0; i < COLS * ROWS; i++) {
+    screen.bg[i] = INK.ink;
+    screen.fg[i] = INK.panel;
+  }
+  if (overlay.kind === 'pause') {
+    screen.window(58, 15, 44, 24, 'PAUSED');
+    pauseOptions().forEach((o, i) => {
+      const y = 19 + i * 3;
+      const on = i === overlay!.sel;
+      if (on) {
+        screen.fill(61, y - 1, 38, 2, INK.ink);
+        screen.set(60, y, Math.sin(t * 7) > -0.4 ? '>' : ' ', INK.gold);
+      }
+      screen.text(63, y, o.label, !o.ok ? INK.dust : on ? INK.paper : INK.slate);
+    });
+    screen.text(61, 35, 'Z  choose     X  back', INK.dust);
+    return;
+  }
+  const title = overlay.mode === 'save' ? 'SAVE' : 'LOAD';
+  screen.window(18, 14, 124, 26, title);
+  screen.text(22, 17, overlay.mode === 'save' ? 'Choose a slot to save into. Saves are kept in this browser.' : 'Choose a save to load.', INK.slate);
+  for (let i = 0; i < SLOTS; i++) {
+    const y = 21 + i * 4;
+    const on = i === overlay.sel;
+    const d = readSlot(i);
+    if (on) {
+      screen.fill(21, y - 1, 118, 3, INK.ink);
+      screen.set(20, y, Math.sin(t * 7) > -0.4 ? '>' : ' ', INK.gold);
+    }
+    screen.text(23, y, `SLOT ${i + 1}`, on ? INK.gold : INK.brass);
+    screen.text(33, y, slotLabel(d), d ? (on ? INK.paper : INK.ink) : INK.dust);
+  }
+  screen.text(22, 36, 'Z  choose     X  back', INK.dust);
 }
 
 function tabLength(): number {
@@ -767,6 +962,18 @@ function bounds(u: Unit): { x: number; y: number; w: number; h: number } {
   return { x: u.x, y: u.y, w: a.w, h: a.h };
 }
 
+function battleSound(ev: FxEvent): void {
+  const el = ev.element ?? 'none';
+  if (ev.kind === 'impact' && (el === 'ember' || el === 'frost' || el === 'storm' || el === 'radiant' || el === 'umbral')) audio.sfx(el);
+  else if (ev.kind === 'hit') audio.sfx(ev.crit ? 'crit' : 'hit');
+  else if (ev.kind === 'heal') audio.sfx('heal');
+  else if (ev.kind === 'buff') audio.sfx('buff');
+  else if (ev.kind === 'death') audio.sfx('death');
+  else if (ev.kind === 'spawn') audio.sfx(ev.unit?.side === 'party' ? 'switch' : 'umbral');
+  else if (ev.kind === 'dissolve' || ev.kind === 'telegraph') audio.sfx('umbral');
+  else if (ev.kind === 'resist') audio.sfx('deny');
+}
+
 function handleFx(ev: FxEvent): void {
   const target = ev.target ?? ev.unit;
   if (!target) return;
@@ -774,6 +981,7 @@ function handleFx(ev: FxEvent): void {
   const cx = b.x + b.w / 2;
   const cy = b.y + b.h / 2;
   const ink = ELEMENT_INK[ev.element ?? 'none'];
+  battleSound(ev);
   switch (ev.kind) {
     case 'cast':
       fx.ring(cx, cy - 2, INK.lilac, 2, 8, '.');
@@ -825,12 +1033,15 @@ function render(): void {
   else if (scene === 'results') drawResults(true);
   else if (scene === 'defeat') drawResults(false);
   else if (scene === 'codex') drawCodex();
+  drawOverlay();
   if (tr) drawWipe();
   screen.present();
 }
 
 function drawTitle(): void {
-  drawTitlePlate(screen, t);
+  const options = titleOptions();
+  titleSel = Math.min(titleSel, options.length - 1);
+  drawTitlePlate(screen, t, { options, sel: titleSel });
 }
 
 function drawWipe(): void {
@@ -932,6 +1143,25 @@ function drawPrologue(): void {
   }
 }
 
+/** Each unit's last pose and when it changed, so poses ease into one another: the in-between frames. */
+const poseTrack = new Map<string, { prev: Unit['pose']; cur: Unit['pose']; since: number }>();
+
+function blendFor(u: Unit): PoseBlend {
+  let tr = poseTrack.get(u.uid);
+  if (!tr) {
+    tr = { prev: u.pose, cur: u.pose, since: -9 };
+    poseTrack.set(u.uid, tr);
+  }
+  if (tr.cur !== u.pose) {
+    tr.prev = tr.cur;
+    tr.cur = u.pose;
+    tr.since = t;
+  }
+  // The swing itself is quick; winding up, guarding and casting take a beat; settling back is slowest.
+  const dur = u.pose === 'strike' ? 0.09 : u.pose === 'idle' ? 0.24 : 0.15;
+  return { from: tr.prev, k: Math.min(1, (t - tr.since) / dur) };
+}
+
 function drawBattle(): void {
   drawBackdrop(screen, t);
   drawQuay(screen, t);
@@ -965,7 +1195,7 @@ function drawBattle(): void {
   }
 
   for (const p of battle.party) {
-    drawHero(screen, p.def.sprite as HeroKey, p.x + ox, p.y + oy, t, p.pose, p.unmade);
+    drawHero(screen, p.def.sprite as HeroKey, p.x + ox, p.y + oy, t, p.pose, p.unmade, { blend: blendFor(p) });
   }
 
   if (battle.active && battle.active.hp > 0) {
@@ -1351,6 +1581,7 @@ if (debugHook) {
     },
     battle: () => battle,
     walk: () => walk,
+    audio,
     storyFlags: () => storyFlags,
     screen,
     state: () => ({ scene, phase: battle.phase, outcome: battle.outcome, awaiting: battle.awaiting }),

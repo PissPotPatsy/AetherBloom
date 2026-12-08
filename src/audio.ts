@@ -1,0 +1,653 @@
+/**
+ * Sound and music, synthesised in Web Audio: no sound files, in keeping with no image files.
+ *
+ * A handful of instruments (music box bell, flute, pluck, bass, string pad, a small choir, drums) play
+ * hand-written patterns through a light reverb. Tracks cross-fade when the scene changes, and short
+ * effects answer menus, text, footsteps and every kind of hit and spell.
+ */
+
+type Inst = 'bell' | 'flute' | 'lead' | 'pluck' | 'bass' | 'pad' | 'choir' | 'voice' | 'kick' | 'snare' | 'hat';
+
+interface Part {
+  inst: Inst;
+  gain: number;
+  /** One token per step: a note ('D4'), a chord ('D3+F3+A3'), '-' to hold, '.' or 'x' (drums) to rest or hit. Bars are marked with '|'. */
+  pattern: string;
+}
+
+interface Track {
+  bpm: number;
+  /** Steps per beat: 1 for quarter notes, 2 for eighths. */
+  steps: number;
+  parts: Part[];
+  loop: boolean;
+}
+
+export type TrackId = 'title' | 'dusk' | 'reading' | 'backwards' | 'run' | 'map' | 'battle' | 'boss' | 'victory' | 'defeat';
+
+const TRACKS: Record<TrackId, Track> = {
+  // A music box turning over a lamp: D minor, three in a bar.
+  title: {
+    bpm: 84,
+    steps: 2,
+    loop: true,
+    parts: [
+      {
+        inst: 'bell',
+        gain: 0.34,
+        pattern:
+          'D5 . F5 . A5 . | G5 . F5 . E5 . | D5 . E5 . F5 . | A4 - - - - . | Bb4 . D5 . F5 . | E5 . D5 . C5 . | D5 - - - A4 . | D4 - - - - .',
+      },
+      {
+        inst: 'pad',
+        gain: 0.12,
+        pattern:
+          'D3+F3+A3 - - - - - | C3+E3+G3 - - - - - | Bb2+D3+F3 - - - - - | A2+C#3+E3 - - - - - | G2+Bb2+D3 - - - - - | C3+E3+G3 - - - - - | D3+F3+A3 - - - - - | D3+F3+A3 - - - - -',
+      },
+    ],
+  },
+  // Vell at dusk: a slow, sighing waltz in D minor, a flute over soft plucked chords.
+  dusk: {
+    bpm: 76,
+    steps: 2,
+    loop: true,
+    parts: [
+      {
+        inst: 'flute',
+        gain: 0.24,
+        pattern:
+          'A4 - - - D5 - | D5 - - - C5 Bb4 | A4 - - - - - | G4 - - - E4 - | G4 - - - Bb4 - | A4 - - - F4 - | E4 - - - - - | . . . . C#5 - | ' +
+          'D5 - - - F5 - | F5 - - - D5 - | D5 - - - Bb4 G4 | A4 - - - - - | Bb4 - - - D5 - | C5 - - - A4 - | G4 - - - E4 C#4 | D4 - - - - -',
+      },
+      {
+        inst: 'bass',
+        gain: 0.22,
+        pattern:
+          'D2 - - - - - | Bb1 - - - - - | F2 - - - - - | C2 - - - - - | G1 - - - - - | D2 - - - - - | A1 - - - - - | A1 - - - - - | ' +
+          'D2 - - - - - | Bb1 - - - - - | G1 - - - - - | D2 - - - - - | Bb1 - - - - - | F2 - - - - - | A1 - - - - - | D2 - - - - -',
+      },
+      {
+        inst: 'pluck',
+        gain: 0.08,
+        pattern:
+          '. . A3+D4+F4 . A3+D4+F4 . | . . Bb3+D4+F4 . Bb3+D4+F4 . | . . A3+C4+F4 . A3+C4+F4 . | . . G3+C4+E4 . G3+C4+E4 . | . . Bb3+D4+G4 . Bb3+D4+G4 . | . . A3+D4+F4 . A3+D4+F4 . | . . A3+C#4+E4 . A3+C#4+E4 . | . . A3+C#4+E4 . . . | ' +
+          '. . A3+D4+F4 . A3+D4+F4 . | . . Bb3+D4+F4 . Bb3+D4+F4 . | . . Bb3+D4+G4 . Bb3+D4+G4 . | . . A3+D4+F4 . A3+D4+F4 . | . . Bb3+D4+F4 . Bb3+D4+F4 . | . . A3+C4+F4 . A3+C4+F4 . | . . A3+C#4+E4 . A3+C#4+E4 . | . . A3+D4+F4 . . .',
+      },
+    ],
+  },
+  // The Reading: the Choir, slow, and one voice above it.
+  reading: {
+    bpm: 58,
+    steps: 1,
+    loop: true,
+    parts: [
+      {
+        inst: 'choir',
+        gain: 0.1,
+        pattern:
+          'D3+F3+A3+D4 - - - | Bb2+F3+Bb3+D4 - - - | F3+A3+C4+F4 - - - | E3+G3+C4+G4 - - - | D3+F3+A3+D4 - - - | G3+Bb3+D4+G4 - - - | A2+E3+A3+C#4 - - - | D3+F3+A3+D4 - - -',
+      },
+      { inst: 'voice', gain: 0.15, pattern: 'A4 - D5 - | D5 - C5 Bb4 | A4 - - - | G4 - E4 - | F4 - A4 - | Bb4 - D5 - | C#5 - - - | D5 - - -' },
+    ],
+  },
+  // The Reading, backwards: the chords slide down a semitone at a time over a low pulse.
+  backwards: {
+    bpm: 66,
+    steps: 2,
+    loop: true,
+    parts: [
+      { inst: 'choir', gain: 0.1, pattern: 'D4+F4+A4 - - - - - - - | C#4+F4+A4 - - - - - - - | C4+E4+A4 - - - - - - - | B3+D4+G#4 - - - - - - -' },
+      { inst: 'bass', gain: 0.24, pattern: 'D2 . D2 . D2 . D2 . | D2 . D2 . D2 . D2 . | D2 . D2 . D2 . D2 . | D2 . D2 . D2 . D2 .' },
+      { inst: 'bell', gain: 0.22, pattern: 'A5 . . . G5 . . . | F5 . . . E5 . . . | D5 . . . C#5 . . . | . . . . . . . .' },
+    ],
+  },
+  // The run: a heartbeat and the Choir falling away underneath it. Urgent, not bright.
+  run: {
+    bpm: 116,
+    steps: 2,
+    loop: true,
+    parts: [
+      {
+        inst: 'choir',
+        gain: 0.09,
+        pattern:
+          'D3+F3+A3 - - - - - - - | - - - - - - - - | Bb2+D3+F3 - - - - - - - | - - - - - - - - | G2+Bb2+D3 - - - - - - - | - - - - - - - - | A2+C#3+E3 - - - - - - - | - - - - - - - -',
+      },
+      {
+        inst: 'voice',
+        gain: 0.12,
+        pattern:
+          'A4 - - - - - - - | G4 - F4 - E4 - - - | F4 - - - - - - - | E4 - D4 - C4 - - - | D4 - - - - - - - | E4 - F4 - G4 - - - | A4 - - - - - - - | C#4 - - - E4 - - -',
+      },
+      {
+        inst: 'bass',
+        gain: 0.26,
+        pattern: 'D2 . D2 . D2 . D2 . | D2 . D2 . D2 . D2 . | Bb1 . Bb1 . Bb1 . Bb1 . | Bb1 . Bb1 . Bb1 . Bb1 . | G1 . G1 . G1 . G1 . | G1 . G1 . G1 . G1 . | A1 . A1 . A1 . A1 . | A1 . A1 . A1 . A1 .',
+      },
+      { inst: 'kick', gain: 0.45, pattern: 'x . x . . . . . | x . x . . . . .' },
+    ],
+  },
+  // The map of Vell: a quiet pad and a few bells.
+  map: {
+    bpm: 72,
+    steps: 2,
+    loop: true,
+    parts: [
+      {
+        inst: 'pad',
+        gain: 0.12,
+        pattern:
+          'D3+A3+E4+F4 - - - - - - - | - - - - - - - - | Bb2+F3+A3+D4 - - - - - - - | - - - - - - - - | G2+D3+A3+Bb3 - - - - - - - | - - - - - - - - | A2+E3+G3+C#4 - - - - - - - | - - - - - - - -',
+      },
+      {
+        inst: 'bell',
+        gain: 0.22,
+        pattern: '. . A5 . . . E5 . | F5 - - - . . . . | . . F5 . . . D5 . | C5 - - - . . . . | . . D5 . . . A4 . | Bb4 - - - . . . . | . . C#5 . . . E5 . | A4 - - - . . . .',
+      },
+    ],
+  },
+  // Battle: a slow pulse in A minor, a flute keening over it. A fight you would rather not be in.
+  battle: {
+    bpm: 96,
+    steps: 2,
+    loop: true,
+    parts: [
+      {
+        inst: 'flute',
+        gain: 0.22,
+        pattern:
+          'E5 - - - - - D5 C5 | C5 - - - - - B4 A4 | A4 - - - F4 - A4 - | G#4 - - - - - - - | E5 - - - - - F5 E5 | D5 - - - C5 - B4 - | A4 - C5 - D5 - F5 - | E5 - - - - - - -',
+      },
+      {
+        inst: 'bass',
+        gain: 0.26,
+        pattern: 'A1 . A1 . A1 . A1 . | F1 . F1 . F1 . F1 . | D2 . D2 . D2 . D2 . | E1 . E1 . E1 . E1 . | A1 . A1 . A1 . A1 . | F1 . F1 . F1 . F1 . | D2 . D2 . D2 . D2 . | E1 . E1 . E1 . E1 .',
+      },
+      { inst: 'choir', gain: 0.08, pattern: 'A2+E3+A3+C4 - - - - - - - | F2+C3+F3+A3 - - - - - - - | D3+F3+A3+D4 - - - - - - - | E2+B2+E3+G#3 - - - - - - -' },
+      { inst: 'bell', gain: 0.16, pattern: '. . . . . . . . | . . . . . . . . | . . . . . . . . | B5 . . . G#5 . . . | . . . . . . . . | . . . . . . . . | . . . . . . . . | E5 . . . . . . .' },
+      { inst: 'kick', gain: 0.4, pattern: 'x . . . . . . . | x . . . . . x .' },
+      { inst: 'snare', gain: 0.12, pattern: '. . . . x . . .' },
+    ],
+  },
+  // The Drowned Court: the Choir under a heavy half-time beat, one voice above it.
+  boss: {
+    bpm: 112,
+    steps: 2,
+    loop: true,
+    parts: [
+      {
+        inst: 'choir',
+        gain: 0.09,
+        pattern: 'D3+F3+A3+D4 - - - - - - - | - - - - - - - - | Bb2+F3+Bb3+D4 - - - - - - - | - - - - - - - - | G2+D3+G3+Bb3 - - - - - - - | - - - - - - - - | A2+E3+A3+C#4 - - - - - - - | - - - - - - - -',
+      },
+      {
+        inst: 'voice',
+        gain: 0.13,
+        pattern:
+          'D5 - - - - - E5 F5 | E5 - - - D5 - C5 - | D5 - - - - - F5 G5 | F5 - - - D5 - Bb4 - | G4 - - - Bb4 - D5 - | C5 - - - Bb4 - A4 - | A4 - - - C#5 - E5 - | D5 - - - - - - -',
+      },
+      {
+        inst: 'bass',
+        gain: 0.32,
+        pattern:
+          'D2 . D2 D2 . D2 F2 E2 | D2 . D2 D2 . D2 F2 E2 | Bb1 . Bb1 Bb1 . Bb1 D2 C2 | Bb1 . Bb1 Bb1 . Bb1 D2 C2 | G1 . G1 G1 . G1 Bb1 A1 | G1 . G1 G1 . G1 Bb1 A1 | A1 . A1 A1 . A1 C#2 E2 | A1 . A1 A1 . A1 C#2 E2',
+      },
+      { inst: 'kick', gain: 0.55, pattern: 'x . . . x . . . | x . . . x . . x' },
+      { inst: 'snare', gain: 0.24, pattern: '. . . . x . . . ' },
+      { inst: 'hat', gain: 0.06, pattern: '. x . x . x . x' },
+    ],
+  },
+  // A street holds its light: relief, not triumph.
+  victory: {
+    bpm: 70,
+    steps: 2,
+    loop: false,
+    parts: [
+      { inst: 'bell', gain: 0.28, pattern: 'E5 - C5 - A4 - - - | B4 - - - A4 - - - | - - - - - - - -' },
+      { inst: 'pad', gain: 0.11, pattern: 'F3+A3+C4 - - - - - - - | E3+A3+C4 - - - - - - - | - - - - - - - -' },
+    ],
+  },
+  defeat: {
+    bpm: 70,
+    steps: 2,
+    loop: false,
+    parts: [
+      { inst: 'bell', gain: 0.3, pattern: 'E5 - D5 - C5 - B4 - | A4 - - - - - - -' },
+      { inst: 'pad', gain: 0.12, pattern: 'A2+E3+C4 - - - - - - - | - - - - - - - -' },
+    ],
+  },
+};
+
+export type Sfx =
+  | 'move'
+  | 'confirm'
+  | 'back'
+  | 'text'
+  | 'step'
+  | 'hit'
+  | 'crit'
+  | 'heal'
+  | 'buff'
+  | 'ember'
+  | 'frost'
+  | 'storm'
+  | 'radiant'
+  | 'umbral'
+  | 'death'
+  | 'switch'
+  | 'name'
+  | 'lampOut'
+  | 'save'
+  | 'deny';
+
+const NOTE: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+function freq(note: string): number {
+  const m = /^([A-G])([#b]?)(-?\d)$/.exec(note);
+  if (!m) return 0;
+  const semi = NOTE[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + (Number(m[3]) + 1) * 12;
+  return 440 * Math.pow(2, (semi - 69) / 12);
+}
+
+function tokens(pattern: string): string[] {
+  return pattern.split(/\s+/).filter((t) => t && t !== '|');
+}
+
+const SETTINGS_KEY = 'aetherbloom.sound';
+
+class AudioEngine {
+  private ctx: AudioContext | null = null;
+  private master!: GainNode;
+  private musicBus!: GainNode;
+  private sfxBus!: GainNode;
+  private verb!: ConvolverNode;
+  private verbSend!: GainNode;
+  private noise!: AudioBuffer;
+  private current: { id: TrackId; gain: GainNode; step: number; next: number; tokens: string[][] } | null = null;
+  private timer: number | undefined;
+  private wanted: TrackId | null = null;
+  private lastSfx = new Map<Sfx, number>();
+  muted = false;
+
+  constructor() {
+    try {
+      this.muted = localStorage.getItem(SETTINGS_KEY) === 'muted';
+    } catch {
+      this.muted = false;
+    }
+  }
+
+  /** Browsers only allow sound after a key or a click: call on the first one. */
+  unlock(): void {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      return;
+    }
+    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    this.ctx = ctx;
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -14;
+    comp.ratio.value = 3;
+    this.master = ctx.createGain();
+    this.master.gain.value = this.muted ? 0 : 0.7;
+    this.master.connect(comp).connect(ctx.destination);
+    this.musicBus = ctx.createGain();
+    this.musicBus.gain.value = 0.55;
+    this.musicBus.connect(this.master);
+    this.sfxBus = ctx.createGain();
+    this.sfxBus.gain.value = 0.6;
+    this.sfxBus.connect(this.master);
+    // A small hall: decaying noise as the reverb's impulse.
+    const len = Math.floor(ctx.sampleRate * 2.4);
+    const imp = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = imp.getChannelData(ch);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+    }
+    this.verb = ctx.createConvolver();
+    this.verb.buffer = imp;
+    this.verbSend = ctx.createGain();
+    this.verbSend.gain.value = 0.32;
+    this.verbSend.connect(this.verb).connect(this.master);
+    this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const nd = this.noise.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    this.timer = window.setInterval(() => this.schedule(), 30);
+    if (this.wanted) {
+      const w = this.wanted;
+      this.wanted = null;
+      this.music(w);
+    }
+  }
+
+  toggleMute(): boolean {
+    this.muted = !this.muted;
+    try {
+      localStorage.setItem(SETTINGS_KEY, this.muted ? 'muted' : 'on');
+    } catch {
+      // Storage can be unavailable; the setting simply won't persist.
+    }
+    if (this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.7, this.ctx.currentTime, 0.05);
+    return this.muted;
+  }
+
+  // ---------------------------------------------------------------- music
+
+  music(id: TrackId | null): void {
+    if (!this.ctx) {
+      this.wanted = id;
+      return;
+    }
+    if (this.current?.id === id) return;
+    const ctx = this.ctx;
+    if (this.current) {
+      const old = this.current.gain;
+      old.gain.setTargetAtTime(0, ctx.currentTime, 0.25);
+      window.setTimeout(() => old.disconnect(), 2000);
+      this.current = null;
+    }
+    if (!id) return;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    gain.gain.setTargetAtTime(1, ctx.currentTime + 0.05, 0.3);
+    gain.connect(this.musicBus);
+    this.current = { id, gain, step: 0, next: ctx.currentTime + 0.12, tokens: TRACKS[id].parts.map((p) => tokens(p.pattern)) };
+  }
+
+  private schedule(): void {
+    const ctx = this.ctx;
+    const cur = this.current;
+    if (!ctx || !cur) return;
+    const tr = TRACKS[cur.id];
+    const stepDur = 60 / tr.bpm / tr.steps;
+    const longest = Math.max(...cur.tokens.map((t) => t.length));
+    while (cur.next < ctx.currentTime + 0.18) {
+      if (!tr.loop && cur.step >= longest) {
+        this.current = null;
+        return;
+      }
+      tr.parts.forEach((part, pi) => {
+        const toks = cur.tokens[pi];
+        const i = cur.step % toks.length;
+        const tok = toks[i];
+        if (tok === '.' || tok === '-') return;
+        let hold = 1;
+        while (toks[(i + hold) % toks.length] === '-' && hold < toks.length) hold++;
+        if (part.inst === 'kick' || part.inst === 'snare' || part.inst === 'hat') {
+          if (tok === 'x') this.drum(part.inst, cur.next, part.gain, cur.gain);
+          return;
+        }
+        for (const n of tok.split('+')) this.note(part.inst, freq(n), cur.next, hold * stepDur, part.gain, cur.gain);
+      });
+      cur.step += 1;
+      cur.next += stepDur;
+    }
+  }
+
+  // ---------------------------------------------------------------- instruments
+
+  private env(g: GainNode, t: number, peak: number, attack: number, hold: number, release: number): void {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(peak, t + attack);
+    g.gain.setValueAtTime(peak, t + Math.max(attack, hold));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(attack, hold) + release);
+  }
+
+  private osc(type: OscillatorType, f: number, t: number, end: number, out: AudioNode, detune = 0): OscillatorNode {
+    const ctx = this.ctx!;
+    const o = ctx.createOscillator();
+    o.type = type;
+    o.frequency.value = f;
+    o.detune.value = detune;
+    o.connect(out);
+    o.start(t);
+    o.stop(end);
+    return o;
+  }
+
+  private vibrato(o: OscillatorNode, t: number, end: number, rate: number, cents: number, delay: number): void {
+    const ctx = this.ctx!;
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = rate;
+    const depth = ctx.createGain();
+    depth.gain.setValueAtTime(0, t);
+    depth.gain.linearRampToValueAtTime(cents, t + delay);
+    lfo.connect(depth).connect(o.detune);
+    lfo.start(t);
+    lfo.stop(end);
+  }
+
+  private note(inst: Inst, f: number, t: number, dur: number, gain: number, out: AudioNode): void {
+    const ctx = this.ctx!;
+    if (!f) return;
+    const g = ctx.createGain();
+    g.connect(out);
+    if (inst === 'bell') {
+      // A music-box tine: a sine with two inharmonic partials, ringing on into the hall.
+      const end = t + 2.2;
+      this.env(g, t, gain, 0.003, 0.003, 1.9);
+      this.osc('sine', f, t, end, g);
+      const p2 = ctx.createGain();
+      p2.gain.value = 0.28;
+      p2.connect(g);
+      this.osc('sine', f * 2.76, t, end, p2);
+      const p3 = ctx.createGain();
+      p3.gain.value = 0.08;
+      p3.connect(g);
+      this.osc('sine', f * 5.4, t, t + 0.6, p3);
+      g.connect(this.verbSend);
+    } else if (inst === 'flute') {
+      const end = t + dur + 0.25;
+      this.env(g, t, gain, 0.05, dur * 0.9, 0.22);
+      const o = this.osc('triangle', f, t, end, g);
+      this.vibrato(o, t, end, 5.2, 9, 0.25);
+      const breath = ctx.createGain();
+      breath.gain.value = 0.12;
+      breath.connect(g);
+      this.osc('sine', f * 2, t, end, breath);
+      g.connect(this.verbSend);
+    } else if (inst === 'lead') {
+      const end = t + dur + 0.12;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 2600;
+      lp.connect(g);
+      this.env(g, t, gain, 0.01, dur * 0.8, 0.1);
+      const o = this.osc('square', f, t, end, lp);
+      this.vibrato(o, t, end, 5.8, 7, 0.18);
+    } else if (inst === 'pluck') {
+      const end = t + 0.5;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(3200, t);
+      lp.frequency.exponentialRampToValueAtTime(500, t + 0.25);
+      lp.connect(g);
+      this.env(g, t, gain, 0.004, 0.01, 0.4);
+      this.osc('square', f, t, end, lp);
+      g.connect(this.verbSend);
+    } else if (inst === 'bass') {
+      const end = t + dur + 0.1;
+      this.env(g, t, gain, 0.006, dur * 0.85, 0.08);
+      this.osc('triangle', f, t, end, g);
+      const sub = ctx.createGain();
+      sub.gain.value = 0.5;
+      sub.connect(g);
+      this.osc('sine', f / 2, t, end, sub);
+    } else if (inst === 'pad') {
+      const end = t + dur + 1.2;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 1000;
+      lp.connect(g);
+      this.env(g, t, gain, 0.5, dur, 1.0);
+      this.osc('sawtooth', f, t, end, lp, -7);
+      this.osc('sawtooth', f, t, end, lp, 7);
+      g.connect(this.verbSend);
+    } else if (inst === 'choir' || inst === 'voice') {
+      // Three slightly detuned voices through an 'ah' formant, with a slow vibrato: the Choir.
+      const end = t + dur + 1.5;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = inst === 'voice' ? 1800 : 1300;
+      const formant = ctx.createBiquadFilter();
+      formant.type = 'peaking';
+      formant.frequency.value = 750;
+      formant.Q.value = 2;
+      formant.gain.value = 9;
+      lp.connect(formant).connect(g);
+      this.env(g, t, gain, inst === 'voice' ? 0.12 : 0.7, dur, inst === 'voice' ? 0.5 : 1.3);
+      const spread = inst === 'voice' ? [0] : [-9, 0, 9];
+      for (const d of spread) {
+        const o = this.osc(inst === 'voice' ? 'triangle' : 'sawtooth', f, t, end, lp, d);
+        this.vibrato(o, t, end, 4.8 + d * 0.02, inst === 'voice' ? 14 : 6, 0.4);
+      }
+      g.connect(this.verbSend);
+    }
+  }
+
+  private noiseSource(t: number, end: number, out: AudioNode): void {
+    const ctx = this.ctx!;
+    const n = ctx.createBufferSource();
+    n.buffer = this.noise;
+    n.connect(out);
+    n.start(t, Math.random() * 0.5);
+    n.stop(end);
+  }
+
+  private drum(inst: Inst, t: number, gain: number, out: AudioNode): void {
+    const ctx = this.ctx!;
+    const g = ctx.createGain();
+    g.connect(out);
+    if (inst === 'kick') {
+      this.env(g, t, gain, 0.002, 0.01, 0.22);
+      const o = this.osc('sine', 140, t, t + 0.3, g);
+      o.frequency.setValueAtTime(140, t);
+      o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
+    } else if (inst === 'snare') {
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1900;
+      bp.Q.value = 0.8;
+      bp.connect(g);
+      this.env(g, t, gain, 0.002, 0.01, 0.14);
+      this.noiseSource(t, t + 0.2, bp);
+      const body = ctx.createGain();
+      body.gain.value = 0.4;
+      body.connect(g);
+      this.osc('triangle', 190, t, t + 0.08, body);
+    } else {
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 7000;
+      hp.connect(g);
+      this.env(g, t, gain, 0.001, 0.005, 0.04);
+      this.noiseSource(t, t + 0.06, hp);
+    }
+  }
+
+  // ---------------------------------------------------------------- effects
+
+  sfx(name: Sfx): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const gap = name === 'text' ? 0.045 : name === 'step' ? 0.12 : 0.03;
+    if (now - (this.lastSfx.get(name) ?? -1) < gap) return;
+    this.lastSfx.set(name, now);
+    const t = now + 0.005;
+    const out = this.sfxBus;
+    const tone = (type: OscillatorType, f: number, at: number, len: number, peak: number, slideTo?: number, verb = false): void => {
+      const g = ctx.createGain();
+      g.connect(out);
+      if (verb) g.connect(this.verbSend);
+      this.env(g, at, peak, 0.004, len * 0.3, len * 0.7);
+      const o = this.osc(type, f, at, at + len + 0.05, g);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, at + len);
+    };
+    const hiss = (at: number, len: number, peak: number, filter: BiquadFilterType, f: number, sweep?: number): void => {
+      const g = ctx.createGain();
+      const bq = ctx.createBiquadFilter();
+      bq.type = filter;
+      bq.frequency.setValueAtTime(f, at);
+      if (sweep) bq.frequency.exponentialRampToValueAtTime(sweep, at + len);
+      bq.connect(g).connect(out);
+      this.env(g, at, peak, 0.004, len * 0.2, len * 0.8);
+      this.noiseSource(at, at + len + 0.05, bq);
+    };
+    switch (name) {
+      case 'move':
+        tone('square', 880, t, 0.04, 0.05);
+        break;
+      case 'confirm':
+        tone('square', 660, t, 0.05, 0.06);
+        tone('square', 990, t + 0.05, 0.07, 0.06);
+        break;
+      case 'back':
+        tone('square', 660, t, 0.05, 0.05);
+        tone('square', 440, t + 0.05, 0.07, 0.05);
+        break;
+      case 'deny':
+        tone('square', 180, t, 0.12, 0.06);
+        break;
+      case 'text':
+        tone('triangle', 700 + Math.random() * 120, t, 0.03, 0.035);
+        break;
+      case 'step':
+        hiss(t, 0.05, 0.05, 'lowpass', 900);
+        break;
+      case 'hit':
+        hiss(t, 0.12, 0.22, 'lowpass', 2400, 300);
+        tone('sine', 120, t, 0.12, 0.25, 50);
+        break;
+      case 'crit':
+        hiss(t, 0.16, 0.28, 'lowpass', 3500, 300);
+        tone('sine', 140, t, 0.16, 0.3, 45);
+        tone('triangle', 1760, t + 0.02, 0.3, 0.08, undefined, true);
+        break;
+      case 'heal':
+        [0, 4, 7, 12].forEach((s, i) => tone('sine', 523 * Math.pow(2, s / 12), t + i * 0.06, 0.4, 0.07, undefined, true));
+        break;
+      case 'buff':
+        tone('triangle', 660, t, 0.25, 0.06, 990, true);
+        break;
+      case 'ember':
+        hiss(t, 0.45, 0.3, 'bandpass', 600, 2500);
+        tone('sawtooth', 110, t, 0.3, 0.08, 220);
+        break;
+      case 'frost':
+        [0, 7, 12, 19].forEach((s, i) => tone('sine', 1046 * Math.pow(2, s / 12), t + i * 0.03, 0.5, 0.05, undefined, true));
+        break;
+      case 'storm':
+        hiss(t, 0.35, 0.3, 'lowpass', 5000, 200);
+        tone('sawtooth', 70, t, 0.35, 0.12, 40);
+        break;
+      case 'radiant':
+        [0, 4, 7, 11, 14].forEach((s, i) => tone('triangle', 784 * Math.pow(2, s / 12), t + i * 0.025, 0.45, 0.05, undefined, true));
+        break;
+      case 'umbral':
+        tone('sawtooth', 220, t, 0.6, 0.1, 70, true);
+        tone('sawtooth', 226, t, 0.6, 0.08, 72, true);
+        break;
+      case 'death':
+        hiss(t, 0.6, 0.12, 'lowpass', 1200, 100);
+        break;
+      case 'switch':
+        hiss(t, 0.2, 0.08, 'bandpass', 400, 3000);
+        break;
+      case 'name':
+        // The naming: a lamp chord that rings on.
+        [0, 7, 12, 16, 19, 24].forEach((s, i) => this.note('bell', 293.66 * Math.pow(2, s / 12), t + i * 0.08, 1, 0.12, out));
+        break;
+      case 'lampOut':
+        tone('sine', 520, t, 0.35, 0.05, 260, true);
+        break;
+      case 'save':
+        [0, 7, 12].forEach((s, i) => this.note('bell', 587 * Math.pow(2, s / 12), t + i * 0.1, 1, 0.12, out));
+        break;
+    }
+  }
+}
+
+export const audio = new AudioEngine();

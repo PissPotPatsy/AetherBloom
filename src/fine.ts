@@ -111,6 +111,19 @@ export class Fine {
     }
   }
 
+  /** Darken everything painted since the last resolve by one step of the palette: a figure out of the light. */
+  dim(): void {
+    if (this.x1 < 0) return;
+    // ink panel slate dust lilac frost teal sage plum rose ember brass gold bone paper
+    const darker = [0, 0, 1, 2, 2, 3, 2, 2, 1, 8, 8, 2, 11, 3, 3];
+    for (let y = this.y0; y <= this.y1; y++) {
+      for (let x = this.x0; x <= this.x1; x++) {
+        const i = y * FW + x;
+        if (this.dots[i] !== EMPTY) this.dots[i] = darker[this.dots[i] & 15];
+      }
+    }
+  }
+
   /** Flip everything painted since the last resolve left to right within its own bounds: a figure turning round. */
   mirror(): void {
     if (this.x1 < 0) return;
@@ -212,7 +225,30 @@ export const fine = new Fine();
 
 // ---------------------------------------------------------------- poses
 
-export type FinePose = 'idle' | 'guard' | 'windup' | 'strike' | 'cast' | 'fallen';
+export type FinePose = 'idle' | 'guard' | 'windup' | 'strike' | 'cast' | 'fallen' | 'walk';
+
+/** Where a figure is coming from: the last pose, and how far (0 to 1) it has moved into the new one. */
+export interface PoseBlend {
+  from: FinePose;
+  k: number;
+}
+
+const ease = (k: number): number => k * k * (3 - 2 * k);
+
+/**
+ * A pose table read at the current pose, eased in from the last one: the in-between frames.
+ * 'walk' and any missing pose read as idle.
+ */
+function mixPose<T extends number[]>(table: Record<string, T>, pose: FinePose, blend?: PoseBlend): T {
+  const to = table[pose] ?? table.idle;
+  if (!blend || blend.k >= 1 || blend.from === pose) return to;
+  const from = table[blend.from] ?? table.idle;
+  const e = ease(Math.max(0, blend.k));
+  return to.map((v, i) => (from[i] ?? v) + (v - (from[i] ?? v)) * e) as T;
+}
+
+/** The walk cycle: -1 to 1, one stride per half second. */
+const stride = (pose: FinePose, t: number): number => (pose === 'walk' ? Math.sin(t * 11) : 0);
 
 /** A limb or shaft about w dots thick from a to b, thickened across its main direction. */
 function thick(f: Fine, ax: number, ay: number, bx: number, by: number, p: Paint, w = 3): void {
@@ -262,13 +298,20 @@ function sword(f: Fine, gx: number, gy: number, deg: number): [number, number] {
  * not shifted: she lifts the blade on the windup, cuts down and across on the strike, holds it
  * level across her body on guard, and raises the lantern to cast.
  */
-export function paintSera(f: Fine, cellX: number, cellY: number, t: number, pose: FinePose = 'idle', lantern = true): void {
+export function paintSera(f: Fine, cellX: number, cellY: number, t: number, pose: FinePose = 'idle', lantern = true, blend?: PoseBlend): void {
   const ox = cellX * 2;
   const oy = cellY * 4;
   const P = (x: number, y: number): [number, number] => [ox + x, oy + y];
   const flick = 0.5 + 0.5 * Math.sin(t * 3.9);
   const sway = Math.sin(t * 1.7);
-  const hem = pose === 'strike' ? -2 : pose === 'windup' ? 1 : Math.round(sway * 1.2);
+  const step = stride(pose, t);
+  // [hem swing, hood dip, front-foot stride]
+  const [hemF, hd, strideF] = mixPose(
+    { idle: [sway * 1.2, 0, 0], walk: [step * 2, 0, step * 2.5], guard: [0, 0, 0], windup: [1, 0, 0], strike: [-2, -1, -2], cast: [sway, 0, 0] },
+    pose,
+    blend,
+  );
+  const hem = Math.round(hemF);
 
   // Cloak in flat dust: a two-dot lilac rim where the lantern catches it, a slate band on the far side.
   const cloakEdge = (y: number): [number, number] => {
@@ -294,7 +337,6 @@ export function paintSera(f: Fine, cellX: number, cellY: number, t: number, pose
   f.plot(ox + 13, oy + 38, INK.gold);
 
   // Hood: a soft point at the crown, the opening in shadow, two gold eyes. It dips into the strike.
-  const hd = pose === 'strike' ? -1 : 0;
   f.ellipse(ox + 14 + hd, oy + 11, 5.5, 9, (x) => (x < ox + 10 + hd ? INK.lilac : x > ox + 17 + hd ? INK.slate : INK.dust));
   f.plot(ox + 14 + hd, oy + 1, INK.dust);
   f.plot(ox + 15 + hd, oy + 0, INK.dust);
@@ -304,14 +346,17 @@ export function paintSera(f: Fine, cellX: number, cellY: number, t: number, pose
   f.line(ox + 11 + hd, oy + 9, ox + 11 + hd, oy + 17, INK.bone);
 
   // Boots under the hem: planted wide on the strike.
-  const stride = pose === 'strike' ? -2 : 0;
-  f.rect(ox + 7 + hem + stride, oy + 64, 5, 6, INK.slate);
-  f.rect(ox + 16 + hem, oy + 64, 5, 6, INK.slate);
-  f.plot(ox + 11 + hem + stride, oy + 68, INK.dust);
-  f.plot(ox + 20 + hem, oy + 68, INK.dust);
+  const lift = pose === 'walk' ? Math.max(0, step) : 0;
+  const sf = Math.round(strideF);
+  f.rect(ox + 7 + hem + sf, oy + 64 - lift, 5, 6, INK.slate);
+  f.rect(ox + 16 + hem - Math.round(step * 2), oy + 64 - Math.max(0, -step), 5, 6, INK.slate);
+  f.plot(ox + 11 + hem + sf, oy + 68 - lift, INK.dust);
+  f.plot(ox + 20 + hem - Math.round(step * 2), oy + 68, INK.dust);
 
   // Lantern arm and lantern: at the hip, or raised high to cast.
-  const [lx, ly] = pose === 'cast' ? [-1, 6] : [2, 44];
+  const [lxF, lyF] = mixPose({ idle: [2, 44], walk: [2 + step, 44], cast: [-1, 6] }, pose, blend);
+  const lx = Math.round(lxF);
+  const ly = Math.round(lyF);
   thick(f, ox + 8, oy + 25, ox + lx + 3, oy + ly - 3, cloak);
   f.plot(ox + lx + 3, oy + ly - 3, INK.bone);
   if (lantern) {
@@ -325,14 +370,16 @@ export function paintSera(f: Fine, cellX: number, cellY: number, t: number, pose
   }
 
   // Sword arm and sword, by pose.
+  // Angles run continuously (-180 for left, -200 for down-left) so a swing eases the long way round.
   const blade: Record<string, [number, number, number]> = {
     idle: [26, 51, -90],
-    guard: [24, 36, 180],
+    walk: [26, 51, -90 + step * 4],
+    guard: [24, 36, -180],
     windup: [24, 14, -55],
-    strike: [2, 34, 160],
+    strike: [2, 34, -200],
     cast: [26, 51, -90],
   };
-  const [gx, gy, deg] = blade[pose] ?? blade.idle;
+  const [gx, gy, deg] = mixPose(blade, pose, blend);
   // Draw the arm first so the hilt sits over the hand.
   const a = (deg * Math.PI) / 180;
   const hx = ox + gx - (Math.cos(a) * 6) / 3;
@@ -343,8 +390,8 @@ export function paintSera(f: Fine, cellX: number, cellY: number, t: number, pose
 
   f.outline(INK.ink);
 
-  // The cut: a frost arc behind the blade on the strike.
-  if (pose === 'strike') {
+  // The cut: a frost arc behind the blade on the strike, once the swing has landed.
+  if (pose === 'strike' && (!blend || blend.k > 0.6)) {
     for (let d = -60; d >= -200; d -= 7) {
       const r = (d * Math.PI) / 180;
       const x = ox + 16 + (Math.cos(r) * 92) / 3;
@@ -396,7 +443,7 @@ export function paintMoon(f: Fine, cellX: number, cellY: number): void {
  * ring of frost turning above it. He never steps; the hem drifts over a scatter of frost. He lifts
  * the staff and the book to cast, draws the staff back on the windup and drives it forward to strike.
  */
-export function paintIlm(f: Fine, cellX: number, cellY: number, t: number, pose: FinePose = 'idle'): void {
+export function paintIlm(f: Fine, cellX: number, cellY: number, t: number, pose: FinePose = 'idle', blend?: PoseBlend): void {
   const ox = cellX * 2;
   const oy = cellY * 4;
   const P = (x: number, y: number): [number, number] => [ox + x, oy + y];
@@ -415,7 +462,8 @@ export function paintIlm(f: Fine, cellX: number, cellY: number, t: number, pose:
   f.line(ox + 11, oy + 39, ox + 10, oy + 44, INK.brass);
 
   // Hood, pushed forward of the body: he leans in, and further into a strike.
-  const lean = pose === 'strike' ? -2 : pose === 'windup' ? 1 : 0;
+  const [leanF] = mixPose({ idle: [0], walk: [-1], strike: [-2], windup: [1] }, pose, blend);
+  const lean = Math.round(leanF);
   f.ellipse(ox + 13 + lean, oy + 10, 5, 8, (x) => (x < ox + 10 + lean ? INK.sage : x > ox + 16 + lean ? INK.slate : INK.teal));
   f.plot(ox + 12 + lean, oy + 1, INK.teal);
   f.ellipse(ox + 12.5 + lean, oy + 12, 2.6, 4.2, INK.ink);
@@ -425,7 +473,9 @@ export function paintIlm(f: Fine, cellX: number, cellY: number, t: number, pose:
   f.plot(ox + 13 + lean, oy + 23, INK.bone);
 
   // Near arm and the book of names: held open and high to cast.
-  const [bx, by] = pose === 'cast' ? [1, 18] : [3, 33];
+  const [bxF, byF] = mixPose({ idle: [3, 33], cast: [1, 18], guard: [4, 30] }, pose, blend);
+  const bx = Math.round(bxF);
+  const by = Math.round(byF);
   thick(f, ox + 9, oy + 21, ox + bx + 3, oy + by, robe);
   f.rect(ox + bx, oy + by, 5, 6, INK.bone);
   f.line(ox + bx, oy + by, ox + bx, oy + by + 5, INK.plum);
@@ -440,7 +490,7 @@ export function paintIlm(f: Fine, cellX: number, cellY: number, t: number, pose:
     windup: [22, 66, 32, -4],
     strike: [30, 64, 4, -2],
   };
-  const [sbx, sby, stx, sty] = staves[pose] ?? staves.idle;
+  const [sbx, sby, stx, sty] = mixPose(staves, pose, blend).map(Math.round);
   const hx = ox + stx + (sbx - stx) * 0.55;
   const hy = oy + sty + (sby - sty) * 0.55;
   thick(f, ox + 19, oy + 21, hx, hy, robe);
@@ -488,20 +538,23 @@ export function paintIlm(f: Fine, cellX: number, cellY: number, t: number, pose:
  * She draws the flame to her chest on the windup, throws the wrapped arm out to strike, and
  * lifts the flame high and wide to cast.
  */
-export function paintOdalys(f: Fine, cellX: number, cellY: number, t: number, pose: FinePose = 'idle'): void {
+export function paintOdalys(f: Fine, cellX: number, cellY: number, t: number, pose: FinePose = 'idle', blend?: PoseBlend): void {
   const ox = cellX * 2;
   const oy = cellY * 4;
   const P = (x: number, y: number): [number, number] => [ox + x, oy + y];
   const flick = 0.5 + 0.5 * Math.sin(t * 5.2);
 
   // Legs in a wide stance, slate trousers, brass-capped boots. The front foot steps in on a strike.
-  const step = pose === 'strike' ? -3 : 0;
+  const wk = stride(pose, t);
+  const [stepF] = mixPose({ idle: [0], walk: [wk * 3], strike: [-3], windup: [1] }, pose, blend);
+  const step = Math.round(stepF);
+  const back = Math.round(-wk * 3);
   f.poly([P(6, 36), P(11, 36), P(8 + step, 56), P(3 + step, 56)], INK.slate);
-  f.poly([P(13, 36), P(18, 36), P(22, 56), P(17, 56)], INK.slate);
-  f.rect(ox + 2 + step, oy + 56, 7, 4, INK.dust);
-  f.rect(ox + 16, oy + 56, 7, 4, INK.dust);
+  f.poly([P(13, 36), P(18, 36), P(22 + back, 56), P(17 + back, 56)], INK.slate);
+  f.rect(ox + 2 + step, oy + 56 - (wk > 0 ? 1 : 0), 7, 4, INK.dust);
+  f.rect(ox + 16 + back, oy + 56 - (wk < 0 ? 1 : 0), 7, 4, INK.dust);
   f.line(ox + 2 + step, oy + 56, ox + 8 + step, oy + 56, INK.brass);
-  f.line(ox + 16, oy + 56, ox + 22, oy + 56, INK.brass);
+  f.line(ox + 16 + back, oy + 56, ox + 22 + back, oy + 56, INK.brass);
 
   // Jacket: rose where her own flame lights it, plum across, slate on the far side.
   const coat = (x: number): number => (x < ox + 7 ? INK.rose : x > ox + 16 ? INK.slate : INK.plum);
@@ -531,7 +584,7 @@ export function paintOdalys(f: Fine, cellX: number, cellY: number, t: number, po
     strike: [-1, 24, -8, 25, 4],
     cast: [0, 20, -4, 11, 5],
   };
-  const [ex, ey, hx, hy, fs] = arms[pose] ?? arms.idle;
+  const [ex, ey, hx, hy, fs] = mixPose(arms, pose, blend).map(Math.round);
   thick(f, ox + 5, oy + 21, ox + ex, oy + ey, coat);
   thick(f, ox + ex, oy + ey, ox + hx, oy + hy, (x, y) => ((x + y) % 2 ? INK.bone : INK.dust));
 
@@ -584,17 +637,20 @@ export function paintOdalys(f: Fine, cellX: number, cellY: number, t: number, po
  * its head curled back like a question. She draws it back on the windup, swings it out flat to strike,
  * holds it across her body on guard, and flings salt from her free hand to cast.
  */
-export function paintBryn(f: Fine, cellX: number, cellY: number, t: number, pose: FinePose = 'idle'): void {
+export function paintBryn(f: Fine, cellX: number, cellY: number, t: number, pose: FinePose = 'idle', blend?: PoseBlend): void {
   const ox = cellX * 2;
   const oy = cellY * 4;
   const P = (x: number, y: number): [number, number] => [ox + x, oy + y];
 
   // Boots and trousers, planted wide; the front foot steps in on a strike.
-  const step = pose === 'strike' ? -3 : 0;
+  const wk = stride(pose, t);
+  const [stepF] = mixPose({ idle: [0], walk: [wk * 3], strike: [-3], windup: [1] }, pose, blend);
+  const step = Math.round(stepF);
+  const back = Math.round(-wk * 3);
   f.poly([P(8, 44), P(13, 44), P(12 + step, 58), P(7 + step, 58)], INK.dust);
-  f.poly([P(16, 44), P(21, 44), P(23, 58), P(18, 58)], INK.slate);
-  f.rect(ox + 5 + step, oy + 58, 8, 5, INK.slate);
-  f.rect(ox + 17, oy + 58, 8, 5, INK.slate);
+  f.poly([P(16, 44), P(21, 44), P(23 + back, 58), P(18 + back, 58)], INK.slate);
+  f.rect(ox + 5 + step, oy + 58 - (wk > 0 ? 1 : 0), 8, 5, INK.slate);
+  f.rect(ox + 17 + back, oy + 58 - (wk < 0 ? 1 : 0), 8, 5, INK.slate);
   f.line(ox + 5 + step, oy + 58, ox + 12 + step, oy + 58, INK.dust);
 
   // The oilskin: gold on the lit edge, brass across, dust on the far side, toggles down the front.
@@ -609,7 +665,7 @@ export function paintBryn(f: Fine, cellX: number, cellY: number, t: number, pose
   }
 
   // Head: a broad bone face, rose cheeks, frost eyes looking toward the foes, and the knit cap.
-  const lean = pose === 'strike' ? -2 : pose === 'windup' ? 1 : 0;
+  const lean = Math.round(mixPose({ idle: [0], strike: [-2], windup: [1] }, pose, blend)[0]);
   f.ellipse(ox + 15 + lean, oy + 12, 4.5, 6, INK.bone);
   f.rect(ox + 12 + lean, oy + 12, 1, 2, INK.slate);
   f.rect(ox + 15 + lean, oy + 12, 1, 2, INK.slate);
@@ -628,7 +684,17 @@ export function paintBryn(f: Fine, cellX: number, cellY: number, t: number, pose
     windup: [[17, 50], [6, -4], [5, -7], [3, -8], [1, -7], [0, -5]],
     strike: [[16, 34], [-16, 30], [-19, 30], [-21, 32], [-21, 35], [-19, 37]],
   };
-  const hk = hooks[pose] ?? hooks.idle;
+  // Every hook has seven points, so one pose eases into the next point by point.
+  const flat = (pts: Array<[number, number]>): number[] => {
+    const full = [...pts];
+    while (full.length < 7) full.push(full[full.length - 1]);
+    return full.flat();
+  };
+  const tables: Record<string, number[]> = {};
+  for (const k of Object.keys(hooks)) tables[k] = flat(hooks[k]);
+  const mixed = mixPose(tables, pose, blend);
+  const hk: Array<[number, number]> = [];
+  for (let i = 0; i < mixed.length; i += 2) hk.push([Math.round(mixed[i]), Math.round(mixed[i + 1])]);
   const [bx, by] = hk[0];
   const [tx, ty] = hk[1];
   const hx = ox + tx + (bx - tx) * 0.55;
@@ -683,15 +749,16 @@ export function paintBryn(f: Fine, cellX: number, cellY: number, t: number, pose
  * in the far one, fingertips black with ink. She draws the quill back on the windup, rules a line through
  * the air to strike, holds the ledger up as a shield on guard, and opens it high to cast, letters rising.
  */
-export function paintLinnet(f: Fine, cellX: number, cellY: number, t: number, pose: FinePose = 'idle'): void {
+export function paintLinnet(f: Fine, cellX: number, cellY: number, t: number, pose: FinePose = 'idle', blend?: PoseBlend): void {
   const ox = cellX * 2;
   const oy = cellY * 4;
   const P = (x: number, y: number): [number, number] => [ox + x, oy + y];
-  const sway = Math.round(Math.sin(t * 1.5));
+  const wk = stride(pose, t);
+  const sway = Math.round(pose === 'walk' ? wk * 2 : Math.sin(t * 1.5));
 
-  // Small boots under a long hem.
-  f.rect(ox + 6, oy + 66, 4, 4, INK.slate);
-  f.rect(ox + 12, oy + 66, 4, 4, INK.slate);
+  // Small boots under a long hem, stepping out from under it when she walks.
+  f.rect(ox + 6 + Math.round(wk * 2), oy + 66 - (wk > 0 ? 1 : 0), 4, 4, INK.slate);
+  f.rect(ox + 12 - Math.round(wk * 2), oy + 66 - (wk < 0 ? 1 : 0), 4, 4, INK.slate);
 
   // The coat: a frost edge where the lantern finds it, slate across, panel on the far side.
   // The lit edge follows the coat's own left edge, two dots wide all the way down.
@@ -711,7 +778,7 @@ export function paintLinnet(f: Fine, cellX: number, cellY: number, t: number, po
   f.line(ox + 14, oy + 19, ox + 11, oy + 23, INK.bone);
 
   // Head: hair pinned up in a dust bun with a brass pin, a bone face, gold spectacles.
-  const lean = pose === 'strike' ? -2 : pose === 'windup' ? 1 : 0;
+  const lean = Math.round(mixPose({ idle: [0], strike: [-2], windup: [1] }, pose, blend)[0]);
   f.ellipse(ox + 12 + lean, oy + 9, 4.5, 6, INK.dust);
   f.ellipse(ox + 15 + lean, oy + 3, 2.5, 3, INK.dust);
   f.line(ox + 13 + lean, oy + 2, ox + 18 + lean, oy + 4, INK.brass);
@@ -729,7 +796,7 @@ export function paintLinnet(f: Fine, cellX: number, cellY: number, t: number, po
     guard: [-2, 18, 7, 14],
     cast: [-4, 10, 11, 7],
   };
-  const [lx, ly, lw, lh] = books[pose] ?? books.idle;
+  const [lx, ly, lw, lh] = mixPose(books, pose, blend).map(Math.round);
   thick(f, ox + 7, oy + 22, ox + lx + 2, oy + ly + 2, coat);
   f.rect(ox + lx, oy + ly, lw, lh, INK.bone);
   if (pose === 'cast') f.line(ox + lx + 5, oy + ly, ox + lx + 5, oy + ly + lh - 1, INK.plum);
@@ -744,7 +811,7 @@ export function paintLinnet(f: Fine, cellX: number, cellY: number, t: number, po
     strike: [-2, 22, -9, 20],
     cast: [19, 10, 22, -1],
   };
-  const [qx, qy, tx, ty] = quills[pose] ?? quills.idle;
+  const [qx, qy, tx, ty] = mixPose(quills, pose, blend).map(Math.round);
   thick(f, ox + 15, oy + 22, ox + qx, oy + qy, coat);
   f.line(ox + qx, oy + qy, ox + tx, oy + ty, INK.bone);
   f.plot(ox + tx, oy + ty, INK.paper);
