@@ -18,7 +18,8 @@ import { Action, Battle, FxEvent, TURN_TIME, Unit, belowSetup, hasStatus, lostSk
 import { Fx, SwingKind, TravelStyle } from './fx';
 import { Walk } from './walk';
 import { Explore, UnderState } from './explore';
-import { ledgerSnapshot, restoreLedger } from './ledger';
+import { NAMES, ledgerSnapshot, restoreLedger } from './ledger';
+import { GOALS, GOAL_COST, GOAL_LABEL, Goal, LANTERN_X, hazardFor, pairName, teamDesc } from './tactics';
 import { PRESETS, weather } from './weather';
 import { ENCOUNTER_PLACE, PLACES, cellAt, climateOf, world } from './world';
 import { Vista, drawFooting, drawVista } from './backdrops';
@@ -92,6 +93,13 @@ let targetSide: 'foes' | 'party' = 'foes';
 let targetIdx = 0;
 let pendingSkill: Skill | null = null;
 let pendingItem: Item | null = null;
+/** Together: who with, and toward what. A name to say, and to whom. */
+let pendingPartner: Unit | null = null;
+let pendingGoal: Goal | null = null;
+let pendingName: string | null = null;
+/** A pair's name across the field while they act, and how the last guard went. */
+let teamBanner: { text: string; at: number } | null = null;
+let parryNote: { text: string; at: number; ink: number } | null = null;
 let wasAwaiting = false;
 let outcomeT = 0;
 
@@ -419,6 +427,11 @@ function newBattle(): void {
   sel = 0;
   pendingSkill = null;
   pendingItem = null;
+  pendingPartner = null;
+  pendingGoal = null;
+  pendingName = null;
+  teamBanner = null;
+  parryNote = null;
   outcomeT = 0;
   wasAwaiting = false;
 }
@@ -472,6 +485,10 @@ function placeBattle(): void {
     const cell = cellAt(PLACES.market.x, PLACES.market.y, explore.state === 'drowned' ? 3 : 1);
     battleVista = { cell, light: 'night', outside: { wind: 0, rain: 0, fog: 0.12 }, act: explore.state === 'drowned' ? 3 : 1, under: explore.state };
     weather.climate({ wind: 0, rain: 0, fog: 0.08 }, true);
+    // Below, the lantern in the fight is the lantern you walked in with.
+    battle.oil = Math.round(explore.oil);
+    battle.flame = battle.oil <= 0 ? 0 : battle.oil < 30 ? 1 : 2;
+    battle.setGround(hazardFor('canal', undefined, { rain: 0, fog: 0 }, 1, explore.state));
     return;
   }
   const place = PLACES[ENCOUNTER_PLACE[encounter] ?? 'steps'];
@@ -480,7 +497,9 @@ function placeBattle(): void {
   const cell = cellAt(at.x, at.y, world.act);
   battleVista = { cell, light: world.light, outside: PRESETS[world.story], act: world.act };
   // The fight is in the world's weather, as it is in this place: not a roll of its own.
-  weather.climate(climateOf(cell, world.story), true);
+  const wx = climateOf(cell, world.story);
+  weather.climate(wx, true);
+  battle.setGround(hazardFor(cell.terrain, cell.landmark, wx, world.act));
 }
 
 function applyScene(to: Scene): void {
@@ -796,6 +815,7 @@ function handleKey(k: string): void {
       if (k === 'up' || k === 'down') optSel = (optSel + 1) % 2;
       if (k === 'cancel') {
         if (below()) {
+          if (explore) explore.oil = battle.oil;
           explore?.afterBattle(battle.encounter as 'under' | 'guild');
           go('explore');
           break;
@@ -810,6 +830,7 @@ function handleKey(k: string): void {
           break;
         }
         if (below()) {
+          if (explore) explore.oil = battle.oil;
           explore?.afterBattle(battle.encounter as 'under' | 'guild');
           go('explore');
           break;
@@ -1006,12 +1027,122 @@ function tabLength(): number {
 }
 
 function handleBattleKey(k: string): void {
+  // A foe is coming: Z (or space) in the last moment before it lands is a guard that turns it.
+  if (k === 'confirm' && battle.tell && battle.runner && battle.active?.side === 'foes') {
+    const how = battle.parry();
+    if (how === 'good') {
+      parryNote = { text: 'GUARD!', at: t, ink: INK.gold };
+      audio.sfx('buff');
+    } else if (how === 'early') {
+      parryNote = { text: 'too soon', at: t, ink: INK.dust };
+      audio.sfx('deny');
+    }
+    return;
+  }
   if (!battle.awaiting || battle.runner || !battle.active) return;
   const actor = battle.active;
 
+  if (menu === 'partner') {
+    const mates = partners();
+    const n = mates.length + 1;
+    if (k === 'up') sel = (sel + n - 1) % n;
+    if (k === 'down') sel = (sel + 1) % n;
+    if (k === 'cancel' || (k === 'confirm' && sel >= mates.length)) {
+      menu = 'command';
+      sel = 5;
+      return;
+    }
+    if (k === 'confirm') {
+      pendingPartner = mates[sel];
+      menu = 'goal';
+      sel = 0;
+    }
+    return;
+  }
+
+  if (menu === 'goal') {
+    const n = GOALS.length + 1;
+    if (k === 'up') sel = (sel + n - 1) % n;
+    if (k === 'down') sel = (sel + 1) % n;
+    if (k === 'cancel' || (k === 'confirm' && sel >= GOALS.length)) {
+      menu = 'partner';
+      sel = 0;
+      return;
+    }
+    if (k === 'confirm' && pendingPartner) {
+      const goal = GOALS[sel];
+      if (!battle.canTeam(actor, pendingPartner, goal)) return;
+      const gifts = [actor.def.id, pendingPartner.def.id];
+      const spreads = gifts.includes('odalys') || gifts.includes('ilm');
+      if (goal === 'break' && !spreads) {
+        pendingGoal = goal;
+        pendingSkill = null;
+        pendingItem = null;
+        pendingName = null;
+        targetSide = 'foes';
+        targetIdx = 0;
+        menu = 'target';
+        return;
+      }
+      submit({ kind: 'team', partner: pendingPartner, goal, target: null });
+    }
+    return;
+  }
+
+  if (menu === 'names') {
+    const names = battle.namesToSay();
+    const n = names.length + 1;
+    if (k === 'up') sel = (sel + n - 1) % n;
+    if (k === 'down') sel = (sel + 1) % n;
+    if (k === 'cancel' || (k === 'confirm' && sel >= names.length)) {
+      menu = 'command';
+      sel = 6;
+      return;
+    }
+    if (k === 'confirm') {
+      pendingName = names[sel];
+      menu = 'nameHow';
+      sel = 0;
+    }
+    return;
+  }
+
+  if (menu === 'nameHow') {
+    if (k === 'up' || k === 'down') sel = (sel + 1) % 3;
+    if (k === 'cancel' || (k === 'confirm' && sel === 2)) {
+      menu = 'names';
+      sel = 0;
+      return;
+    }
+    if (k === 'confirm' && pendingName) {
+      if (sel === 0) {
+        pendingSkill = null;
+        pendingItem = null;
+        pendingGoal = null;
+        targetSide = 'foes';
+        targetIdx = 0;
+        menu = 'target';
+      } else if (!battle.burned.has(pendingName)) submit({ kind: 'name', id: pendingName, target: null });
+    }
+    return;
+  }
+
+  if (menu === 'lantern') {
+    if (k === 'up') sel = (sel + 3) % 4;
+    if (k === 'down') sel = (sel + 1) % 4;
+    if (k === 'cancel' || (k === 'confirm' && sel === 3)) {
+      menu = 'command';
+      sel = 7;
+      return;
+    }
+    if (k === 'confirm') submit({ kind: 'lantern', op: (['up', 'down', 'feed'] as const)[sel] });
+    return;
+  }
+
   if (menu === 'target') {
     if (k === 'cancel') {
-      menu = pendingSkill ? 'skill' : pendingItem ? 'item' : 'command';
+      menu = pendingSkill ? 'skill' : pendingItem ? 'item' : pendingGoal ? 'goal' : pendingName ? 'nameHow' : 'command';
+      if (menu !== 'goal') pendingGoal = null;
       sel = 0;
       return;
     }
@@ -1023,6 +1154,8 @@ function handleBattleKey(k: string): void {
       const target = list[Math.min(targetIdx, list.length - 1)];
       if (pendingSkill) submit({ kind: 'skill', skill: pendingSkill, targets: [target] });
       else if (pendingItem) submit({ kind: 'item', item: pendingItem, targets: [target] });
+      else if (pendingGoal && pendingPartner) submit({ kind: 'team', partner: pendingPartner, goal: pendingGoal, target });
+      else if (pendingName) submit({ kind: 'name', id: pendingName, target });
       else submit({ kind: 'attack', target });
     }
     return;
@@ -1110,7 +1243,7 @@ function handleBattleKey(k: string): void {
     return;
   }
 
-  const commands = ['attack', 'skill', 'item', 'defend', 'switch'];
+  const commands = ['attack', 'skill', 'item', 'defend', 'switch', 'together', 'name', 'lantern'];
   if (k === 'up') sel = (sel + commands.length - 1) % commands.length;
   if (k === 'down') sel = (sel + 1) % commands.length;
   if (k === 'confirm') {
@@ -1139,13 +1272,36 @@ function handleBattleKey(k: string): void {
       menu = 'switch';
       sel = 0;
     }
+    if (cmd === 'together') {
+      if (!partners().length) return;
+      menu = 'partner';
+      sel = 0;
+    }
+    if (cmd === 'name') {
+      if (!battle.namesToSay().length) return;
+      menu = 'names';
+      sel = 0;
+    }
+    if (cmd === 'lantern') {
+      menu = 'lantern';
+      sel = 0;
+    }
   }
+}
+
+/** Who the acting fighter could act together with: the others in the fight, standing. */
+function partners(): Unit[] {
+  const a = battle.active;
+  return a ? battle.party.filter((u) => u !== a && u.hp > 0) : [];
 }
 
 function submit(action: Action): void {
   if (!battle.submit(action)) return;
   pendingSkill = null;
   pendingItem = null;
+  pendingPartner = null;
+  pendingGoal = null;
+  pendingName = null;
   menu = 'command';
   sel = 0;
 }
@@ -1171,6 +1327,10 @@ function battleSound(ev: FxEvent): void {
   else if (ev.kind === 'spawn') audio.sfx(ev.unit?.side === 'party' ? 'switch' : 'umbral');
   else if (ev.kind === 'dissolve' || ev.kind === 'telegraph') audio.sfx('umbral');
   else if (ev.kind === 'resist') audio.sfx('deny');
+  else if (ev.kind === 'tell') audio.sfx('move');
+  else if (ev.kind === 'parry') audio.sfx('crit');
+  else if (ev.kind === 'release') audio.sfx('name');
+  else if (ev.kind === 'together') audio.sfx('radiant');
 }
 
 /** How each skill crosses the field, by its animation key. Self and ally skills have no travel. */
@@ -1374,6 +1534,26 @@ function handleFx(ev: FxEvent): void {
       break;
     case 'dissolve':
       fx.death(b.x, b.y, b.w, b.h);
+      break;
+    case 'parry':
+      fx.ring(cx, cy, INK.frost, 3, 14, '+');
+      fx.float(cx, cy - 6, 'PARRIED', INK.gold);
+      fx.flash = Math.max(fx.flash, 0.1);
+      fx.flashInk = INK.frost;
+      break;
+    case 'release':
+      // Let go by name: no death, only the shape loosening and going up as light.
+      fx.ring(cx, cy, INK.gold, 4, 18, "'");
+      fx.float(cx, b.y - 1, 'LET GO', INK.gold);
+      fx.death(b.x, b.y, b.w, b.h);
+      break;
+    case 'together':
+      if (ev.spell) teamBanner = { text: ev.spell.toUpperCase(), at: t };
+      if (ev.unit && ev.target) {
+        const ob = bounds(ev.target);
+        fx.ring(cx, cy - 2, INK.gold, 3, 12, '*');
+        fx.ring(ob.x + ob.w / 2, ob.y + ob.h / 2 - 2, INK.gold, 3, 12, '*');
+      }
       break;
   }
 }
@@ -1693,12 +1873,37 @@ function drawBattle(): void {
     }
   }
 
+  // The lantern's reach: past it the field goes to dark, in a dither, and what stands there is a shape.
+  if (battle.revealed <= 0) {
+    const edge = LANTERN_X - battle.reach();
+    for (let y = 4; y < 37; y++) {
+      for (let x = 0; x < Math.min(COLS, edge + 2); x++) {
+        const k = Math.min(0.72, Math.max(0, (edge - x + 2) / 22) * 0.72 + (battle.flame === 0 ? 0.12 : 0));
+        if (bayerAt(x, y) < k) {
+          const i = y * COLS + x;
+          screen.g[i] = 0;
+          screen.bg[i] = INK.ink;
+        }
+      }
+    }
+    // Dark-born eyes still show in it.
+    for (const f of battle.foes) {
+      if (f.hp <= 0 || battle.lit(f) || !['echo', 'wickman', 'vespera1', 'vespera2'].includes(f.def.id)) continue;
+      const a = spriteFor(f);
+      if (Math.sin(t * 2 + f.x) > -0.6) {
+        screen.set(f.x + Math.floor(a.w / 2) - 1, f.y + 2, '.', INK.ember);
+        screen.set(f.x + Math.floor(a.w / 2) + 1, f.y + 2, '.', INK.ember);
+      }
+    }
+  }
+
   for (const p of battle.party) {
     const died = deathAt.get(p.uid);
     const falling = p.hp <= 0 && died !== undefined && t - died < 0.8;
     drawHero(screen, p.def.sprite as HeroKey, p.x + ox, p.y + oy, t, falling ? 'idle' : p.pose, p.unmade, {
       blend: blendFor(p),
       dying: falling ? (t - died) / 0.8 : 0,
+      hurt: p.hurt > 0.2 && p.hp > 0,
     });
   }
   drawAuras();
@@ -1713,6 +1918,22 @@ function drawBattle(): void {
     const a = spriteFor(battle.active);
     const bob = Math.round(Math.sin(t * 4) * 1);
     screen.set(battle.active.x + Math.floor(a.w / 2), battle.active.y - 2 + bob, 'v', battle.active.side === 'party' ? INK.gold : INK.ember);
+  }
+
+  // A foe's tell: it gathers itself, and in the last moment before it lands a guard turns it.
+  if (battle.tell && battle.runner && battle.tell.unit.hp > 0) {
+    const u = battle.tell.unit;
+    const a = spriteFor(u);
+    const now = battle.runner.t;
+    const cx = u.x + Math.floor(a.w / 2);
+    if (now >= battle.tell.open - 0.3 && now <= battle.tell.close) {
+      const open = now >= battle.tell.open;
+      screen.set(cx, u.y - 3, '!', open ? INK.gold : INK.ember);
+      if (open) {
+        screen.text(cx - 4, u.y - 4, 'Z  GUARD', Math.sin(t * 20) > 0 ? INK.paper : INK.gold);
+        for (let i = -3; i <= 3; i++) screen.set(cx + i, u.y - 2, i === 0 ? 'v' : '-', INK.gold);
+      }
+    }
   }
 
   if (menu === 'target' && battle.awaiting) {
@@ -1748,6 +1969,23 @@ function drawBattle(): void {
 
   drawBossLabel(screen, battle);
   fx.draw(screen, ox, oy);
+
+  // A pair acting together: their name across the field for a moment.
+  if (teamBanner && t - teamBanner.at < 1.6) {
+    const k = t - teamBanner.at;
+    const text = teamBanner.text;
+    const shown = Math.min(text.length, Math.floor(k * 40));
+    const x = Math.floor((COLS - text.length * 2) / 2);
+    screen.fill(x - 3, 6, text.length * 2 + 5, 3, INK.ink);
+    screen.hline(x - 3, 6, text.length * 2 + 5, '-', INK.brass);
+    screen.hline(x - 3, 8, text.length * 2 + 5, '-', INK.brass);
+    screen.tracked(x, 7, text.slice(0, shown), INK.gold, 1);
+  }
+  if (parryNote && t - parryNote.at < 0.9) {
+    const u = battle.tell?.unit ?? battle.active;
+    const x = u ? Math.max(2, u.x) : 40;
+    screen.text(x, 5, parryNote.text, parryNote.ink);
+  }
 
   if (fx.flash > 0) {
     // A printed flash: bands at the field's edge, not a dot screen over the art.
@@ -1799,11 +2037,53 @@ function hudState(): HudState {
     hint = w ? `${w.def.name}, ${w.def.role.toLowerCase()}. Steps in and acts now.` : 'Back to the commands.';
   } else if (menu === 'command' && sel === 4) {
     hint = battle.waiting().length ? 'Trade places with someone waiting.' : 'No one is waiting.';
+  } else if (menu === 'command' && sel === 5) {
+    hint = 'Act with another of the party. Pick who, then what for.';
+  } else if (menu === 'command' && sel === 6) {
+    hint = battle.namesToSay().length ? 'Say a name you hold to a foe, or burn it in the lantern.' : 'No names held. Read them off foes in the light.';
+  } else if (menu === 'command' && sel === 7) {
+    hint = `The light reaches ${battle.reach()} across the field. Past it, blows can miss.`;
+  }
+  let rows: HudState['rows'];
+  if (menu === 'partner' && active) {
+    rows = partners().map((u) => ({ label: `${u.def.short}  ${pairName(active.def.id as HeroKey, u.def.id as HeroKey)}`, ok: true, note: `${u.mp}` }));
+    rows.push({ label: 'Back', ok: true });
+    hint = 'Who with? They give up their next turn.';
+  } else if (menu === 'goal' && active && pendingPartner) {
+    const p = pendingPartner;
+    rows = GOALS.map((g) => ({ label: GOAL_LABEL[g], ok: battle.canTeam(active, p, g), note: `${GOAL_COST[g]}` }));
+    rows.push({ label: 'Back', ok: true });
+    const g = GOALS[sel];
+    hint = g ? teamDesc(g, active.def.id as HeroKey, p.def.id as HeroKey) : 'Back to who.';
+  } else if (menu === 'names') {
+    const names = battle.namesToSay();
+    rows = names.map((id) => ({ label: NAMES[id]?.name ?? id, ok: true, note: battle.burned.has(id) ? 'burnt' : '' }));
+    rows.push({ label: 'Back', ok: true });
+    const id = names[sel];
+    hint = id ? NAMES[id]?.where ?? '' : 'Back to the commands.';
+  } else if (menu === 'nameHow') {
+    const burnt = !!pendingName && battle.burned.has(pendingName);
+    rows = [
+      { label: 'Say it to...', ok: true },
+      { label: 'Burn it', ok: !burnt },
+      { label: 'Back', ok: true },
+    ];
+    hint = sel === 0 ? 'Whoever it belongs to, or whoever loved them, can go.' : sel === 1 ? 'Hits harder and lights further for three turns. Something comes to see.' : 'Back.';
+  } else if (menu === 'lantern') {
+    const oil = battle.items.find((st) => st.item.id === 'oil')?.count ?? 0;
+    rows = [
+      { label: 'Turn it up', ok: battle.flame < 3 && battle.oil > 0 },
+      { label: 'Turn it down', ok: battle.flame > 0 },
+      { label: 'Feed it', ok: oil > 0 && battle.oil < 100, note: `${oil}` },
+      { label: 'Back', ok: true },
+    ];
+    hint = sel === 0 ? 'Further light, faster burning.' : sel === 1 ? 'Less light, longer burning.' : sel === 2 ? 'A flask of lamp oil: +40.' : 'Back.';
+    if (active?.def.id === 'sera' && sel < 3) hint += ' Sera does it without stopping.';
   }
   const list = targetList();
   const target = menu === 'target' ? list[Math.min(targetIdx, Math.max(0, list.length - 1))] ?? null : null;
   const reserves = battle.waiting().map((u) => ({ name: u.def.short, hp: `${u.hp}/${u.def.stats.hp}` }));
-  return { menu, sel, active, target, skills, items, hint, reserves };
+  return { menu, sel, active, target, skills, items, hint, reserves, rows };
 }
 
 function drawResults(win: boolean): void {
@@ -1823,6 +2103,8 @@ function drawResults(win: boolean): void {
       ['TURNS', String(battle.turnsTaken)],
       ['DAMAGE', String(battle.damageDealt)],
       ['ITEMS', String(battle.itemsUsed)],
+      ...(battle.released ? [['LET GO BY NAME', String(battle.released)] as [string, string]] : []),
+      ...(battle.parries ? [['GUARDED IN TIME', String(battle.parries)] as [string, string]] : []),
       ['STANDING', [...battle.party, ...battle.reserve].filter((p) => p.hp > 0).map((p) => p.def.short).join('  ') || 'none'],
     ];
     screen.text(90, 25, 'MARKS', INK.slate);
@@ -1833,9 +2115,10 @@ function drawResults(win: boolean): void {
       screen.text(90, 30, victoryLine.who, INK.brass);
       screen.paragraph(90, 31, 40, `"${victoryLine.text}"`, INK.ink, 2);
     }
+    const rowStep = rows.length > 4 ? 1 : 2;
     rows.forEach(([k, v], i) => {
-      screen.text(30, 25 + i * 2, k, INK.slate);
-      screen.text(45, 25 + i * 2, v, INK.ink);
+      screen.text(30, 25 + i * rowStep, k, INK.slate);
+      screen.text(46, 25 + i * rowStep, v, INK.ink);
     });
     screen.hline(30, 34, 100, '-', INK.slate);
     const line = court
@@ -2467,6 +2750,13 @@ if (debugHook) {
       applyScene(to);
     },
     battle: () => battle,
+    fight: (enc: EncounterId) => {
+      encounter = enc;
+      newBattle();
+      applyScene('battle');
+    },
+    key: (k: string) => handleBattleKey(k),
+    menuState: () => ({ menu, sel }),
     walk: () => walk,
     explore: () => explore,
     startUnder,

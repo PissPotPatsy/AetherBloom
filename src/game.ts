@@ -1,5 +1,7 @@
 import { DISTRICTS, EncounterId, FOES, HeroKey, ITEMS, Item, Skill, StatusKind, UnitDef, Element } from './data';
 import { Traits, equippedDef, inv, traitsOf } from './shop';
+import { NAMES, fateOf, held as heldNames, learn, setFate } from './ledger';
+import { DARK_BORN, FOE_NAMES, GIFT, GOAL_COST, GOAL_LABEL, Goal, HAZARD_LABEL, HAZARD_LEAD, Hazard, LANTERN_X, READ_LINE, pairName } from './tactics';
 
 export type Pose = 'idle' | 'guard' | 'windup' | 'strike' | 'cast' | 'fallen';
 export type Side = 'party' | 'foes';
@@ -35,6 +37,14 @@ export interface Unit {
   unmade: number;
   /** What a hero's weapon and wear do beyond the numbers. */
   traits?: Traits;
+  /** Who a foe was, if anyone, and a name that would stop it. */
+  nameId?: string;
+  knew?: string;
+  nameRead?: boolean;
+  /** Turns left burning a held name: hits harder, and the light reaches further. */
+  kindled: number;
+  /** Turns left of an ember ward: whoever strikes this unit catches fire. */
+  thorns: number;
 }
 
 export interface LogLine {
@@ -53,7 +63,11 @@ export interface FxEvent {
     | 'telegraph'
     | 'resist'
     | 'dissolve'
-    | 'impact';
+    | 'impact'
+    | 'parry'
+    | 'tell'
+    | 'release'
+    | 'together';
   unit?: Unit;
   target?: Unit;
   element?: Element;
@@ -79,7 +93,10 @@ export type Action =
   | { kind: 'flee' }
   | { kind: 'telegraph' }
   | { kind: 'echoCall' }
-  | { kind: 'shed' };
+  | { kind: 'shed' }
+  | { kind: 'name'; id: string; target: Unit | null }
+  | { kind: 'team'; partner: Unit; goal: Goal; target: Unit | null }
+  | { kind: 'lantern'; op: 'up' | 'down' | 'feed' };
 
 /** Where the three fighters stand, left to right; a reserve takes the slot of whoever it replaces. */
 const SLOTS: Array<[number, number]> = [
@@ -205,6 +222,8 @@ function makeUnit(def: UnitDef, side: Side, uid: string, x: number, y: number): 
     charging: false,
     isEcho: def.id === 'echo',
     unmade: 0,
+    kindled: 0,
+    thorns: 0,
   };
 }
 
@@ -238,6 +257,28 @@ export class Battle {
   /** The place name shown in the header. */
   readonly place: string;
   private rng: () => number;
+
+  /** The lantern: how high the flame is turned (0 out, 3 full), and the oil left to burn, 0 to 100. */
+  flame = 2;
+  oil = 100;
+  /** Rounds the whole field stays lit after the party lights it together. */
+  revealed = 0;
+  /** The ground the fight is on. */
+  hazard: Hazard | null = null;
+  /** A foe's tell: the window, in the runner's own seconds, when a guard turns the blow aside. */
+  tell: { unit: Unit; open: number; close: number } | null = null;
+  private parryGood = false;
+  private parryTried = false;
+  /** Names burned in the lantern this fight; each burns once. */
+  burned = new Set<string>();
+  /** Foes let go by name rather than beaten, and blows turned aside. */
+  released = 0;
+  parries = 0;
+  /** A blow that cannot miss in the dark (the lantern held right up to it). */
+  private sure = false;
+  /** The light held steady: no oil burned at the next round. */
+  private steady = false;
+  private saidLow = false;
 
   constructor(seed = 0xa17e, encounter: EncounterId = 'court', roster: HeroKey[] = ACT_ONE_ROSTER) {
     this.rng = mulberry32(seed);
@@ -282,9 +323,11 @@ export class Battle {
       ];
       this.pushLog('The court is quiet. The bells are not.', 'lilac');
     }
+    this.foes.forEach((f) => this.christen(f));
     // The pack, as it stands: the three every lamplighter carries, and anything else bought and not yet used.
     this.items = ITEMS.map((item) => ({ item, count: inv.items[item.id] ?? 0 })).filter((st) => st.count > 0 || ['tonic', 'ether', 'salt'].includes(st.item.id));
     this.pushLog('Sera lifts the lantern.', 'gold');
+    this.pushLog('Watch for the tell: Z as a blow lands turns it.', 'dust');
     this.start();
   }
 
@@ -303,6 +346,160 @@ export class Battle {
 
   emit(ev: FxEvent): void {
     this.fx.push(ev);
+  }
+
+  // ---------------------------------------------------------------- the lantern, the ground, the names
+
+  /** How far the lantern's light reaches across the field, in cells, from where it hangs. */
+  reach(): number {
+    if (this.flame <= 0) return 0;
+    let r = [0, 30, 52, 80][this.flame];
+    r += Math.min(4, heldNames().length) * 3;
+    if (this.party.some((u) => u.kindled > 0 && u.hp > 0)) r += 12;
+    if (this.hazard === 'fog') r -= 14;
+    if (!this.party.some((u) => u.def.id === 'sera' && u.hp > 0)) r -= 10;
+    return Math.max(0, r);
+  }
+
+  /** Whether a unit stands in the light. The party always does: the lantern is theirs. */
+  lit(u: Unit): boolean {
+    if (u.side === 'party' || this.revealed > 0) return true;
+    return LANTERN_X - (u.x + 10) <= this.reach();
+  }
+
+  /** What the fight is fought on, from the place and its weather; said once. */
+  setGround(h: Hazard | null): void {
+    this.hazard = h;
+    if (h) this.pushLog(HAZARD_LEAD[h], 'frost');
+  }
+
+  hazardLabel(): string {
+    return this.hazard ? HAZARD_LABEL[this.hazard] : '';
+  }
+
+  /** Give a foe the name of who it was, if its kind carries one and that name is still out there. */
+  private christen(f: Unit): void {
+    const pool = FOE_NAMES[f.def.id];
+    if (!pool) return;
+    const taken = new Set(this.foes.map((u) => u.nameId).filter(Boolean));
+    const free = pool.filter((n) => !taken.has(n.id) && fateOf(n.id) !== 'given' && fateOf(n.id) !== 'let');
+    if (!free.length) return;
+    const pick = free[Math.floor(this.rng() * free.length)];
+    f.nameId = pick.id;
+    f.knew = pick.knew;
+  }
+
+  /** Read a foe's name off it: once it is weak enough and in the light (sooner with the lantern full). */
+  private tryRead(f: Unit, force = false): void {
+    if (!f.nameId || f.nameRead || f.hp <= 0) return;
+    const at = this.flame >= 3 || this.revealed > 0 ? 0.65 : 0.4;
+    if (!force && (f.hp / f.def.stats.hp > at || !this.lit(f))) return;
+    f.nameRead = true;
+    learn(f.nameId);
+    this.pushLog(`${READ_LINE[f.def.id] ?? 'A name shows on it'}: ${NAMES[f.nameId].name.toUpperCase()}. Say it, and it can go.`, 'gold');
+    this.emit({ kind: 'telegraph', unit: f, element: 'radiant' });
+  }
+
+  /** Names that can be said in this fight: the held ones, and any read off a foe. */
+  namesToSay(): string[] {
+    return heldNames();
+  }
+
+  /** A guard pressed while a foe is coming: in the window, the blow is turned. Returns how it went. */
+  parry(): 'good' | 'early' | 'none' {
+    if (!this.tell || !this.runner || this.parryTried) return 'none';
+    this.parryTried = true;
+    const now = this.runner.t;
+    if (now >= this.tell.open && now <= this.tell.close) {
+      this.parryGood = true;
+      return 'good';
+    }
+    return 'early';
+  }
+
+  /** Whether a pair can act together toward a goal now. */
+  canTeam(actor: Unit, partner: Unit, goal: Goal): boolean {
+    const cost = GOAL_COST[goal];
+    return partner !== actor && partner.side === 'party' && partner.hp > 0 && this.party.includes(partner) && actor.mp >= cost && partner.mp >= cost && !hasStatus(actor, 'silence') && !hasStatus(partner, 'silence');
+  }
+
+  private release(f: Unit): void {
+    f.hp = 0;
+    f.pose = 'fallen';
+    f.statuses = [];
+    this.released += 1;
+    this.emit({ kind: 'release', unit: f, element: 'radiant' });
+  }
+
+  /** Something comes toward the light wearing a borrowed voice. */
+  private drawEcho(): void {
+    if (this.living('foes').length >= 4) return;
+    const spots: Array<[number, number]> = [[6, 23], [28, 24], [50, 23], [70, 24]];
+    const alive = this.foes.filter((u) => u.hp > 0);
+    const spot = spots.find(([x]) => !alive.some((u) => Math.abs(u.x - x) < 14));
+    if (!spot) return;
+    const e = makeUnit(FOES.echo, 'foes', `echo${Math.floor(this.rng() * 9999)}`, spot[0], spot[1]);
+    e.isEcho = true;
+    this.foes.push(e);
+    this.emit({ kind: 'spawn', unit: e, element: 'umbral' });
+    this.pushLog('Something comes toward the light, wearing a voice you know.', 'lilac');
+  }
+
+  /** At each new round: the lantern burns, and the ground does what it does. */
+  private newRound(): void {
+    const held = heldNames().length;
+    if (this.flame > 0 && !this.steady) {
+      this.oil = Math.max(0, this.oil - (this.flame * 3 + held * 0.5 + (this.hazard === 'rain' ? 2 : 0)));
+      if (this.oil <= 0) {
+        this.flame = 0;
+        this.pushLog('The lantern gutters out. The dark comes in.', 'dust');
+      } else if (this.oil < 20 && !this.saidLow) {
+        this.saidLow = true;
+        this.pushLog('The lantern is low. Feed it, or turn it down.', 'dust');
+      }
+    }
+    this.steady = false;
+    this.revealed = Math.max(0, this.revealed - 1);
+    const living = [...this.living('party'), ...this.living('foes')];
+    if (this.hazard === 'tide' && this.round % 3 === 0) {
+      this.pushLog('The tide surges up the steps.', 'frost');
+      for (const u of living) {
+        if (u.guard) continue;
+        addStatus(u, 'slow', 1);
+        this.emit({ kind: 'buff', target: u, element: 'frost' });
+      }
+    }
+    if (this.hazard === 'kiln' && living.length && this.rng() < 0.35) {
+      const u = this.pick(living);
+      addStatus(u, 'burn', 2);
+      this.pushLog(`A spark off the kiln catches ${u.def.short}.`, 'ember');
+      this.emit({ kind: 'buff', target: u, element: 'ember' });
+    }
+    if (this.hazard === 'storm' && this.round % 4 === 0 && living.length) {
+      const u = this.pick(living);
+      const dmg = Math.max(1, Math.round(u.def.stats.hp * 0.08));
+      u.hp = Math.max(0, u.hp - dmg);
+      u.hurt = 0.5;
+      this.pushLog(`Lightning strikes the field. ${u.def.short} takes ${dmg}.`, 'frost');
+      this.emit({ kind: 'hit', target: u, element: 'storm', amount: dmg });
+      if (u.hp <= 0) this.kill(u);
+    }
+  }
+
+  /** What the ground does to a blow. */
+  private groundMult(element: Element, physical: boolean): number {
+    switch (this.hazard) {
+      case 'kiln':
+        return element === 'ember' ? 1.3 : element === 'frost' ? 0.7 : 1;
+      case 'rain':
+        return element === 'ember' ? 0.8 : 1;
+      case 'drowned':
+        return element === 'ember' ? 0.5 : element === 'frost' ? 1.2 : 1;
+      case 'glass':
+        return physical ? 1.15 : 1;
+      default:
+        return 1;
+    }
   }
 
   /** Simulate the charge race forward without spending it. */
@@ -362,6 +559,12 @@ export class Battle {
     if (this.acted.has(actor.uid)) {
       this.round += 1;
       this.acted.clear();
+      this.newRound();
+      if (actor.hp <= 0) {
+        this.active = null;
+        this.afterAction();
+        return;
+      }
     }
     this.acted.add(actor.uid);
     actor.guard = false;
@@ -465,6 +668,25 @@ export class Battle {
       const stack = this.items.find((s) => s.item.id === action.item.id);
       if (!stack || stack.count <= 0) return false;
     }
+    if (action.kind === 'team' && !this.canTeam(actor, action.partner, action.goal)) return false;
+    if (action.kind === 'name' && !heldNames().includes(action.id)) return false;
+    if (action.kind === 'name' && !action.target && this.burned.has(action.id)) return false;
+    if (action.kind === 'lantern') {
+      if (action.op === 'up' && (this.flame >= 3 || this.oil <= 0)) return false;
+      if (action.op === 'down' && this.flame <= 0) return false;
+      if (action.op === 'feed') {
+        const stack = this.items.find((st) => st.item.id === 'oil');
+        if (!stack || stack.count <= 0 || this.oil >= 100) return false;
+        stack.count -= 1;
+        this.itemsUsed += 1;
+      }
+    }
+    if (action.kind === 'team') {
+      actor.mp -= GOAL_COST[action.goal];
+      action.partner.mp -= GOAL_COST[action.goal];
+      // The partner spends their next turn on it.
+      action.partner.charge -= 100;
+    }
     this.awaiting = false;
 
     if (action.kind === 'skill') {
@@ -482,10 +704,23 @@ export class Battle {
   // ---------------------------------------------------------------- choreography
 
   private perform(actor: Unit, action: Action): void {
-    const r = new Runner();
+    const r0 = new Runner();
     const isFoe = actor.side === 'foes';
     const windup = isFoe ? 0.2 : 0.24;
     const apply = 0.62;
+    // A foe coming at the party shows it first: it holds the wind-up, and in the last moment before the
+    // blow lands a guard turns it aside. Everything after the first beat waits on the tell.
+    const harms = isFoe && (action.kind === 'attack' || (action.kind === 'skill' && action.skill.kind !== 'buff' && action.skill.kind !== 'status' && action.targets.some((u) => u.side === 'party')));
+    const lead = harms ? 0.6 : 0;
+    const r = { at: (time: number, fn: () => void) => r0.at(time > 0 ? time + lead : 0, fn) };
+    this.parryGood = false;
+    this.parryTried = false;
+    this.tell = null;
+    if (harms) {
+      const impact = (action.kind === 'attack' ? apply * 0.62 : apply) + lead;
+      this.tell = { unit: actor, open: impact - 0.34, close: impact + 0.04 };
+      r0.at(impact - 0.34, () => this.emit({ kind: 'tell', unit: actor }));
+    }
 
     if (action.kind === 'attack') {
       r.at(0, () => {
@@ -575,13 +810,210 @@ export class Battle {
       r.at(0.9, () => {
         actor.pose = 'idle';
       });
+    } else if (action.kind === 'name') {
+      const nm = NAMES[action.id]?.name ?? action.id;
+      r.at(0, () => {
+        actor.pose = 'cast';
+        this.pushLog(action.target ? `${actor.def.short}: "${nm}."` : `${actor.def.short} holds ${nm} up to the lantern.`, 'gold');
+        this.emit({ kind: 'cast', unit: actor, element: 'radiant', target: action.target ?? undefined });
+      });
+      r.at(0.7, () => this.landName(actor, action.id, action.target));
+      r.at(1.2, () => {
+        actor.pose = 'idle';
+      });
+    } else if (action.kind === 'team') {
+      const p = action.partner;
+      const a = actor.def.id as HeroKey;
+      const b = p.def.id as HeroKey;
+      r.at(0, () => {
+        actor.pose = action.goal === 'break' ? 'windup' : 'cast';
+        p.pose = action.goal === 'break' ? 'windup' : 'cast';
+        this.pushLog(`${actor.def.short} and ${p.def.short}: ${pairName(a, b)}. ${GOAL_LABEL[action.goal]}.`, 'gold');
+        this.emit({ kind: 'together', unit: actor, target: p, spell: `${pairName(a, b)} · ${GOAL_LABEL[action.goal]}` });
+        this.emit({ kind: 'cast', unit: actor, element: GIFT[a].element, target: action.target ?? undefined });
+        this.emit({ kind: 'cast', unit: p, element: GIFT[b].element, target: action.target ?? undefined });
+      });
+      r.at(0.4, () => {
+        if (action.goal === 'break') {
+          actor.pose = 'strike';
+          p.pose = 'strike';
+        }
+      });
+      r.at(0.8, () => this.landTeam(actor, p, action.goal, action.target));
+      r.at(1.35, () => {
+        actor.pose = 'idle';
+        p.pose = p.hp > 0 ? 'idle' : 'fallen';
+      });
+    } else if (action.kind === 'lantern') {
+      r.at(0, () => {
+        actor.pose = 'cast';
+        this.landLantern(actor, action.op);
+      });
+      r.at(0.6, () => {
+        actor.pose = 'idle';
+      });
     }
 
-    r.onDone = () => {
+    r0.onDone = () => {
       this.runner = null;
+      this.tell = null;
+      this.parryGood = false;
       this.endTurn(actor);
     };
-    this.runner = r;
+    this.runner = r0;
+  }
+
+  // ---------------------------------------------------------------- names, together, the lantern
+
+  private landName(actor: Unit, id: string, target: Unit | null): void {
+    const nm = NAMES[id]?.name ?? id;
+    if (!target) {
+      // Burned: held up to the flame. It burns hotter for it, and something comes to see what is burning.
+      this.burned.add(id);
+      actor.kindled = 3;
+      this.pushLog(`The name burns in the lantern. ${actor.def.short} is kindled, and the light reaches further.`, 'gold');
+      this.emit({ kind: 'buff', target: actor, element: 'radiant' });
+      this.drawEcho();
+      return;
+    }
+    if (target.hp <= 0) return;
+    if (target.def.id === 'vespera1' || target.def.id === 'vespera2') {
+      this.pushLog('She has no use for names. Not yet.', 'lilac');
+      this.emit({ kind: 'resist', target });
+      return;
+    }
+    if (target.isEcho) {
+      this.pushLog(`The echo was wearing ${nm}'s voice. It gives it back, and goes.`, 'gold');
+      this.release(target);
+      return;
+    }
+    if (target.nameId === id) {
+      setFate(id, 'given');
+      this.pushLog(`${nm} hears their own name, and remembers. They put down what they were and walk out of the light.`, 'gold');
+      this.release(target);
+      return;
+    }
+    if (target.knew === id) {
+      const own = target.nameId ? NAMES[target.nameId].name : '';
+      if (target.nameId) {
+        learn(target.nameId);
+        setFate(target.nameId, 'given');
+      }
+      this.pushLog(own ? `${target.def.short} stops. It knew ${nm}. Its own name comes back to it, ${own}, and it goes.` : `${target.def.short} stops. It knew ${nm}, and it goes.`, 'gold');
+      this.release(target);
+      return;
+    }
+    this.pushLog(`${target.def.short} does not know that name.`, 'dust');
+    this.emit({ kind: 'resist', target });
+  }
+
+  private landTeam(a: Unit, b: Unit, goal: Goal, target: Unit | null): void {
+    const ga = GIFT[a.def.id as HeroKey];
+    const gb = GIFT[b.def.id as HeroKey];
+    const gifts = new Set([ga.gift, gb.gift]);
+    const party = this.living('party');
+    const foes = this.living('foes');
+    const sa = a.def.stats;
+    const sb = b.def.stats;
+    if (goal === 'break') {
+      const els = [ga.element, gb.element].filter((e) => e !== 'none');
+      const spread = gifts.has('fire') || gifts.has('word');
+      const list = spread ? foes : target && target.hp > 0 ? [target] : foes.slice(0, 1);
+      let dealt = 0;
+      for (const t of list) {
+        const el: Element = els.length ? els.reduce((best, e) => ((t.def.affinities[e] ?? 1) > (t.def.affinities[best] ?? 1) ? e : best)) : 'none';
+        const base = Math.max(4, (sa.atk + sb.atk) * 1.3 + (sa.mag + sb.mag) * 1.1 - t.def.stats.def) + 20;
+        const before = t.hp;
+        this.emit({ kind: 'impact', target: t, element: el });
+        this.sure = gifts.has('light');
+        this.damage(a, t, base * (spread ? 0.65 : 1), el, el === 'none');
+        this.sure = false;
+        dealt += before - t.hp;
+        if (gifts.has('guard') && t.hp > 0) {
+          t.charge -= 60;
+          this.pushLog(`${t.def.short} is staggered back.`, 'dust');
+        }
+        if (gifts.has('light')) this.tryRead(t, true);
+      }
+      if (gifts.has('mend') && dealt > 0) {
+        const share = Math.max(1, Math.round((dealt * 0.4) / Math.max(1, party.length)));
+        for (const u of party) this.heal(a, u, share - a.def.stats.mag / 3);
+      }
+      return;
+    }
+    if (goal === 'shield') {
+      for (const u of party) {
+        addStatus(u, 'ward', 3);
+        if (gifts.has('mend')) addStatus(u, 'regen', 2);
+        if (gifts.has('fire')) u.thorns = 3;
+        if (gifts.has('word')) removeStatus(u, 'silence');
+        this.emit({ kind: 'buff', target: u, element: 'radiant' });
+      }
+      if (gifts.has('guard')) {
+        const bryn = a.def.id === 'bryn' ? a : b;
+        bryn.taunt = 3;
+        this.pushLog(`${bryn.def.short} stands in front of everyone.`, 'gold');
+      }
+      if (gifts.has('light') && this.oil > 0) this.flame = Math.min(3, this.flame + 1);
+      this.pushLog('The party is warded.', 'sage');
+      return;
+    }
+    if (goal === 'mend') {
+      const power = ((sa.mag + sb.mag) / 2 + 30) * (gifts.has('mend') ? 1.5 : 1);
+      for (const u of party) {
+        this.heal(a, u, power - a.def.stats.mag / 3);
+        if (gifts.has('mend')) addStatus(u, 'regen', 2);
+        if (gifts.has('light') && u.unmade > 0) u.unmade -= 1;
+        if (gifts.has('fire')) u.statuses = u.statuses.filter((st) => st.kind !== 'burn' && st.kind !== 'slow');
+        if (gifts.has('guard')) addStatus(u, 'ward', 2);
+        if (gifts.has('word')) u.mp = Math.min(u.def.stats.mp, u.mp + 10);
+      }
+      return;
+    }
+    if (goal === 'unravel') {
+      for (const f of foes) {
+        this.emit({ kind: 'impact', target: f, element: ga.element !== 'none' ? ga.element : gb.element });
+        addStatus(f, 'slow', 2);
+        if (gifts.has('fire')) addStatus(f, 'burn', 3);
+        if (gifts.has('word') && f.def.id !== 'warden' && f.def.id !== 'vespera2') addStatus(f, 'silence', 2);
+        if (gifts.has('light')) f.statuses = f.statuses.filter((st) => st.kind !== 'haste' && st.kind !== 'ward');
+        if (gifts.has('guard')) f.charge -= 50;
+        this.emit({ kind: 'buff', target: f, element: 'umbral' });
+      }
+      if (gifts.has('mend')) for (const u of party) addStatus(u, 'regen', 2);
+      this.pushLog('The foes come apart at the edges.', 'lilac');
+      return;
+    }
+    // Light.
+    this.oil = Math.min(100, this.oil + (gifts.has('light') ? 70 : 35));
+    this.flame = Math.min(3, Math.max(1, this.flame + 1));
+    this.revealed = 2;
+    if (gifts.has('guard')) this.steady = true;
+    this.pushLog('The lantern flares. The whole field is in the light.', 'gold');
+    this.emit({ kind: 'buff', target: a, element: 'radiant' });
+    if (gifts.has('mend')) for (const u of party) this.heal(a, u, 20 - a.def.stats.mag / 3);
+    if (gifts.has('fire')) {
+      for (const f of foes) if (DARK_BORN.has(f.def.id)) this.damage(a, f, f.def.stats.hp * 0.12, 'radiant', false);
+    }
+    for (const f of this.living('foes')) this.tryRead(f, gifts.has('word'));
+  }
+
+  private landLantern(actor: Unit, op: 'up' | 'down' | 'feed'): void {
+    if (op === 'up') {
+      this.flame = Math.min(3, this.flame + 1);
+      this.pushLog(`${actor.def.short} turns the lantern up. It reaches further, and burns faster.`, 'gold');
+    } else if (op === 'down') {
+      this.flame = Math.max(0, this.flame - 1);
+      this.pushLog(this.flame === 0 ? `${actor.def.short} shutters the lantern.` : `${actor.def.short} turns the lantern down. It will last longer.`, 'dust');
+    } else {
+      this.oil = Math.min(100, this.oil + 40);
+      if (this.flame === 0) this.flame = 1;
+      this.pushLog(`${actor.def.short} feeds the lantern.`, 'gold');
+    }
+    this.emit({ kind: 'buff', target: actor, element: 'radiant' });
+    // The lantern is Sera's: she does it without stopping.
+    if (actor.def.id === 'sera') actor.charge += 60;
+    for (const f of this.living('foes')) this.tryRead(f);
   }
 
   private landSkill(actor: Unit, skill: Skill, targets: Unit[]): void {
@@ -642,7 +1074,8 @@ export class Battle {
           continue;
         }
         if (skill.status) addStatus(t, skill.status, skill.turns ?? 2);
-        this.pushLog(`${t.def.short} is silenced.`, 'lilac');
+        const word = skill.status === 'slow' ? 'slowed' : skill.status === 'burn' ? 'burning' : skill.status === 'silence' ? 'silenced' : skill.status ?? 'struck';
+        this.pushLog(`${t.def.short} is ${word}.`, 'lilac');
         this.emit({ kind: 'buff', target: t, element: 'umbral' });
       }
       return;
@@ -693,6 +1126,12 @@ export class Battle {
   }
 
   private damage(actor: Unit, target: Unit, base: number, element: Element, physical: boolean): void {
+    // The dark: a blow at something past the lantern's reach may find nothing there.
+    if (actor.side === 'party' && target.side === 'foes' && !this.sure && !this.lit(target) && element !== 'radiant' && this.rng() < 0.35) {
+      this.pushLog(`${actor.def.short} strikes at a shape in the dark, and finds nothing.`, 'dust');
+      this.emit({ kind: 'resist', target });
+      return;
+    }
     const variance = 0.92 + this.rng() * 0.16;
     let amount = base * variance;
     const affinity = target.def.affinities[element] ?? 1;
@@ -712,6 +1151,28 @@ export class Battle {
     const blend = physical && actor.traits?.strike === element ? actor.traits.blend ?? 1 : 1;
     amount *= 1 + (affinity - 1) * blend;
     if (element !== 'none') amount *= 1 + (actor.traits?.power?.[element] ?? 0);
+    // What lives in the dark is stronger there, and harder to hurt.
+    if (actor.side === 'foes' && DARK_BORN.has(actor.def.id) && !this.lit(actor)) amount *= 1.25;
+    if (target.side === 'foes' && DARK_BORN.has(target.def.id) && !this.lit(target)) amount *= 0.85;
+    if (actor.kindled > 0) amount *= 1.4;
+    amount *= this.groundMult(element, physical);
+    // A guard at the right moment: a blow turned aside entirely (and answered), a spell mostly.
+    if (target.side === 'party' && actor.side === 'foes' && this.parryGood) {
+      this.parries += 1;
+      this.emit({ kind: 'parry', target, unit: actor });
+      if (physical) {
+        this.pushLog(`${target.def.short} turns the blow aside, and answers it.`, 'gold');
+        const back = Math.max(1, Math.round((target.def.stats.atk * 2 - actor.def.stats.def) * 0.5));
+        actor.hp = Math.max(0, actor.hp - back);
+        actor.hurt = 0.4;
+        this.damageDealt += back;
+        this.emit({ kind: 'hit', target: actor, element: 'none', amount: back });
+        if (actor.hp <= 0) this.kill(actor);
+        return;
+      }
+      amount *= 0.4;
+      this.pushLog(`${target.def.short} braces in time.`, 'gold');
+    }
     if (target.guard) amount *= 0.5;
     if (hasStatus(target, 'ward')) amount *= 0.75;
     const crit = this.rng() < Math.min(0.35, target.def.stats.lck / 400 + actor.def.stats.lck / 800 + (actor.traits?.crit ?? 0));
@@ -725,6 +1186,11 @@ export class Battle {
     this.emit({ kind: 'hit', target, element, amount, crit });
     const tag = crit ? ' CRIT' : affinity > 1 ? ' weak' : affinity < 1 ? ' resist' : '';
     this.pushLog(`${target.def.short} takes ${amount}${tag}.`, affinity > 1 ? 'gold' : 'ink');
+    if (target.hp > 0 && target.thorns > 0 && physical && actor.hp > 0 && actor.side !== target.side) {
+      addStatus(actor, 'burn', 2);
+      this.pushLog(`${actor.def.short} catches fire on the ward.`, 'ember');
+    }
+    if (target.side === 'foes' && target.hp > 0) this.tryRead(target);
     if (target.hp <= 0) this.kill(target);
     else if (actor.traits?.onHit && this.rng() < actor.traits.onHit.chance) {
       const o = actor.traits.onHit;
@@ -743,6 +1209,7 @@ export class Battle {
     const before = target.hp;
     target.hp = Math.min(target.def.stats.hp, target.hp + amount);
     const gained = target.hp - before;
+    if (gained <= 0) return;
     this.emit({ kind: 'heal', target, amount: gained });
     this.pushLog(`${target.def.short} regains ${gained}.`, 'sage');
   }
@@ -899,6 +1366,8 @@ export class Battle {
 
   private endTurn(actor: Unit): void {
     actor.guard = false;
+    actor.kindled = Math.max(0, actor.kindled - 1);
+    actor.thorns = Math.max(0, actor.thorns - 1);
     actor.taunt = Math.max(0, actor.taunt - 1);
     for (const s of actor.statuses) s.turns -= 1;
     actor.statuses = actor.statuses.filter((s) => s.turns > 0);

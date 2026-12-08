@@ -81,6 +81,49 @@ export const NAMES: Record<string, NameDef> = {
     tag: 'HESPER VANE · KEEPER OF THE LINES',
     note: 'She told you herself. "Somebody should know it, for when I’m wax."',
   },
+  // Names read off the foes, in the fights: who the wax and the bells were before.
+  abel: {
+    name: 'Abel Lisle',
+    where: 'Off a wick-man, in a fight',
+    tag: 'ABEL LISLE · LAMPLIGHTER · LANE FOUR',
+    note: "Pip Lisle's father. He went down into the vats the winter the oil ran short, to keep his son's lamp fed, and came up wax.",
+  },
+  osk: {
+    name: 'Osk Tallow',
+    where: 'Off a wick-man, in a fight',
+    tag: 'OSK TALLOW · VAT-MAN · THE OIL MARKET',
+    note: "Thirty years stirring the vats. He used to carry bread to Wenna Hask when her son was late with it.",
+  },
+  quill: {
+    name: 'Annet Quill',
+    where: 'Off a wick-man, in a fight',
+    tag: 'ANNET QUILL · LINE-CUTTER · RETIRED',
+    note: 'She cut the lines for forty years and taught Agnes Crane to do it. She could not stop going down.',
+  },
+  brann: {
+    name: 'Mother Brann',
+    where: 'Inside a bell, in a fight',
+    tag: 'MOTHER BRANN · THE FERRY BELL',
+    note: 'Rang the ferry bell for every crossing, and once for every one that did not come back. She raised Dace Rook on the steps.',
+  },
+  harrow: {
+    name: 'Sexton Harrow',
+    where: 'Inside a bell, in a fight',
+    tag: 'SEXTON HARROW · THE COURT BELLS',
+    note: "He rang Ellis Ferrow's bell the night Ellis died, and went to Maud's door after with his hat in his hands.",
+  },
+  dunmore: {
+    name: 'Lark Dunmore',
+    where: 'Inside a bell, in a fight',
+    tag: 'LARK DUNMORE · BELL-BOY · THIRTEEN',
+    note: 'Too young for the rope, so they gave him the small bell. Tolly Marren taught him to fish off the weir.',
+  },
+  ostrey: {
+    name: 'Canon Ostrey',
+    where: 'In the Warden’s book, in a fight',
+    tag: 'CANON OSTREY · READER OF NAMES',
+    note: 'He read the names at the Court for thirty years, and could not bear to stop when the Court stopped listening.',
+  },
 };
 
 export const FATE_LABEL: Record<Fate, string> = { held: 'HELD', kept: 'KEPT IN A LAMP', given: 'GIVEN BACK', let: 'LET GO' };

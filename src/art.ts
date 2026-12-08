@@ -638,6 +638,14 @@ const FIGURE_NAME: Record<string, string> = {
   wickman: 'WICK',
 };
 
+/** A blow landing: the body rocks back from it, the head and shoulders most, the feet planted. dir +1 is right. */
+function recoil(dir: number): void {
+  fine.warp((x, y, _ink, b) => {
+    const up = 1 - (y - b.y0) / Math.max(1, b.y1 - b.y0);
+    return [x + Math.round(dir * 3 * up * up), y];
+  });
+}
+
 const HERO_SEED: Record<HeroKey, number> = { sera: 1, ilm: 2, bryn: 3, linnet: 4, odalys: 5 };
 
 export function drawHero(
@@ -648,7 +656,7 @@ export function drawHero(
   t: number,
   pose: Pose = 'idle',
   unmade = 0,
-  opts: { flip?: boolean; lantern?: boolean; blend?: PoseBlend; dying?: number } = {},
+  opts: { flip?: boolean; lantern?: boolean; blend?: PoseBlend; dying?: number; hurt?: boolean } = {},
 ): void {
   if (written.on && !s.fineOn && !opts.dying) {
     const a = heroArt(key);
@@ -669,7 +677,7 @@ function drawHeroBase(
   t: number,
   pose: Pose = 'idle',
   unmade = 0,
-  opts: { flip?: boolean; lantern?: boolean; blend?: PoseBlend; dying?: number } = {},
+  opts: { flip?: boolean; lantern?: boolean; blend?: PoseBlend; dying?: number; hurt?: boolean } = {},
 ): void {
   const art = heroArt(key);
   let bob = 0;
@@ -686,7 +694,7 @@ function drawHeroBase(
   if (s.fineOn && pose === 'windup') dx = 1;
   if (s.fineOn && pose === 'strike') dx = -3;
 
-  const px = x + dx;
+  const px = x + dx + (opts.hurt && !s.fineOn ? 1 : 0);
   const py = y + bob;
 
   const plate = art.map['#'] ?? INK.panel;
@@ -710,6 +718,7 @@ function drawHeroBase(
     else if (key === 'linnet') paintLinnet(fine, px, py, t, pose, b);
     else paintOdalys(fine, px, py, t, pose, b);
     // Breath, blinks and the weight moving: the party is alive between blows, less so on the move.
+    if (opts.hurt && !opts.dying) recoil(1);
     if (!opts.dying && !unmade) fine.alive(t, HERO_SEED[key], pose === 'idle' ? 1 : pose === 'walk' ? 0.5 : pose === 'guard' ? 0.5 : 0);
     erodeFine(fine, unmade, t);
     if (!opts.dying) braceForWeather(-1);
@@ -1079,6 +1088,9 @@ function drawFoeBase(
     else if (key === 'vespera2') paintChoir(fine, px, py, t, pose);
     else if (key === 'wickman') paintWickman(fine, px, py, t, pose, hurt);
     else paintEcho(fine, px, py, t, pose);
+    // Breath and blinks between blows; a blow rocks it back, away from the party.
+    if (!dying) fine.alive(t, (x * 3 + y) % 29, pose === 'idle' ? 1 : 0);
+    if (hurt && !dying) recoil(-1);
     if (weather.rain > 0.25) fine.sheen(INK.frost, weather.rain * 0.7, t);
     if (dying > 0) {
       const kind = FOE_DEATH[key];

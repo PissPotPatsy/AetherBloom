@@ -133,11 +133,23 @@ Press **G** on the title or the map to open the atlas, move over any cell and pr
 
 ![Vespera, the Veil, turning into the Choir in the Drowned Court](docs/media/vespera-turn.gif)
 
-**Depth everywhere.** Every battleground now goes back into the distance. Outdoors, the story's places stand on the same ground as the view behind them, drawn with one camera: the Ferry Steps go down into the river past mooring posts to the burning barge; the Oil Market's vats go back in two rows under their pipes; Lampwrights' Row and the Still are streets of houses with their walls, windows and gables going away from you; the Bridge is an arch over the water; the Reedways stand on stilts down the channel; the kiln-stones ring the Great Kiln; the Watchtower, Cinder's camp, the Brine-Houses, Saltmere's wind-pump, the glass orchard round the Mother Pane, the Ever-Bell in its frame and the drowned streets after the Flood all have near, middle and far, with colour going out of things as they go back. Indoors, the Clock Tower, the Hall, the Tollhouse, the Lantern Room, the Stacks and Quire's glass arcade over the canal are rooms you look down. The prologue's streets have the rest of the city behind them, two ranks of roofs sliding past slower than the street, and the Act I map stands the houses up off the page, roof and front wall, windows lit where the light holds.
+**Depth everywhere.** Every battleground now goes back into the distance. Outdoors, the story's places stand on the same ground as the view behind them, drawn with one camera: the Ferry Steps go down into the river past mooring posts to the burning barge; the Oil Market's vats go back in two rows under their pipes; Lampwrights' Row and the Still are streets of houses with their walls, windows and gables going away from you; the Bridge is an arch over the water; the Reedways stand on stilts down the channel; the kiln-stones ring the Great Kiln; the Watchtower, Cinder's camp, the Brine-Houses, Saltmere's wind-pump, the glass orchard round the Mother Pane, the Ever-Bell in its frame and the drowned streets after the Flood all have near, middle and far, with colour going out of things as they go back. The Reedways are a quiet channel between stilt houses with their lamps doubled in the water, and the Ferry Steps go down into the river side-on so every tread shows. Indoors, the Clock Tower, the Hall, the Tollhouse, the Lantern Room, the Stacks and Quire's glass arcade over the canal are rooms you look down. The prologue's streets have the rest of the city behind them, two ranks of roofs sliding past slower than the street, and the Act I map stands the houses up off the page, roof and front wall, windows lit where the light holds.
 
 ![Story battlegrounds in depth: the Oil Market, Lampwrights' Row, the Bridge, the Great Kiln, the Mother Pane, the Ever-Bell, the Still, Saltmere, the drowned Registry](docs/media/set-pieces.png)
 
 **Everyone breathes.** In fine print every figure is alive between blows: the shoulders and head lift a dot on each breath, the eyes blink, the weight moves slowly from foot to foot, and now and then the head turns toward something. Each of the party has a habit of their own: Sera lifts the lantern to look into the dark, Ilm brings the book up close to read a name, Bryn rolls his shoulders and settles forward, Linnet glances back the way she came, Odalys shifts her feet as if the deck were still moving. The townsfolk breathe and blink too.
+
+**Battles worth thinking about.** Five systems, built into the same turn race, that make every fight a choice about light, names and each other:
+
+- **The lantern is the battlefield.** Its light reaches across the field from Sera's place; past its reach the field goes dark. Blows at something in the dark can find nothing, and what lives in the dark (Echoes, wick-men, Vespera) hits harder there. Lantern turns it up (further, faster burning), down (longer lasting) or feeds it a flask of lamp oil. Held names make it reach further. Sera handles it without stopping. Run out of oil and it goes out. Below the streets, the battle lantern is the one you walked in with.
+- **Say a name.** The foes were people. Once one is weak and in the light (sooner with the lantern full), its name shows: the wax runs off a wick-man's tag, a name is cut under a sentry's lip. Name says it back to them, and they put down what they were and walk out of the fight. Say instead the name of someone they loved, from your ledger, and it stops them too. An Echo was wearing a voice; give it back and it goes. Or burn a held name in the lantern: three turns of harder blows and further light, and something comes to see what is burning. Every name read goes into the ledger.
+- **Guard in time.** Every foe shows its blow before it lands: it holds its wind-up, a mark goes up over it, and in the last moment Z turns it. A blow turned aside does nothing and is answered; a spell braced against does less than half. Too soon and the chance is gone.
+- **The ground fights too.** The tide surges up the Ferry Steps every third round and slows whoever isn't guarding; the kilns throw sparks and burn hotter; glass underfoot makes every blow land harder; fog shortens the lantern's reach; rain makes it burn faster and drowns ember; storms strike the field, foe or friend; under the sea ember barely works.
+- **Together.** Any two of the party can act as one, toward whatever the player wants: Break (one hit from both), Shield, Mend, Unravel or Light. What happens depends on who you pair, because each brings their own gift: Sera's light reads names and cuts through the dark, Bryn's guard staggers and draws blows, Linnet mends, Odalys's fire spreads and burns, Ilm's word silences and restores. Sera and Odalys breaking together is Pyrelight, an ember blow on every foe; Bryn and Linnet shielding is Second Wind, a ward that keeps mending while Bryn takes the blows. The menu says exactly what each pair adds. The partner gives up their next turn.
+
+Every figure in fine print now also rocks back from a blow, and the foes breathe and blink between them.
+
+![Battle systems: the dark past the lantern's reach, a guard in time, Linnet and Sera acting together, a wick-man let go by name](docs/media/battle-tactics.png)
 
 ## The written world (a test of the new art)
 
@@ -184,7 +196,7 @@ Add `?fine=1` to the address to start in fine print.
 | Key | Action |
 | --- | --- |
 | Arrows / WASD | Move; hold left or right to walk |
-| Z / Enter / Space | Confirm; talk or look when walking |
+| Z / Enter / Space | Confirm; talk or look when walking; in a fight, as a foe's blow lands, guard |
 | X / Esc / Backspace | Back; pause and save when walking or on the map |
 | M | Sound on or off |
 | B | Nan Tolly's stall (on the map) |

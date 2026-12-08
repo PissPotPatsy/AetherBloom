@@ -2,7 +2,7 @@ import { Battle, hasStatus, ItemStack, Unit } from './game';
 import { INK, Screen } from './render';
 import { STATUS_INK, STATUS_LABEL, UNMADE_INK } from './data';
 
-export type MenuKind = 'command' | 'skill' | 'item' | 'target' | 'switch';
+export type MenuKind = 'command' | 'skill' | 'item' | 'target' | 'switch' | 'partner' | 'goal' | 'names' | 'nameHow' | 'lantern';
 
 export interface HudState {
   menu: MenuKind;
@@ -13,9 +13,13 @@ export interface HudState {
   items: Array<{ name: string; count: number }>;
   hint: string;
   reserves: Array<{ name: string; hp: string }>;
+  /** The rows of the newer menus (together, names, the lantern), already worked out. */
+  rows?: Array<{ label: string; ok: boolean; note?: string }>;
 }
 
-const COMMANDS = ['Attack', 'Skill', 'Item', 'Defend', 'Switch'];
+const COMMANDS = ['Attack', 'Skill', 'Item', 'Defend', 'Switch', 'Together', 'Name', 'Lantern'];
+
+const FLAME_WORD = ['OUT', 'LOW', 'TRIMMED', 'FULL'];
 
 export function drawHeader(s: Screen, battle: Battle): void {
   s.fill(0, 0, 160, 3, INK.panel);
@@ -24,6 +28,13 @@ export function drawHeader(s: Screen, battle: Battle): void {
   s.text(Math.floor((160 - chapter.length) / 2), 1, chapter, INK.bone);
   const round = `ROUND ${String(battle.round).padStart(2, '0')}`;
   s.text(156 - round.length, 1, round, INK.dust);
+  // The lantern, and the ground.
+  s.text(15, 1, 'LANTERN', INK.slate);
+  for (let i = 0; i < 3; i++) s.set(23 + i, 1, i < battle.flame ? '|' : '.', i < battle.flame ? INK.gold : INK.slate);
+  s.text(27, 1, FLAME_WORD[battle.flame], battle.flame ? INK.brass : INK.dust);
+  s.text(36, 1, `OIL ${String(Math.round(battle.oil)).padStart(3, ' ')}`, battle.oil < 20 ? INK.ember : INK.slate);
+  const hz = battle.hazardLabel();
+  if (hz) s.text(156 - round.length - 3 - hz.length, 1, hz, INK.frost);
   s.hline(0, 2, 160, '-', INK.slate);
 }
 
@@ -119,7 +130,8 @@ export function drawCommandWindow(s: Screen, battle: Battle, hud: HudState, t: n
   if (!battle.active || battle.active.side === 'foes') {
     s.text(3, 42, 'The dark takes its turn.', INK.slate);
     s.text(3, 44, battle.active && battle.active.hp > 0 ? battle.active.def.name : 'The veil moves.', INK.ink);
-    s.text(3, 47, 'Watch the tells.', INK.dust);
+    s.text(3, 47, 'Watch for the tell.', INK.dust);
+    s.text(3, 49, 'Z as it lands: guard.', INK.slate);
     s.text(3, 55, 'C  codex     F  stillness', INK.dust);
     return;
   }
@@ -135,6 +147,8 @@ export function drawCommandWindow(s: Screen, battle: Battle, hud: HudState, t: n
   } else if (hud.menu === 'switch') {
     for (const r of hud.reserves) rows.push({ label: r.name, ok: true, note: r.hp });
     rows.push({ label: 'Back', ok: true });
+  } else if (hud.rows && hud.menu !== 'target') {
+    rows.push(...hud.rows);
   } else {
     const active = battle.active;
     for (const c of COMMANDS) {
@@ -142,7 +156,9 @@ export function drawCommandWindow(s: Screen, battle: Battle, hud: HudState, t: n
       if (c === 'Skill' && active) ok = !hasStatus(active, 'silence') && active.def.skills.some((sk) => active.mp >= sk.cost);
       if (c === 'Switch') ok = battle.waiting().length > 0;
       if (c === 'Item' && active) ok = battle.canUseItems(active);
-      rows.push({ label: c, ok });
+      if (c === 'Together' && active) ok = battle.party.some((u) => u !== active && u.hp > 0);
+      if (c === 'Name') ok = battle.namesToSay().length > 0;
+      rows.push({ label: c, ok, note: c === 'Name' && ok ? String(battle.namesToSay().length) : undefined });
     }
   }
 
@@ -168,9 +184,15 @@ export function drawCommandWindow(s: Screen, battle: Battle, hud: HudState, t: n
     s.text(5, 43, `TARGET  ${u.def.short}`, INK.ink);
     s.text(5, 45, `HP ${u.hp}/${u.def.stats.hp}`, u.hp / u.def.stats.hp < 0.3 ? INK.ember : INK.slate);
     s.text(5, 47, affinityNote(u), INK.plum);
+    if (u.side === 'foes') s.text(5, 49, battle.lit(u) ? 'IN THE LIGHT' : 'IN THE DARK · may miss', battle.lit(u) ? INK.brass : INK.dust);
   } else if (hud.hint) {
-    const lines = s.wrap(hud.hint, 32).slice(0, 2);
-    lines.forEach((line, i) => s.text(3, 51 + i * 2, line, INK.slate));
+    // Under the list: room for a longer account when the list is short or set tight.
+    const step = rows.length > 5 ? 1 : 2;
+    const top = Math.max(y0 + Math.min(8, rows.length) * step + 1, rows.length > 5 ? 0 : 51);
+    const gap = rows.length > 5 ? 1 : 2;
+    const room = Math.max(1, Math.floor((54 - top) / gap) + 1);
+    const lines = s.wrap(hud.hint, 32).slice(0, Math.min(room, 6));
+    lines.forEach((line, i) => s.text(3, top + i * gap, line, INK.slate));
   }
   s.text(3, 55, 'Z  confirm     X  back', INK.dust);
 }
@@ -210,7 +232,7 @@ export function drawTargetMarker(s: Screen, unit: Unit, t: number, artW: number,
   }
   // The boss already has its name and HP bar above the body.
   if (!unit.def.id.startsWith('vespera')) {
-    const label = `${unit.def.short}  ${unit.hp}/${unit.def.stats.hp}`;
+    const label = `${unit.def.short}  ${unit.hp}/${unit.def.stats.hp}${unit.nameRead && unit.nameId ? '  · NAME READ' : ''}`;
     s.text(Math.max(1, unit.x - 2), Math.max(4, y - 2), label, ink);
   }
 }

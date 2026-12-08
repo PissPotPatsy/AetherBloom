@@ -135,14 +135,27 @@ export function steps(s: Screen, c: Cam, t: number, night: boolean): void {
     const [rx, ry] = c.p(0.35 + Math.sin(t * 0.9 + i) * 0.25, 3 + i * 0.25, -0.5);
     put(s, Math.round(rx), Math.round(ry), '~', i % 2 ? INK.ember : INK.gold);
   }
-  // The stairs: each a little lower and further, going under the water.
+  // The stairs, seen from the side: a wide flight going back from the quay edge, stepping down from the
+  // left into the river. You look down on every tread, and each lip catches the barge's light.
   const tread = night ? INK.dust : INK.bone;
-  for (let k = 8; k >= 0; k--) {
-    const z = 2 + k * 0.4;
-    const top = 20 - k * 3;
-    c.floor(s, -2.6, -0.5, z, z + 0.4, top, ' ', INK.slate, fog(z, [tread, INK.slate, INK.panel]));
-    c.face(s, -2.6, -0.5, z, top - 3, top, '_', INK.panel, fog(z, [INK.slate, INK.panel, INK.panel]));
+  for (let k = 0; k < 8; k++) {
+    const X0 = -2.5 + k * 0.28;
+    const X1 = X0 + 0.28;
+    const top = 6 - k * 1.9;
+    const dry = top > 0;
+    c.floor(s, X0, X1, 1.8, 3.6, top, ' ', INK.slate, dry ? tread : night ? INK.panel : INK.slate);
+    c.face(s, X0, X1, 1.8, -8, top, ' ', INK.panel, night ? INK.slate : INK.dust);
+    // The lip of each tread, and the joints in the stone going back.
+    c.courses(s, X0, X1, 1.8, 1.8, top - 0.6, top + 0.4, 0.5, '_', night ? INK.brass : INK.slate);
+    for (const z of [2.4, 3]) {
+      const [jx, jy] = c.p(X0 + 0.02, z, top);
+      put(s, Math.round(jx), Math.round(jy), dry ? '.' : '~', dry ? INK.slate : INK.frost);
+    }
   }
+  // A brazier at the head of the stairs, the one light the steps still keep.
+  c.pole(s, -2.4, 2.2, 34, '|', INK.brass);
+  const [hx, hy] = c.p(-2.4, 2.2, 36);
+  fire(s, Math.round(hx), Math.round(hy), 5, t, 0.8);
   // The ferrymen's poles, leaning out over the river.
   for (const [x, z] of [[0.9, 3], [1.1, 4.4], [1.5, 6]] as Array<[number, number]>) {
     const [x0, y0] = c.p(x, z, 0);
@@ -214,29 +227,65 @@ export function bridge(s: Screen, c: Cam, t: number, night: boolean): void {
   if (night && written.on) light.add(Math.round(lx), Math.round(ly) + 2, 12, 0.7);
 }
 
-/** The Reedways: stilt houses down both sides of the channel, a lamp in most windows. */
+/**
+ * The Reedways: a calm channel of black water going straight back between two rows of stilt houses, reed
+ * beds along both banks, a lamp in most windows doubled in the water. The channel is laid over whatever
+ * the view put there, so the middle of the field is quiet and the houses carry the depth.
+ */
 export function reedways(s: Screen, c: Cam, t: number, night: boolean): void {
-  for (let z = 9; z >= 2.6; z -= 1.5) {
-    for (const [x0, x1] of [[-2.1, -0.9], [0.9, 2.1]] as Array<[number, number]>) {
-      const wood = fog(z, night ? [INK.slate, INK.panel, INK.panel] : [INK.dust, INK.slate, INK.panel]);
-      c.pole(s, x0 + 0.1, z, 18, '|', INK.brass);
-      c.pole(s, x1 - 0.1, z, 18, '|', INK.brass);
-      c.face(s, x0, x1, z, 18, 40, ' ', INK.panel, wood);
-      c.courses(s, x0, x1, z, z, 18, 40, 5, '-', darker(wood));
-      const [a, top] = c.p(x0, z, 40);
-      const [b] = c.p(x1, z, 40);
-      const peak = 8 / z;
+  const water = night ? INK.ink : INK.slate;
+  // The channel, and the banks either side of it.
+  c.floor(s, -0.75, 0.75, 1.02, 14, 0, ' ', INK.panel, water);
+  c.floor(s, -2.6, -0.75, 1.02, 14, 0, ' ', INK.panel, night ? INK.panel : INK.teal);
+  c.floor(s, 0.75, 2.6, 1.02, 14, 0, ' ', INK.panel, night ? INK.panel : INK.teal);
+  // Ripples, fewer and finer with distance.
+  for (let i = 0; i < 26; i++) {
+    const z = 1.2 + grainAt(i, 41) * 9;
+    const X = -0.6 + grainAt(i, 42) * 1.2 + Math.sin(t * 0.6 + i) * 0.05;
+    const [rx, ry] = c.p(X, z, 0);
+    if (Math.sin(t * 1.1 + i * 1.7) > 0.2) put(s, Math.round(rx), Math.round(ry), z < 3 ? '~' : '-', z < 4 ? INK.teal : INK.slate);
+  }
+  for (let z = 9.5; z >= 2.4; z -= 1.4) {
+    for (const [x0, x1] of [[-2.2, -1], [1, 2.2]] as Array<[number, number]>) {
+      const wood = fog(z, night ? [INK.slate, INK.panel, INK.panel] : [INK.dust, INK.slate, INK.slate]);
+      const inner = x0 < 0 ? x1 : x0;
+      // Stilts, then the house on them: its end wall, and the long wall along the channel.
+      c.pole(s, x0 + 0.12, z, 16, '|', INK.brass);
+      c.pole(s, x1 - 0.12, z, 16, '|', INK.brass);
+      c.pole(s, inner, z + 0.7, 16, '|', fog(z, [INK.brass, INK.plum, INK.slate]));
+      c.side(s, inner, z, z + 0.8, 16, 38, ' ', INK.panel, darker(wood));
+      c.courses(s, inner, inner, z, z + 0.8, 16, 38, 5, '-', darker(darker(wood)));
+      c.face(s, x0, x1, z, 16, 38, ' ', INK.panel, wood);
+      c.courses(s, x0, x1, z, z, 16, 38, 5, '-', darker(wood));
+      // A thatched roof, sage, overhanging.
+      const [a, top] = c.p(x0 - 0.08, z, 38);
+      const [b] = c.p(x1 + 0.08, z, 38);
+      const peak = 10 / z;
       for (let y = 0; y < peak; y++) {
         const k = y / peak;
-        for (let x = Math.round(a + ((b - a) / 2) * k); x <= Math.round(b - ((b - a) / 2) * k); x++) put(s, x, Math.round(top - y), ' ', INK.dust, fog(z, [INK.sage, INK.teal, INK.slate]));
+        for (let x = Math.round(a + ((b - a) / 2) * k); x <= Math.round(b - ((b - a) / 2) * k); x++) put(s, x, Math.round(top - y), y === 0 ? '"' : ' ', INK.sage, fog(z, [INK.sage, INK.teal, INK.slate]));
       }
-      if (night && hh(Math.round(z), x0 > 0 ? 1 : 0) > 0.3) {
-        const [wx, wy] = c.p(x0 + 0.35, z, 30);
-        put(s, Math.round(wx), Math.round(wy), ':', INK.gold, INK.brass);
+      // The window on the channel, lit, and its light doubled in the water.
+      const lit = night && hh(Math.round(z), x0 > 0 ? 1 : 0) > 0.25;
+      const [wx, wy] = c.p(inner, z + 0.4, 28);
+      put(s, Math.round(wx), Math.round(wy), lit ? ':' : ' ', INK.gold, lit ? INK.brass : INK.ink);
+      if (lit) {
+        const [qx, qy] = c.p(inner * 0.8, z + 0.4, -2);
+        if (Math.sin(t * 2 + z) > -0.4) put(s, Math.round(qx), Math.round(qy), '~', INK.brass);
+        if (written.on) light.add(Math.round(wx), Math.round(wy) + 1, 4, 0.35);
       }
     }
   }
-  void t;
+  // Reed beds on the near banks: plain upright strokes, not a tangle.
+  for (let i = 0; i < 30; i++) {
+    const side = i % 2 ? 1 : -1;
+    const z = 1.15 + (i >> 1) * 0.16;
+    const X = side * (0.82 + grainAt(i, 7) * 0.5);
+    const hgt = 9 + grainAt(i, 8) * 6;
+    const [x0, y0] = c.p(X, z, 0);
+    const [, y1] = c.p(X, z, hgt);
+    for (let y = Math.round(y1); y <= Math.round(y0); y++) put(s, Math.round(x0 + Math.sin(t * 1.4 + i) * (y === Math.round(y1) ? 1 : 0)), y, y === Math.round(y1) ? ',' : '|', y === Math.round(y1) ? INK.brass : INK.sage);
+  }
 }
 
 /** A ring of standing stones pressed with ash-names; at the Great Kiln, the kiln in the middle of it. */
