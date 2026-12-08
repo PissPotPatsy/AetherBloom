@@ -1,6 +1,9 @@
-import { Battle, hasStatus, ItemStack, Unit } from './game';
+import { Battle, hasStatus, ItemStack, Unit, weightMult } from './game';
+import { inv } from './shop';
+import { held } from './ledger';
 import { INK, Screen } from './render';
 import { STATUS_INK, STATUS_LABEL, UNMADE_INK } from './data';
+import { BOSSES } from './bosses';
 
 export type MenuKind = 'command' | 'skill' | 'item' | 'target' | 'switch' | 'partner' | 'goal' | 'names' | 'nameHow' | 'lantern';
 
@@ -33,6 +36,7 @@ export function drawHeader(s: Screen, battle: Battle): void {
   for (let i = 0; i < 3; i++) s.set(23 + i, 1, i < battle.flame ? '|' : '.', i < battle.flame ? INK.gold : INK.slate);
   s.text(27, 1, FLAME_WORD[battle.flame], battle.flame ? INK.brass : INK.dust);
   s.text(36, 1, `OIL ${String(Math.round(battle.oil)).padStart(3, ' ')}`, battle.oil < 20 ? INK.ember : INK.slate);
+  s.text(45, 1, `LIGHT ${inv.light}`, inv.light < 25 ? INK.ember : INK.gold);
   const hz = battle.hazardLabel();
   if (hz) s.text(156 - round.length - 3 - hz.length, 1, hz, INK.frost);
   s.hline(0, 2, 160, '-', INK.slate);
@@ -100,7 +104,8 @@ export function drawPartyWindow(s: Screen, battle: Battle, t: number): void {
     }
   }
   s.hline(42, 53, 53, '-', INK.slate);
-  s.text(42, 54, 'B burn S slow H haste !silence W ward R regen U unmade', INK.dust);
+  if (weightMult() < 1) s.text(42, 54, `THE WEIGHT: ${held().length} names held. Everyone moves slower.`, INK.plum);
+  else s.text(42, 54, 'B burn S slow H haste !silence W ward R regen U unmade', INK.dust);
 }
 
 export function drawLogWindow(s: Screen, battle: Battle): void {
@@ -158,6 +163,10 @@ export function drawCommandWindow(s: Screen, battle: Battle, hud: HudState, t: n
       if (c === 'Item' && active) ok = battle.canUseItems(active);
       if (c === 'Together' && active) ok = battle.party.some((u) => u !== active && u.hp > 0);
       if (c === 'Name') ok = battle.namesToSay().length > 0;
+      if (battle.erased.has(c.toLowerCase())) {
+        rows.push({ label: '- cut -', ok: false });
+        continue;
+      }
       rows.push({ label: c, ok, note: c === 'Name' && ok ? String(battle.namesToSay().length) : undefined });
     }
   }
@@ -238,15 +247,22 @@ export function drawTargetMarker(s: Screen, unit: Unit, t: number, artW: number,
 }
 
 export function drawBossLabel(s: Screen, battle: Battle): void {
-  const boss = battle.foes.find((u) => u.def.id === 'vespera1' || u.def.id === 'vespera2');
-  if (!boss || boss.hp <= 0) return;
-  const name = boss.def.id === 'vespera2' ? 'VESPERA · THE CHOIR' : 'VESPERA · THE VEIL';
-  const hp = `${boss.hp}/${boss.def.stats.hp}`;
-  const width = name.length + 2 + hp.length;
-  const x = Math.max(2, boss.x + Math.floor((20 - name.length) / 2));
-  s.text(x, boss.y - 3, `${name}  ${hp}`, INK.lilac);
-  s.hline(x, boss.y - 2, width, '-', INK.plum);
-  s.bar(x, boss.y - 1, width, boss.hp / boss.def.stats.hp, INK.rose, INK.dust);
+  // A big boss carries its name, its health and its count over its head.
+  for (const boss of battle.foes) {
+    if (boss.hp <= 0) continue;
+    const d = BOSSES[boss.def.id];
+    const vesp = boss.def.id === 'vespera1' || boss.def.id === 'vespera2';
+    if (!vesp && (!d || d.w < 26)) continue;
+    const name = vesp ? (boss.def.id === 'vespera2' ? 'VESPERA · THE CHOIR' : 'VESPERA · THE VEIL') : d!.name.toUpperCase();
+    const hp = `${boss.hp}/${boss.def.stats.hp}`;
+    const width = Math.max(28, name.length + 2 + hp.length);
+    const x = Math.max(2, Math.min(150 - width, boss.x + 2));
+    const y = Math.max(5, boss.y - 3);
+    s.text(x, y, `${name}  ${hp}`, INK.lilac);
+    s.bar(x, y + 1, width, boss.hp / boss.def.stats.hp, INK.rose, INK.dust);
+    const meter = d?.meter?.(boss);
+    if (meter) s.text(x, y + 2, meter, INK.gold);
+  }
 }
 
 export function drawFooter(s: Screen): void {

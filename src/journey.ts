@@ -4,7 +4,7 @@ import type { HeroKey } from './data';
 import { KIN } from './kin';
 import { NAMES, knows, learn } from './ledger';
 import { COLS, INK, ROWS, Screen } from './render';
-import { inv } from './shop';
+import { inv, lightBy } from './shop';
 import { HAMLETS, PLACES, Region, Terrain, WORLD_H, WORLD_W, cellAt, climateOf, world } from './world';
 import { PRESETS, weather } from './weather';
 
@@ -205,7 +205,15 @@ const MARK: Partial<Record<Terrain, [string, number, number]>> = {
   shallows: ['~', INK.dust, INK.panel], island: ['o', INK.bone, INK.slate], reef: ['*', INK.frost, INK.plum], inksea: ['~', INK.rose, INK.ink], edge: ['*', INK.paper, INK.lilac],
 };
 
-export type JourneyOut = { kind: 'fight'; foes: string[]; lead: string; place: string; names?: string[] } | { kind: 'leave' } | null;
+export type JourneyOut = { kind: 'fight'; foes: string[]; lead: string; place: string; names?: string[] } | { kind: 'boss'; id: string } | { kind: 'leave' } | null;
+
+/** Who waits at a place on the road, the first time the party comes to it. */
+export const ROAD_BOSSES: Record<string, { id: string; intro: Line[] }> = {
+  clock: { id: 'hourkeeper', intro: [['', 'The Clock Tower. Flooded gearworks, and above them the great bell, quite still.'], ['bryn', 'Something is welded to it.'], ['sera', 'It moves on the hour. Count the chimes.']] },
+  greatkiln: { id: 'hesk', intro: [['', 'At the Kiln’s mouth a woman in ash-grey turns, both arms wrapped to the elbow, a brand in her hand.'], ['HESK FENN', 'Odalys. You brought it home.'], ['odalys', 'I brought them home, Hesk. Not it. Them.'], ['HESK FENN', 'Ash doesn’t forget, little sister. Give me the lamp and she’ll be kept for ever.']] },
+  stacks: { id: 'censor', intro: [['', 'Between the shelves the ink has stood up. Where it touches the pages, the names go white.'], ['linnet', 'That’s the Registrar’s. It was only ever meant for mistakes.']] },
+  everbell: { id: 'concordance', intro: [['', 'Under the Ever-Bell, a machine of brass and ink raises its hammers. Ottilie Quaire stands beside it with her registers.'], ['OTTILIE QUAIRE', 'No one will ever be forgotten again. Isn’t that what you’re fighting for?'], ['linnet', 'Ottilie. Please.']] },
+};
 
 export interface JourneySnap {
   x: number;
@@ -214,6 +222,7 @@ export interface JourneySnap {
   heard: string[];
   done: string[];
   seen: string[];
+  beaten?: string[];
 }
 
 export class Journey {
@@ -221,6 +230,8 @@ export class Journey {
   y = PLACES.steps.y;
   steps = 0;
   heard = new Set<string>();
+  /** Bosses met on the road and beaten. */
+  beaten = new Set<string>();
   done = new Set<string>();
   seen = new Set<string>(['steps']);
   /** What is on screen besides the map: someone talking, a place shown, or the view from here. */
@@ -243,7 +254,7 @@ export class Journey {
   }
 
   snapshot(): JourneySnap {
-    return { x: this.x, y: this.y, steps: this.steps, heard: [...this.heard], done: [...this.done], seen: [...this.seen] };
+    return { x: this.x, y: this.y, steps: this.steps, heard: [...this.heard], done: [...this.done], seen: [...this.seen], beaten: [...this.beaten] };
   }
 
   static restore(s: JourneySnap): Journey {
@@ -254,7 +265,17 @@ export class Journey {
     j.heard = new Set(s.heard);
     j.done = new Set(s.done);
     j.seen = new Set(s.seen);
+    j.beaten = new Set(s.beaten ?? []);
     return j;
+  }
+
+  /** Back from a boss on the road. */
+  afterBoss(id: string, won: boolean): void {
+    if (won) {
+      this.beaten.add(id);
+      inv.marks += 200;
+      this.say([['', 'It is quiet there now. +200 marks.']]);
+    } else this.afterFight(false);
   }
 
   /** Back from a fight: finish an errand that was fought for, or say the road is quiet. */
@@ -275,6 +296,7 @@ export class Journey {
   private finish(e: Errand): void {
     this.done.add(e.id);
     inv.marks += e.marks;
+    lightBy(5);
     if (e.item) inv.items[e.item] = (inv.items[e.item] ?? 0) + 1;
     if (e.name && !knows(e.name)) learn(e.name);
     const got = `+${e.marks} marks${e.item ? `, and a ${e.item === 'oil' ? 'flask of lamp oil' : e.item === 'tonic' ? 'Lantern Tonic' : e.item === 'draught' ? 'Long Draught' : e.item}` : ''}${e.name ? `. ${NAMES[e.name]?.name ?? ''} goes into the ledger` : ''}.`;
@@ -314,6 +336,9 @@ export class Journey {
       } else this.say(e.arrive.map((t) => ['', t] as Line), () => this.finish(e));
       return null;
     }
+    // A boss waiting there, the first time: the place is shown, then who is in it.
+    const waiting = to.landmark ? ROAD_BOSSES[to.landmark] : undefined;
+    const meet = waiting && !this.beaten.has(waiting.id) ? (): void => this.say(waiting.intro, () => (this.out = { kind: 'boss', id: waiting.id })) : undefined;
     // A place seen for the first time.
     if (to.landmark && SIGHTS[to.landmark] && !this.seen.has(to.landmark)) {
       this.seen.add(to.landmark);
@@ -321,6 +346,11 @@ export class Journey {
       this.mode = 'sight';
       this.lines = [{ who: to.name.toUpperCase(), text: SIGHTS[to.landmark] }];
       this.lineAt = 0;
+      this.after = meet ?? null;
+      return null;
+    }
+    if (meet) {
+      meet();
       return null;
     }
     // Otherwise, now and then, something on the road.
@@ -444,6 +474,7 @@ export class Journey {
     for (let i = 0; i < 4; i++) s.set(141 + i * 2, 13, i < danger ? '#' : '.', i < danger ? (danger >= 3 ? INK.ember : INK.brass) : INK.slate);
     s.text(134, 14, `step ${this.steps}`, INK.dust);
     s.text(134, 15, `marks ${inv.marks}`, INK.dust);
+    s.text(146, 15, `light ${inv.light}`, inv.light < 25 ? INK.ember : INK.gold);
     s.text(134, 17, 'RUMOURS', INK.gold);
     let y = 19;
     const open = ERRANDS.filter((e) => this.heard.has(e.id) && !this.done.has(e.id));

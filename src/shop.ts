@@ -114,12 +114,15 @@ export interface Inventory {
   /** Gear in the pack, not being worn or carried. */
   pack: string[];
   equip: Record<HeroKey, { weapon: string; wear: string | null }>;
+  /** The Lantern: Sera's light as the city's name, 0 to 100. Saved streets and names given back fill it; big plays spend it. */
+  light: number;
 }
 
 export function freshInventory(): Inventory {
   const items: Record<string, number> = {};
   for (const it of ITEMS) items[it.id] = it.count;
   return {
+    light: 60,
     marks: 60,
     items,
     pack: [],
@@ -146,7 +149,13 @@ export function setInventory(next: Inventory | undefined): void {
     items: { ...base.items, ...(next.items ?? {}) },
     pack: Array.isArray(next.pack) ? next.pack.filter((id) => !!gear(id)) : [],
     equip: { ...base.equip, ...(next.equip ?? {}) },
+    light: Math.max(0, Math.min(100, next.light ?? base.light)),
   };
+}
+
+/** Fill or spend the Lantern, kept between 0 and 100. */
+export function lightBy(n: number): void {
+  inv.light = Math.max(0, Math.min(100, Math.round(inv.light + n)));
 }
 
 const STAT_KEYS: Array<keyof Stats> = ['hp', 'mp', 'atk', 'def', 'mag', 'res', 'spd', 'lck'];

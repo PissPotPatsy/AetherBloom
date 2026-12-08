@@ -164,6 +164,26 @@ Z on the road looks around from wherever you stand. The road saves with the game
 
 ![The road: a rumour followed to Heron Bend, the Kilnhold seen for the first time, the fight, and the coat brought home](docs/media/the-road.png)
 
+**The bosses.** All sixteen of the story's boss fights now exist, each painted large in fine print with its own way of fighting, and several end with a name instead of a blow:
+- **The Wick-mother** (the Oil Market, Act I): Mother Aubel in her apron, a crown of wicks, lighting her wick-men to heal them and relighting the fallen. Radiant hurts her and makes Sera's lantern gutter. After three rounds Sera knows a name no shade carries: say "Aubel" and she reads Sera's lamp once, and goes.
+- **The Hour-Keeper** (the Clock Tower): a Sentry welded to the great bell, a clock face on it. It chimes once a turn; every third chime is the hour, and the hour strikes everyone. Count, and guard on the hour.
+- **Hesk Fenn** (the Great Kiln): Odalys's sister feeds the lantern to the Kiln, draining the oil. Odalys hits her twice as hard. Beaten, she steps back into the smoke.
+- **The Censor** (the Stacks): a living blot of ink that cuts commands out of the party's menus one by one; every quarter of it you take off, and every radiant hit, gives a word back.
+- **The Concordance** (the Ever-Bell): Ottilie's machine gathers tones toward ringing every name at once, harder the more names the party holds. Guards dampen it; storm jars tones loose.
+- **The Overfed Kiln**: a beast of ash-letters that shouts the last name it ate and swallows pieces of the party's names; every third of it crumbles off and what is left is faster.
+- **The Register**: what Ottilie became, writing her son's name on every wall and never spelling it the same way. Half spent, she can be given "Benedek", and goes at peace.
+- **The Overgraft**: every root in the orchard knotted into one animal; it grafts one of you in and drinks from them until storm or a Together pulls them free, and grows shardlings.
+- **The Sentry Choir**: three bells in canon; while all three stand, every round ends with them ringing together. Break one and the canon breaks.
+- **Hesk Fenn, slipping**: her name going, she loses herself a little every turn, until she asks Odalys to burn it into a stone. Say it, and it is kept, chosen rather than grabbed.
+- **The three voices**: Vespera's choir-sisters, masks on long throats. Fall one, and if the others still stand two rounds later they sing her back. Their names are in the Choir's roll.
+- **The Leviathan**: armoured in unmade names, so blows do a third. Read a name you know off it and that piece peels away: Dace Rook, Aubel, Ellis Ferrow, and Vespera's mother, father and little brother, which give her grief back.
+- **The Everkept**: the weight itself, in six phases (ink, bells, glass, salt, ash, lamps), each weak to whoever learned that place's lesson: Linnet, storm, storm, Bryn, Odalys, Sera. In the last it speaks in every loving voice.
+The Wick-mother is the Oil Market fight now. The Hour-Keeper, Hesk, the Censor and the Concordance wait on the road at their places. Every boss, the Warden and both of Vespera's forms included, can be rehearsed from the codex's BOSSES tab at the strength the party would have by then.
+
+![Bosses: the Wick-mother, the Hour-Keeper, the Censor, the Concordance, the Overfed Kiln, the Overgraft, the Sentry Choir and the three voices](docs/media/bosses.png)
+
+**The Lantern, names that strike, and the weight of names.** The Lantern is now Sera's light as the city's name, kept from fight to fight (0 to 100): every street saved, boss ended, errand done and name given back fills it; her Lumen Lance and Lantern Ward spend it, and so does relighting a fallen friend with a tonic. As it fails, her edges go clear in fine print, and the battle lantern reaches less far. Saying a foe's true name before it is weak enough to go now strikes it instead: it stops, loses its turn, and takes heavy radiant damage, almost remembering. And names are heavy: past five held, every name the party carries slows everyone in battle, and the party window says so.
+
 ## The written world (a test of the new art)
 
 Press **N** (or the WRITTEN button) to switch on a test of the game's next look, where everything is drawn in words and light shows the writing. It works on the walking streets and in battle. Toggle it to compare it with the current look.

@@ -1,6 +1,7 @@
 import { MarkStyle, bleed, chip, drawFlyers, drawMarks, light, reveal as revealPage, sceneSnap, shed, spell, tickMarks, written } from './written';
 import { MapNode, drawBackdrop, drawFoe, drawVesperaTurn, drawFolk, drawHero, drawQuay, drawTitlePlate, drawVellMap, foeArt, heroArt, Sprite } from './art';
 import { KIN, kinSize } from './kin';
+import { BOSSES, BOSS_ORDER, bossState } from './bosses';
 import { Journey, JourneySnap } from './journey';
 import {
   ACT_ONE_END,
@@ -16,18 +17,18 @@ import {
   Skill,
   Item,
 } from './data';
-import { Action, Battle, FxEvent, Pose, TURN_TIME, Unit, belowSetup, hasStatus, lostSkill, roadSetup } from './game';
+import { Action, Battle, FxEvent, Pose, TURN_TIME, Unit, belowSetup, bossSetup, hasStatus, lostSkill, roadSetup } from './game';
 import { Fx, SwingKind, TravelStyle } from './fx';
 import { Walk } from './walk';
 import { Explore, UnderState } from './explore';
 import { NAMES, ledgerSnapshot, restoreLedger } from './ledger';
-import { GOALS, GOAL_COST, GOAL_LABEL, Goal, LANTERN_X, hazardFor, pairName, teamDesc } from './tactics';
+import { DARK_BORN as DARK_SET, GOALS, GOAL_COST, GOAL_LABEL, Goal, LANTERN_X, hazardFor, pairName, teamDesc } from './tactics';
 import { PRESETS, weather } from './weather';
 import { ENCOUNTER_PLACE, PLACES, cellAt, climateOf, world } from './world';
 import { Vista, drawFooting, drawVista } from './backdrops';
 import { atlas, atlasKey, drawAtlas } from './atlas';
 import { BarkKind, MAP_TALK, NARRATOR, PERSONAS, bark } from './personality';
-import { ACT_ONE_STOCK, GEAR, REWARD, canWear, diff, equipPiece, equippedDef, gear, inv, owns, setInventory, traitText, unwear } from './shop';
+import { ACT_ONE_STOCK, GEAR, REWARD, canWear, diff, equipPiece, equippedDef, gear, inv, lightBy, owns, setInventory, traitText, unwear } from './shop';
 import type { HeroKey as Hero } from './data';
 import { ITEMS as ALL_ITEMS } from './data';
 import { audio, TrackId } from './audio';
@@ -71,6 +72,10 @@ let walk = new Walk();
 let storyFlags = new Set<string>();
 /** The party on the road, wherever they last stopped. */
 let journey = new Journey();
+/** A rehearsal of one of Vespera's forms, staged once the fight is on screen. */
+let pendingStage: string | null = null;
+/** A fight started from the codex, which goes back there when it ends. */
+let rehearsing = false;
 /** The place being explored on foot, below the streets. */
 let explore: Explore | null = null;
 const below = (): boolean => battle.encounter === 'under' || battle.encounter === 'guild';
@@ -451,7 +456,7 @@ function sceneMusic(to: Scene): TrackId | null | undefined {
   if (to === 'shop') return 'map';
   if (to === 'atlas') return 'map';
   if (to === 'plate') return 'map';
-  if (to === 'battle') return encounter === 'court' || encounter === 'guild' ? 'boss' : 'battle';
+  if (to === 'battle') return encounter === 'court' || encounter === 'guild' || encounter === 'boss' || encounter === 'oil' ? 'boss' : 'battle';
   if (to === 'explore') return 'map';
   if (to === 'journey') return 'map';
   if (to === 'results') return 'victory';
@@ -499,6 +504,17 @@ function placeBattle(): void {
     battle.setGround(hazardFor('canal', undefined, { rain: 0, fog: 0 }, 1, explore.state));
     return;
   }
+  if (encounter === 'boss') {
+    const d = BOSSES[bossSetup.id];
+    const place = PLACES[d.place] ?? PLACES.steps;
+    const act = d.actNo >= 3 ? 3 : 1;
+    const cell = cellAt(place.x, place.y, act);
+    const wx = climateOf(cell, world.story);
+    battleVista = { cell, light: d.actNo >= 3 ? 'dusk' : 'night', outside: wx, act };
+    weather.climate(wx, true);
+    battle.setGround(hazardFor(cell.terrain, cell.landmark, wx, act));
+    return;
+  }
   if (encounter === 'road') {
     const cell = journey.cell;
     const wx = climateOf(cell, world.story);
@@ -520,7 +536,13 @@ function placeBattle(): void {
 
 function applyScene(to: Scene): void {
   scene = to;
-  if (to === 'battle') placeBattle();
+  if (to === 'battle') {
+    placeBattle();
+    if (pendingStage) {
+      battle.rehearseVeil(pendingStage === 'vespera2');
+      pendingStage = null;
+    }
+  }
   else if (to === 'plate' && nextPlate?.kind === 'actEnd') weather.climate(PRESETS.mist, true);
   else if (to === 'plate' && nextPlate) {
     const place = PLACES[ENCOUNTER_PLACE[nextPlate.id] ?? 'steps'];
@@ -763,6 +785,15 @@ function handleKey(k: string): void {
     case 'journey': {
       const out = journey.key(k);
       if (out?.kind === 'leave') go('map');
+      else if (out?.kind === 'boss') {
+        bossSetup.id = out.id;
+        bossSetup.back = 'road';
+        bossSetup.scale = 1;
+        REWARD.boss = 0;
+        encounter = 'boss';
+        newBattle();
+        go('battle');
+      }
       else if (out?.kind === 'fight') {
         roadSetup.foes = out.foes;
         roadSetup.lead = out.lead;
@@ -850,18 +881,30 @@ function handleKey(k: string): void {
     case 'codex':
       if (k === 'cancel') go(codexPrev);
       if (k === 'left') {
-        codexTab = (codexTab + 2) % 3;
+        codexTab = (codexTab + 3) % 4;
         codexIdx = Math.min(codexIdx, tabLength() - 1);
       }
       if (k === 'right') {
-        codexTab = (codexTab + 1) % 3;
+        codexTab = (codexTab + 1) % 4;
         codexIdx = Math.min(codexIdx, tabLength() - 1);
       }
       if (k === 'up') codexIdx = Math.max(0, codexIdx - 1);
       if (k === 'down') codexIdx = Math.min(tabLength() - 1, codexIdx + 1);
+      if (k === 'confirm' && codexTab === 3) rehearse(BOSS_ORDER[codexIdx].id);
       break;
     case 'results':
       if (k === 'up' || k === 'down') optSel = (optSel + 1) % 2;
+      if (rehearsing && (k === 'cancel' || k === 'confirm')) {
+        rehearsing = false;
+        go('codex');
+        break;
+      }
+      if (battle.encounter === 'boss' && (k === 'cancel' || k === 'confirm')) {
+        storyFlags.add(`boss:${bossSetup.id}`);
+        journey.afterBoss(bossSetup.id, true);
+        go('journey');
+        break;
+      }
       if (battle.encounter === 'road' && (k === 'cancel' || (k === 'confirm' && optSel === 0))) {
         journey.afterFight(true);
         go('journey');
@@ -896,6 +939,16 @@ function handleKey(k: string): void {
       break;
     case 'defeat':
       if (k === 'up' || k === 'down') optSel = (optSel + 1) % 2;
+      if (rehearsing && (k === 'cancel' || (k === 'confirm' && optSel === 1))) {
+        rehearsing = false;
+        go('codex');
+        break;
+      }
+      if (battle.encounter === 'boss' && !rehearsing && (k === 'cancel' || (k === 'confirm' && optSel === 1))) {
+        journey.afterBoss(bossSetup.id, false);
+        go('journey');
+        break;
+      }
       if (battle.encounter === 'road' && (k === 'cancel' || (k === 'confirm' && optSel === 1))) {
         journey.afterFight(false);
         go('journey');
@@ -1085,7 +1138,7 @@ function drawOverlay(): void {
 }
 
 function tabLength(): number {
-  return codexTab === 0 ? CODEX_HEROES.length : codexTab === 1 ? ACT_ONE_FOES.length : 1;
+  return codexTab === 0 ? CODEX_HEROES.length : codexTab === 1 ? ACT_ONE_FOES.length : codexTab === 3 ? BOSS_ORDER.length : 1;
 }
 
 function handleBattleKey(k: string): void {
@@ -1310,6 +1363,10 @@ function handleBattleKey(k: string): void {
   if (k === 'down') sel = (sel + 1) % commands.length;
   if (k === 'confirm') {
     const cmd = commands[sel];
+    if (battle.erased.has(cmd)) {
+      audio.sfx('deny');
+      return;
+    }
     if (cmd === 'attack') {
       pendingSkill = null;
       pendingItem = null;
@@ -1924,11 +1981,26 @@ function drawBattle(): void {
   const ox = fx.shake > 0 ? Math.round((Math.random() - 0.5) * 2) : 0;
   const oy = fx.shake > 0 ? Math.round((Math.random() - 0.5) * 1) : 0;
 
+  // The lantern's reach: past it the field goes to dark, in a dither, and what stands there is a shape.
+  if (battle.revealed <= 0) {
+    const edge = LANTERN_X - battle.reach();
+    for (let y = 4; y < 37; y++) {
+      for (let x = 0; x < Math.min(COLS, edge + 2); x++) {
+        const k = Math.min(0.72, Math.max(0, (edge - x + 2) / 22) * 0.72 + (battle.flame === 0 ? 0.12 : 0));
+        if (bayerAt(x, y) < k) {
+          const i = y * COLS + x;
+          screen.g[i] = 0;
+          screen.bg[i] = INK.ink;
+        }
+      }
+    }
+  }
+
   for (const f of battle.foes) {
     const died = deathAt.get(f.uid);
     if (f.hp <= 0 && died !== undefined && t - died < DEATH_TIME) {
       // Dying: the body comes apart its own way before only its dust is left.
-      drawFoe(screen, f.def.sprite as 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo', f.x + ox, f.y + oy, t, 'idle', false, Math.min(1, (t - died) / DEATH_TIME));
+      drawFoe(screen, f.def.sprite as string, f.x + ox, f.y + oy, t, 'idle', false, Math.min(1, (t - died) / DEATH_TIME), bossState(f));
       continue;
     }
     if (f.hp <= 0) {
@@ -1949,36 +2021,31 @@ function drawBattle(): void {
       // The whole turn, Veil to Choir.
       drawVesperaTurn(screen, f.x + ox, f.y + oy, t, 1 - battle.turning / TURN_TIME);
     } else {
-      drawFoe(screen, f.def.sprite as 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo', f.x + ox, f.y + oy, t, f.pose, f.hurt > 0);
+      drawFoe(screen, f.def.sprite as string, f.x + ox, f.y + oy, t, f.pose, f.hurt > 0, 0, bossState(f), f.hp / f.def.stats.hp);
     }
     const a = spriteFor(f);
-    const ratio = f.hp / f.def.stats.hp;
-    if (f.def.id !== 'vespera1' && f.def.id !== 'vespera2') {
-      screen.bar(f.x + Math.max(0, Math.floor((a.w - 7) / 2)), f.y + a.h, 7, ratio, ratio < 0.3 ? INK.ember : INK.rose, INK.dust);
-    }
-  }
-
-  // The lantern's reach: past it the field goes to dark, in a dither, and what stands there is a shape.
-  if (battle.revealed <= 0) {
-    const edge = LANTERN_X - battle.reach();
-    for (let y = 4; y < 37; y++) {
-      for (let x = 0; x < Math.min(COLS, edge + 2); x++) {
-        const k = Math.min(0.72, Math.max(0, (edge - x + 2) / 22) * 0.72 + (battle.flame === 0 ? 0.12 : 0));
-        if (bayerAt(x, y) < k) {
-          const i = y * COLS + x;
-          screen.g[i] = 0;
-          screen.bg[i] = INK.ink;
+    // A foe past the lantern's reach is a shape in the dark; a boss always stands in its own light.
+    if (battle.revealed <= 0 && !battle.lit(f) && !BOSSES[f.def.id]) {
+      for (let yy = f.y - 1; yy < f.y + a.h + 1; yy++) {
+        for (let xx = f.x - 1; xx < f.x + a.w + 1; xx++) {
+          if (xx < 0 || xx >= COLS || yy < 4 || yy > 36) continue;
+          if (bayerAt(xx, yy) < 0.5) {
+            const i = yy * COLS + xx;
+            screen.g[i] = 0;
+            screen.bg[i] = INK.ink;
+          }
+        }
+      }
+      if (['echo', 'wickman', 'vespera1', 'vespera2'].includes(f.def.id) || DARK_SET.has(f.def.id)) {
+        if (Math.sin(t * 2 + f.x) > -0.6) {
+          screen.set(f.x + Math.floor(a.w / 2) - 1, f.y + 2, '.', INK.ember);
+          screen.set(f.x + Math.floor(a.w / 2) + 1, f.y + 2, '.', INK.ember);
         }
       }
     }
-    // Dark-born eyes still show in it.
-    for (const f of battle.foes) {
-      if (f.hp <= 0 || battle.lit(f) || !['echo', 'wickman', 'vespera1', 'vespera2'].includes(f.def.id)) continue;
-      const a = spriteFor(f);
-      if (Math.sin(t * 2 + f.x) > -0.6) {
-        screen.set(f.x + Math.floor(a.w / 2) - 1, f.y + 2, '.', INK.ember);
-        screen.set(f.x + Math.floor(a.w / 2) + 1, f.y + 2, '.', INK.ember);
-      }
+    const ratio = f.hp / f.def.stats.hp;
+    if (f.def.id !== 'vespera1' && f.def.id !== 'vespera2' && !((BOSSES[f.def.id]?.w ?? 0) >= 26)) {
+      screen.bar(f.x + Math.max(0, Math.floor((a.w - 7) / 2)), f.y + a.h, 7, ratio, ratio < 0.3 ? INK.ember : INK.rose, INK.dust);
     }
   }
 
@@ -2263,6 +2330,11 @@ function commitWin(): void {
   victoryLine = who && text ? { who: who.def.short, text } : null;
   for (const st of battle.items) inv.items[st.item.id] = st.count;
   inv.marks += REWARD[battle.encounter] ?? 0;
+  // A street saved, a boss ended: the Lantern burns stronger for it.
+  if (!rehearsing) {
+    if (battle.encounter === 'oil' || battle.encounter === 'ferry' || battle.encounter === 'court') lightBy(12);
+    else if (battle.encounter === 'boss') lightBy(10);
+  }
 }
 
 const SHOP_TABS = ['ITEMS', 'WEAPONS', 'WEARABLES', 'EQUIP'];
@@ -2570,6 +2642,7 @@ function drawMap(): void {
   if (spoken < ln[1].length && spoken > mapTalkSpoken) audio.voice(who?.voice ?? NARRATOR);
   mapTalkSpoken = spoken;
   screen.text(106, 54, "B  Nan Tolly's stall", INK.brass);
+  screen.text(106, 56, `THE LANTERN ${inv.light}`, inv.light < 25 ? INK.ember : INK.gold);
   screen.text(131, 54, 'G  the atlas', INK.dust);
   screen.text(131, 56, 'J  the road', INK.gold);
   // The weather over Vell tonight falls on the map too.
@@ -2680,7 +2753,7 @@ function drawCodex(): void {
   screen.window(5, 3, 150, 53);
   screen.text(8, 5, 'APPENDIX · AETHERBLOOM', INK.brass);
   screen.hline(8, 7, 144, '-', INK.dust);
-  const tabs = ['PARTY', 'BESTIARY', 'PLATES'];
+  const tabs = ['PARTY', 'BESTIARY', 'PLATES', 'BOSSES'];
   let tx = 10;
   tabs.forEach((tab, i) => {
     const active = i === codexTab;
@@ -2693,9 +2766,66 @@ function drawCodex(): void {
 
   if (codexTab === 0) drawCodexParty();
   else if (codexTab === 1) drawCodexBestiary();
+  else if (codexTab === 3) drawCodexBosses();
   else drawCodexPlates();
 
-  if (codexTab !== 2) screen.text(8, 52, 'ARROWS  select      LEFT / RIGHT  plates      X  close', INK.dust);
+  if (codexTab !== 2) screen.text(8, 52, codexTab === 3 ? 'ARROWS  select      Z  rehearse the fight      LEFT / RIGHT  tabs      X  close' : 'ARROWS  select      LEFT / RIGHT  plates      X  close', INK.dust);
+}
+
+/** The sixteen bosses, in story order: who, where, how they fight; Z rehearses any of them. */
+function drawCodexBosses(): void {
+  drawList(BOSS_ORDER.map((b) => `${b.act}  ${b.title.toUpperCase()}`));
+  const entry = BOSS_ORDER[Math.min(codexIdx, BOSS_ORDER.length - 1)];
+  const d = BOSSES[entry.id];
+  screen.fill(39, 13, 40, 30, INK.ink);
+  const art = foeArt(entry.id);
+  const scale = d ? 1 : 1;
+  void scale;
+  const bx = 39 + Math.max(0, Math.floor((40 - art.w) / 2));
+  const by = 14 + Math.max(0, Math.floor((28 - art.h) / 2));
+  const fake = { chime: Math.floor(t) % 3, tones: Math.floor(t / 2) % 6, phase: Math.floor(t / 3) % 6, part: 0, known: 1 };
+  drawFoe(screen, entry.id, bx, by, t, Math.sin(t * 0.7) > 0.8 ? 'windup' : 'idle', false, 0, fake);
+  const x = 82;
+  screen.text(x, 13, entry.title.toUpperCase(), INK.ink);
+  screen.text(x, 15, `ACT ${['I', 'II', 'III', 'IV'][entry.act - 1]} · ${entry.where.toUpperCase()}`, INK.brass);
+  screen.hline(x, 17, 68, '-', INK.slate);
+  if (d) {
+    const st = FOES[d.id].stats;
+    screen.text(x, 19, `HP ${st.hp} · ATK ${st.atk} · DEF ${st.def} · MAG ${st.mag} · RES ${st.res} · SPD ${st.spd}`, INK.ink);
+    screen.text(x, 21, d.role.toUpperCase(), INK.plum);
+    screen.text(x, 23, 'TELL', INK.gold);
+    screen.paragraph(x, 25, 68, d.tell, INK.slate, 3);
+    screen.text(x, 29, 'HOW IT FIGHTS', INK.gold);
+    screen.paragraph(x, 31, 68, d.note, INK.slate, 8);
+  } else {
+    screen.paragraph(x, 19, 68, entry.id === 'warden' ? 'The veiled cantor of the Drowned Court, with two Hollow Sentries. A mouth, not a speaker: silence does not work on it.' : entry.id === 'vespera1' ? 'The Unmaking, veiled. When she is almost down she stops, and for a breath the veil parts on the masks beneath.' : 'Her second form. The fight opens with her whole turn from the Veil: the seams burn, the veil comes down, three masks on long throats turn to look at you.', INK.slate, 6);
+  }
+  if (storyFlags.has(`boss:${entry.id}`)) screen.text(x, 41, 'BEATEN IN THE STORY', INK.sage);
+}
+
+/** Fight any boss from the codex, at the strength the party would have by then. */
+function rehearse(id: string): void {
+  const act = BOSS_ORDER.find((b) => b.id === id)?.act ?? 1;
+  rehearsing = true;
+  bossSetup.back = 'codex';
+  if (id === 'warden') {
+    encounter = 'court';
+    newBattle();
+    go('battle');
+    return;
+  }
+  if (id === 'vespera1' || id === 'vespera2') {
+    encounter = 'court';
+    newBattle();
+    go('battle');
+    pendingStage = id;
+    return;
+  }
+  bossSetup.id = id;
+  bossSetup.scale = [1, 1, 1.5, 2.2, 2.9][act];
+  encounter = 'boss';
+  newBattle();
+  go('battle');
 }
 
 function drawList(labels: string[]): void {
@@ -2859,6 +2989,7 @@ if (debugHook) {
     },
     menuState: () => ({ menu, sel }),
     journey: () => journey,
+    rehearse: (id: string) => rehearse(id),
     fightRoad: (foes: string[]) => {
       roadSetup.foes = foes;
       roadSetup.lead = 'A test of the road.';

@@ -1,6 +1,7 @@
 import { inv } from './shop';
 import { weather } from './weather';
 import { KIN, kinRows, kinSize, paintKin } from './kin';
+import { BOSSES, bossRows } from './bosses';
 import { darker, figureBegin, figureEnd, grain, hash3, inscribe, light, skySnap, written } from './written';
 import { COLS, INK, ROWS, Screen, bayerAt, toScript } from './render';
 import type { HeroKey } from './data';
@@ -720,6 +721,8 @@ function drawHeroBase(
     else paintOdalys(fine, px, py, t, pose, b);
     // Breath, blinks and the weight moving: the party is alive between blows, less so on the move.
     if (opts.hurt && !opts.dying) recoil(1);
+    // Sera's edges go clear as the Lantern fails: the last name Vell made, with less and less of Vell to hold it.
+    if (key === 'sera' && inv.light < 45 && !opts.dying) fine.erode(((45 - inv.light) / 45) * 1.6, t);
     if (!opts.dying && !unmade) fine.alive(t, HERO_SEED[key], pose === 'idle' ? 1 : pose === 'walk' ? 0.5 : pose === 'guard' ? 0.5 : 0);
     erodeFine(fine, unmade, t);
     if (!opts.dying) braceForWeather(-1);
@@ -971,7 +974,24 @@ export function drawFoe(
   pose: Pose = 'idle',
   hurt = false,
   dying = 0,
+  state: Record<string, number> = {},
+  hp = 1,
 ): void {
+  const boss = BOSSES[key];
+  if (boss) {
+    // A boss: always in dots, its own painting, alive between blows, rocked by them, dying its own way.
+    env.wind = weather.gusting;
+    env.flare = 0;
+    if (written.on && !s.fineOn && !dying) figureBegin(s, x - 4, y - 4, boss.w + 8, boss.h + 8);
+    boss.paint(fine, { x, y, t, pose: pose === 'walk' || pose === 'fallen' ? 'idle' : pose, hurt, s: state, hp });
+    if (!dying) fine.alive(t, (x * 3 + y) % 29, pose === 'idle' ? 0.6 : 0);
+    if (hurt && !dying) recoil(-1);
+    if (weather.rain > 0.25) fine.sheen(INK.frost, weather.rain * 0.6, t);
+    if (dying > 0) fine.warp((dx, dy, _ink, b) => deathMove(boss.death, dx, dy, b, dying, x * 31 + y));
+    fine.resolve(s);
+    if (written.on && !s.fineOn && !dying) figureEnd(s, boss.short);
+    return;
+  }
   if (written.on && !s.fineOn && !dying) {
     const a = foeArt(key);
     figureBegin(s, x - 4, y - 4, a.w + 8, a.h + 10);
@@ -1327,6 +1347,8 @@ export function heroArt(key: HeroKey): Sprite {
 }
 
 export function foeArt(key: string): Sprite {
+  const boss = BOSSES[key];
+  if (boss) return { rows: bossRows(boss), map: { '#': INK.plum }, w: boss.w, h: boss.h };
   const k = KIN[key];
   if (k) {
     const { w, h } = kinSize(k);
