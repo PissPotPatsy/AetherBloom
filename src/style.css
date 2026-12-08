@@ -166,3 +166,112 @@ body.one #screen {
   padding: 16px;
   background: #080b14;
 }
+
+
+/* ---------------------------------------------------------------- touch: a phone or a tablet */
+
+#pad {
+  display: none;
+}
+
+body.touch {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+body.touch #view {
+  display: none;
+}
+
+body.touch #stage {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  gap: 0;
+  justify-content: flex-start;
+}
+
+body.touch #pad {
+  display: block;
+  pointer-events: none;
+}
+
+#pad button {
+  pointer-events: auto;
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgba(216, 178, 108, 0.42);
+  background: rgba(15, 21, 38, 0.62);
+  color: #dad5c6;
+  font: 600 16px ui-monospace, SFMono-Regular, Menlo, monospace;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#pad button.on {
+  background: #d8b26c;
+  color: #0f1526;
+  border-color: #d8b26c;
+}
+
+#pad .dpad {
+  position: fixed;
+  width: 156px;
+  height: 156px;
+  display: grid;
+  grid-template: 52px 52px 52px / 52px 52px 52px;
+}
+
+#pad .dpad .up { grid-area: 1 / 2; border-radius: 10px 10px 0 0; }
+#pad .dpad .left { grid-area: 2 / 1; border-radius: 10px 0 0 10px; }
+#pad .dpad .right { grid-area: 2 / 3; border-radius: 0 10px 10px 0; }
+#pad .dpad .down { grid-area: 3 / 2; border-radius: 0 0 10px 10px; }
+
+#pad .ab {
+  position: fixed;
+  width: 150px;
+  height: 130px;
+}
+
+#pad .ab button {
+  position: absolute;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  font-size: 20px;
+}
+
+#pad .ab .a { right: 0; top: 0; border-color: #d8b26c; color: #d8b26c; }
+#pad .ab .b { left: 0; bottom: 0; }
+
+#pad .keys {
+  position: fixed;
+  display: flex;
+  gap: 6px;
+}
+
+#pad .keys button {
+  width: 38px;
+  height: 32px;
+  border-radius: 4px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+
+/* Portrait: the page at the top, the controls in the room below it. */
+body.touch.portrait #pad .dpad { left: calc(14px + env(safe-area-inset-left)); bottom: calc(28px + env(safe-area-inset-bottom)); }
+body.touch.portrait #pad .ab { right: calc(14px + env(safe-area-inset-right)); bottom: calc(40px + env(safe-area-inset-bottom)); }
+body.touch.portrait #pad .keys { left: 50%; transform: translateX(-50%); bottom: calc(200px + env(safe-area-inset-bottom)); }
+
+/* Landscape: the page fills the screen; the controls float faintly over its corners. */
+body.touch.landscape #pad .dpad { width: 120px; height: 120px; grid-template: 40px 40px 40px / 40px 40px 40px; left: calc(4px + env(safe-area-inset-left)); bottom: 6px; }
+body.touch.landscape #pad .ab { width: 112px; height: 104px; right: calc(4px + env(safe-area-inset-right)); bottom: 8px; }
+body.touch.landscape #pad .ab button { width: 52px; height: 52px; font-size: 17px; }
+body.touch.landscape #pad .keys { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; width: 100px; right: calc(6px + env(safe-area-inset-right)); top: 8px; gap: 4px; }
+body.touch.landscape #pad .keys button { width: 28px; height: 24px; font-size: 11px; }
+body.touch.landscape #pad button { background: rgba(15, 21, 38, 0.3); opacity: 0.75; }
+body.touch.landscape #pad button.on { opacity: 1; }
+
+/* In battle the page itself is touched: no pad at all. */
+body.touch.inbattle #pad { display: none; }

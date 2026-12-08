@@ -129,7 +129,13 @@ export function drawLogWindow(s: Screen, battle: Battle): void {
   tail.forEach((line, i) => s.text(101, 41 + i * 3, line.text, line.ink));
 }
 
+/** Where the command rows were last drawn, so a touch on the page can pick one (idx -1 turns the page). */
+export const commandHits: Array<{ x0: number; x1: number; y0: number; y1: number; idx: number; ok: boolean }> = [];
+/** On a phone the commands are laid out as big tiles, two columns of four, to be touched. */
+export const touchMenu = { on: false, page: 0, rows: 0 };
+
 export function drawCommandWindow(s: Screen, battle: Battle, hud: HudState, t: number): void {
+  commandHits.length = 0;
   const title = battle.active && battle.active.side === 'party' ? `COMMAND · ${battle.active.def.short}` : 'COMMAND';
   s.window(1, 38, 37, 20, title);
   if (!battle.active || battle.active.side === 'foes') {
@@ -171,6 +177,32 @@ export function drawCommandWindow(s: Screen, battle: Battle, hud: HudState, t: n
     }
   }
 
+  if (hud.menu !== 'target' && touchMenu.on) {
+    // Tiles for fingers: two columns of four. A list longer than eight shows seven at a time and a
+    // last tile that turns the page.
+    if (touchMenu.rows !== rows.length) touchMenu.page = 0;
+    touchMenu.rows = rows.length;
+    const per = rows.length > 8 ? 7 : 8;
+    const pages = Math.max(1, Math.ceil(rows.length / per));
+    if (touchMenu.page >= pages) touchMenu.page = 0;
+    const shown = rows.slice(touchMenu.page * per, touchMenu.page * per + per).map((row, i) => ({ row, idx: touchMenu.page * per + i }));
+    const tiles: Array<{ row: { label: string; ok: boolean; note?: string }; idx: number }> = [...shown];
+    if (pages > 1) tiles.push({ row: { label: `more  ${touchMenu.page + 1}/${pages}`, ok: true }, idx: -1 });
+    tiles.forEach(({ row, idx }, i) => {
+      const x0 = 3 + (i >= 4 ? 17 : 0);
+      const y = 41 + (i % 4) * 4;
+      const selected = idx === hud.sel;
+      s.fill(x0, y - 1, 16, 3, selected ? INK.ink : INK.bone);
+      const ink = !row.ok ? INK.dust : selected ? INK.paper : idx < 0 ? INK.brass : INK.ink;
+      const room = row.note ? 11 : 15;
+      s.text(x0 + 1, y, row.label.slice(0, room), ink);
+      if (row.note) s.text(x0 + 15 - Math.min(3, row.note.length), y, row.note.slice(0, 3), row.ok ? (selected ? INK.bone : INK.slate) : INK.dust);
+      commandHits.push({ x0: x0 - 1, x1: x0 + 16, y0: y - 2, y1: y + 1, idx, ok: row.ok });
+    });
+    s.text(3, 56, 'touch to choose', INK.dust);
+    return;
+  }
+
   if (hud.menu !== 'target') {
     // A long list (a full pack) is set tighter so it fits the window.
     const step = rows.length > 5 ? 1 : 2;
@@ -183,6 +215,7 @@ export function drawCommandWindow(s: Screen, battle: Battle, hud: HudState, t: n
       if (i < 0 || i > 7) return;
       const y = y0 + i * step;
       const selected = idx === hud.sel;
+      commandHits.push({ x0: 1, x1: 37, y0: y - (step - 1), y1: y, idx, ok: row.ok });
       if (selected) {
         s.fill(4, y - (step - 1), 31, step, INK.ink);
         s.set(3, y, Math.sin(t * 7) > -0.4 ? '>' : ' ', INK.gold);
@@ -208,7 +241,7 @@ export function drawCommandWindow(s: Screen, battle: Battle, hud: HudState, t: n
     const lines = s.wrap(hud.hint, 32).slice(0, Math.min(room, 6));
     lines.forEach((line, i) => s.text(3, top + i * gap, line, INK.slate));
   }
-  s.text(3, 55, 'Z  confirm     X  back', INK.dust);
+  s.text(3, 55, touchMenu.on && hud.menu === 'target' ? 'touch a target · touch here: back' : 'Z  confirm     X  back', INK.dust);
 }
 
 function affinityNote(u: Unit): string {

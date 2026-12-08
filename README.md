@@ -204,6 +204,14 @@ The Wick-mother is the Oil Market fight now. The Hour-Keeper, Hesk, the Censor a
 
 **The Lantern, names that strike, and the weight of names.** The Lantern is now Sera's light as the city's name, kept from fight to fight (0 to 100): every street saved, boss ended, errand done and name given back fills it; her Lumen Lance and Lantern Ward spend it, and so does relighting a fallen friend with a tonic. As it fails, her edges go clear in fine print, and the battle lantern reaches less far. Saying a foe's true name before it is weak enough to go now strikes it instead: it stops, loses its turn, and takes heavy radiant damage, almost remembering. And names are heavy: past five held, every name the party carries slows everyone in battle, and the party window says so.
 
+**Mana on the road, and Waystones.** Out on the road, mana spent in a fight stays spent: the next fight starts where the last one left off, and the road panel shows how full the company is. Every hamlet and every named place keeps a lamp lit for travellers, a Waystone, and stepping into one rests the company and gives it all back. Losing a fight on the road wakes them rested too. In the city, below the streets and in the story's set fights, every fight still starts full.
+
+**On a phone.** The game is made to be played on a phone, held sideways. It fills the screen and asks for full screen on the first touch (and again whenever it is lost). In battle there are no buttons at all: the commands are laid out as tiles you touch, and touching a foe or a friend aims at them; touching anywhere else guards as a blow lands, or goes on. A long list of skills turns its page with a *more* tile. Touching the header opens the codex. Everywhere else a faint pad floats over the corners: a cross for walking, Z and X, and C, J, G, R, F, M and full screen.
+
+To install it, open **https://pisspotpatsy.github.io/AetherBloom/** on the phone. On Android, in Chrome, choose *Install app* (or *Add to Home screen*) from the menu. On an iPhone, in Safari, tap Share and then *Add to Home Screen*. It opens from its lantern icon, full screen and sideways, and once opened it keeps working with no signal. Saves live on the phone, in that browser.
+
+![On a phone: the title filling the screen, battle commands as tiles, aiming by touch, and the road with its pad](docs/media/phone.png)
+
 ## The written world (a test of the new art)
 
 Press **N** (or the WRITTEN button) to switch on a test of the game's next look, where everything is drawn in words and light shows the writing. It works on the walking streets and in battle. Toggle it to compare it with the current look.
@@ -263,6 +271,7 @@ Add `?fine=1` to the address to start in fine print.
 | V | Toggle fine print |
 | E | Fullscreen |
 | R | Retry after a defeat |
+| Touch | On a phone: touch a command, then whoever to aim at; anywhere else to guard or go on. Outside battle, the pad |
 
 ## How it's built
 

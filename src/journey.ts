@@ -4,7 +4,7 @@ import type { HeroKey } from './data';
 import { KIN } from './kin';
 import { NAMES, knows, learn } from './ledger';
 import { COLS, INK, ROWS, Screen } from './render';
-import { inv, lightBy } from './shop';
+import { inv, lightBy, manaShare } from './shop';
 import { TIER_LEVEL } from './levels';
 import { HAMLETS, PLACES, Region, Terrain, WORLD_H, WORLD_W, cellAt, climateOf, world } from './world';
 import { PRESETS, weather } from './weather';
@@ -355,6 +355,12 @@ export class Journey {
     this.steps += 1;
     this.note = '';
     weather.climate(climateOf(to, world.story));
+    // A Waystone: every hamlet and every named place keeps a lamp lit for travellers. Resting at it
+    // gives back the mana spent on the road.
+    if ((to.terrain === 'hamlet' || to.landmark) && Object.keys(inv.mana).length) {
+      inv.mana = {};
+      this.note = `A Waystone at ${to.name}: a lamp kept lit for travellers. The company rests, and their mana comes back.`;
+    }
     // An errand reached.
     const e = ERRANDS.find((v) => this.heard.has(v.id) && !this.done.has(v.id) && v.at.x === nx && v.at.y === ny);
     if (e) {
@@ -529,11 +535,15 @@ export class Journey {
     s.text(134, 13, 'DANGER', INK.slate);
     s.text(141, 13, String(danger), danger >= lv + 5 ? INK.ember : danger > lv ? INK.brass : INK.sage);
     s.text(145, 13, `PARTY LV ${lv}`, INK.slate);
-    s.text(134, 14, `step ${this.steps}`, INK.dust);
-    s.text(134, 15, `marks ${inv.marks}`, INK.dust);
-    s.text(146, 15, `light ${inv.light}`, inv.light < 25 ? INK.ember : INK.gold);
-    s.text(134, 17, 'RUMOURS', INK.gold);
-    let y = 19;
+    const mana = manaShare(['sera', 'bryn', 'linnet', 'odalys']);
+    s.text(134, 14, 'MANA', INK.slate);
+    s.bar(141, 14, 15, mana, mana < 0.35 ? INK.ember : INK.teal, INK.dust);
+    s.text(134, 15, `step ${this.steps}`, INK.dust);
+    s.text(134, 16, `marks ${inv.marks}`, INK.dust);
+    s.text(146, 16, `light ${inv.light}`, inv.light < 25 ? INK.ember : INK.gold);
+    if (mana < 1) s.text(134, 17, 'm rests at a Waystone', INK.dust);
+    s.text(134, 18, 'RUMOURS', INK.gold);
+    let y = 20;
     const open = ERRANDS.filter((e) => this.heard.has(e.id) && !this.done.has(e.id));
     if (!open.length) s.paragraph(134, y, 24, 'Nothing yet. People on the road talk.', INK.dust, 2);
     for (const e of open) {

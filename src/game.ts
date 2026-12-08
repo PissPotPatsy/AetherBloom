@@ -334,6 +334,9 @@ export class Battle {
       const [x, y] = SLOTS[Math.min(i, SLOTS.length - 1)];
       const u = makeUnit(def, 'party', key, x, y);
       u.traits = traitsOf(key);
+      // On the road, mana stays spent between fights until a Waystone; everywhere else a fight starts full.
+      const carried = encounter === 'road' || (encounter === 'boss' && bossSetup.back === 'road') ? inv.mana[key] : undefined;
+      if (carried !== undefined && !partyLevel.at) u.mp = Math.max(0, Math.min(u.def.stats.mp, carried));
       // Gear that goes into the fight already working: a warded cloak, a coin that hurries you.
       for (const st of u.traits.start ?? []) addStatus(u, st.status, st.turns);
       return u;

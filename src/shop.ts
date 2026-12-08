@@ -121,6 +121,8 @@ export interface Inventory {
   levels: Record<HeroKey, { lv: number; xp: number }>;
   /** Spells bought as tomes, by who learned them, in the order learned. */
   spells: Record<HeroKey, string[]>;
+  /** Mana carried between fights on the road, by hero; a hero not listed is full. Refilled at a Waystone. */
+  mana: Partial<Record<HeroKey, number>>;
 }
 
 export function freshInventory(): Inventory {
@@ -130,6 +132,7 @@ export function freshInventory(): Inventory {
     light: 60,
     levels: freshLevels(),
     spells: { sera: [], bryn: [], linnet: [], odalys: [], ilm: [] },
+    mana: {},
     marks: 60,
     items,
     pack: [],
@@ -159,6 +162,7 @@ export function setInventory(next: Inventory | undefined): void {
     light: Math.max(0, Math.min(100, next.light ?? base.light)),
     levels: { ...base.levels, ...(next.levels ?? {}) },
     spells: { ...base.spells, ...(next.spells ?? {}) },
+    mana: { ...(next.mana ?? {}) },
   };
 }
 
@@ -263,4 +267,16 @@ export function traitsOf(key: HeroKey): Traits {
     if (t.heals) out.heals = (out.heals ?? 0) + t.heals;
   }
   return out;
+}
+
+/** How full the company's mana is on the road, 0 to 1 (1 when nobody has spent any). */
+export function manaShare(keys: HeroKey[]): number {
+  let have = 0;
+  let max = 0;
+  for (const k of keys) {
+    const m = equippedDef(k).stats.mp;
+    max += m;
+    have += Math.min(m, inv.mana[k] ?? m);
+  }
+  return max ? have / max : 1;
 }

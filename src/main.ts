@@ -43,6 +43,8 @@ import {
   MenuKind,
   drawBossLabel,
   drawCommandWindow,
+  commandHits,
+  touchMenu,
   drawFooter,
   drawHeader,
   drawLogWindow,
@@ -199,6 +201,152 @@ canvas.addEventListener('pointerdown', () => {
   if (scene === 'title' && !tr && !overlay) titleConfirm();
 });
 
+// ------------------------------------------------------------------ touch: a phone or a tablet
+
+/** Touch controls: the same keys as the keyboard, on a pad drawn around the page. */
+const padEl = document.getElementById('pad');
+function isTouch(): boolean {
+  return document.body.classList.contains('touch');
+}
+let turnHinted = false;
+function setTouch(on: boolean): void {
+  document.body.classList.toggle('touch', on);
+  touchMenu.on = on;
+  setOrientation();
+  fitSoon();
+}
+/** Upright, the page is small: say once that sideways is better. */
+function hintTurn(): void {
+  if (turnHinted || !isTouch() || window.innerHeight <= window.innerWidth) return;
+  turnHinted = true;
+  toast('Turn your phone sideways for a bigger page.');
+}
+function setOrientation(): void {
+  const portrait = window.innerHeight > window.innerWidth;
+  document.body.classList.toggle('portrait', portrait);
+  document.body.classList.toggle('landscape', !portrait);
+}
+if (window.matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('touch')) setTouch(true);
+window.setTimeout(hintTurn, 1500);
+window.addEventListener('touchstart', () => !isTouch() && setTouch(true), { passive: true, once: true });
+window.addEventListener('orientationchange', () => {
+  setOrientation();
+  fitSoon();
+});
+padEl?.querySelectorAll<HTMLButtonElement>('button[data-key]').forEach((btn) => {
+  const key = btn.dataset.key!;
+  const arrow = key === 'left' || key === 'right' || key === 'up' || key === 'down';
+  const down = (e: PointerEvent): void => {
+    e.preventDefault();
+    audio.unlock();
+    try {
+      btn.setPointerCapture(e.pointerId);
+    } catch {
+      // Some browsers refuse capture for a pointer they did not see begin; the press still counts.
+    }
+    btn.classList.add('on');
+    navigator.vibrate?.(6);
+    if (key === 'mute') {
+      toast(audio.toggleMute() ? 'Sound off. M to turn it back on.' : 'Sound on.');
+      return;
+    }
+    if (key === 'full') {
+      void toggleExpand();
+      return;
+    }
+    if (arrow) held[key as 'left'] = true;
+    keys.push(key);
+  };
+  const up = (): void => {
+    btn.classList.remove('on');
+    if (arrow) held[key as 'left'] = false;
+  };
+  btn.addEventListener('pointerdown', down);
+  btn.addEventListener('pointerup', up);
+  btn.addEventListener('pointercancel', up);
+  btn.addEventListener('lostpointercapture', up);
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());
+});
+
+/** Full screen, always: every touch asks for it again if it was lost (the browser only allows it on a
+ *  touch), and turns the page sideways where the phone allows that. */
+function goFull(): void {
+  if (!isTouch() || document.fullscreenElement || !document.fullscreenEnabled) return;
+  document.documentElement
+    .requestFullscreen({ navigationUI: 'hide' })
+    .then(() => (window.screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape'))
+    .catch(() => undefined)
+    .finally(fitSoon);
+}
+window.addEventListener('pointerdown', goFull, { capture: true });
+
+/** A touch on the page, as a cell of the 160 by 60 grid. */
+function pageCell(e: PointerEvent): { x: number; y: number } {
+  const r = canvas.getBoundingClientRect();
+  return { x: Math.floor(((e.clientX - r.left) / r.width) * 160), y: Math.floor(((e.clientY - r.top) / r.height) * 60) };
+}
+
+/** In battle the page is the control: touch an action to take it, a foe or a friend to aim at them,
+ *  anywhere else to guard or go on. The header opens the codex. */
+function battleTap(c: { x: number; y: number }): void {
+  if (overlay || tr) {
+    keys.push('confirm');
+    return;
+  }
+  if (c.y <= 2) {
+    keys.push('codex');
+    return;
+  }
+  if (battle.outcome) {
+    // The choices on the closing page.
+    if (c.x >= 28 && c.x <= 52 && c.y >= 45 && c.y <= 48) optSel = c.y >= 47 ? 1 : 0;
+    keys.push('confirm');
+    return;
+  }
+  if (!battle.awaiting) {
+    keys.push('confirm');
+    return;
+  }
+  if (menu === 'target') {
+    const list = targetList();
+    const hit = list.findIndex((u) => {
+      const a = spriteFor(u);
+      return c.x >= u.x - 2 && c.x <= u.x + a.w + 2 && c.y >= u.y - 3 && c.y <= u.y + a.h + 1;
+    });
+    if (hit >= 0) {
+      targetIdx = hit;
+      keys.push('confirm');
+    } else if (c.x <= 38 && c.y >= 38) keys.push('cancel');
+    return;
+  }
+  if (c.x >= 1 && c.x <= 37 && c.y >= 38) {
+    const row = commandHits.find((h) => c.x >= h.x0 && c.x <= h.x1 && c.y >= h.y0 && c.y <= h.y1);
+    if (!row) return;
+    if (row.idx < 0) {
+      touchMenu.page += 1;
+      audio.sfx('move');
+      return;
+    }
+    if (!row.ok) {
+      audio.sfx('back');
+      return;
+    }
+    sel = row.idx;
+    keys.push('confirm');
+  }
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (!isTouch() || scene !== 'battle') return;
+  e.preventDefault();
+  battleTap(pageCell(e));
+});
+
+// Installed on a phone, the game opens with no signal: a small keeper caches it (not in the dev server).
+if ('serviceWorker' in navigator && location.protocol === 'https:' && location.hostname !== '127.0.0.1' && location.hostname !== 'localhost') {
+  navigator.serviceWorker.register('./sw.js').catch(() => undefined);
+}
+
 window.addEventListener('keyup', (e) => {
   const a = mapKey(e.key);
   if (a === 'left' || a === 'right' || a === 'up' || a === 'down') held[a] = false;
@@ -256,6 +404,19 @@ window.addEventListener('keydown', (e) => {
 
 function fit(): void {
   if (oneToOne) return;
+  if (isTouch()) {
+    // A phone: the page as large as the screen allows. Portrait leaves the lower part of the screen to
+    // the controls; sideways the page fills the screen and the pad floats faintly over its edges (and
+    // goes away in battle, where the page itself is touched).
+    setOrientation();
+    const portrait = window.innerHeight > window.innerWidth;
+    const w = portrait ? window.innerWidth : Math.min(window.innerWidth, (window.innerHeight * 960) / 540);
+    const h = (w * 540) / 960;
+    canvas.style.width = `${Math.round(w)}px`;
+    canvas.style.height = `${Math.round(h)}px`;
+    canvas.style.marginTop = portrait ? '24px' : `${Math.max(0, Math.round((window.innerHeight - h) / 2))}px`;
+    return;
+  }
   const pad = 16;
   const chrome = viewBar.offsetHeight || 30;
   const availW = window.innerWidth - pad * 2;
@@ -543,6 +704,7 @@ function placeBattle(): void {
 
 function applyScene(to: Scene): void {
   scene = to;
+  document.body.classList.toggle('inbattle', to === 'battle');
   if (to === 'battle') {
     placeBattle();
     if (pendingStage) {
@@ -941,6 +1103,8 @@ function handleKey(k: string): void {
         break;
       }
       if (battle.encounter === 'road' && (k === 'cancel' || (k === 'confirm' && optSel === 1))) {
+        // They come to at the last place they knew, rested.
+        inv.mana = {};
         journey.afterFight(false);
         go('journey');
         break;
@@ -2364,6 +2528,10 @@ function commitWin(): void {
   for (const st of battle.items) inv.items[st.item.id] = st.count;
   inv.marks += REWARD[battle.encounter] ?? 0;
   // What the company learned from it. A rehearsal is only a rehearsal: it teaches nothing.
+  // On the road, what mana they spent stays spent until a Waystone.
+  if (!rehearsing && (battle.encounter === 'road' || (battle.encounter === 'boss' && bossSetup.back === 'road'))) {
+    for (const u of [...battle.party, ...battle.reserve]) inv.mana[u.def.id as Hero] = u.mp;
+  }
   // Only whoever stood in the light during the fight learns from it.
   growth = rehearsing ? [] : award(inv.levels, battle.foes.map((f) => f.def.id), [...battle.fought] as Hero[], COMPANY.filter((h) => battle.party.concat(battle.reserve).some((u) => u.def.id === h)), battle.released ? 1.25 : 1);
   if (growth.some((g) => g.to > g.from)) audio.sfx('confirm');
