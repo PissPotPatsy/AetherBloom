@@ -111,6 +111,15 @@ export class Fine {
     }
   }
 
+  /** Flip everything painted since the last resolve left to right within its own bounds: a figure turning round. */
+  mirror(): void {
+    if (this.x1 < 0) return;
+    for (let y = this.y0; y <= this.y1; y++) {
+      const row = this.dots.subarray(y * FW + this.x0, y * FW + this.x1 + 1);
+      row.reverse();
+    }
+  }
+
   /** A one-dot rim around everything painted since the last resolve, so silhouettes hold on any stock. */
   outline(ink: number): void {
     if (this.x1 < 0) return;
@@ -253,7 +262,7 @@ function sword(f: Fine, gx: number, gy: number, deg: number): [number, number] {
  * not shifted: she lifts the blade on the windup, cuts down and across on the strike, holds it
  * level across her body on guard, and raises the lantern to cast.
  */
-export function paintSera(f: Fine, cellX: number, cellY: number, t: number, pose: FinePose = 'idle'): void {
+export function paintSera(f: Fine, cellX: number, cellY: number, t: number, pose: FinePose = 'idle', lantern = true): void {
   const ox = cellX * 2;
   const oy = cellY * 4;
   const P = (x: number, y: number): [number, number] => [ox + x, oy + y];
@@ -305,6 +314,7 @@ export function paintSera(f: Fine, cellX: number, cellY: number, t: number, pose
   const [lx, ly] = pose === 'cast' ? [-1, 6] : [2, 44];
   thick(f, ox + 8, oy + 25, ox + lx + 3, oy + ly - 3, cloak);
   f.plot(ox + lx + 3, oy + ly - 3, INK.bone);
+  if (lantern) {
   f.line(ox + lx + 1, oy + ly - 1, ox + lx + 4, oy + ly - 1, INK.brass);
   f.plot(ox + lx + 2, oy + ly - 2, INK.brass);
   f.rect(ox + lx, oy + ly, 5, 9, INK.brass);
@@ -312,6 +322,7 @@ export function paintSera(f: Fine, cellX: number, cellY: number, t: number, pose
   f.plot(ox + lx + 2, oy + ly + 4, INK.bone);
   f.plot(ox + lx + 2, oy + ly + 5, flick > 0.5 ? INK.ember : INK.gold);
   f.line(ox + lx + 1, oy + ly + 9, ox + lx + 3, oy + ly + 9, INK.brass);
+  }
 
   // Sword arm and sword, by pose.
   const blade: Record<string, [number, number, number]> = {
@@ -343,7 +354,7 @@ export function paintSera(f: Fine, cellX: number, cellY: number, t: number, pose
   }
 
   // Lantern light spills past the rim: warm motes that drift and flicker, a wide ring when she casts.
-  const motes = pose === 'cast' ? 14 : 7;
+  const motes = !lantern ? 0 : pose === 'cast' ? 14 : 7;
   for (let i = 0; i < motes; i++) {
     const ang = t * (pose === 'cast' ? 2.4 : 0.8) + i * ((Math.PI * 2) / motes);
     const r = (pose === 'cast' ? 9 : 5) + 3 * hash(i, 3);
@@ -760,6 +771,128 @@ export function paintLinnet(f: Fine, cellX: number, cellY: number, t: number, po
     const y = oy + ty + 2 + drip * 10;
     if (pose === 'idle' && f.get(ox + tx, Math.round(y)) === EMPTY) f.plot(ox + tx, y, INK.plum);
   }
+}
+
+// ---------------------------------------------------------------- the people of Vell, in fine print
+
+export interface FolkStyle {
+  coat: number;
+  trim: number;
+  head: 'hood' | 'cap' | 'bun' | 'bare' | 'shawl';
+  hair?: number;
+  apron?: number;
+  prop?: 'lamps' | 'shade' | 'loaf' | 'pole' | 'none';
+  /** Unmade to the face: 'blank' takes every feature, 'mouth' leaves the mouth talking. */
+  smooth?: 'blank' | 'mouth';
+}
+
+/**
+ * Anyone in Vell, on a 12x16-cell plate (24x64 dots): boots, a long coat with a lit edge, an optional
+ * apron, a head by style, and something carried. Faces turn to the left, like the party's.
+ */
+export function paintFolk(f: Fine, cellX: number, cellY: number, t: number, st: FolkStyle): void {
+  const ox = cellX * 2;
+  const oy = cellY * 4;
+  const P = (x: number, y: number): [number, number] => [ox + x, oy + y];
+  const sway = Math.round(Math.sin(t * 1.4 + cellX) * 0.8);
+
+  f.rect(ox + 7, oy + 58, 4, 5, INK.slate);
+  f.rect(ox + 13, oy + 58, 4, 5, INK.slate);
+
+  const edge = (y: number): number => ox + 7 - ((y - oy - 20) / 37) * 3;
+  const coat = (x: number, y: number): number => (x - edge(y) < 1 ? st.trim : x > ox + 17 ? INK.slate : st.coat);
+  f.poly([P(7, 20), P(17, 20), P(19, 40), P(20 + sway, 57), P(4 + sway, 57), P(5, 40)], coat);
+  if (st.apron !== undefined) {
+    f.poly([P(8, 30), P(16, 30), P(17, 55), P(7, 55)], st.apron);
+    f.line(ox + 8, oy + 30, ox + 16, oy + 30, INK.dust);
+  }
+  f.line(ox + 6, oy + 36, ox + 18, oy + 36, INK.dust);
+
+  // Arms, and what the hands hold.
+  const hold = st.prop === 'shade' || st.prop === 'loaf';
+  const [nhx, nhy] = hold ? [8, 30] : [5, 41];
+  thick(f, ox + 7, oy + 22, ox + nhx, oy + nhy, coat, 2);
+  f.poly([P(16, 21), P(19, 21), P(21, 38), P(18, 38)], INK.slate);
+  f.plot(ox + nhx, oy + nhy + 1, INK.bone);
+  f.plot(ox + 20, oy + 39, INK.bone);
+  if (st.prop === 'lamps') {
+    for (const [lx, ly] of [[2, 42], [18, 40]] as Array<[number, number]>) {
+      f.rect(ox + lx, oy + ly, 4, 6, INK.brass);
+      f.rect(ox + lx + 1, oy + ly + 1, 2, 4, INK.ember);
+    }
+  } else if (st.prop === 'shade') {
+    f.rect(ox + 3, oy + 26, 8, 8, INK.brass);
+    f.line(ox + 4, oy + 28, ox + 9, oy + 28, INK.gold);
+    f.line(ox + 4, oy + 31, ox + 7, oy + 31, INK.gold);
+    f.line(ox + 11, oy + 30, ox + 14, oy + 27, INK.bone);
+  } else if (st.prop === 'loaf') {
+    f.ellipse(ox + 6, oy + 30, 3.5, 2.5, INK.brass);
+    f.line(ox + 4, oy + 30, ox + 8, oy + 30, INK.gold);
+  } else if (st.prop === 'pole') {
+    f.line(ox + 1, oy + 62, ox + 9, oy - 6, INK.brass);
+  }
+
+  // Head.
+  const hair = st.hair ?? INK.dust;
+  if (st.head === 'hood' || st.head === 'shawl') {
+    f.ellipse(ox + 12, oy + 11, 5.5, 9, (x) => (x < ox + 9 ? st.trim : x > ox + 15 ? INK.slate : st.coat));
+    f.ellipse(ox + 11.5, oy + 13, 3, 5, st.head === 'hood' ? INK.ink : INK.bone);
+  } else {
+    f.ellipse(ox + 12, oy + 12, 3.6, 5.5, INK.bone);
+    if (st.head === 'cap') f.ellipse(ox + 12, oy + 7, 4.6, 3, hair);
+    if (st.head === 'bun') {
+      f.ellipse(ox + 13, oy + 9, 4.2, 4.5, hair);
+      f.ellipse(ox + 12, oy + 13, 3.2, 4.5, INK.bone);
+      f.ellipse(ox + 16, oy + 4, 2.2, 2.5, hair);
+    }
+  }
+  const lit = st.head === 'hood';
+  if (!st.smooth) {
+    f.plot(ox + 10, oy + 12, lit ? INK.gold : INK.slate);
+    f.plot(ox + 13, oy + 12, lit ? INK.gold : INK.slate);
+    if (!lit) f.line(ox + 11, oy + 16, ox + 12, oy + 16, INK.rose);
+  } else if (st.smooth === 'mouth') {
+    f.line(ox + 11, oy + 16, ox + 12, oy + 16, INK.ember);
+  }
+  f.outline(INK.ink);
+}
+
+/**
+ * A face at close-up scale, coming apart from the name inward: brows, eyes, nose and mouth go dot by
+ * dot as level runs from 0 to 1, until only smooth bone is left. Centred on (cx, cy) in dots.
+ */
+export function paintCloseFace(f: Fine, cx: number, cy: number, t: number, level: number): void {
+  const k = 1.55;
+  const keep = (x: number, y: number): boolean => hash(x * 3, y * 5) > level * 1.1;
+  // Hair, the face lit from the left, an ear.
+  f.ellipse(cx + 1, cy - 25 * k, 18 * k, 12 * k, INK.slate);
+  f.ellipse(cx, cy, 15 * k, 26 * k, (x) => (x > cx + 9 * k ? INK.dust : INK.bone));
+  f.ellipse(cx - 15.5 * k, cy + 2 * k, 2 * k, 5 * k, INK.bone);
+  const feature = (x: number, y: number, ink: number): void => {
+    if (keep(Math.round(x), Math.round(y))) f.plot(x, y, ink);
+  };
+  for (const sx of [-1, 1]) {
+    const ex = cx + sx * 6 * k;
+    // Brows, then eyes with a glint.
+    for (let dx = -4; dx <= 4; dx++) feature(ex + dx, cy - 10 * k + Math.abs(dx) * 0.3, INK.slate);
+    for (let dx = -3; dx <= 3; dx++) for (let dy = -1; dy <= 1; dy++) feature(ex + dx, cy - 4 * k + dy, dx === -1 && dy === -1 ? INK.bone : Math.abs(dx) === 3 ? INK.dust : INK.ink);
+  }
+  for (let dy = -3; dy <= 9; dy++) feature(cx - 1 + dy * 0.15, cy + dy, INK.dust);
+  feature(cx - 3, cy + 6 * k, INK.dust);
+  feature(cx + 2, cy + 6 * k, INK.dust);
+  for (let dx = -7; dx <= 7; dx++) {
+    feature(cx + dx, cy + 14 * k + (Math.abs(dx) > 5 ? -1 : 0), INK.rose);
+    if (Math.abs(dx) < 5) feature(cx + dx, cy + 14 * k + 1, INK.plum);
+  }
+  if (level > 0.2) {
+    // The skin smoothing over: pale dust lifting off the edge.
+    for (let i = 0; i < 40 * level; i++) {
+      const a = hash(i, 7) * Math.PI * 2;
+      const r = 1 + ((t * 0.4 + hash(i, 3)) % 1) * 0.4;
+      f.plot(cx + Math.cos(a) * 16 * k * r, cy + Math.sin(a) * 27 * k * r, INK.dust);
+    }
+  }
+  f.outline(INK.ink);
 }
 
 // ---------------------------------------------------------------- the Hollow Sentry, in fine print
