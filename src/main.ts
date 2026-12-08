@@ -1,4 +1,5 @@
-import { MapNode, drawBackdrop, drawFoe, drawHero, drawQuay, drawTitlePlate, drawVellMap, foeArt, heroArt, Sprite } from './art';
+import { MarkStyle, bleed, chip, drawFlyers, drawMarks, light, reveal as revealPage, sceneSnap, shed, spell, tickMarks, written } from './written';
+import { MapNode, drawBackdrop, drawFoe, drawFolk, drawHero, drawQuay, drawTitlePlate, drawVellMap, foeArt, heroArt, Sprite } from './art';
 import {
   ACT_ONE_END,
   CODEX_FOES,
@@ -16,9 +17,12 @@ import {
 import { Action, Battle, FxEvent, Unit, lostSkill } from './game';
 import { Fx } from './fx';
 import { Walk } from './walk';
+import { ACT_ONE_STOCK, GEAR, REWARD, canWear, diff, equipPiece, equippedDef, gear, inv, owns, setInventory, unwear } from './shop';
+import type { HeroKey as Hero } from './data';
+import { ITEMS as ALL_ITEMS } from './data';
 import { audio, TrackId } from './audio';
 import { SLOTS, SaveData, WalkSnap, latestSlot, readSlot, slotLabel, writeSlot } from './save';
-import type { PoseBlend } from './fine';
+import type { FolkStyle, PoseBlend } from './fine';
 import { COLS, INK, PALETTE_HEX, ROWS, Screen, bayerAt } from './render';
 import {
   HudState,
@@ -33,7 +37,7 @@ import {
   drawTargetMarker,
 } from './ui';
 
-type Scene = 'title' | 'walk' | 'prologue' | 'map' | 'plate' | 'battle' | 'results' | 'defeat' | 'codex';
+type Scene = 'title' | 'walk' | 'prologue' | 'map' | 'plate' | 'battle' | 'results' | 'defeat' | 'codex' | 'shop';
 
 const canvas = document.getElementById('screen') as HTMLCanvasElement;
 const screen = new Screen(canvas);
@@ -132,6 +136,9 @@ function mapKey(k: string): string | null {
     case 'f':
     case 'F':
       return 'still';
+    case 'b':
+    case 'B':
+      return 'shop';
     case 'r':
     case 'R':
       return 'retry';
@@ -168,6 +175,12 @@ window.addEventListener('keydown', (e) => {
   if (document.fullscreenElement && e.key === 'Escape' && !e.repeat) {
     e.preventDefault();
     void toggleExpand();
+    return;
+  }
+  // N toggles the written world: the new art direction, for comparing with the old.
+  if ((e.key === 'n' || e.key === 'N') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    setWritten(!written.on, true);
     return;
   }
   // V toggles fine print, a view setting like E.
@@ -316,6 +329,26 @@ fineBtn.addEventListener('click', () => {
   canvas.focus();
 });
 setFine(new URLSearchParams(location.search).get('fine') === '1', false);
+const writtenBtn = document.getElementById('written') as HTMLButtonElement | null;
+function setWritten(on: boolean, announce: boolean): void {
+  written.on = on;
+  writtenBtn?.setAttribute('aria-pressed', String(on));
+  if (writtenBtn) writtenBtn.textContent = on ? 'WRITTEN ON' : 'WRITTEN';
+  try {
+    const url = new URL(location.href);
+    if (on) url.searchParams.set('written', '1');
+    else url.searchParams.delete('written');
+    history.replaceState(null, '', url);
+  } catch {
+    /* the address bar is not ours to change here */
+  }
+  if (announce) toast(on ? 'The written world: everything drawn in words, and light shows the writing. N to compare.' : 'The written world off.');
+}
+writtenBtn?.addEventListener('click', () => {
+  setWritten(!written.on, true);
+  canvas.focus();
+});
+setWritten(new URLSearchParams(location.search).get('written') === '1', false);
 newTabBtn.addEventListener('click', () => {
   const url = new URL(location.href);
   url.search = screen.fineOn ? '?fine=1' : '';
@@ -366,6 +399,7 @@ function sceneMusic(to: Scene): TrackId | null | undefined {
   if (to === 'title') return 'title';
   if (to === 'prologue') return 'title';
   if (to === 'map') return 'map';
+  if (to === 'shop') return 'map';
   if (to === 'plate') return 'map';
   if (to === 'battle') return encounter === 'court' ? 'boss' : 'battle';
   if (to === 'results') return 'victory';
@@ -389,6 +423,7 @@ function applyScene(to: Scene): void {
     if (!walk.flags.size) {
       saved.clear();
       storyFlags = new Set();
+      setInventory(undefined);
     }
     mapSel = 0;
   }
@@ -509,6 +544,10 @@ function update(dt: number): void {
       openCodex();
       return;
     }
+    if (k === 'shop') {
+      if (scene === 'map') openShop();
+      continue;
+    }
     handleKey(k);
   }
 
@@ -524,7 +563,10 @@ function update(dt: number): void {
     wasAwaiting = battle.awaiting;
     if (battle.outcome && !battle.runner) {
       outcomeT += dt;
-      if (outcomeT > 1.5) go(battle.outcome === 'win' ? 'results' : 'defeat');
+      if (outcomeT > 1.5) {
+        if (battle.outcome === 'win') commitWin();
+        go(battle.outcome === 'win' ? 'results' : 'defeat');
+      }
     }
   }
 
@@ -551,6 +593,9 @@ function update(dt: number): void {
 
 function handleKey(k: string): void {
   switch (scene) {
+    case 'shop':
+      shopKey(k);
+      break;
     case 'title': {
       const opts = titleOptions();
       if (k === 'up' || k === 'left') titleSel = (titleSel + opts.length - 1) % opts.length;
@@ -684,6 +729,7 @@ function pauseOptions(): Array<{ label: string; ok: boolean }> {
   const canSave = scene === 'map' || (scene === 'walk' && walk.canSave);
   return [
     { label: 'RESUME', ok: true },
+    ...(scene === 'map' ? [{ label: "NAN TOLLY'S STALL", ok: true }] : []),
     { label: 'SAVE', ok: canSave },
     { label: 'LOAD', ok: true },
     { label: audio.muted ? 'SOUND: OFF' : 'SOUND: ON', ok: true },
@@ -712,6 +758,10 @@ function overlayKey(k: string): void {
     }
     audio.sfx('confirm');
     if (pick.label === 'RESUME') overlay = null;
+    else if (pick.label.startsWith('NAN')) {
+      overlay = null;
+      openShop();
+    }
     else if (pick.label === 'SAVE') overlay = { kind: 'slots', mode: 'save', sel: Math.max(0, latestSlot()), back: 'pause' };
     else if (pick.label === 'LOAD') overlay = { kind: 'slots', mode: 'load', sel: Math.max(0, latestSlot()), back: 'pause' };
     else if (pick.label.startsWith('SOUND')) audio.toggleMute();
@@ -745,7 +795,7 @@ function overlayKey(k: string): void {
 }
 
 function currentSave(): SaveData {
-  const base = { v: 1 as const, when: Date.now(), saved: [...saved], story: [...storyFlags] };
+  const base = { v: 1 as const, when: Date.now(), saved: [...saved], story: [...storyFlags], inv: JSON.parse(JSON.stringify(inv)) };
   if (scene === 'walk') return { ...base, chapter: 'prologue', place: walk.placeName, walk: walk.snapshot() };
   return { ...base, chapter: 'act1', place: 'THE MAP OF VELL' };
 }
@@ -757,6 +807,7 @@ function loadSlot(slot: number): void {
   saved.clear();
   for (const id of d.saved) saved.add(id);
   storyFlags = new Set(d.story);
+  setInventory(d.inv);
   audio.sfx('save');
   if (d.chapter === 'prologue' && d.walk) {
     restoreWalk = d.walk;
@@ -982,6 +1033,19 @@ function handleFx(ev: FxEvent): void {
   const cy = b.y + b.h / 2;
   const ink = ELEMENT_INK[ev.element ?? 'none'];
   battleSound(ev);
+  if (written.on) {
+    // The written world: a skill is its name, spelled across the field; a blow knocks letters off a name.
+    if (ev.kind === 'cast' && ev.spell && ev.unit) {
+      const sk = ev.unit.def.skills.find((k) => k.id === ev.spell);
+      lastCast = sk ? { x: cx, y: b.y + 2, name: sk.name } : null;
+    }
+    if ((ev.kind === 'impact' || ev.kind === 'hit' || ev.kind === 'heal' || ev.kind === 'buff') && lastCast) {
+      spell(lastCast.name, lastCast.x, lastCast.y, cx, b.y + 2, t, ink === INK.dust || ink === INK.bone ? INK.gold : ink);
+      lastCast = null;
+    }
+    if (ev.kind === 'hit') chip(target.def.short, cx, b.y + 3, Math.floor(t * 10));
+    if (ev.kind === 'death' || ev.kind === 'dissolve') chip(target.def.name, cx, b.y + 2, Math.floor(t * 10), true);
+  }
   switch (ev.kind) {
     case 'cast':
       fx.ring(cx, cy - 2, INK.lilac, 2, 8, '.');
@@ -1030,6 +1094,7 @@ function render(): void {
   else if (scene === 'map') drawMap();
   else if (scene === 'plate') drawPlate();
   else if (scene === 'battle') drawBattle();
+  else if (scene === 'shop') drawShop();
   else if (scene === 'results') drawResults(true);
   else if (scene === 'defeat') drawResults(false);
   else if (scene === 'codex') drawCodex();
@@ -1162,9 +1227,27 @@ function blendFor(u: Unit): PoseBlend {
   return { from: tr.prev, k: Math.min(1, (t - tr.since) / dur) };
 }
 
+let lastBattleT = 0;
+let battleMarkClock = 0;
+let battleMarkSeed = 0;
+let lastCast: { x: number; y: number; name: string } | null = null;
+
 function drawBattle(): void {
+  const W = written.on;
+  if (W) light.clear(0.22);
   drawBackdrop(screen, t);
   drawQuay(screen, t);
+  if (W) {
+    // Sera's lantern lights the field around her; the others carry what they carry.
+    for (const p of battle.party) {
+      if (p.hp <= 0) continue;
+      const b = bounds(p);
+      if (p.def.id === 'sera') light.add(b.x + b.w / 2 - 3, b.y + b.h / 2, 40, 1.0, 0.04 * Math.sin(t * 11));
+      else light.add(b.x + b.w / 2, b.y + b.h / 2, 12, 0.3);
+    }
+    if (fx.flash > 0) light.add(80, 22, 90, fx.flash * 4);
+    sceneSnap.take(screen);
+  }
 
   const ox = fx.shake > 0 ? Math.round((Math.random() - 0.5) * 2) : 0;
   const oy = fx.shake > 0 ? Math.round((Math.random() - 0.5) * 1) : 0;
@@ -1210,6 +1293,28 @@ function drawBattle(): void {
       const a = spriteFor(target);
       drawTargetMarker(screen, target, t, a.w, a.h);
     }
+  }
+
+  if (W) {
+    revealPage(screen, 3, 38, t);
+    bleed(screen, 3, 38, t, 5);
+    const dt = Math.min(0.1, Math.max(0, t - lastBattleT));
+    lastBattleT = t;
+    battleMarkClock += dt;
+    if (battleMarkClock > 0.22) {
+      battleMarkClock = 0;
+      battleMarkSeed += 1;
+      const styles: Record<string, MarkStyle> = { sera: 'light', bryn: 'salt', linnet: 'ink', odalys: 'ember', ilm: 'frost' };
+      for (const p of battle.party) {
+        if (p.hp <= 0) continue;
+        const b = bounds(p);
+        const st = styles[p.def.id];
+        if (st) shed(st, b.x + b.w / 2, b.y + (st === 'ember' || st === 'light' ? 3 : b.h - 6), battleMarkSeed * 7 + p.x);
+      }
+    }
+    tickMarks(dt);
+    drawMarks(screen);
+    drawFlyers(screen, t);
   }
 
   drawBossLabel(screen, battle);
@@ -1291,6 +1396,10 @@ function drawResults(win: boolean): void {
       ['ITEMS', String(battle.itemsUsed)],
       ['STANDING', [...battle.party, ...battle.reserve].filter((p) => p.hp > 0).map((p) => p.def.short).join('  ') || 'none'],
     ];
+    screen.text(90, 25, 'MARKS', INK.slate);
+    screen.text(100, 25, `+${REWARD[battle.encounter] ?? 0}`, INK.brass);
+    screen.text(90, 27, 'PURSE', INK.slate);
+    screen.text(100, 27, `${inv.marks}`, INK.ink);
     rows.forEach(([k, v], i) => {
       screen.text(30, 25 + i * 2, k, INK.slate);
       screen.text(45, 25 + i * 2, v, INK.ink);
@@ -1329,6 +1438,260 @@ function drawResults(win: boolean): void {
 
 // ------------------------------------------------------------------ Act I: the map and the story pages
 
+// ------------------------------------------------------------------ marks, the pack and Nan Tolly's stall
+
+/** A won fight pays in marks, and whatever was used out of the pack stays used. */
+function commitWin(): void {
+  for (const st of battle.items) inv.items[st.item.id] = st.count;
+  inv.marks += REWARD[battle.encounter] ?? 0;
+}
+
+const SHOP_TABS = ['ITEMS', 'WEAPONS', 'WEARABLES', 'EQUIP'];
+const SHOP_PARTY: Hero[] = ['sera', 'bryn', 'linnet', 'odalys'];
+const NAN: FolkStyle = { coat: INK.slate, trim: INK.brass, head: 'bun', hair: INK.bone, apron: INK.brass, prop: 'none' };
+let shopTab = 0;
+let shopSel = 0;
+/** Choosing who puts on what was just bought. */
+let shopPick: { id: string; sel: number } | null = null;
+let shopLine = '';
+
+function openShop(): void {
+  shopTab = 0;
+  shopSel = 0;
+  shopPick = null;
+  shopLine = 'Marks, love. Not names. I only take the one kind.';
+  go('shop');
+}
+
+interface ShopRow {
+  label: string;
+  price?: number;
+  note?: string;
+  ok: boolean;
+  id: string;
+  hero?: Hero;
+  slot?: 'weapon' | 'wear';
+}
+
+function shopRows(): ShopRow[] {
+  if (shopTab === 0) {
+    return ACT_ONE_STOCK.items.map((it) => {
+      const item = ALL_ITEMS.find((x) => x.id === it.id)!;
+      return { label: item.name, price: it.price, note: `x${inv.items[it.id] ?? 0}`, ok: inv.marks >= it.price, id: it.id };
+    });
+  }
+  if (shopTab === 1 || shopTab === 2) {
+    const ids = shopTab === 1 ? ACT_ONE_STOCK.weapons : ACT_ONE_STOCK.wear;
+    return ids.map((id) => {
+      const g = gear(id)!;
+      const n = owns(id);
+      return { label: g.name, price: g.price, note: n ? `own ${n}` : g.who ? g.who.toUpperCase() : '', ok: inv.marks >= g.price, id };
+    });
+  }
+  const rows: ShopRow[] = [];
+  for (const h of SHOP_PARTY) {
+    const e = inv.equip[h];
+    rows.push({ label: `${h.toUpperCase().padEnd(7, ' ')}${gear(e.weapon)?.name ?? '-'}`, ok: true, id: e.weapon, hero: h, slot: 'weapon' });
+    rows.push({ label: `       ${gear(e.wear)?.name ?? '(nothing worn)'}`, ok: true, id: e.wear ?? '', hero: h, slot: 'wear' });
+  }
+  return rows;
+}
+
+function shopKey(k: string): void {
+  if (shopPick) {
+    if (k === 'up') shopPick.sel = (shopPick.sel + SHOP_PARTY.length) % (SHOP_PARTY.length + 1);
+    if (k === 'down') shopPick.sel = (shopPick.sel + 1) % (SHOP_PARTY.length + 1);
+    if (k === 'cancel' || (k === 'confirm' && shopPick.sel === SHOP_PARTY.length)) {
+      shopLine = "In the pack it goes. It'll keep.";
+      shopPick = null;
+      return;
+    }
+    if (k === 'confirm') {
+      const h = SHOP_PARTY[shopPick.sel];
+      equipPiece(h, shopPick.id);
+      shopLine = `There. That suits ${h === 'sera' ? 'you' : h === 'odalys' ? 'her, whatever she says' : 'them'}.`;
+      shopPick = null;
+    }
+    return;
+  }
+  const rows = shopRows();
+  if (k === 'left' || k === 'right') {
+    shopTab = (shopTab + (k === 'left' ? SHOP_TABS.length - 1 : 1)) % SHOP_TABS.length;
+    shopSel = 0;
+    return;
+  }
+  if (k === 'up') shopSel = (shopSel + rows.length - 1) % rows.length;
+  if (k === 'down') shopSel = (shopSel + 1) % rows.length;
+  if (k === 'cancel') {
+    go('map');
+    return;
+  }
+  if (k !== 'confirm') return;
+  const row = rows[shopSel];
+  if (shopTab === 3) {
+    // Equip: each press puts on the next piece that fits, from what they have and what is in the pack.
+    const h = row.hero!;
+    if (row.slot === 'weapon') {
+      const options = [inv.equip[h].weapon, ...inv.pack.filter((id) => gear(id)?.slot === 'weapon' && gear(id)?.who === h)];
+      const uniq = [...new Set(options)];
+      if (uniq.length < 2) {
+        shopLine = `That's the only ${h === 'sera' ? 'blade' : 'one'} ${h === 'sera' ? 'you have' : 'they have'}.`;
+        return;
+      }
+      equipPiece(h, uniq[1]);
+    } else {
+      const wear = [...new Set(inv.pack.filter((id) => gear(id)?.slot === 'wear'))];
+      if (!wear.length && !inv.equip[h].wear) {
+        shopLine = 'Nothing in the pack to put on. I can fix that.';
+        return;
+      }
+      if (!wear.length) unwear(h);
+      else equipPiece(h, wear[0]);
+    }
+    audio.sfx('buff');
+    return;
+  }
+  if (!row.ok || row.price === undefined) {
+    audio.sfx('deny');
+    shopLine = "That's more brass than you're carrying, love.";
+    return;
+  }
+  inv.marks -= row.price;
+  audio.sfx('save');
+  if (shopTab === 0) {
+    inv.items[row.id] = (inv.items[row.id] ?? 0) + 1;
+    shopLine = ['Mind how you go.', "That's the last of the good batch.", 'Keep it dry.'][Math.floor(t * 7) % 3];
+    return;
+  }
+  const g = gear(row.id)!;
+  inv.pack.push(g.id);
+  if (g.slot === 'weapon' && g.who) {
+    equipPiece(g.who, g.id);
+    shopLine = `${g.who === 'sera' ? 'Yours' : g.who.charAt(0).toUpperCase() + g.who.slice(1) + "'s"} now. The old one's in the pack.`;
+  } else {
+    shopPick = { id: g.id, sel: 0 };
+    shopLine = 'Who is it for?';
+  }
+}
+
+function statLine(h: Hero): string {
+  const d = equippedDef(h).stats;
+  return `HP ${d.hp}  MP ${d.mp}  ATK ${d.atk}  DEF ${d.def}  MAG ${d.mag}  RES ${d.res}  SPD ${d.spd}`;
+}
+
+function drawShop(): void {
+  screen.fill(0, 0, COLS, ROWS, INK.ink);
+  screen.text(2, 1, "NAN TOLLY'S STALL", INK.gold);
+  screen.text(21, 1, "THE LAMPLIGHTERS' HALL", INK.dust);
+  const purse = `${inv.marks} MARKS`;
+  screen.text(157 - purse.length, 1, purse, INK.brass);
+  screen.hline(0, 2, COLS, '-', INK.slate);
+
+  // The stall: shelves of jars and coats in the drowned hall, and Nan behind her counter.
+  screen.window(2, 4, 40, 52);
+  for (let r = 7; r < 30; r += 6) {
+    screen.hline(4, r, 36, '_', INK.brass);
+    for (let c = 6; c < 38; c += 4) screen.set(c, r - 1, ['o', 'U', '0', '8', 'o', 'u', '0', '8'][(c + r) % 8], [INK.ember, INK.teal, INK.gold, INK.lilac][(c + r) % 4]);
+  }
+  drawFolk(screen, 16, 22, t, NAN, false, 'NAN TOLLY');
+  screen.fill(4, 38, 36, 1, INK.brass);
+  screen.text(5, 41, 'NAN TOLLY', INK.brass);
+  screen.paragraph(5, 43, 34, `"${shopLine}"`, INK.ink, 8);
+
+  // The list.
+  screen.window(44, 4, 60, 52);
+  let tx = 47;
+  SHOP_TABS.forEach((tab, i) => {
+    const on = i === shopTab;
+    if (on) screen.fill(tx - 1, 6, tab.length + 2, 1, INK.ink);
+    screen.text(tx, 6, tab, on ? INK.paper : INK.slate);
+    tx += tab.length + 4;
+  });
+  screen.hline(46, 8, 56, '-', INK.slate);
+  const rows = shopRows();
+  rows.forEach((row, i) => {
+    const y = 10 + i * 2;
+    const on = i === shopSel && !shopPick;
+    if (on) {
+      screen.fill(46, y, 56, 1, INK.ink);
+      screen.set(45, y, Math.sin(t * 7) > -0.4 ? '>' : ' ', INK.gold);
+    }
+    screen.text(47, y, row.label, !row.ok ? INK.dust : on ? INK.paper : INK.slate);
+    if (row.note) screen.text(84, y, row.note, on ? INK.bone : INK.dust);
+    if (row.price !== undefined) {
+      const p = `${row.price}`;
+      screen.text(101 - p.length, y, p, row.ok ? INK.brass : INK.dust);
+    }
+  });
+  screen.hline(46, 50, 56, '-', INK.slate);
+  screen.text(47, 52, shopPick ? 'UP/DOWN  who     Z  put it on     X  pack' : shopTab === 3 ? 'UP/DOWN  choose     Z  change     X  leave' : 'UP/DOWN  choose     Z  buy     X  leave', INK.dust);
+  screen.text(47, 54, 'LEFT/RIGHT  items, weapons, wearables, equip', INK.dust);
+
+  // The details: what a thing does, and for gear, what it would change for each of them.
+  screen.window(106, 4, 52, 52, 'DETAILS');
+  const row = rows[Math.min(shopSel, rows.length - 1)];
+  if (shopTab === 0 && row) {
+    const item = ALL_ITEMS.find((x) => x.id === row.id)!;
+    screen.text(109, 8, item.name, INK.ink);
+    screen.paragraph(109, 10, 46, item.desc, INK.slate, 4);
+    screen.text(109, 16, `IN THE PACK  ${inv.items[row.id] ?? 0}`, INK.brass);
+    return;
+  }
+  if (shopTab === 3 && row?.hero) {
+    screen.text(109, 8, row.hero.toUpperCase(), INK.ink);
+    screen.paragraph(109, 10, 46, statLine(row.hero), INK.slate, 3);
+    const g = gear(row.id);
+    if (g) {
+      screen.text(109, 15, g.name, INK.brass);
+      screen.paragraph(109, 17, 46, g.desc, INK.slate, 4);
+    }
+    const spare = inv.pack.map((id) => gear(id)?.name).filter(Boolean);
+    screen.text(109, 24, 'IN THE PACK', INK.gold);
+    screen.paragraph(109, 26, 46, spare.length ? spare.join(', ') : 'nothing spare', INK.slate, 8);
+    return;
+  }
+  const g = gear(shopPick ? shopPick.id : row?.id ?? null);
+  if (!g) return;
+  screen.text(109, 8, g.name, INK.ink);
+  screen.paragraph(109, 10, 46, g.desc, INK.slate, 3);
+  const guard = g.guard ? Object.keys(g.guard).map((e) => `turns aside ${e}`).join(', ') : '';
+  if (guard) screen.text(109, 14, guard, INK.plum);
+  screen.text(109, 17, shopPick ? 'WHO WEARS IT' : 'FOR EACH OF THEM', INK.gold);
+  SHOP_PARTY.forEach((h, i) => {
+    const y = 20 + i * 4;
+    const on = shopPick?.sel === i;
+    if (on) {
+      screen.fill(108, y, 48, 1, INK.ink);
+      screen.set(107, y, '>', INK.gold);
+    }
+    screen.text(109, y, h.toUpperCase(), on ? INK.paper : INK.ink);
+    if (!canWear(h, g)) {
+      screen.text(118, y, 'not theirs to carry', INK.dust);
+      return;
+    }
+    const now = gear(g.slot === 'weapon' ? inv.equip[h].weapon : inv.equip[h].wear);
+    screen.text(118, y, now ? `now: ${now.name}` : 'now: nothing', INK.dust);
+    const d = diff(h, g);
+    const text = d.length ? d.map(([k, v]) => `${k} ${v > 0 ? '+' : ''}${v}`).join('  ') : 'no change';
+    let x = 118;
+    for (const [k, v] of d.length ? d : [['', 0] as [string, number]]) {
+      const part = k ? `${k} ${v > 0 ? '+' : ''}${v}  ` : text;
+      screen.text(x, y + 1, part, !k ? INK.dust : v > 0 ? INK.sage : INK.ember);
+      x += part.length;
+    }
+  });
+  if (shopPick) {
+    const y = 20 + SHOP_PARTY.length * 4;
+    const on = shopPick.sel === SHOP_PARTY.length;
+    if (on) {
+      screen.fill(108, y, 48, 1, INK.ink);
+      screen.set(107, y, '>', INK.gold);
+    }
+    screen.text(109, y, 'KEEP IT IN THE PACK', on ? INK.paper : INK.slate);
+  }
+  void GEAR;
+}
+
 function drawMap(): void {
   screen.fill(0, 0, COLS, ROWS, INK.ink);
   screen.text(2, 1, 'ACT I', INK.gold);
@@ -1360,7 +1723,10 @@ function drawMap(): void {
   screen.paragraph(106, 25, 49, d.id === 'court' ? 'The cathedral where the Choir sang the reading backwards. Vespera waits inside.' : d.body, INK.slate, 9);
   screen.hline(105, 48, 50, '-', INK.slate);
   screen.text(106, 50, 'ARROWS  district', INK.dust);
-  screen.text(106, 52, state === 'locked' ? 'Z  (dark)     X  title' : 'Z  enter     X  title', INK.dust);
+  screen.text(106, 52, state === 'locked' ? 'Z  (dark)     X  pause' : 'Z  enter     X  pause', INK.dust);
+  screen.text(106, 54, "B  Nan Tolly's stall", INK.brass);
+  const purse = `${inv.marks} MARKS`;
+  screen.text(155 - purse.length, 46, purse, INK.brass);
 }
 
 function drawPlate(): void {
@@ -1581,6 +1947,8 @@ if (debugHook) {
     },
     battle: () => battle,
     walk: () => walk,
+    written,
+    inv: () => inv,
     audio,
     storyFlags: () => storyFlags,
     screen,

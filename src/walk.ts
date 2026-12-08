@@ -5,6 +5,26 @@ import type { HeroKey } from './data';
 import { audio } from './audio';
 import type { WalkSnap } from './save';
 import { Expr, PortraitKey, drawInsert, drawPortrait } from './portraits';
+import { bleed, darker, drawMarks, grain, hash3, inscribe, light, nameOver, reveal, sceneSnap, shed, skySnap, tickMarks, written } from './written';
+
+/** The written world: what each house's walls are written with, and what each lamp holds. */
+const HOUSE_WORDS: Record<string, string> = {
+  'THE LAMPLIGHTERS': 'the oldest flame is kept here · ',
+  SHADES: 'shades cut to order · names on brass · ',
+  AUBEL: 'aubel · aubel · lampwright · ',
+  WICKS: 'wicks trimmed · wicks sold · ',
+  BRASS: 'brass worked · brass mended · ',
+  BREAD: 'tolly · marren · hask · oriel · pell · rue · ',
+  OIL: 'oil by the measure · ',
+  FERROW: 'ferrow · ferrow · ',
+};
+const FAMILIES = ['marren', 'hask', 'oriel', 'tolly', 'quill', 'sedge', 'brannoch', 'lisle', 'cord', 'vane', 'harrow', 'crane'];
+const LAMP_WORDS: Record<string, string> = {
+  hall: 'THE OLDEST FLAME',
+  baker: 'TOLLY MARREN HASK ORIEL PELL RUE',
+  maud: 'TOMAS FERROW',
+};
+const HYMN = 'lamp by lamp we read you home   the river keeps what we let go   say the name and it stays lit   ';
 
 /** How a line is framed: who is in the left and right portraits, their faces, and any close-up insert. */
 interface Shot {
@@ -204,7 +224,7 @@ function titled(name: string): string {
 }
 
 /** The light a street is seen in: the prologue is dusk and night; Act I ends at dawn. */
-export type Light = 'dusk' | 'dawn' | 'day';
+export type Light = 'dusk' | 'dawn' | 'day' | 'night';
 
 export class Walk {
   street: StreetId = 'row';
@@ -241,6 +261,9 @@ export class Walk {
   private darkDelay = 0;
   private caught = 0;
   private bubbleT = 0;
+  private lastWriteT = 0;
+  private markClock = 0;
+  private markSeed = 0;
   private fallen = false;
   private stepT = 0;
 
@@ -730,8 +753,11 @@ export class Walk {
       cam = Math.round((st.width - COLS) * (1 - e) + cam * e);
     }
 
+    const W = written.on && this.street !== 'court';
+    if (W) light.clear(this.running ? 0.12 : { dusk: 0.5, dawn: 0.66, day: 0.95, night: 0.12 }[this.light]);
     if (this.street === 'court') this.drawCourt(s, t);
     else this.drawStreet(s, t, st, cam);
+    if (W) sceneSnap.take(s);
 
     // People, back to front: the people of the street, the followers, then Sera.
     for (const n of st.npcs) {
@@ -744,7 +770,7 @@ export class Walk {
       if (n.hero) drawHero(s, n.hero, sx, FEET - 18 + (n.hero === 'bryn' ? 2 : 0), t, 'idle', 0, { flip: false });
       else if (n.style) {
         const style = n.id === 'dace' && this.running ? { ...n.style, smooth: 'mouth' as const, prop: 'none' as const } : n.style;
-        drawFolk(s, sx, FEET - FOLK_H, t, style, false);
+        drawFolk(s, sx, FEET - FOLK_H, t, style, false, n.name.replace(/^(THE|A|AN|MOTHER) /, ''));
         if (n.id === 'dace' && this.running && Math.sin(this.bubbleT * 2.2) > -0.2) this.bubble(s, sx + 3, FEET - FOLK_H - 3, 'Sera, run.');
       }
     }
@@ -755,6 +781,8 @@ export class Walk {
     else drawHero(s, 'sera', Math.round(this.x - cam), FEET - 18, t, this.moving ? 'walk' : 'idle', 0, { flip: this.facing > 0, lantern: this.lantern });
 
     if (this.running && this.street !== 'court') this.drawDark(s, cam, t);
+
+    if (W) this.drawWritten(s, t, st, cam);
 
     // The close-up of the first unmade face.
     if (this.closeup >= 0) drawCloseup(s, 56, 6, 48, 30, t, this.closeup);
@@ -810,6 +838,7 @@ export class Walk {
         [3, 16, INK.frost, INK.bone],
         [16, FEET, INK.bone, INK.paper],
       ],
+      night: [[3, FEET, INK.ink, INK.ink]],
     };
     for (const [from, to, a, b] of bands[this.light]) {
       for (let r = from; r < to; r++) {
@@ -822,7 +851,7 @@ export class Walk {
       // A low sun behind the far roofs.
       for (let r = -3; r <= 3; r++) for (let c = -5; c <= 5; c++) if ((c / 5) ** 2 + (r / 3) ** 2 <= 1) s.set(118 + c, 21 + r, ' ', INK.bone, (c / 5) ** 2 + (r / 3) ** 2 > 0.55 ? INK.gold : INK.bone);
     }
-    for (let i = 0; i < (this.light === 'dusk' ? 50 : 0); i++) {
+    for (let i = 0; i < (this.light === 'dusk' || this.light === 'night' ? 50 : 0); i++) {
       const x = Math.floor(hash(i, 3) * 400 - cam * 0.1) % COLS;
       const y = 4 + Math.floor(hash(i, 9) * 12);
       if (x >= 0 && Math.sin(t * 0.9 + i) > -0.3) s.set(x, y, hash(i, 5) > 0.8 ? '+' : '.', hash(i, 5) > 0.8 ? INK.bone : INK.dust);
@@ -840,7 +869,7 @@ export class Walk {
         // A pitched roof or a flat one, then the wall down to the street.
         const pitch = hash(i, 8) > 0.5 ? Math.min(c, w - 1 - c) : 2;
         const roof = top - Math.min(2, pitch);
-        for (let r = roof; r < 30; r++) s.bg[r * COLS + x] = this.light === 'dusk' ? INK.panel : this.light === 'dawn' ? INK.plum : INK.frost;
+        for (let r = roof; r < 30; r++) s.bg[r * COLS + x] = this.light === 'dusk' || this.light === 'night' ? INK.panel : this.light === 'dawn' ? INK.plum : INK.frost;
       }
       for (let k = 0; k < 2; k++) {
         const wx = bx + 1 + Math.floor(hash(i, k + 11) * (w - 2));
@@ -852,7 +881,10 @@ export class Walk {
   }
 
   private drawStreet(s: Screen, t: number, st: Street, cam: number): void {
-    this.drawSky(s, cam, t, this.running);
+    const W = written.on;
+    if (W) this.drawSkyWritten(s, cam, t);
+    else this.drawSky(s, cam, t, this.running);
+    if (W) skySnap.take(s);
     if (this.street === 'steps') this.drawRiver(s, t, cam);
 
     for (const h of st.houses) {
@@ -868,29 +900,47 @@ export class Walk {
         for (let c = peak - half; c <= peak + half; c++) {
           const x = sx + c;
           if (x < 0 || x >= COLS) continue;
-          s.set(x, y, c === peak - half ? '/' : c === peak + half ? '\\' : ' ', INK.dust, INK.slate);
+          if (W) {
+            // Pen hatching: strokes leaning with each slope of the roof.
+            const edge = c === peak - half || c === peak + half;
+            const ch = c < peak ? '/' : c > peak ? '\\' : '^';
+            s.set(x, y, edge || (c + r) % 2 === 0 ? ch : ' ', edge ? INK.dust : INK.slate, INK.panel);
+          } else s.set(x, y, c === peak - half ? '/' : c === peak + half ? '\\' : ' ', INK.dust, INK.slate);
         }
       }
       s.fill(Math.max(0, sx), top, Math.min(h.w, COLS - Math.max(0, sx) - Math.max(0, -sx)), h.h, h.ink);
-      for (let r = top; r < FEET; r++) {
-        for (let c = 0; c < h.w; c++) {
-          const x = sx + c;
-          if (x < 0 || x >= COLS) continue;
-          if (hash(h.x + c, r) > 0.93) s.set(x, r, '.', INK.dust, h.ink);
+      if (W) {
+        // The walls are written with the names of the people inside, a line at a time.
+        const idx = st.houses.indexOf(h);
+        const words = (h.sign && HOUSE_WORDS[h.sign]) || `${FAMILIES[(idx * 5 + st.width) % FAMILIES.length]} · ${FAMILIES[(idx * 7 + 3) % FAMILIES.length]} · `;
+        for (let r = top + 1; r < FEET; r += 2) inscribe(s, Math.max(0, sx), r, Math.min(sx + h.w, COLS) - Math.max(0, sx), words, darker(h.ink, -1), (r * 7 + idx * 13) + Math.max(0, -sx));
+      } else {
+        for (let r = top; r < FEET; r++) {
+          for (let c = 0; c < h.w; c++) {
+            const x = sx + c;
+            if (x < 0 || x >= COLS) continue;
+            if (hash(h.x + c, r) > 0.93) s.set(x, r, '.', INK.dust, h.ink);
+          }
         }
       }
       // Windows: lit gold, or dark once the run has passed them.
       for (let wy = top + 3; wy < FEET - 14; wy += 8) {
         for (let wx = 3; wx < h.w - 6; wx += 9) {
           if (h.door !== undefined && Math.abs(wx + 2 - h.door - 3) < 6 && wy > FEET - 22) continue;
-          const lit = !darkHere && hash(h.x + wx, wy) > (this.light === 'dusk' ? 0.2 : this.light === 'dawn' ? 0.85 : 2);
+          const lit = !darkHere && hash(h.x + wx, wy) > (this.light === 'dusk' ? 0.2 : this.light === 'dawn' ? 0.85 : this.light === 'night' ? 0.7 : 2);
+          if (W && lit) light.add(sx + wx + 2, wy + 2, 7, 0.5);
           for (let r = 0; r < 4; r++) {
             for (let c = 0; c < 5; c++) {
               const x = sx + wx + c;
               if (x < 0 || x >= COLS) continue;
               const frame = r === 0 || c === 0 || c === 4;
               if (frame) s.set(x, wy + r, c === 0 || c === 4 ? '|' : '_', INK.dust, h.ink);
-              else s.set(x, wy + r, lit && (r + c) % 2 === 0 ? ':' : ' ', INK.gold, lit ? INK.brass : INK.ink);
+              else if (W) {
+                // A lit window shows the family's name, in the lamp's own light.
+                const name = (h.sign ?? FAMILIES[(st.houses.indexOf(h) * 5 + st.width) % FAMILIES.length]).toUpperCase();
+                const ch = r === 2 && c === 2 ? name[(wx + wy) % name.length] : (r + c) % 2 ? '\'' : ' ';
+                s.set(x, wy + r, lit ? ch : ' ', lit ? (r === 2 && c === 2 ? INK.paper : INK.gold) : INK.ink, lit ? INK.brass : INK.ink);
+              } else s.set(x, wy + r, lit && (r + c) % 2 === 0 ? ':' : ' ', INK.gold, lit ? INK.brass : INK.ink);
             }
           }
         }
@@ -911,6 +961,8 @@ export class Walk {
         const ty = top + 1;
         s.fill(Math.max(0, tx - 1), ty, h.sign.length + 2, 1, INK.slate);
         s.text(tx, ty, h.sign, INK.bone);
+        // Signs are the street's own words: they hold their light.
+        if (W) light.add(tx + h.sign.length / 2, ty, h.sign.length / 2 + 3, 0.6);
       }
     }
 
@@ -929,7 +981,19 @@ export class Walk {
         continue;
       }
       s.set(sx, l.y, 'o', gutter ? INK.brass : INK.gold, INK.ink);
-      if (!gutter) {
+      if (W) {
+        light.add(sx, l.y + 4, 20, gutter ? 0.55 : 1.05, gutter ? 0 : 0.06 * Math.sin(t * 9 + l.x));
+        // The glow is the names the lamp holds, going round it.
+        const words = LAMP_WORDS[l.id] ?? FAMILIES[l.x % FAMILIES.length].toUpperCase();
+        const n = Math.min(10, words.replace(/ /g, '').length);
+        const letters = words.replace(/ /g, '');
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2 + t * 0.6;
+          const gx = Math.round(sx + Math.cos(a) * 3.5);
+          const gy = Math.round(l.y + Math.sin(a) * 1.6);
+          if (gx >= 0 && gx < COLS && !(gutter && i % 2)) s.set(gx, gy, letters[(i + Math.floor(t * 0.5)) % letters.length], i % 3 ? INK.ember : INK.gold);
+        }
+      } else if (!gutter) {
         for (let i = 0; i < 6; i++) {
           const a = (i / 6) * Math.PI * 2 + t;
           const gx = Math.round(sx + Math.cos(a) * 2.5);
@@ -939,8 +1003,14 @@ export class Walk {
       }
     }
 
-    // The street: cobbles and a gutter.
-    for (let r = FEET; r < FEET + 2; r++) {
+    // The street: cobbles and a gutter. Written, it is a ruled line with the street's name along it.
+    if (W) {
+      for (let c = 0; c < COLS; c++) {
+        s.set(c, FEET, '_', INK.slate, INK.panel);
+        s.set(c, FEET + 1, ' ', INK.slate, INK.panel);
+      }
+      inscribe(s, 0, FEET + 1, COLS, `${st.name.toLowerCase()}   ·   `, INK.slate, cam);
+    } else for (let r = FEET; r < FEET + 2; r++) {
       for (let c = 0; c < COLS; c++) {
         const wx = c + cam;
         s.set(c, r, r === FEET ? (hash(wx, r) > 0.5 ? '_' : '.') : hash(wx, r) > 0.7 ? ',' : ' ', INK.slate, INK.panel);
@@ -951,9 +1021,150 @@ export class Walk {
     if (this.street === 'steps') this.drawCourtFront(s, t, 250 - cam);
   }
 
+  /**
+   * The sky, written: the evening hymn set in lines across it, thick and warm at the horizon where the
+   * last light is, thinning to a few letters and stars overhead. The far city is grain, never words.
+   */
+  private drawSkyWritten(s: Screen, cam: number, t: number): void {
+    const L = this.running ? 'night' : this.light;
+    const base = L === 'day' ? INK.bone : L === 'dawn' ? INK.plum : INK.ink;
+    s.fill(0, 3, COLS, FEET - 3, base);
+    // Dawn comes up from the roofs: slate overhead, plum, then rose at the horizon.
+    if (L === 'dawn') for (let r = 3; r < 31; r++) for (let c = 0; c < COLS; c++) s.bg[r * COLS + c] = r < 12 ? INK.slate : r < 20 ? (bayerAt(c, r) < (r - 12) / 8 ? INK.plum : INK.slate) : bayerAt(c, r) < (r - 20) / 12 ? INK.rose : INK.plum;
+    // Ink by height above the horizon (row 30), per hour.
+    const glow: Record<Light, number[]> = {
+      dusk: [INK.ember, INK.rose, INK.rose, INK.plum, INK.plum, INK.slate, INK.slate],
+      dawn: [INK.paper, INK.gold, INK.gold, INK.bone, INK.lilac, INK.lilac, INK.dust],
+      day: [INK.frost, INK.frost, INK.lilac, INK.dust, INK.dust, INK.dust, INK.dust],
+      night: [INK.slate, INK.panel, INK.panel, INK.panel, INK.panel, INK.panel, INK.panel],
+    };
+    const drift = Math.floor(t * 0.8 + cam * 0.06);
+    for (let r = 3; r < 31; r++) {
+      const above = Math.max(0, 25 - r); // 0 at the roofline
+      const band = Math.min(6, Math.floor(above / 3));
+      const ink = glow[L][band];
+      // Lines of the hymn: dense near the horizon, sparse overhead; every other row is a line space.
+      if (r % 2 === 1) continue;
+      const density = L === 'night' ? 0.08 : Math.max(0.07, 0.95 - above / 16);
+      for (let c = 0; c < COLS; c++) {
+        // Whole words, not letters: the sky is a page with lines of it worn away.
+        if (hash3(Math.floor((c + drift + r * 11) / 9), r, 17) > density) continue;
+        const ch = HYMN[(c + drift + r * 11) % HYMN.length];
+        if (ch !== ' ') s.set(c, r, ch, ink);
+      }
+    }
+    // Stars: the full stops of the sky.
+    if (L === 'dusk' || L === 'night') {
+      for (let i = 0; i < 40; i++) {
+        const x = Math.floor(hash(i, 3) * 400 - cam * 0.1) % COLS;
+        const y = 4 + Math.floor(hash(i, 9) * 11);
+        if (x >= 0 && Math.sin(t * 0.9 + i) > -0.3) s.set(x, y, hash(i, 5) > 0.8 ? '+' : '.', hash(i, 5) > 0.8 ? INK.paper : INK.dust);
+      }
+    }
+    if (L === 'dawn') {
+      for (let r = -3; r <= 3; r++) for (let c = -5; c <= 5; c++) if ((c / 5) ** 2 + (r / 3) ** 2 <= 1) s.set(118 + c, 25 + r, 'O', INK.paper, INK.gold);
+    }
+    // The far city: grain, with a gold point for each lit window.
+    const off = cam * 0.35;
+    let bx = -Math.floor(off % 600);
+    const farInk = L === 'dawn' ? INK.lilac : L === 'day' ? INK.dust : INK.slate;
+    for (let i = 0; bx < COLS && i < 80; i++) {
+      const w = 7 + Math.floor(hash(i, 4) * 10);
+      const h = 4 + Math.floor(hash(i, 1) * 8) + (hash(i, 6) > 0.9 ? 6 : 0);
+      const top = 26 - h;
+      for (let c = 0; c < w; c++) {
+        const x = bx + c;
+        if (x < 0 || x >= COLS) continue;
+        const pitch = hash(i, 8) > 0.5 ? Math.min(c, w - 1 - c) : 2;
+        const roof = top - Math.min(2, pitch);
+        for (let r = roof; r < 31; r++) grain(s, x, r, r === roof ? 0.75 : 0.22 + (r - roof) * 0.015, farInk, L === 'dawn' ? INK.plum : base, 3);
+      }
+      for (let k = 0; k < 2; k++) {
+        const wx = bx + 1 + Math.floor(hash(i, k + 11) * (w - 2));
+        const wy = top + 1 + Math.floor(hash(i, k + 21) * Math.max(1, h - 1));
+        if (wx >= 0 && wx < COLS && !this.running && L !== 'day' && hash(i, k + 31) > 0.3) s.set(wx, wy, '·', hash(i, k) > 0.5 ? INK.gold : INK.brass, base);
+      }
+      bx += w + (hash(i, 9) > 0.7 ? 2 : 0);
+    }
+  }
+
+  /** After everyone is drawn: light the page, let the dark take the edges, and leave everyone's marks. */
+  private drawWritten(s: Screen, t: number, st: Street, cam: number): void {
+    const dt = Math.min(0.1, Math.max(0, t - this.lastWriteT));
+    this.lastWriteT = t;
+    const sx = Math.round(this.x - cam);
+    // Sera's lantern, once she carries it, is the brightest thing on any street.
+    if (this.lantern) light.add(sx + 7 + this.facing * 4, FEET - 9, 30, 1.15, 0.05 * Math.sin(t * 11));
+    else light.add(sx + 7, FEET - 9, 9, 0.22);
+    reveal(s, 3, FEET + 2, t);
+    bleed(s, 3, FEET + 2, t);
+
+    // Marks: what each of them leaves on the page.
+    this.markClock += dt;
+    if (this.markClock > (this.moving ? 0.09 : 0.35)) {
+      this.markClock = 0;
+      this.markSeed += 1;
+      const seed = this.markSeed;
+      if (this.lantern) shed('light', sx + 7 + this.facing * 4, FEET - 11, seed);
+      else if (this.moving) shed('dash', sx + 7 - this.facing * 3, FEET - 8, seed);
+      if (this.moving) {
+        for (const f of this.followers) {
+          const fx = f.w.x - cam + 7;
+          if (f.key === 'bryn') shed('salt', fx, FEET - 10, seed * 3 + 1);
+          if (f.key === 'linnet') shed('ink', fx + f.w.facing * 3, FEET - 9, seed * 3 + 2, 'ledger of names');
+        }
+      }
+    }
+    tickMarks(dt);
+    drawMarks(s);
+
+    // Names, written in the air over the people of the street, as clear as the light they stand in.
+    if (!this.busy) {
+      for (const n of st.npcs) {
+        if ((n.id === 'linnet' || n.id === 'bryn') && this.flags.has(n.id)) continue;
+        if (this.running) continue;
+        const nx = n.x - cam + 7;
+        if (nx < 0 || nx > COLS) continue;
+        nameOver(s, nx, FEET - (n.hero ? 21 : FOLK_H + 2), titled(n.name).toLowerCase(), INK.bone);
+      }
+      for (const f of this.followers) nameOver(s, f.w.x - cam + 7, FEET - 21, f.key, INK.bone);
+      nameOver(s, sx + 7, FEET - 21, this.named ? 'sera' : '\u2014', INK.gold);
+    }
+  }
+
   private drawRiver(s: Screen, t: number, cam: number): void {
-    // The far bank, then the river, then the quay wall the steps go down.
-    for (let r = 28; r < 40; r++) {
+    if (written.on) {
+      // The river, written: lines of the names it carries, running downstream; each lamp a column of light on it.
+      const RIVER = 'lethe-vell   carries   what   is   let   go   down   to   the   sea   ';
+      for (let r = 28; r < 40; r++) {
+        for (let c = 0; c < COLS; c++) s.bg[r * COLS + c] = INK.ink;
+        const k = r - 28;
+        const off = Math.floor(t * (1.5 + k * 0.3)) + cam + k * 23;
+        if (k % 2 === 0) {
+          for (let c = 0; c < COLS; c++) {
+            if (hash3(Math.floor((c + off) / 8), r, 41) > 0.6) continue;
+            const ch = RIVER[(c + off) % RIVER.length];
+            if (ch !== ' ') s.set(c, r, ch, hash3(Math.floor((c + off) / 8), r, 43) > 0.7 ? INK.teal : INK.slate);
+          }
+        } else for (let c = 0; c < COLS; c++) if (hash3(c + off, r, 45) > 0.88) s.set(c, r, '~', INK.panel);
+      }
+      for (const l of STREETS.steps.lamps) {
+        const lx = l.x - cam;
+        if (lx < -2 || lx > COLS + 2 || this.running) continue;
+        for (let r = 30; r < 40; r++) {
+          const wob = Math.round(Math.sin(t * 2 + r * 0.9) * 1);
+          if (hash3(r, Math.floor(t * 3), l.x) > 0.25) s.set(lx + wob, r, (r & 1) ? '=' : '-', r < 35 ? INK.gold : INK.brass);
+        }
+      }
+      for (let r = 40; r < FEET; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const wx = c + cam;
+          const stairs = wx % 60 < 10;
+          s.set(c, r, stairs ? '=' : ' ', INK.dust, stairs ? INK.slate : INK.panel);
+        }
+        if (r % 2 === 0) inscribe(s, 0, r, COLS, 'mind the step   pay the ferryman   ', INK.slate, cam + r * 5);
+      }
+    } else for (let r = 28; r < 40; r++) {
       for (let c = 0; c < COLS; c++) {
         const wx = c + cam;
         s.bg[r * COLS + c] = INK.ink;
@@ -961,7 +1172,7 @@ export class Walk {
         if (!this.running && hash(wx, r * 7) > 0.97) s.set(c, r, '.', INK.ember);
       }
     }
-    for (let r = 40; r < FEET; r++) {
+    if (!written.on) for (let r = 40; r < FEET; r++) {
       for (let c = 0; c < COLS; c++) {
         const wx = c + cam;
         const stairs = (wx % 60) < 10;

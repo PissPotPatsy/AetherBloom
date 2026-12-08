@@ -1,3 +1,4 @@
+import { darker, figureBegin, figureEnd, grain, hash3, inscribe, light, skySnap, written } from './written';
 import { COLS, INK, ROWS, Screen, bayerAt } from './render';
 import type { HeroKey } from './data';
 import {
@@ -370,7 +371,108 @@ function tower(s: Screen, x: number, w: number, h: number, ink: number, t: numbe
   void t;
 }
 
+const NIGHT_HYMN = 'who will read us when the reader is gone   the water does not keep a name   say it once more   ';
+const SPINES = ['THE CHOIR OF VELL', 'REGISTER OF NAMES', 'LAMPWRIGHTS', 'THE FERRY BOOK'];
+const DROWNED = 'tolly  marren  hask  oriel  ferrow  rook  aubel  sedge  quill  vane  lisle  cord  ';
+
+/**
+ * The battle stage, written: the night sky set with a hymn, the moon ringed with one word, the drowned
+ * spires as the spines of books, and the water as lines of the names it has taken, running slowly out.
+ */
+function drawBackdropWritten(s: Screen, t: number, warm: boolean): void {
+  s.fill(0, 0, COLS, HORIZON, INK.ink);
+  const drift = Math.floor(t * 0.6);
+  // The hymn is written high, above the stage, so the fight below stays clear.
+  for (let r = 4; r < 19; r += 2) {
+    const ink = r > 12 ? INK.slate : INK.panel;
+    const density = 0.1 + (r - 4) * 0.008;
+    for (let c = 0; c < COLS; c++) {
+      // Whole words, not letters: the sky is a page with lines of it worn away.
+      const chunk = Math.floor((c + drift + r * 13) / 9);
+      if (hash3(chunk, r, 23) > density) continue;
+      const ch = NIGHT_HYMN[(c + drift + r * 13) % NIGHT_HYMN.length];
+      if (ch !== ' ') s.set(c, r, ch, ink);
+    }
+  }
+  for (const [x, y, seed] of STARS) {
+    if (y > 22) continue;
+    const tw = Math.sin(t * 0.9 + seed * 12);
+    if (tw > -0.2) s.set(x, y, tw > 0.7 ? '+' : '.', tw > 0.7 ? INK.paper : INK.dust);
+  }
+  // The moon, as it always was; its word is written in its reflection on the water.
+  const mx = 121;
+  const my = 10;
+  const word = 'REMEMBER';
+  if (s.fineOn) {
+    paintMoon(fine, mx, my);
+    fine.resolve(s, -1);
+  } else for (let r = -5; r <= 5; r++) {
+    for (let c = -5; c <= 5; c++) {
+      const d = Math.sqrt(r * r + c * c);
+      if (d > 5.3) continue;
+      if (d > 4.1) s.set(mx + c, my + r, 'o', INK.bone);
+      else if (hash(c + 40, r + 40) > 0.5) s.set(mx + c, my + r, '.', INK.dust);
+    }
+  }
+  light.add(mx, my + 8, 34, 0.35);
+  skySnap.take(s);
+
+  // The drowned spires, as the spines of books: their titles run down them.
+  SPIRES.forEach(([x, w, h, ink], n) => {
+    const top = HORIZON - h;
+    s.fill(x, top, w, h, ink === INK.ink ? INK.panel : INK.slate);
+    const title = SPINES[n % SPINES.length];
+    const mid = x + Math.floor(w / 2);
+    for (let r = top + 1; r < HORIZON; r++) {
+      const ch = title[(r - top - 1) % (title.length + 3)];
+      if (ch && ch !== ' ') s.set(mid, r, ch, INK.bone);
+      if (w > 5) {
+        s.set(x, r, '|', INK.dust);
+        s.set(x + w - 1, r, '|', INK.dust);
+      }
+    }
+    // Bands across the spine, like the ribs of an old binding.
+    for (let r = top + 2; r < HORIZON; r += 6) for (let c = x + 1; c < x + w - 1; c++) if (c !== mid) s.set(c, r, '=', INK.dust);
+    s.set(mid, top - 1, '^', INK.dust);
+    s.set(mid, top - 2, '*', INK.gold);
+  });
+
+  // The water: lines of drowned names, drifting out. The moon is a column of its word on the water.
+  for (let r = HORIZON; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) s.bg[r * COLS + c] = INK.ink;
+    const k = r - HORIZON;
+    if (k % 2 === 0) {
+      const speed = 1.2 + k * 0.25;
+      const off = Math.floor(t * speed) + k * 17;
+      for (let c = 0; c < COLS; c++) {
+        const chunk = Math.floor((c + off) / 7);
+        if (hash3(chunk, r, 29) > 0.55) continue;
+        const ch = DROWNED[(c + off) % DROWNED.length];
+        if (ch !== ' ') s.set(c, r, ch, hash3(chunk, r, 31) > 0.7 ? INK.teal : INK.slate);
+      }
+    } else {
+      for (let c = 0; c < COLS; c++) if (hash3(c + Math.floor(t * 2), r, 33) > 0.9) s.set(c, r, '~', INK.panel);
+    }
+    const wob = Math.round(Math.sin(t * 0.7 + r) * 1.2);
+    if (k % 2 === 1 || hash3(r, 1, 3) > 0.5) s.set(mx + wob, r, word[(r + Math.floor(t)) % word.length], INK.lilac);
+  }
+
+  // Mist between the spires and the party: loose words.
+  const MIST = ['who', 'was', 'her name', 'once', 'kept', 'gone'];
+  for (let i = 0; i < 14; i++) {
+    const w = MIST[i % MIST.length];
+    const x = Math.floor((hash(i, 5) * 200 + t * (2 + hash(i, 7) * 3)) % (COLS + 30)) - 15;
+    const y = 27 + Math.floor(hash(i, 11) * 6);
+    inscribe(s, x, y, w.length, w, hash(i, 19) > 0.7 ? INK.lilac : INK.dust);
+  }
+  if (warm) light.add(118, 34, 22, 0.6);
+}
+
 export function drawBackdrop(s: Screen, t: number, warm = false, title = false): void {
+  if (written.on && !title) {
+    drawBackdropWritten(s, t, warm);
+    return;
+  }
   const vell = title && s.fineOn;
   // Sky: a slow dither through three inks, darkest at the top and the waterline.
   const bands: Array<[number, number, number, number]> = [
@@ -481,6 +583,22 @@ export function drawBackdrop(s: Screen, t: number, warm = false, title = false):
 export function drawQuay(s: Screen, t: number): void {
   const x0 = 98;
   const w = COLS - x0;
+  if (written.on) {
+    // The quay, its stones each cut with the name of whoever laid it.
+    s.fill(x0, 35, w, 3, INK.panel);
+    s.hline(x0, 35, w, '_', INK.dust);
+    const names = 'pell  rook  aubel  tolly  hask  harrow  crane  fenn  ';
+    inscribe(s, x0, 36, w, names, INK.slate, 3);
+    for (let c = x0 + 3; c < COLS; c += 9) s.set(c, 37, '|', INK.slate);
+    const lx = x0 + 3;
+    s.set(lx, 31, '*', INK.gold);
+    s.set(lx, 32, '|', INK.brass);
+    s.set(lx, 33, 'o', INK.ember);
+    s.set(lx, 34, '|', INK.brass);
+    light.add(lx, 33, 16, 0.75, 0.08 * Math.sin(t * 9));
+    void darker;
+    return;
+  }
   s.fill(x0, 35, w, 3, INK.ink);
   s.hline(x0, 35, w, '-', INK.dust);
   for (let c = x0 + 3; c < COLS; c += 6) {
@@ -500,7 +618,42 @@ export function drawQuay(s: Screen, t: number): void {
 
 export type Pose = 'idle' | 'guard' | 'windup' | 'strike' | 'cast' | 'fallen' | 'walk';
 
+const FIGURE_NAME: Record<string, string> = {
+  sera: 'SERA',
+  bryn: 'BRYN',
+  linnet: 'LINNET',
+  odalys: 'ODALYS',
+  ilm: 'ILM',
+  sentry: 'TOLL',
+  warden: 'CHOIR',
+  vespera1: 'VESPERA',
+  vespera2: 'VESPERA',
+  echo: 'ECHO',
+  wickman: 'WICK',
+};
+
 export function drawHero(
+  s: Screen,
+  key: HeroKey,
+  x: number,
+  y: number,
+  t: number,
+  pose: Pose = 'idle',
+  unmade = 0,
+  opts: { flip?: boolean; lantern?: boolean; blend?: PoseBlend } = {},
+): void {
+  if (written.on && !s.fineOn) {
+    const a = heroArt(key);
+    figureBegin(s, x - 4, y - 4, a.w + 8, a.h + 8);
+    drawHeroBase(s, key, x, y, t, pose, unmade, opts);
+    // An unmade hero loses the letters too: the name thins with them.
+    figureEnd(s, unmade >= 3 ? '' : FIGURE_NAME[key]);
+    return;
+  }
+  drawHeroBase(s, key, x, y, t, pose, unmade, opts);
+}
+
+function drawHeroBase(
   s: Screen,
   key: HeroKey,
   x: number,
@@ -514,7 +667,8 @@ export function drawHero(
   let bob = 0;
   let dx = 0;
   if (pose === 'idle') bob = Math.round(Math.sin(t * 2.2 + (key === 'ilm' ? 1 : 0)) * 0.5);
-  if (pose === 'walk') bob = Math.abs(Math.sin(t * 11)) > 0.7 ? -1 : 0;
+  // Walking moves the legs, the hem and the arms, not the whole body: a full-cell hop reads as bouncing.
+  if (pose === 'walk') bob = 0;
   if (pose === 'guard') bob = 1;
   if (pose === 'windup') dx = -1;
   if (pose === 'strike') dx = 3;
@@ -680,7 +834,13 @@ export const FOLK_W = 12;
 export const FOLK_H = 16;
 
 /** Anyone in Vell, 12x16 cells: dot art in fine print, a plain plate in cells. */
-export function drawFolk(s: Screen, x: number, y: number, t: number, style: FolkStyle, flip = false): void {
+export function drawFolk(s: Screen, x: number, y: number, t: number, style: FolkStyle, flip = false, name = ''): void {
+  if (written.on && !s.fineOn && name) {
+    figureBegin(s, x - 1, y - 3, FOLK_W + 2, FOLK_H + 4);
+    drawFolk(s, x, y, t, style, flip);
+    figureEnd(s, name);
+    return;
+  }
   if (s.fineOn) {
     paintFolk(fine, x, y, t, style);
     if (flip) fine.mirror();
@@ -729,6 +889,25 @@ export function drawCloseup(s: Screen, x: number, y: number, w: number, h: numbe
 // ---------------------------------------------------------------- foes
 
 export function drawFoe(
+  s: Screen,
+  key: 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo' | 'wickman',
+  x: number,
+  y: number,
+  t: number,
+  pose: Pose = 'idle',
+  hurt = false,
+): void {
+  if (written.on && !s.fineOn) {
+    const a = foeArt(key);
+    figureBegin(s, x - 4, y - 4, a.w + 8, a.h + 10);
+    drawFoeBase(s, key, x, y, t, pose, hurt);
+    figureEnd(s, pose === 'fallen' ? '' : FIGURE_NAME[key]);
+    return;
+  }
+  drawFoeBase(s, key, x, y, t, pose, hurt);
+}
+
+function drawFoeBase(
   s: Screen,
   key: 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo' | 'wickman',
   x: number,

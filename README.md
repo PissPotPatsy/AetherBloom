@@ -89,7 +89,26 @@ Enemies telegraph their moves (the bell swings before Toll, the censer rises bef
 
 **Save and load.** Three slots, kept in the browser. Press **X** while walking or on the map to pause and save; the title offers Continue (the newest save) and Load. A save made mid-street puts you back on that street, at that spot, with whoever was walking with you.
 
+**Nan Tolly's stall.** Battles pay in marks, Vell's brass money. On the map, press **B** (or pick it from the pause menu) to visit Nan Tolly, one of the Lamplighters who are left. She sells items (tonics, ether, ward salt, Tallow Draught, Lamp Oil), a better weapon for each hero, and wearables anyone can put on: gloves, coats, a cloak, a shawl that turns fire aside and a veil that turns the dark aside. For every piece the stall shows what it would change for each hero before you buy. The EQUIP tab swaps what everyone carries and wears. Marks, the pack and everyone's gear are kept in saves.
+
+![Nan Tolly's stall: who wears the gloves?](docs/media/shop.png)
+
 **Animation.** Every pose change is eased between frames instead of snapping: the guard, the wind-up and the strike blend into each other, and walking has a real stride for the whole party and the people of Vell. Scenes can be lit for dusk, dawn or day.
+
+## The written world (a test of the new art)
+
+Press **N** (or the WRITTEN button) to switch on a test of the game's next look, where everything is drawn in words and light shows the writing. It works on the walking streets and in battle. Toggle it to compare it with the current look.
+
+- Walls are written with the names of the people inside, roofs are pen hatching, lit windows hold a family's initial, and the street's own name runs along the gutter.
+- The sky is the evening hymn, set in lines with whole words worn away. The far city is grain, never words. The river is lines of the names it carries.
+- Light shows the writing. Near lamps and the lantern the words read clearly; in half light they thin; in the dark the street comes apart into grain and a few loose marks.
+- Each character leaves their own marks as they walk: Sera's lantern sheds light, Bryn sheds salt, Linnet drips ink letters. Names are written in the air over people in the light.
+- In battle, the drowned spires are book spines, the moon writes REMEMBER on the water, a skill's name flies letter by letter from whoever casts it, and blows knock letters off a foe's name.
+- In cell print (FINE off), every figure is drawn from its own name: SERA, BRYN, TOLL, WICK.
+
+![The current look and the written world, side by side](docs/media/written-side-by-side.png)
+
+![The lantern revealing the writing on the Row at night](docs/media/written-night-walk.gif)
 
 ## Fine print
 
@@ -123,6 +142,8 @@ Add `?fine=1` to the address to start in fine print.
 | Z / Enter / Space | Confirm; talk or look when walking |
 | X / Esc / Backspace | Back; pause and save when walking or on the map |
 | M | Sound on or off |
+| B | Nan Tolly's stall (on the map) |
+| N | The written world: the new art test |
 | C | Codex: party, bestiary and the fifteen inks |
 | F | Stillness: pause all motion |
 | V | Toggle fine print |
@@ -147,4 +168,6 @@ TypeScript and Vite, with no runtime dependencies. Everything is drawn into a 96
 | `src/portraits.ts` | Fine-print cutscene portraits with expressions and talking mouths, and cutaway inserts |
 | `src/audio.ts` | The synthesiser, the themes, the sequencer and every sound effect |
 | `src/save.ts` | Save slots |
+| `src/shop.ts` | Marks, gear, the pack and Nan Tolly's stock |
+| `src/written.ts` | The written world: the light map, the reveal pass, grain, marks, spelled-out spells and name-figures |
 | `src/main.ts` | Scenes (title, walking, prologue pages, map, story pages, battle, results, codex), input and the view controls |

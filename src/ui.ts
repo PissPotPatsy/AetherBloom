@@ -147,12 +147,14 @@ export function drawCommandWindow(s: Screen, battle: Battle, hud: HudState, t: n
   }
 
   if (hud.menu !== 'target') {
+    // A long list (a full pack) is set tighter so it fits the window.
+    const step = rows.length > 5 ? 1 : 2;
     rows.forEach((row, i) => {
       if (i > 7) return;
-      const y = y0 + i * 2;
+      const y = y0 + i * step;
       const selected = i === hud.sel;
       if (selected) {
-        s.fill(4, y - 1, 31, 2, INK.ink);
+        s.fill(4, y - (step - 1), 31, step, INK.ink);
         s.set(3, y, Math.sin(t * 7) > -0.4 ? '>' : ' ', INK.gold);
       }
       const ink = !row.ok ? INK.dust : selected ? INK.paper : INK.slate;

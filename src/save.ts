@@ -13,6 +13,8 @@ export interface WalkSnap {
   light: Light;
 }
 
+import type { Inventory } from './shop';
+
 export interface SaveData {
   v: 1;
   when: number;
@@ -22,6 +24,8 @@ export interface SaveData {
   saved: EncounterId[];
   story: string[];
   walk?: WalkSnap;
+  /** Marks, the pack and what everyone is wearing. Older saves have none and start fresh. */
+  inv?: Inventory;
 }
 
 export const SLOTS = 3;

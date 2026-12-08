@@ -1,4 +1,5 @@
-import { DISTRICTS, EncounterId, FOES, HEROES, HeroKey, ITEMS, Item, Skill, StatusKind, UnitDef, Element } from './data';
+import { DISTRICTS, EncounterId, FOES, HeroKey, ITEMS, Item, Skill, StatusKind, UnitDef, Element } from './data';
+import { equippedDef, inv } from './shop';
 
 export type Pose = 'idle' | 'guard' | 'windup' | 'strike' | 'cast' | 'fallen';
 export type Side = 'party' | 'foes';
@@ -228,7 +229,8 @@ export class Battle {
     this.encounter = encounter;
     this.place = encounter === 'court' ? 'THE DROWNED COURT' : DISTRICTS.find((d) => d.id === encounter)?.name ?? 'VELL';
     const units = roster.map((key, i) => {
-      const def = HEROES.find((h) => h.id === key)!;
+      // Each hero comes in with what they carry and wear.
+      const def = equippedDef(key);
       const [x, y] = SLOTS[Math.min(i, SLOTS.length - 1)];
       return makeUnit(def, 'party', key, x, y);
     });
@@ -257,7 +259,8 @@ export class Battle {
       ];
       this.pushLog('The court is quiet. The bells are not.', 'lilac');
     }
-    this.items = ITEMS.map((item) => ({ item, count: item.count }));
+    // The pack, as it stands: the three every lamplighter carries, and anything else bought and not yet used.
+    this.items = ITEMS.map((item) => ({ item, count: inv.items[item.id] ?? 0 })).filter((st) => st.count > 0 || ['tonic', 'ether', 'salt'].includes(st.item.id));
     this.pushLog('Sera lifts the lantern.', 'gold');
     this.start();
   }
@@ -715,6 +718,17 @@ export class Battle {
           this.emit({ kind: 'heal', target: t, amount: t.hp - before });
           this.pushLog(`${t.def.short} regains ${t.hp - before}.`, 'sage');
         }
+      } else if (item.id === 'draught') {
+        if (t.hp <= 0) continue;
+        const before = t.hp;
+        t.hp = Math.min(t.def.stats.hp, t.hp + 90);
+        this.emit({ kind: 'heal', target: t, amount: t.hp - before });
+        this.pushLog(`${t.def.short} regains ${t.hp - before}.`, 'sage');
+      } else if (item.id === 'oil') {
+        const before = t.mp;
+        t.mp = Math.min(t.def.stats.mp, t.mp + 28);
+        this.emit({ kind: 'heal', target: t, amount: t.mp - before });
+        this.pushLog(`${t.def.short} recovers ${t.mp - before} MP.`, 'frost');
       } else if (item.id === 'ether') {
         const before = t.mp;
         t.mp = Math.min(t.def.stats.mp, t.mp + 14);

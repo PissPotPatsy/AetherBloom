@@ -418,6 +418,8 @@ export const ITEMS: Item[] = [
   { id: 'tonic', name: 'Lantern Tonic', count: 3, desc: '38 HP, or revives a fallen ally at 25%.' },
   { id: 'ether', name: 'Ether', count: 2, desc: 'Restores 14 MP.' },
   { id: 'salt', name: 'Ward Salt', count: 2, desc: 'Clears every status on one ally.' },
+  { id: 'draught', name: 'Tallow Draught', count: 0, desc: '90 HP. Thick, warm and awful.' },
+  { id: 'oil', name: 'Lamp Oil', count: 0, desc: 'Restores 28 MP. Do not ask how it is taken.' },
 ];
 
 export const PROLOGUE: Array<{ kicker: string; title: string; body: string }> = [
