@@ -6,6 +6,7 @@ import { audio } from './audio';
 import type { WalkSnap } from './save';
 import { Expr, PortraitKey, drawInsert, drawPortrait } from './portraits';
 import { PRESETS, WeatherSet, weather } from './weather';
+import { NARRATOR, PERSONAS, personaOf } from './personality';
 
 /** Each street's weather. The run is a storm off the river, blowing the way she runs. */
 const CLIMATE: Record<string, WeatherSet> = {
@@ -272,6 +273,9 @@ export class Walk {
   private darkDelay = 0;
   private caught = 0;
   private bubbleT = 0;
+  private chatClock = 6;
+  private chatIdx = 0;
+  private chat: { key: HeroKey; text: string; life: number; age: number } | null = null;
   private lastWriteT = 0;
   private lastDrawT = 0;
   private drawDt = 0;
@@ -651,8 +655,10 @@ export class Walk {
     const head = this.queue[0];
     if (head && (head.kind === 'say' || head.kind === 'choice')) {
       const before = Math.floor(this.reveal);
-      this.reveal = Math.min(head.text.length, this.reveal + dt * 60);
-      if (Math.floor(this.reveal) > before && head.text[before] !== ' ') audio.sfx('text');
+      // Each speaker reads at their own pace, in their own voice.
+      const who = personaOf(head.who);
+      this.reveal = Math.min(head.text.length, this.reveal + dt * 60 * (who?.pace ?? 1));
+      if (Math.floor(this.reveal) > before && head.text[before] !== ' ') audio.voice(who?.voice ?? NARRATOR);
     }
 
     // Scenes close the page in; the opening drifts along the roofs first.
@@ -679,6 +685,20 @@ export class Walk {
     if (this.closeup >= 0) this.closeup = Math.min(1, this.closeup + dt / 2.6);
     if (this.water < 46 && this.water > 34) this.water -= dt * 4;
     this.bubbleT += dt;
+    // On the road, the others talk: a line now and then, in their own way, about the street.
+    this.chatClock += dt;
+    if (this.chat) this.chat.life -= dt;
+    if (this.chat && this.chat.life <= 0) this.chat = null;
+    if (!this.chat && this.chatClock > 11 && this.moving && !this.busy && !this.running && this.followers.length) {
+      this.chatClock = 0;
+      const f = this.followers[Math.floor(Math.random() * this.followers.length)];
+      const lines = PERSONAS[f.key]?.chatter?.[this.street];
+      if (lines?.length) {
+        const text = lines[this.chatIdx++ % lines.length];
+        this.chat = { key: f.key, text, life: 4 + text.length * 0.05, age: 0 };
+      }
+    }
+    if (this.chat) this.chat.age += dt;
 
     // Walking.
     const st = STREETS[this.street];
@@ -799,6 +819,23 @@ export class Walk {
     else drawHero(s, 'sera', Math.round(this.x - cam), FEET - 18, t, this.moving ? 'walk' : 'idle', 0, { flip: this.facing > 0, lantern: this.lantern });
 
     if (this.running && this.street !== 'court') this.drawDark(s, cam, t);
+    if (this.chat) {
+      const f = this.followers.find((ff) => ff.key === this.chat!.key);
+      if (f) {
+        const text = this.chat.text;
+        const w = Math.min(46, text.length);
+        const lines = s.wrap(text, w);
+        const bx = Math.max(1, Math.min(COLS - w - 3, Math.round(f.w.x - cam + 7 - w / 2)));
+        const by = FEET - 21 - lines.length;
+        s.fill(bx, by, w + 2, lines.length, INK.bone);
+        let left = this.chat.age * 40;
+        lines.forEach((ln, i) => {
+          s.sweep(bx + 1, by + i, ln, Math.max(0, left), INK.ink, INK.brass);
+          left -= ln.length;
+        });
+        s.set(bx + Math.floor(w / 2), by + lines.length, 'v', INK.bone);
+      }
+    }
 
     if (W) this.drawWritten(s, t, st, cam);
     if (this.street !== 'court') weather.drawFront(s, 3, FEET + 2, [FEET, FEET + 1], written.on);

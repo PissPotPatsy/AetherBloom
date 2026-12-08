@@ -3,6 +3,8 @@ import { darker, figureBegin, figureEnd, grain, hash3, inscribe, light, skySnap,
 import { COLS, INK, ROWS, Screen, bayerAt, toScript } from './render';
 import type { HeroKey } from './data';
 import {
+  DeathKind,
+  deathMove,
   env,
   fine,
   paintChoir,
@@ -642,9 +644,9 @@ export function drawHero(
   t: number,
   pose: Pose = 'idle',
   unmade = 0,
-  opts: { flip?: boolean; lantern?: boolean; blend?: PoseBlend } = {},
+  opts: { flip?: boolean; lantern?: boolean; blend?: PoseBlend; dying?: number } = {},
 ): void {
-  if (written.on && !s.fineOn) {
+  if (written.on && !s.fineOn && !opts.dying) {
     const a = heroArt(key);
     figureBegin(s, x - 4, y - 4, a.w + 8, a.h + 8);
     drawHeroBase(s, key, x, y, t, pose, unmade, opts);
@@ -663,7 +665,7 @@ function drawHeroBase(
   t: number,
   pose: Pose = 'idle',
   unmade = 0,
-  opts: { flip?: boolean; lantern?: boolean; blend?: PoseBlend } = {},
+  opts: { flip?: boolean; lantern?: boolean; blend?: PoseBlend; dying?: number } = {},
 ): void {
   const art = heroArt(key);
   let bob = 0;
@@ -703,7 +705,9 @@ function drawHeroBase(
     else if (key === 'linnet') paintLinnet(fine, px, py, t, pose, b);
     else paintOdalys(fine, px, py, t, pose, b);
     erodeFine(fine, unmade, t);
+    if (!opts.dying) braceForWeather(-1);
     if (weather.rain > 0.25) fine.sheen(INK.frost, weather.rain, t);
+    if (opts.dying) fine.warp((dx, dy, _ink, b) => deathMove('collapse', dx, dy, b, opts.dying ?? 0, 0));
     if (opts.flip) fine.mirror();
     fine.resolve(s);
   }
@@ -718,6 +722,10 @@ function drawHeroBase(
     return;
   }
 
+  if (!fineArt && opts.dying) {
+    cellDeath(s, art, px, py, plate, 'collapse', opts.dying, 0);
+    return;
+  }
   if (!fineArt) {
     s.sprite(art.rows, px, py, art.map, plate);
     cellStreamers(s, art.rows, px, py, art.map, plate, t);
@@ -842,6 +850,20 @@ export const FOLK_W = 12;
 export const FOLK_H = 16;
 
 /**
+ * Bodies answer the weather: they lean into a strong wind (the head furthest over), and in hard
+ * rain they hunch, head down and forward. `forward` is the way the figure faces, in its own frame.
+ */
+function braceForWeather(forward: number): void {
+  const lean = Math.abs(env.wind) > 0.25 ? -env.wind * 3 : 0;
+  const hunch = weather.rain > 0.3 ? weather.rain * 2 : 0;
+  if (!lean && !hunch) return;
+  fine.warp((x, y, _ink, b) => {
+    const up = (b.y1 - y) / Math.max(1, b.y1 - b.y0);
+    return [x + (lean + hunch * forward) * up * up, y + (up > 0.75 ? hunch * 0.6 : 0)];
+  });
+}
+
+/**
  * In cell print, cloth in the wind: the downwind edge of the lower half of a figure frays into
  * streamers in its own ink, longer and quicker the harder it blows.
  */
@@ -874,6 +896,7 @@ export function drawFolk(s: Screen, x: number, y: number, t: number, style: Folk
   weather.figure(x + 3, y, FOLK_W - 6);
   if (s.fineOn) {
     paintFolk(fine, x, y, t, style);
+    braceForWeather(-1);
     if (weather.rain > 0.25) fine.sheen(INK.frost, weather.rain, t);
     if (flip) fine.mirror();
     fine.resolve(s);
@@ -929,15 +952,35 @@ export function drawFoe(
   t: number,
   pose: Pose = 'idle',
   hurt = false,
+  dying = 0,
 ): void {
-  if (written.on && !s.fineOn) {
+  if (written.on && !s.fineOn && !dying) {
     const a = foeArt(key);
     figureBegin(s, x - 4, y - 4, a.w + 8, a.h + 10);
     drawFoeBase(s, key, x, y, t, pose, hurt);
     figureEnd(s, pose === 'fallen' ? '' : FIGURE_NAME[key]);
     return;
   }
-  drawFoeBase(s, key, x, y, t, pose, hurt);
+  drawFoeBase(s, key, x, y, t, pose, hurt, dying);
+}
+
+/** How each foe dies: a bell shatters, wax melts, a robe empties, a voice unravels. */
+const FOE_DEATH: Record<string, DeathKind> = { sentry: 'shatter', wickman: 'melt', warden: 'fold', vespera1: 'unravel', vespera2: 'unravel', echo: 'unravel' };
+
+/** A sprite dying in cell print: each cell of it moved by its death, at cell scale. */
+function cellDeath(s: Screen, art: Sprite, px: number, py: number, plate: number, kind: DeathKind, k: number, seed: number): void {
+  const b = { x0: 0, y0: 0, x1: art.w - 1, y1: art.h - 1 };
+  for (let r = 0; r < art.rows.length; r++) {
+    const line = art.rows[r];
+    for (let c = 0; c < line.length; c++) {
+      const ch = line[c];
+      if (ch === ' ') continue;
+      const to = deathMove(kind, c, r, b, k, seed, 0.35);
+      if (!to) continue;
+      const ink = art.map[ch] ?? plate;
+      s.set(px + Math.round(to[0]), py + Math.round(to[1]), ch, ink, kind === 'unravel' || kind === 'shatter' ? undefined : plate);
+    }
+  }
 }
 
 function drawFoeBase(
@@ -948,6 +991,7 @@ function drawFoeBase(
   t: number,
   pose: Pose = 'idle',
   hurt = false,
+  dying = 0,
 ): void {
   const art = foeArt(key);
   let bob = 0;
@@ -973,7 +1017,15 @@ function drawFoeBase(
     else if (key === 'wickman') paintWickman(fine, px, py, t, pose, hurt);
     else paintEcho(fine, px, py, t, pose);
     if (weather.rain > 0.25) fine.sheen(INK.frost, weather.rain * 0.7, t);
+    if (dying > 0) {
+      const kind = FOE_DEATH[key];
+      fine.warp((dx, dy, _ink, b) => deathMove(kind, dx, dy, b, dying, x * 31 + y));
+    }
     fine.resolve(s);
+    return;
+  }
+  if (dying > 0) {
+    cellDeath(s, art, px, py, plate, FOE_DEATH[key], dying, x * 31 + y);
     return;
   }
   if (pose !== 'fallen') {

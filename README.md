@@ -97,7 +97,15 @@ Enemies telegraph their moves (the bell swings before Toll, the censer rises bef
 
 ![Nan Tolly's stall: who wears the gloves?](docs/media/shop.png)
 
-**Weather.** Every street and every fight has its own weather, and it keeps moving: a breeze on Lampwrights' Row, wind through the Oil Market, mist coming off the river at the Ferry Steps, and a storm blowing down the streets on the run. In battle the Ferry Steps are misty, the Oil Market is windy and the Court is a storm with lightning. Everyone answers it: cloaks, hems, robes and veils blow with the wind, rain lands on heads and shoulders and runs down them, drops splash on the street and the water, fog lies low between the people and the houses, and leaves, paper and loose letters blow past. Add `?weather=storm` (or `rain`, `fog`, `mist`, `wind`, `breeze`, `clear`) to the address to hold the weather.
+**The world, cell by cell.** The whole world is one grid of 32 by 18 cells, from Vell on its delta to the sea's edge. Every cell has a region, a terrain, a height, its own seed and sometimes a story place, and it changes after the Flood (low ground goes under; high ground becomes islands). Every fight is fought on the cell the party is in, and its background is built from that cell: the sky by the time of day and the weather, the far skyline by region (Vell's narrow houses, stilt houses, the moor and its stones, salt sheds, glass trees, Quire's glass arcades, bell towers, the sea), the props of the place, the ground and the party's footing. The three Act I fights are each in their own place: the Ferry Steps, the Oil Market and inside the Drowned Court. Press **G** on the title or the map to open the atlas, move over any cell and press Z to see a fight there, in any light and weather; F switches to after the Flood. `?cell=x,y` (with `&light=day`, `&act=3`, `&story=rain`) fights every battle on that cell.
+
+![The atlas before and after the Flood, and fights on 24 different cells](docs/media/world-and-battlegrounds.png)
+
+**Deaths.** Everyone dies their own way. A Hollow Sentry's bell cracks and the pieces fly and fall with a last toll; a Wick-man's wax runs into a puddle under a curl of smoke; a Choir Warden's robe empties and folds; Echoes and Vespera come undone line by line. When a hero falls, they go to their knees and down, and leave their own mark: the light going out of Sera's lantern, Bryn's salt pouring, Linnet's pages scattering, Odalys's ash, Ilm's frost.
+
+**Personalities.** Everyone talks like themselves. Their words print at their own pace with their own voice (Sera steady, Bryn low and quick, Linnet fast and light, Odalys clipped, Ilm slow), they speak up in fights in their own way (starting, attacking, hurt, nearly down, a kill, falling, a friend falling, switching in, winning, with the winning line on the results page), and Bryn and Linnet remark on the streets as they walk with Sera.
+
+**Weather.** Every street and every fight has its own weather, and it keeps moving: a breeze on Lampwrights' Row, wind through the Oil Market, mist coming off the river at the Ferry Steps, and a storm blowing down the streets on the run. Fights are never weathered at random: the story sets the weather (in Act I it rains all night over the drowning city) and each cell shapes it, so the same rain is mist over the water at the Ferry Steps, rain in the Oil Market, and rain running down the windows inside the Court; the map of Vell has the rain on it too. Everyone answers it: they lean into a strong wind and hunch in hard rain, cloaks, hems, robes and veils blow with the wind, rain lands on heads and shoulders and runs down them, drops splash on the street and the water, fog lies low between the people and the houses, and leaves, paper and loose letters blow past. Add `?weather=storm` (or `rain`, `fog`, `mist`, `wind`, `breeze`, `clear`) to the address to hold the weather.
 
 **Every swing and spell is animated.** Each weapon has its own stroke: Sera's blade cuts a crescent, Bryn's hook sweeps low and throws salt, Linnet's pen stabs and splashes ink, Odalys's brand leaves embers in the air, Ilm's book snaps open in a flurry of pages; the foes toll, swing censers, lash flame and ripple their veils. Spells gather power on the caster first, with the caster's clothes flaring out, then cross the field in their own way: a lance of light, a lobbed fireball, a hooked chain, thrown salt, a line written in Vellish, a blot of ink, a strike-through, bolts from the sky, rings of sound. Special weapons radiate what they carry (radiant motes off a wick-steel blade, embers off a kiln brand, salt off the hook, ink off the nib), and statuses show on the body: a ward turning around someone, haste streaming off behind, regen rising, burning, slowed, silenced.
 
@@ -154,6 +162,7 @@ Add `?fine=1` to the address to start in fine print.
 | M | Sound on or off |
 | B | Nan Tolly's stall (on the map) |
 | N | The written world: the new art test |
+| G | The atlas of the world (title or map) |
 | C | Codex: party, bestiary and the fifteen inks |
 | F | Stillness: pause all motion |
 | V | Toggle fine print |
@@ -178,6 +187,11 @@ TypeScript and Vite, with no runtime dependencies. Everything is drawn into a 96
 | `src/portraits.ts` | Fine-print cutscene portraits with expressions and talking mouths, and cutaway inserts |
 | `src/audio.ts` | The synthesiser, the themes, the sequencer and every sound effect |
 | `src/save.ts` | Save slots |
+| `src/world.ts` | The world grid: regions, terrain, heights, story places, the Flood, climates |
+| `src/backdrops.ts` | Battle backgrounds built from a cell: sky, skyline, props, ground, footing |
+| `src/atlas.ts` | The atlas: the world map, and a fight preview on any cell |
+| `src/weather.ts` | Wind, rain, fog and storms, and how everyone answers them |
+| `src/personality.ts` | Voices, pace, battle barks and walking chatter |
 | `src/shop.ts` | Marks, gear, the pack and Nan Tolly's stock |
 | `src/written.ts` | The written world: the light map, the reveal pass, grain, marks, spelled-out spells and name-figures |
 | `src/main.ts` | Scenes (title, walking, prologue pages, map, story pages, battle, results, codex), input and the view controls |

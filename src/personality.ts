@@ -1,0 +1,170 @@
+/**
+ * Who everyone is when they talk: a voice (the blip their words make as they print), a pace, and the
+ * short things they say in a fight and on the road. Sera is quiet and counts things; Bryn is blunt and
+ * salt-dry; Linnet is precise, nervous and corrects herself in brackets; Odalys is rude, quick and
+ * tired; Ilm is slow and formal, and loses words.
+ */
+
+export interface Voice {
+  wave: OscillatorType;
+  pitch: number;
+  spread: number;
+  /** Length of each blip, seconds. */
+  len: number;
+}
+
+export type BarkKind = 'start' | 'attack' | 'skill' | 'hurt' | 'low' | 'kill' | 'fall' | 'friendFell' | 'switch' | 'healed' | 'victory';
+
+export interface Persona {
+  /** One line on how they talk, for the codex and the bible. */
+  style: string;
+  voice: Voice;
+  /** How fast their words print, against the standard pace. */
+  pace: number;
+  barks: Partial<Record<BarkKind, string[]>>;
+  /** Things they say walking a street. */
+  chatter?: Record<string, string[]>;
+}
+
+export const PERSONAS: Record<string, Persona> = {
+  sera: {
+    style: 'Quiet, careful, kind. Counts things when she is afraid. Says the least anyone can and means all of it.',
+    voice: { wave: 'triangle', pitch: 620, spread: 60, len: 0.035 },
+    pace: 1,
+    barks: {
+      start: ['Light ahead. Stay close.', 'Count off. Good.', 'Behind the lamp.'],
+      attack: ['Hold still.', 'One.', 'Light first.'],
+      skill: ['Stay in the light.', 'Lumen.', 'Behind me.'],
+      hurt: ['Still standing.', 'That’s one.', 'I can count past that.'],
+      low: ['Not yet. Not tonight.', 'The lamp’s still lit.'],
+      kill: ['One fewer.', 'Rest.', 'I’ll remember you.'],
+      fall: ['Keep the lamp…'],
+      friendFell: ['No. Stay with me.', 'Up. Please.'],
+      switch: ['I’m here.'],
+      healed: ['Thank you.'],
+      victory: ['Everyone? Count off.', 'Still lit.', 'All of us. Good.'],
+    },
+  },
+  bryn: {
+    style: 'Blunt, practical, dry. Talks like a barge deck: short words, rope and salt and weather. Kind underneath and would deny it.',
+    voice: { wave: 'square', pitch: 300, spread: 40, len: 0.04 },
+    pace: 1.15,
+    barks: {
+      start: ['Right. Who’s first?', 'Hold your water.', 'Fend off!'],
+      attack: ['Hup!', 'Mind the hook.', 'Off you get.'],
+      skill: ['Salt it.', 'Line holds.', 'Haul!'],
+      hurt: ['Ha. Felt that.', 'Had worse off a bad knot.', 'Oi.'],
+      low: ['Taking water, here.', 'Bit of a list on.'],
+      kill: ['Overboard.', 'That’s that.', 'Brine’ll keep you.'],
+      fall: ['Tie me… off…'],
+      friendFell: ['Man down. Woman. Whoever. Down!', 'Get up, you daft thing.'],
+      switch: ['Shove over.', 'My watch.'],
+      healed: ['Ta.', 'That’s the stuff.'],
+      victory: ['Done. Who’s hungry?', 'Salt’s dry. We’re good.', 'Easy. Mostly.'],
+    },
+    chatter: {
+      row: ['Smells of hot brass. Like the barge yards at home, only fancier.', 'Every door’s got a lamp. We’d need a bigger boat.'],
+      market: ['Six names on one lamp. In Saltmere we keep ours in jars.', 'Oil and bread. Smells like payday.'],
+      steps: ['There’s my barge. Don’t look at the knots.', 'Tide’s high for this time of night. Funny.'],
+    },
+  },
+  linnet: {
+    style: 'Precise, polite, nervous. Corrects herself as she goes, in brackets. Talks in records, footnotes and tallies.',
+    voice: { wave: 'sine', pitch: 900, spread: 150, len: 0.025 },
+    pace: 1.35,
+    barks: {
+      start: ['Three of them. No, four. (Three.)', 'Noted. All of them noted.', 'Oh. Oh, there are a lot.'],
+      attack: ['Sorry— no, not sorry.', 'Struck through.', 'Noted!'],
+      skill: ['Entered into the record.', 'Amending—', 'Errata, page one.'],
+      hurt: ['That will need a footnote.', 'Ow. (Recorded.)', 'That was not in the ledger.'],
+      low: ['I’d like it noted I’m frightened.', 'Margins. Running out of margins.'],
+      kill: ['Closed. (Filed.)', 'Struck from the record.', 'Deceased, as of now. I think.'],
+      fall: ['Mark me… absent…'],
+      friendFell: ['That’s not— that isn’t allowed!', 'Get up. I haven’t finished the list.'],
+      switch: ['Present! (Here.)', 'Reporting.'],
+      healed: ['Oh, thank you. (Thank you.)'],
+      victory: ['Tally: us, still. Them, none.', 'I’ll write this up properly later.', 'Was that— did we— good.'],
+    },
+    chatter: {
+      row: ['Lampwrights’ Row. (I have it on my map. My map is wrong.)', 'Nobody here has asked to see my papers. It’s unsettling.'],
+      market: ['Everything here is written on lamps. In Quire we’d file it.', 'That baker has six names on one lamp. That’s four over regulation.'],
+      steps: ['Is the Court always this… tall?', 'I counted the steps. Twice. Different numbers.'],
+    },
+  },
+  odalys: {
+    style: 'Rude, quick and very tired. Gallows humour. Says exactly what she means and expects everyone else to keep up.',
+    voice: { wave: 'sawtooth', pitch: 420, spread: 30, len: 0.03 },
+    pace: 1.25,
+    barks: {
+      start: ['More of them. Lovely.', 'Stand downwind.', 'Fine.'],
+      attack: ['Move.', 'Burn.', 'Hold still. It’s quicker.'],
+      skill: ['Ash keeps.', 'Into the fire.', 'Warm yourselves.'],
+      hurt: ['Is that all.', 'Tch.', 'Rude.'],
+      low: ['Somebody do something useful.', 'I’m not dying in a puddle.'],
+      kill: ['Kept. You’re welcome.', 'Ash.', 'Next.'],
+      fall: ['Don’t… burn me yet…'],
+      friendFell: ['Oh, don’t you dare.', 'Up. I’m not carrying you.'],
+      switch: ['My turn. Stand downwind.', 'Out of the way.'],
+      healed: ['Hm.', 'Fine. Thanks.'],
+      victory: ['Done. I’m tired.', 'Count your fingers.', 'Nobody burned. Today.'],
+    },
+  },
+  ilm: {
+    style: 'Slow, formal, old-fashioned; he was a cantor. He is losing his words, and reaches for one and finds another.',
+    voice: { wave: 'sine', pitch: 330, spread: 20, len: 0.07 },
+    pace: 0.6,
+    barks: {
+      start: ['I know these voices.', 'Stand by me, child. Close.'],
+      attack: ['Mm.', 'There… and there.'],
+      skill: ['Thunder drowns a song.', 'Come down, storm.', 'Hush, now.'],
+      hurt: ['Old bones… old bones.', 'I have had… worse words.'],
+      low: ['The page… is thin, child.'],
+      kill: ['Go quietly.', 'I will not… sing you.'],
+      fall: ['I knew… the word for this…'],
+      friendFell: ['No. Not that one.'],
+      switch: ['I am here. I think I am here.'],
+      healed: ['Kind. Kind.'],
+      victory: ['Still… the right number of us.', 'Write it down before I forget it.'],
+    },
+  },
+  aubel: { style: 'Warm, gruff, a craftswoman’s sayings.', voice: { wave: 'triangle', pitch: 480, spread: 40, len: 0.04 }, pace: 0.9, barks: {} },
+  dace: { style: 'Teasing, quick, fond.', voice: { wave: 'square', pitch: 560, spread: 70, len: 0.03 }, pace: 1.2, barks: {} },
+  maud: { style: 'Soft, far away, polite.', voice: { wave: 'sine', pitch: 520, spread: 30, len: 0.05 }, pace: 0.8, barks: {} },
+  baker: { style: 'Cheerful, proud of his lamp.', voice: { wave: 'triangle', pitch: 400, spread: 50, len: 0.04 }, pace: 1.1, barks: {} },
+  vespera: { style: 'Gentle and sung; every line could be a verse.', voice: { wave: 'sine', pitch: 780, spread: 10, len: 0.09 }, pace: 0.7, barks: {} },
+  nan: { style: 'Chatty, calls everyone love, never stops working.', voice: { wave: 'triangle', pitch: 600, spread: 80, len: 0.03 }, pace: 1.3, barks: {} },
+};
+
+/** The voice that prints narration. */
+export const NARRATOR: Voice = { wave: 'triangle', pitch: 760, spread: 60, len: 0.03 };
+
+/** Speaker labels in the dialogue, to who they are. */
+export const SPEAKER: Record<string, string> = {
+  '—': 'sera',
+  SERA: 'sera',
+  'MOTHER AUBEL': 'aubel',
+  'DACE ROOK': 'dace',
+  DACE: 'dace',
+  LINNET: 'linnet',
+  'A CLERK': 'linnet',
+  BRYN: 'bryn',
+  'A BARGEWOMAN': 'bryn',
+  'MAUD FERROW': 'maud',
+  'THE BAKER': 'baker',
+  VESPERA: 'vespera',
+  'NAN TOLLY': 'nan',
+  ODALYS: 'odalys',
+  ILM: 'ilm',
+};
+
+export function personaOf(who?: string): Persona | undefined {
+  if (!who) return undefined;
+  return PERSONAS[SPEAKER[who] ?? who.toLowerCase()];
+}
+
+/** A line of theirs for the moment, or nothing. */
+export function bark(key: string, kind: BarkKind): string | null {
+  const list = PERSONAS[key]?.barks[kind];
+  if (!list || !list.length) return null;
+  return list[Math.floor(Math.random() * list.length)];
+}

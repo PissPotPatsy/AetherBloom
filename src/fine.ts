@@ -166,6 +166,33 @@ export class Fine {
     for (let i = 0; i < rim.length; i += 2) this.plot(rim[i], rim[i + 1], ink);
   }
 
+  /**
+   * Move every dot painted since the last resolve: `fn` gets each dot and the painted bounds, and
+   * returns where the dot goes, or null to drop it. Deaths are made of this: shattering, melting,
+   * folding, unravelling.
+   */
+  warp(fn: (x: number, y: number, ink: number, b: { x0: number; y0: number; x1: number; y1: number }) => [number, number] | null): void {
+    if (this.x1 < 0) return;
+    const b = { x0: this.x0, y0: this.y0, x1: this.x1, y1: this.y1 };
+    const dots: number[] = [];
+    for (let y = b.y0; y <= b.y1; y++) {
+      for (let x = b.x0; x <= b.x1; x++) {
+        const i = y * FW + x;
+        if (this.dots[i] === EMPTY) continue;
+        dots.push(x, y, this.dots[i]);
+        this.dots[i] = EMPTY;
+      }
+    }
+    this.x0 = FW;
+    this.y0 = FH;
+    this.x1 = -1;
+    this.y1 = -1;
+    for (let i = 0; i < dots.length; i += 3) {
+      const to = fn(dots[i], dots[i + 1], dots[i + 2], b);
+      if (to) this.plot(to[0], to[1], dots[i + 2]);
+    }
+  }
+
   /** Rain on a figure: the topmost dot of each column catches the wet, and some dots below it run. */
   sheen(ink: number, amount: number, t: number): void {
     if (this.x1 < 0 || amount <= 0) return;
@@ -1746,6 +1773,58 @@ export function paintMapLamp(f: Fine, cellX: number, cellY: number, t: number, s
       const x = cx + Math.cos(a) * r * 0.75;
       const y = top + 5 + Math.sin(a) * r;
       if (hash(i, Math.floor(t * 4)) > 0.35 && f.get(Math.round(x), Math.round(y)) === EMPTY) f.plot(x, y, i % 3 ? INK.ember : INK.gold);
+    }
+  }
+}
+
+/** How a body comes apart when it dies. */
+export type DeathKind = 'shatter' | 'melt' | 'fold' | 'unravel' | 'collapse';
+
+/**
+ * Where a dot of a dying body goes at time k (0 alive, 1 gone), in dot space within its bounds.
+ * Shared by fine print (each dot) and cell print (each cell, at a quarter of the scale).
+ */
+export function deathMove(kind: DeathKind, x: number, y: number, b: { x0: number; y0: number; x1: number; y1: number }, k: number, seed: number, scale = 1): [number, number] | null {
+  const cx = (b.x0 + b.x1) / 2;
+  const cy = (b.y0 + b.y1) / 2;
+  const hgt = Math.max(1, b.y1 - b.y0);
+  const r = hash(x * 3 + seed, y * 7);
+  switch (kind) {
+    case 'shatter': {
+      // A bell cracks: pieces fly out from the middle, then fall.
+      const dx = (x - cx) / (b.x1 - b.x0 + 1);
+      const dy = (y - cy) / hgt;
+      const v = 0.6 + r;
+      const nx = x + (dx * 26 + (r - 0.5) * 10) * k * v * scale;
+      const ny = y + (dy * 14 - 8) * k * v * scale + 60 * k * k * scale;
+      return k > 0.2 && r < (k - 0.2) * 0.9 ? null : [nx, ny];
+    }
+    case 'melt': {
+      // Wax runs: the top slumps into the base and spreads into a puddle.
+      const up = (b.y1 - y) / hgt;
+      const ny = y + up * hgt * Math.min(1, k * 1.1) * (0.75 + r * 0.25);
+      const spread = 1 + k * 1.6 * (1 - up * 0.3);
+      const nx = cx + (x - cx) * spread + (r - 0.5) * 3 * k * scale;
+      return k > 0.85 && r < (k - 0.85) * 6 ? null : [nx, Math.min(b.y1 + 2 * scale, ny)];
+    }
+    case 'fold': {
+      // A robe empties: it sinks in on itself and lies flat.
+      const ny = b.y1 - (b.y1 - y) * (1 - k * 0.92);
+      const nx = x + Math.sin((y - b.y0) * 0.4) * 3 * k * scale;
+      return k > 0.7 && r < (k - 0.7) * 2.5 ? null : [nx, ny];
+    }
+    case 'unravel': {
+      // A voice comes undone: each line of it slides away, the lines in turns, and thins.
+      const row = Math.floor((y - b.y0) / (2 * scale));
+      const dir = row % 2 ? 1 : -1;
+      const nx = x + dir * k * k * 70 * scale * (0.5 + hash(row, seed) * 0.8);
+      return r < k * 0.95 ? null : [nx, y];
+    }
+    case 'collapse': {
+      // A hero falls: knees, then down.
+      const ny = b.y1 - (b.y1 - y) * (1 - k * 0.55);
+      const nx = x + (b.y1 - y) * 0.25 * k;
+      return [nx, ny];
     }
   }
 }

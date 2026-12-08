@@ -549,6 +549,20 @@ class AudioEngine {
 
   // ---------------------------------------------------------------- effects
 
+  /** One blip of someone's voice as their words print. */
+  voice(v: { wave: OscillatorType; pitch: number; spread: number; len: number }): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    if (now - (this.lastSfx.get('text') ?? -1) < Math.max(0.04, v.len * 0.9)) return;
+    this.lastSfx.set('text', now);
+    const g = ctx.createGain();
+    g.connect(this.sfxBus);
+    const peak = v.wave === 'square' || v.wave === 'sawtooth' ? 0.018 : 0.035;
+    this.env(g, now + 0.005, peak, 0.004, v.len * 0.3, v.len * 0.7);
+    this.osc(v.wave, v.pitch + (Math.random() - 0.5) * 2 * v.spread, now + 0.005, now + v.len + 0.06, g);
+  }
+
   sfx(name: Sfx): void {
     const ctx = this.ctx;
     if (!ctx) return;

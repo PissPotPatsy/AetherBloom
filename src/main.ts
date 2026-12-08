@@ -17,7 +17,11 @@ import {
 import { Action, Battle, FxEvent, Unit, hasStatus, lostSkill } from './game';
 import { Fx, SwingKind, TravelStyle } from './fx';
 import { Walk } from './walk';
-import { PRESETS, WeatherSet, weather } from './weather';
+import { PRESETS, weather } from './weather';
+import { ENCOUNTER_PLACE, PLACES, cellAt, climateOf, world } from './world';
+import { Vista, drawFooting, drawVista } from './backdrops';
+import { atlas, atlasKey, drawAtlas } from './atlas';
+import { BarkKind, bark } from './personality';
 import { ACT_ONE_STOCK, GEAR, REWARD, canWear, diff, equipPiece, equippedDef, gear, inv, owns, setInventory, traitText, unwear } from './shop';
 import type { HeroKey as Hero } from './data';
 import { ITEMS as ALL_ITEMS } from './data';
@@ -38,7 +42,7 @@ import {
   drawTargetMarker,
 } from './ui';
 
-type Scene = 'title' | 'walk' | 'prologue' | 'map' | 'plate' | 'battle' | 'results' | 'defeat' | 'codex' | 'shop';
+type Scene = 'title' | 'walk' | 'prologue' | 'map' | 'plate' | 'battle' | 'results' | 'defeat' | 'codex' | 'shop' | 'atlas';
 
 const canvas = document.getElementById('screen') as HTMLCanvasElement;
 const screen = new Screen(canvas);
@@ -140,6 +144,9 @@ function mapKey(k: string): string | null {
     case 'b':
     case 'B':
       return 'shop';
+    case 'g':
+    case 'G':
+      return 'atlas';
     case 'r':
     case 'R':
       return 'retry';
@@ -387,6 +394,11 @@ function go(to: Scene): void {
 function newBattle(): void {
   battle = new Battle(0xa17e + saved.size * 7, encounter);
   fx.clear();
+  deathAt.clear();
+  bubbles.clear();
+  lowSaid.clear();
+  pendingBarks.length = 0;
+  startSaid = false;
   menu = 'command';
   sel = 0;
   pendingSkill = null;
@@ -401,6 +413,7 @@ function sceneMusic(to: Scene): TrackId | null | undefined {
   if (to === 'prologue') return 'title';
   if (to === 'map') return 'map';
   if (to === 'shop') return 'map';
+  if (to === 'atlas') return 'map';
   if (to === 'plate') return 'map';
   if (to === 'battle') return encounter === 'court' ? 'boss' : 'battle';
   if (to === 'results') return 'victory';
@@ -408,17 +421,40 @@ function sceneMusic(to: Scene): TrackId | null | undefined {
   return undefined;
 }
 
-/** The weather of each fight: mist on the Ferry Steps, wind and ash in the Oil Market, a storm over the Court. */
-const BATTLE_CLIMATE: Record<string, WeatherSet> = {
-  ferry: { wind: 0.15, rain: 0.2, fog: 0.45 },
-  oil: { wind: -0.65, rain: 0, fog: 0.1 },
-  court: { ...PRESETS.storm, wind: 0.6, rain: 0.75 },
-};
+/** The fight's place: the exact cell of the world it happens in, in the story's light and weather. */
+let battleVista: Vista | null = null;
+
+/** ?cell=x,y (and &act=3, &light=day) fights every battle on that cell, to look at it. */
+const debugCell = (() => {
+  try {
+    const q = new URLSearchParams(location.search);
+    const c = q.get('cell');
+    if (q.get('light')) world.light = q.get('light') as typeof world.light;
+    if (q.get('act')) world.act = Number(q.get('act')) || 1;
+    if (q.get('story') && q.get('story')! in PRESETS) world.story = q.get('story') as typeof world.story;
+    if (!c) return null;
+    const [x, y] = c.split(',').map(Number);
+    return { x, y };
+  } catch {
+    return null;
+  }
+})();
+
+function placeBattle(): void {
+  const place = PLACES[ENCOUNTER_PLACE[encounter] ?? 'steps'];
+  const at = debugCell ?? { x: place.x, y: place.y };
+  world.at = at;
+  const cell = cellAt(at.x, at.y, world.act);
+  battleVista = { cell, light: world.light, outside: PRESETS[world.story], act: world.act };
+  // The fight is in the world's weather, as it is in this place: not a roll of its own.
+  weather.climate(climateOf(cell, world.story), true);
+}
 
 function applyScene(to: Scene): void {
   scene = to;
-  if (to === 'battle') weather.climate(BATTLE_CLIMATE[encounter] ?? PRESETS.clear, true);
-  else if (to !== 'walk') weather.climate(PRESETS.clear, true);
+  if (to === 'battle') placeBattle();
+  else if (to === 'map' || to === 'plate' || to === 'shop' || to === 'results' || to === 'defeat') weather.climate(PRESETS[world.story]);
+  else if (to === 'title' || to === 'atlas' || to === 'prologue') weather.climate(PRESETS.clear, true);
   keys.length = 0;
   const m = sceneMusic(to);
   if (m !== undefined) audio.music(m);
@@ -536,7 +572,7 @@ function update(dt: number): void {
   const input = keys.splice(0);
   let anyKey = false;
   for (const k of input) {
-    if (k === 'still') {
+    if (k === 'still' && scene !== 'atlas') {
       still = !still;
       continue;
     }
@@ -556,6 +592,14 @@ function update(dt: number): void {
     }
     if (k === 'shop') {
       if (scene === 'map') openShop();
+      continue;
+    }
+    if (k === 'atlas') {
+      if ((scene === 'map' || scene === 'title') && !tr) {
+        atlas.back = scene;
+        atlas.preview = false;
+        go('atlas');
+      }
       continue;
     }
     handleKey(k);
@@ -606,6 +650,9 @@ function handleKey(k: string): void {
   switch (scene) {
     case 'shop':
       shopKey(k);
+      break;
+    case 'atlas':
+      if (atlasKey(k) === 'leave') go(atlas.back as Scene);
       break;
     case 'title': {
       const opts = titleOptions();
@@ -1074,6 +1121,60 @@ const SWING: Record<string, SwingKind> = {
 
 const CHANNEL_MARK: Record<string, string> = { ember: '^', frost: '*', storm: '+', radiant: "'", umbral: ':', verdant: ',', none: '.' };
 
+/**
+ * What is left in the air when someone dies: a bell's shards and its last toll, wax and smoke,
+ * cloth and incense, a voice's last letters; for the party, the light going out of Sera's lantern,
+ * Bryn's salt pouring, Linnet's pages, Odalys's ash, Ilm's frost.
+ */
+function deathMarks(u: Unit, b: { x: number; y: number; w: number; h: number }): void {
+  const cx = b.x + b.w / 2;
+  const cy = b.y + b.h / 2;
+  const R = Math.random;
+  const many = (n: number, f: (i: number) => void): void => {
+    for (let i = 0; i < n; i++) f(i);
+  };
+  switch (u.def.id) {
+    case 'sentry':
+      many(18, () => fx.mote(cx + (R() - 0.5) * 6, cy, (R() - 0.5) * 24, -8 - R() * 10, 1.1, R() > 0.5 ? '/' : '\\', INK.brass, 22));
+      fx.ring(cx, cy - 4, INK.brass, 4, 18, 'o');
+      fx.ring(cx, cy - 4, INK.dust, 8, 24, '.');
+      audio.sfx('name');
+      break;
+    case 'wickman':
+      many(12, () => fx.mote(cx + (R() - 0.5) * b.w, cy, 0, 2 + R() * 4, 1.3, '.', INK.bone, 10));
+      many(10, (i) => fx.mote(cx, b.y + 2, Math.sin(i) * 2, -3 - i * 0.6, 1.6, '~', INK.dust, -0.5));
+      break;
+    case 'warden':
+      many(16, () => fx.mote(cx + (R() - 0.5) * b.w, b.y + R() * b.h, (R() - 0.5) * 4, 4 + R() * 4, 1.2, '~', R() > 0.5 ? INK.lilac : INK.plum, 6));
+      many(8, () => fx.mote(cx, b.y + 4, (R() - 0.5) * 6, -4, 1.4, ':', INK.lilac, -1));
+      break;
+    case 'echo':
+    case 'vespera1':
+    case 'vespera2':
+      many(16, () => fx.mote(cx, cy, (R() - 0.5) * 30, (R() - 0.5) * 10, 1.0, u.def.id === 'echo' ? '?' : toScriptChar(), INK.lilac, 0));
+      break;
+    case 'sera':
+      // The lantern gutters: its light lifts off her and goes out as it rises.
+      many(14, (i) => fx.mote(cx + (R() - 0.5) * 6, cy, (R() - 0.5) * 4, -6 - R() * 6, 0.6 + i * 0.05, "'", i % 3 ? INK.gold : INK.dust, -1));
+      break;
+    case 'bryn':
+      many(20, () => fx.mote(cx + (R() - 0.5) * 6, cy, (R() - 0.5) * 6, 2 + R() * 4, 1.2, '.', INK.bone, 16));
+      break;
+    case 'linnet':
+      many(14, () => fx.mote(cx, cy - 2, (R() - 0.5) * 22, -4 - R() * 6, 1.4, R() > 0.5 ? '=' : toScriptChar(), R() > 0.5 ? INK.bone : INK.lilac, 6));
+      break;
+    case 'odalys':
+      many(18, () => fx.mote(cx + (R() - 0.5) * b.w, b.y + R() * b.h, (R() - 0.5) * 4, -5 - R() * 5, 1.2, R() > 0.5 ? '`' : '.', R() > 0.6 ? INK.ember : INK.dust, -1));
+      break;
+    case 'ilm':
+      many(18, () => fx.mote(cx, cy, (R() - 0.5) * 20, (R() - 0.5) * 10, 1.0, '*', INK.frost, 3));
+      many(10, () => fx.mote(cx + (R() - 0.5) * 16, b.y, 0, 3 + R() * 2, 1.8, '.', INK.paper, 0));
+      break;
+    default:
+      fx.death(b.x, b.y, b.w, b.h);
+  }
+}
+
 /** The ink a hero's weapon radiates, if it is a special one. */
 function weaponAura(u: Unit): number | undefined {
   const tr = u.traits;
@@ -1099,6 +1200,7 @@ function handleFx(ev: FxEvent): void {
       const sk = ev.unit.def.skills.find((k) => k.id === ev.spell);
       lastCast = sk ? { x: ux, y: ub.y + 2, name: sk.name } : null;
     }
+    sayBark(ev.unit, ev.swing ? 'attack' : 'skill', ev.swing ? 0.3 : 0.45);
     if (ev.swing) {
       const kind = SWING[ev.unit.def.id] ?? 'blade';
       fx.swing(kind, dir < 0 ? ub.x - 1 : ub.x + ub.w + 1, uy, dir, weaponAura(ev.unit));
@@ -1141,20 +1243,35 @@ function handleFx(ev: FxEvent): void {
       if (ev.fx || ev.spell) fx.cast(ev.fx ?? ev.spell ?? '', cx, cy, ink);
       break;
     case 'hit':
+      if (target.side === 'party' && target.hp > 0) {
+        if (target.hp / target.def.stats.hp < 0.3 && !lowSaid.has(target.uid)) {
+          lowSaid.add(target.uid);
+          sayBark(target, 'low', 1, true);
+        } else if (ev.crit || (ev.amount ?? 0) > target.def.stats.hp * 0.2) sayBark(target, 'hurt', 0.6);
+      }
       fx.hit(cx, cy, ev.amount ?? 0, ink, !!ev.crit);
       fx.flash = Math.max(fx.flash, 0.06);
       fx.flashInk = ink;
       break;
     case 'heal':
+      if (target.side === 'party') sayBark(target, 'healed', 0.25);
       fx.heal(cx, cy, ev.amount ?? 0);
       break;
     case 'buff':
       fx.buff(cx, cy, ink);
       break;
     case 'death':
-      fx.death(b.x, b.y, b.w, b.h);
+      deathAt.set(target.uid, t);
+      deathMarks(target, b);
+      if (target.side === 'party') {
+        sayBark(target, 'fall', 1, true);
+        // Someone else answers it a moment later.
+        const friend = battle.party.find((p) => p.hp > 0 && p.uid !== target.uid);
+        if (friend) pendingBarks.push({ at: t + 1.3, uid: friend.uid, kind: 'friendFell' });
+      } else if (battle.active && battle.active.side === 'party') sayBark(battle.active, 'kill', 0.55);
       break;
     case 'spawn':
+      if (target.side === 'party') sayBark(target, 'switch', 1, true);
       fx.summon(cx, cy);
       fx.flash = Math.max(fx.flash, 0.12);
       fx.flashInk = INK.lilac;
@@ -1179,6 +1296,7 @@ function render(): void {
   else if (scene === 'walk') walk.draw(screen, t);
   else if (scene === 'prologue') drawPrologue();
   else if (scene === 'map') drawMap();
+  else if (scene === 'atlas') drawAtlas(screen, t);
   else if (scene === 'plate') drawPlate();
   else if (scene === 'battle') drawBattle();
   else if (scene === 'shop') drawShop();
@@ -1314,6 +1432,59 @@ function blendFor(u: Unit): PoseBlend {
 }
 
 let lastBattleT = 0;
+/** What fighters are saying, over their heads. */
+const bubbles = new Map<string, { text: string; age: number; life: number }>();
+let lastBarkT = -9;
+let lastBubbleT = 0;
+const lowSaid = new Set<string>();
+let startSaid = false;
+let victoryLine: { who: string; text: string } | null = null;
+const pendingBarks: Array<{ at: number; uid: string; kind: BarkKind }> = [];
+
+/** Someone in the party says something in their own way, if the moment calls for it. */
+function sayBark(u: Unit | undefined, kind: BarkKind, chance = 1, force = false): void {
+  if (!u || u.side !== 'party') return;
+  if (!force && (t - lastBarkT < 1.1 || Math.random() > chance)) return;
+  const text = bark(u.def.id, kind);
+  if (!text) return;
+  lastBarkT = t;
+  bubbles.set(u.uid, { text, age: 0, life: 1.6 + text.length * 0.05 });
+}
+
+function drawBubbles(dt: number): void {
+  for (const due of pendingBarks.splice(0)) {
+    if (due.at > t) {
+      pendingBarks.push(due);
+      continue;
+    }
+    sayBark([...battle.party, ...battle.reserve].find((u) => u.uid === due.uid), due.kind, 1, true);
+  }
+  for (const [uid, bb] of bubbles) {
+    bb.age += dt;
+    if (bb.age > bb.life) {
+      bubbles.delete(uid);
+      continue;
+    }
+    const u = battle.party.find((p) => p.uid === uid);
+    if (!u) continue;
+    const b = bounds(u);
+    const w = Math.min(28, bb.text.length);
+    const lines = screen.wrap(bb.text, w);
+    const bx = Math.max(1, Math.min(COLS - w - 3, Math.round(b.x + b.w / 2 - w / 2)));
+    const by = Math.max(4, b.y - 2 - lines.length);
+    screen.fill(bx, by, w + 2, lines.length, INK.bone);
+    let left = bb.age * 45;
+    lines.forEach((ln, i) => {
+      screen.sweep(bx + 1, by + i, ln, Math.max(0, left), INK.ink, INK.brass);
+      left -= ln.length;
+    });
+    screen.set(Math.round(b.x + b.w / 2), by + lines.length, 'v', INK.bone);
+  }
+}
+
+/** When each fighter fell, for their death animation. */
+const deathAt = new Map<string, number>();
+const DEATH_TIME = 1.5;
 let lastAuraT = 0;
 let auraClock = 0;
 
@@ -1374,8 +1545,13 @@ let lastCast: { x: number; y: number; name: string } | null = null;
 function drawBattle(): void {
   const W = written.on;
   if (W) light.clear(0.22 * (1 - weather.dimming) + weather.flash * 0.6);
-  drawBackdrop(screen, t);
-  drawQuay(screen, t);
+  if (battleVista) {
+    drawVista(screen, battleVista, t);
+    drawFooting(screen, battleVista, t);
+  } else {
+    drawBackdrop(screen, t);
+    drawQuay(screen, t);
+  }
   weather.drawFogBack(screen, 16, 38);
   if (W) {
     // Sera's lantern lights the field around her; the others carry what they carry.
@@ -1393,6 +1569,12 @@ function drawBattle(): void {
   const oy = fx.shake > 0 ? Math.round((Math.random() - 0.5) * 1) : 0;
 
   for (const f of battle.foes) {
+    const died = deathAt.get(f.uid);
+    if (f.hp <= 0 && died !== undefined && t - died < DEATH_TIME) {
+      // Dying: the body comes apart its own way before only its dust is left.
+      drawFoe(screen, f.def.sprite as 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo', f.x + ox, f.y + oy, t, 'idle', false, Math.min(1, (t - died) / DEATH_TIME));
+      continue;
+    }
     if (f.hp <= 0) {
       const a = spriteFor(f);
       for (let r = 0; r < a.h; r++) {
@@ -1418,9 +1600,20 @@ function drawBattle(): void {
   }
 
   for (const p of battle.party) {
-    drawHero(screen, p.def.sprite as HeroKey, p.x + ox, p.y + oy, t, p.pose, p.unmade, { blend: blendFor(p) });
+    const died = deathAt.get(p.uid);
+    const falling = p.hp <= 0 && died !== undefined && t - died < 0.8;
+    drawHero(screen, p.def.sprite as HeroKey, p.x + ox, p.y + oy, t, falling ? 'idle' : p.pose, p.unmade, {
+      blend: blendFor(p),
+      dying: falling ? (t - died) / 0.8 : 0,
+    });
   }
   drawAuras();
+  if (battle.awaiting && battle.active?.side === 'party' && !startSaid) {
+    startSaid = true;
+    sayBark(battle.party[Math.floor(Math.random() * battle.party.length)], 'start', 0.85, true);
+  }
+  drawBubbles(Math.min(0.1, Math.max(0, t - lastBubbleT)));
+  lastBubbleT = t;
 
   if (battle.active && battle.active.hp > 0) {
     const a = spriteFor(battle.active);
@@ -1542,6 +1735,10 @@ function drawResults(win: boolean): void {
     screen.text(100, 25, `+${REWARD[battle.encounter] ?? 0}`, INK.brass);
     screen.text(90, 27, 'PURSE', INK.slate);
     screen.text(100, 27, `${inv.marks}`, INK.ink);
+    if (victoryLine) {
+      screen.text(90, 30, victoryLine.who, INK.brass);
+      screen.paragraph(90, 31, 40, `"${victoryLine.text}"`, INK.ink, 2);
+    }
     rows.forEach(([k, v], i) => {
       screen.text(30, 25 + i * 2, k, INK.slate);
       screen.text(45, 25 + i * 2, v, INK.ink);
@@ -1584,6 +1781,11 @@ function drawResults(win: boolean): void {
 
 /** A won fight pays in marks, and whatever was used out of the pack stays used. */
 function commitWin(): void {
+  // Someone still standing says what they say when it is over.
+  const standing = battle.party.filter((p) => p.hp > 0);
+  const who = standing[Math.floor(Math.random() * standing.length)];
+  const text = who ? bark(who.def.id, 'victory') : null;
+  victoryLine = who && text ? { who: who.def.short, text } : null;
   for (const st of battle.items) inv.items[st.item.id] = st.count;
   inv.marks += REWARD[battle.encounter] ?? 0;
 }
@@ -1873,6 +2075,9 @@ function drawMap(): void {
   screen.text(106, 50, 'ARROWS  district', INK.dust);
   screen.text(106, 52, state === 'locked' ? 'Z  (dark)     X  pause' : 'Z  enter     X  pause', INK.dust);
   screen.text(106, 54, "B  Nan Tolly's stall", INK.brass);
+  screen.text(131, 54, 'G  the atlas', INK.dust);
+  // The weather over Vell tonight falls on the map too.
+  weather.drawFront(screen, 3, 58, [57, 58], false, 102);
   const purse = `${inv.marks} MARKS`;
   screen.text(155 - purse.length, 46, purse, INK.brass);
 }

@@ -88,7 +88,8 @@ class Weather {
   /** Set where we are. With `snap`, the weather is already there instead of rolling in. */
   climate(c: WeatherSet, snap = false): void {
     const set = this.forced ?? c;
-    if (set === this.base && !snap) return;
+    const same = set.wind === this.base.wind && set.rain === this.base.rain && set.fog === this.base.fog && !!set.storm === !!this.base.storm;
+    if (same && !snap) return;
     this.base = set;
     this.target = set;
     this.storm = !!set.storm;
@@ -202,11 +203,11 @@ class Weather {
   }
 
   /** Wisps of fog in front of everyone, rain, its splashes, lightning, and whatever the wind carries. */
-  drawFront(s: Screen, y0: number, y1: number, ground: [number, number], script: boolean): void {
+  drawFront(s: Screen, y0: number, y1: number, ground: [number, number], script: boolean, x1 = COLS): void {
     // Lightning: the sky goes white for a breath and a bolt stands in it.
     if (this.flash > 0.55) {
       for (let y = y0; y < Math.min(y1, ground[0]); y++) {
-        for (let x = 0; x < COLS; x++) {
+        for (let x = 0; x < x1; x++) {
           const i = y * COLS + x;
           if (s.bg[i] === INK.ink || s.bg[i] === INK.panel) s.bg[i] = this.flash > 0.85 ? INK.lilac : INK.slate;
         }
@@ -214,7 +215,7 @@ class Weather {
       let bx = this.boltX;
       for (let y = y0; y < ground[0] - 4; y++) {
         bx += Math.round((hash3(y, Math.floor(this.boltX), 3) - 0.5) * 3);
-        s.set(Math.round(bx), y, hash3(y, 1, 5) > 0.5 ? '/' : '\\', INK.paper);
+        if (bx < x1) s.set(Math.round(bx), y, hash3(y, 1, 5) > 0.5 ? '/' : '\\', INK.paper);
       }
     }
 
@@ -222,7 +223,7 @@ class Weather {
     if (this.fog > 0.15) {
       const drift = this.t * (2 + this.wind * 8);
       for (let y = y0 + 6; y < y1; y += 3) {
-        for (let x = 0; x < COLS; x++) {
+        for (let x = 0; x < x1; x++) {
           const n = vnoise((x + drift + y * 7) / 7, y / 2, 71);
           if (n < this.fog * 0.22 && bayerAt(x, y) < 0.5) s.set(x, y, n < this.fog * 0.1 ? '~' : '-', INK.dust);
         }
@@ -247,7 +248,7 @@ class Weather {
         if (!d.far || Math.random() < 0.3) this.splashes.push({ x, y: g0, life: 0.16 });
         continue;
       }
-      if (y >= y0 && y < y1 && x >= 0 && x < COLS) {
+      if (y >= y0 && y < y1 && x >= 0 && x < x1) {
         s.set(x, y, lean, d.far ? INK.slate : INK.frost);
         if (!d.far && this.rain > 0.6 && y - 1 >= y0) s.set(x - (lean === '\\' ? 1 : lean === '/' ? -1 : 0), y - 1, lean, INK.dust);
       }
@@ -255,7 +256,7 @@ class Weather {
     }
     this.drops = keep.length > 900 ? keep.slice(keep.length - 900) : keep;
     for (const sp of this.splashes) {
-      if (sp.y < y0 || sp.y >= y1) continue;
+      if (sp.y < y0 || sp.y >= y1 || sp.x >= x1) continue;
       s.set(sp.x, sp.y, sp.life > 0.08 ? 'o' : '.', sp.life > 0.08 ? INK.frost : INK.dust);
       if (sp.life > 0.08) {
         s.set(sp.x - 1, sp.y, '\'', INK.dust);
@@ -267,7 +268,7 @@ class Weather {
     for (const m of this.motes) {
       const x = Math.round(m.x);
       const y = Math.round(m.y);
-      if (y < y0 || y >= y1) continue;
+      if (y < y0 || y >= y1 || x >= x1) continue;
       const ch = m.ch === 'letter' ? (script ? toScript('aeilnorstu'[Math.floor(m.phase * 10) % 10]) : '`') : m.ch;
       s.set(x, y, ch, m.ink);
     }
