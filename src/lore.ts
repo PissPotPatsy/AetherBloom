@@ -1,6 +1,7 @@
 import { CODEX_FOES, Element, FOES, StatusKind } from './data';
 import { BOSSES, BOSS_ORDER } from './bosses';
 import { KIN, Move } from './kin';
+import { foeLevel } from './levels';
 
 /**
  * The full bestiary: for every foe in the world, what it is, why it is like that, what it does to you,
@@ -288,7 +289,7 @@ export const LORE: Record<string, Lore> = {
       a('Cuts the Air', 'UMBRAL 9 · ALL', 'Letters cut into the air, falling on everyone.'),
       a('Lights the Wicks', 'HEAL · WICK-MEN', 'Heals her wick-men by 40% and relights a fallen one at half.'),
     ],
-    armour: 'Each radiant hit on her makes Sera’s lantern gutter (-6 oil). From round four, AUBEL stops her; below half, it frees her.',
+    armour: 'Each radiant hit on her makes Sera’s lantern gutter (-6 oil). Say AUBEL after round three, and she goes.',
   },
   hourkeeper: {
     what: 'A Hollow Sentry welded to the great bell of Vell’s clock tower, above the stopped gearworks. The hands on its face move every turn.',
@@ -387,7 +388,7 @@ export const LORE: Record<string, Lore> = {
       a('Harmony', 'UMBRAL 9 · ALL', 'All three parts at once.'),
       a('Held Note', 'SILENCE 2T · ONE', 'Holds one of you on a single note.'),
     ],
-    armour: 'One that falls is sung back by the others after two rounds. Her name stops a voice; below half, it frees her.',
+    armour: 'One that falls is sung back by the others after two rounds. From round three Ilm knows their names: each one said releases her.',
   },
   leviathan: {
     what: 'A serpent of every unmade name in the world, rising out of the Ink Sea under a red eclipse, written all over in glyphs. Some of them you know.',
@@ -430,7 +431,7 @@ const MOVE_NOTES: Record<string, string[]> = {
   kilngolem: ['It falls on you, all its tablets at once.', 'A tablet cracks off, and a piece of your name with it.'],
   smokewife: ['She breathes out the last words of the burned.', 'Smoke in every throat; no one can speak.'],
   embercrow: ['A quick, hard peck.', 'It snatches the light off the wick.'],
-  brined: ['A cold, apologetic grip.', 'Brine-cold that gets into the joints.'],
+  brined: ['A cold, apologetic grip.', 'Brine-cold that gets into everyone’s joints.', 'It holds on and asks, very politely, to be taken home.'],
   saltwight: ['A blow like a falling salt-crust.', 'Salt rubbed into the wound; it stings for a while.'],
   brineeel: ['It lashes out from behind the glass.', 'A gout of brine that drags you down.'],
   saltcrab: ['A claw like a vice.', 'It seals itself in salt.'],
@@ -538,6 +539,8 @@ export interface Entry {
   role: string;
   where: string;
   kind: 'creature' | 'boss';
+  /** Its level: what a hero of that level meets as an even fight. */
+  level: number;
   hp: number;
   def: number;
   res: number;
@@ -588,7 +591,7 @@ const WHERE_DRAWN: Record<string, string> = {
 export function bestiaryEntry(id: string): Entry {
   const lore = LORE[id];
   const st = FOES[id].stats;
-  const base = { id, hp: st.hp, def: st.def, res: st.res, spd: st.spd, what: lore?.what ?? '', why: lore?.why ?? '', armour: lore?.armour ?? '' };
+  const base = { id, level: foeLevel(id), hp: st.hp, def: st.def, res: st.res, spd: st.spd, what: lore?.what ?? '', why: lore?.why ?? '', armour: lore?.armour ?? '' };
   const k = KIN[id];
   if (k) {
     return {

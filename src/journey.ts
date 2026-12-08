@@ -5,6 +5,7 @@ import { KIN } from './kin';
 import { NAMES, knows, learn } from './ledger';
 import { COLS, INK, ROWS, Screen } from './render';
 import { inv, lightBy } from './shop';
+import { TIER_LEVEL } from './levels';
 import { HAMLETS, PLACES, Region, Terrain, WORLD_H, WORLD_W, cellAt, climateOf, world } from './world';
 import { PRESETS, weather } from './weather';
 
@@ -180,6 +181,19 @@ export const ERRANDS: Errand[] = [
 ];
 
 
+/** How dangerous a country is, as a level: the level of the hardest thing that lives there. */
+export function dangerOf(region: Region): number {
+  return TIER_LEVEL[Math.max(1, ...kinFor(region).map((id) => KIN[id]?.tier ?? 1))];
+}
+
+/** The company's level, for comparing with a country's danger: the four who walk the road. */
+export function companyLevel(): number {
+  const keys: HeroKey[] = ['sera', 'bryn', 'linnet', 'odalys'];
+  return Math.round(keys.reduce((n, k) => n + (inv.levels[k]?.lv ?? 1), 0) / keys.length);
+}
+
+const REGION_LABEL: Partial<Record<Region, string>> = { downs: 'the Ember Downs', reedways: 'the Reedways', saltmere: 'Saltmere', orchard: 'the Glass Orchard', quire: 'Quire', bellwold: 'the Bellwold', wilds: 'the river country', mouth: 'the river mouth', sea: 'the drowned sea', still: 'the Still', inksea: 'the Ink Sea', edge: 'the Sea’s Edge', vell: 'Vell' };
+
 /** What lives where: the creatures a fight in each region draws from. */
 function kinFor(region: Region): string[] {
   const list = Object.values(KIN)
@@ -236,6 +250,10 @@ export class Journey {
   seen = new Set<string>(['steps']);
   /** What is on screen besides the map: someone talking, a place shown, or the view from here. */
   mode: 'map' | 'talk' | 'sight' | 'look' = 'map';
+  /** A step into a country far above the company, waiting on the player's word. */
+  private ask: { dx: number; dy: number; region: Region } | null = null;
+  /** Countries the player has chosen to walk into anyway. */
+  private braved = new Set<Region>();
   private lines: Array<{ who: string; text: string }> = [];
   private lineAt = 0;
   private sightOf: string | null = null;
@@ -319,6 +337,19 @@ export class Journey {
       this.note = to.terrain === 'edge' ? 'Past here the world is not sung yet.' : 'Open water. There is no road across it.';
       return null;
     }
+    // Into a country far beyond the company: say so first, and let them turn back.
+    const danger = dangerOf(to.region);
+    const lv = companyLevel();
+    if (to.region !== this.cell.region && danger >= lv + 5 && !this.braved.has(to.region)) {
+      this.ask = { dx, dy, region: to.region };
+      const name = REGION_LABEL[to.region] ?? to.region;
+      this.say([
+        ['', `Ahead is ${name}. What lives there is danger ${danger}; the company is level ${lv}.`],
+        ['sera', danger >= lv + 12 ? 'Nothing we have met is anything like what lives out there. Not yet.' : 'It will be harder than anything we have walked through. We can still turn back.'],
+        ['', 'Z  go on anyway        X  turn back'],
+      ]);
+      return null;
+    }
     this.x = nx;
     this.y = ny;
     this.steps += 1;
@@ -379,6 +410,23 @@ export class Journey {
   private out: JourneyOut = null;
 
   key(k: string): JourneyOut {
+    if (this.mode === 'talk' && this.ask) {
+      // The last line of the warning is the question.
+      if (this.lineAt < this.lines.length - 1) {
+        if (k === 'confirm' || k === 'cancel') this.lineAt += 1;
+        return null;
+      }
+      if (k !== 'confirm' && k !== 'cancel') return null;
+      const ask = this.ask;
+      this.ask = null;
+      this.mode = 'map';
+      if (k === 'cancel') {
+        this.note = 'The company turns back.';
+        return null;
+      }
+      this.braved.add(ask.region);
+      return this.step(ask.dx, ask.dy);
+    }
     if (this.mode === 'talk' || this.mode === 'sight') {
       if (k === 'confirm' || k === 'cancel') {
         this.lineAt += 1;
@@ -469,9 +517,11 @@ export class Journey {
     s.text(134, 11, c.region.toUpperCase(), INK.brass);
     s.text(134, 12, c.terrain, INK.slate);
     // How dangerous the country is: the hardest thing that lives here.
-    const danger = Math.max(1, ...kinFor(c.region).map((id) => KIN[id]?.tier ?? 1));
+    const danger = dangerOf(c.region);
+    const lv = companyLevel();
     s.text(134, 13, 'DANGER', INK.slate);
-    for (let i = 0; i < 4; i++) s.set(141 + i * 2, 13, i < danger ? '#' : '.', i < danger ? (danger >= 3 ? INK.ember : INK.brass) : INK.slate);
+    s.text(141, 13, String(danger), danger >= lv + 5 ? INK.ember : danger > lv ? INK.brass : INK.sage);
+    s.text(145, 13, `PARTY LV ${lv}`, INK.slate);
     s.text(134, 14, `step ${this.steps}`, INK.dust);
     s.text(134, 15, `marks ${inv.marks}`, INK.dust);
     s.text(146, 15, `light ${inv.light}`, inv.light < 25 ? INK.ember : INK.gold);

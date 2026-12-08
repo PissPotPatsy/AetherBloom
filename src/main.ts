@@ -5,6 +5,7 @@ import { BOSSES, BOSS_ORDER, BOSS_TUNE, BOSS_TUNE_ID, bossState, registerBosses 
 import { Journey, JourneySnap } from './journey';
 import { BOSS_IDS, CREATURE_IDS, Entry, bestiaryEntry } from './lore';
 import { benchBosses, benchCreatures, benchStory } from './sim';
+import { ACT_LEVEL, Growth, award, xpToNext } from './levels';
 import { GLYPHS } from './font';
 import {
   ACT_ONE_END,
@@ -19,7 +20,7 @@ import {
   Skill,
   Item,
 } from './data';
-import { ACT_STRENGTH, Action, Battle, FxEvent, Pose, TURN_TIME, Unit, belowSetup, bossSetup, hasStatus, lostSkill, roadSetup } from './game';
+import { Action, Battle, FxEvent, Pose, TURN_TIME, Unit, belowSetup, bossSetup, hasStatus, lostSkill, roadSetup, partyLevel } from './game';
 import { Fx, SwingKind, TravelStyle } from './fx';
 import { Walk } from './walk';
 import { Explore, UnderState } from './explore';
@@ -429,7 +430,11 @@ function go(to: Scene): void {
   tr = { to, t: 0, swapped: false };
 }
 
+/** The level a codex rehearsal is fought at: what the company should be by that act. */
+let rehearseLevel = 0;
+
 function newBattle(): void {
+  partyLevel.at = rehearsing ? rehearseLevel : 0;
   battle = new Battle(0xa17e + saved.size * 7, encounter);
   fx.clear();
   deathAt.clear();
@@ -774,7 +779,6 @@ function handleKey(k: string): void {
       else if (out?.kind === 'boss') {
         bossSetup.id = out.id;
         bossSetup.back = 'road';
-        bossSetup.scale = 1;
         REWARD.boss = 0;
         encounter = 'boss';
         newBattle();
@@ -1856,6 +1860,10 @@ let lastBubbleT = 0;
 const lowSaid = new Set<string>();
 let startSaid = false;
 let victoryLine: { who: string; text: string } | null = null;
+/** What each of the company gained from the last fight won, and what they became. */
+let growth: Growth[] = [];
+/** Everyone who walks with Sera: the whole company learns from every fight, waiting or not. */
+const COMPANY: Hero[] = ['sera', 'bryn', 'linnet', 'odalys', 'ilm'];
 const pendingBarks: Array<{ at: number; uid: string; kind: BarkKind }> = [];
 
 /** Someone in the party says something in their own way, if the moment calls for it. */
@@ -2269,15 +2277,15 @@ function drawResults(win: boolean): void {
     screen.text(90, 27, 'PURSE', INK.slate);
     screen.text(100, 27, `${inv.marks}`, INK.ink);
     if (victoryLine) {
-      screen.text(90, 30, victoryLine.who, INK.brass);
-      screen.paragraph(90, 31, 40, `"${victoryLine.text}"`, INK.ink, 2);
+      screen.text(90, 29, victoryLine.who, INK.brass);
+      screen.paragraph(90, 30, 40, `"${victoryLine.text}"`, INK.ink, 2);
     }
     const rowStep = rows.length > 4 ? 1 : 2;
     rows.forEach(([k, v], i) => {
       screen.text(30, 25 + i * rowStep, k, INK.slate);
       screen.text(46, 25 + i * rowStep, v, INK.ink);
     });
-    screen.hline(30, 34, 100, '-', INK.slate);
+    screen.hline(30, 32, 100, '-', INK.slate);
     const line = court
       ? 'Vespera is gone downriver, unbeaten, only finished for tonight. The drowned court folds back into its page.'
       : battle.encounter === 'guild'
@@ -2289,7 +2297,8 @@ function drawResults(win: boolean): void {
               ? 'Some of what you met out here was someone once, and went home with their name.'
               : 'Whatever it was, it was someone once. The road does not say who.'
             : district?.saved ?? '';
-    screen.paragraph(30, 36, 100, line, INK.slate, 2);
+    screen.paragraph(30, 33, 100, line, INK.slate, 1);
+    drawGrowth(30, 35);
   } else {
     screen.tracked(30, 16, 'THE LANTERN GUTTERS', INK.ember, 1);
     screen.text(30, 19, 'The Choir keeps the page.', INK.ink);
@@ -2309,7 +2318,7 @@ function drawResults(win: boolean): void {
 
   const options = win ? ['CONTINUE', 'CODEX'] : ['RETRY', below() ? 'BACK TO THE LAMP' : 'MAP'];
   options.forEach((label, i) => {
-    const y = 41 + i * 2;
+    const y = 46 + i * 2;
     const active = i === optSel;
     if (active) {
       screen.fill(29, y - 1, 22, 2, INK.ink);
@@ -2317,13 +2326,32 @@ function drawResults(win: boolean): void {
     }
     screen.text(31, y, label, active ? INK.paper : INK.slate);
   });
-  screen.text(30, 47, win ? 'Z  choose     X  map' : 'Z  choose     X  map     R  retry', INK.dust);
-  screen.text(105, 47, 'fifteen inks · one page', INK.dust);
+  screen.text(56, 48, win ? 'Z  choose     X  map' : 'Z  choose     X  map     R  retry', INK.dust);
+  screen.text(105, 48, 'fifteen inks · one page', INK.dust);
 }
 
 // ------------------------------------------------------------------ Act I: the map and the story pages
 
 // ------------------------------------------------------------------ marks, the pack and Nan Tolly's stall
+
+/** The company after a fight: each one's level, what they gained toward the next, and anything new. */
+function drawGrowth(x: number, y: number): void {
+  if (!growth.length) return;
+  screen.text(x, y, 'THE COMPANY', INK.gold);
+  const news: string[] = [];
+  growth.forEach((g, i) => {
+    const cx = x + (i % 3) * 34;
+    const cy = y + 2 + Math.floor(i / 3) * 3;
+    const rec = inv.levels[g.key];
+    const up = g.to > g.from;
+    screen.text(cx, cy, g.key.toUpperCase(), up ? INK.gold : INK.ink);
+    screen.text(cx + 8, cy, `LV ${rec.lv}`, up ? INK.gold : INK.slate);
+    screen.text(cx + 15, cy, `+${g.gained}`, INK.brass);
+    screen.bar(cx, cy + 1, 22, rec.lv >= 40 ? 1 : rec.xp / xpToNext(rec.lv), up ? INK.gold : INK.sage, INK.dust);
+    if (up) news.push(`${g.key.charAt(0).toUpperCase()}${g.key.slice(1)} ${g.to - g.from > 1 ? `climbs to level ${g.to}` : `reaches level ${g.to}`}${g.learned.length ? ` and learns ${g.learned.join(' and ')}` : ''}.`);
+  });
+  if (news.length) screen.paragraph(x, y + 8, 100, news.join(' '), INK.ink, 2);
+}
 
 /** A won fight pays in marks, and whatever was used out of the pack stays used. */
 function commitWin(): void {
@@ -2334,6 +2362,9 @@ function commitWin(): void {
   victoryLine = who && text ? { who: who.def.short, text } : null;
   for (const st of battle.items) inv.items[st.item.id] = st.count;
   inv.marks += REWARD[battle.encounter] ?? 0;
+  // What the company learned from it. A rehearsal is only a rehearsal: it teaches nothing.
+  growth = rehearsing ? [] : award(inv.levels, battle.foes.map((f) => f.def.id), COMPANY, battle.released ? 1.25 : 1);
+  if (growth.some((g) => g.to > g.from)) audio.sfx('confirm');
   // A street saved, a boss ended: the Lantern burns stronger for it.
   if (!rehearsing) {
     if (battle.encounter === 'oil' || battle.encounter === 'ferry' || battle.encounter === 'court') lightBy(12);
@@ -2801,10 +2832,11 @@ function drawEntry(e: Entry, x: number, w: number): number {
   y += 1;
   screen.hline(x, y, w, '-', INK.slate);
   y += 1;
-  screen.text(x, y, `HP ${e.hp}`, INK.ink);
-  screen.text(x + 9, y, `ARMOUR ${e.def}`, INK.ink);
-  screen.text(x + 21, y, `WARD ${e.res}`, INK.ink);
-  screen.text(x + 31, y, `SPEED ${e.spd}`, INK.ink);
+  screen.text(x, y, `LV ${e.level}`, INK.gold);
+  screen.text(x + 7, y, `HP ${e.hp}`, INK.ink);
+  screen.text(x + 16, y, `ARMOUR ${e.def}`, INK.ink);
+  screen.text(x + 28, y, `WARD ${e.res}`, INK.ink);
+  screen.text(x + 38, y, `SPEED ${e.spd}`, INK.ink);
   y += 1;
   y += screen.paragraph(x, y, w, e.affinity, e.affinity.startsWith('WEAK') ? INK.brass : INK.plum);
   y += 1;
@@ -2840,6 +2872,7 @@ let entryBottom = 0;
 function rehearse(id: string): void {
   const act = BOSS_ORDER.find((b) => b.id === id)?.act ?? 1;
   rehearsing = true;
+  rehearseLevel = ACT_LEVEL[act];
   bossSetup.back = 'codex';
   if (id === 'warden') {
     encounter = 'court';
@@ -2855,7 +2888,6 @@ function rehearse(id: string): void {
     return;
   }
   bossSetup.id = id;
-  bossSetup.scale = ACT_STRENGTH[act];
   encounter = 'boss';
   newBattle();
   go('battle');
@@ -2883,7 +2915,8 @@ function drawList(labels: string[]): void {
 function drawCodexParty(): void {
   drawList(CODEX_HEROES.map((h) => h.title.split(' · ')[0]));
   const entry = CODEX_HEROES[Math.min(codexIdx, CODEX_HEROES.length - 1)];
-  const def = HEROES.find((h) => h.id === entry.key)!;
+  const def = equippedDef(entry.key);
+  const rec = inv.levels[entry.key];
   screen.fill(39, 13, 30, 28, INK.ink);
   screen.set(39, 13, ',', INK.dust);
   screen.set(68, 13, '.', INK.dust);
@@ -2895,6 +2928,13 @@ function drawCodexParty(): void {
   const x = 74;
   screen.text(x, 13, entry.title.split(' · ')[0], INK.ink);
   screen.text(x, 15, def.role.toUpperCase(), INK.brass);
+  const lvl = `LV ${rec.lv}`;
+  screen.text(x + 76 - lvl.length, 13, lvl, INK.gold);
+  if (rec.lv < 40) {
+    screen.bar(x + 54, 15, 22, rec.xp / xpToNext(rec.lv), INK.sage, INK.dust);
+    const nxt = `${xpToNext(rec.lv) - rec.xp} to next`;
+    screen.text(x + 76 - nxt.length, 16, nxt, INK.dust);
+  }
   screen.hline(x, 17, 76, '-', INK.slate);
   screen.text(x, 19, `HP ${def.stats.hp}    MP ${def.stats.mp}    SPD ${def.stats.spd}`, INK.ink);
   screen.text(x, 21, `ATK ${def.stats.atk}   DEF ${def.stats.def}   MAG ${def.stats.mag}   RES ${def.stats.res}   LCK ${def.stats.lck}`, INK.ink);
@@ -2905,8 +2945,9 @@ function drawCodexParty(): void {
     const desc = screen.wrap(sk.desc, 74)[0] ?? '';
     screen.text(x, 27 + i * 3, desc, INK.dust);
   });
-  screen.paragraph(x, 37, 74, entry.text, INK.slate, 5);
-  screen.paragraph(x, 44, 74, entry.quote, INK.plum, 3);
+  const below = 26 + def.skills.length * 3 + 1;
+  const used = screen.paragraph(x, below, 74, entry.text, INK.slate, 5);
+  screen.paragraph(x, Math.max(44, below + used + 1), 74, entry.quote, INK.plum, 3);
 }
 
 function drawCodexBestiary(): void {

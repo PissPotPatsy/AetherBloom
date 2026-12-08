@@ -1,3 +1,4 @@
+import { freshLevels, grownStats, skillsAt } from './levels';
 import { Element, HEROES, HeroKey, ITEMS, Stats, StatusKind, UnitDef } from './data';
 
 /**
@@ -116,6 +117,8 @@ export interface Inventory {
   equip: Record<HeroKey, { weapon: string; wear: string | null }>;
   /** The Lantern: Sera's light as the city's name, 0 to 100. Saved streets and names given back fill it; big plays spend it. */
   light: number;
+  /** Each hero's level, and their experience toward the next. */
+  levels: Record<HeroKey, { lv: number; xp: number }>;
 }
 
 export function freshInventory(): Inventory {
@@ -123,6 +126,7 @@ export function freshInventory(): Inventory {
   for (const it of ITEMS) items[it.id] = it.count;
   return {
     light: 60,
+    levels: freshLevels(),
     marks: 60,
     items,
     pack: [],
@@ -150,6 +154,7 @@ export function setInventory(next: Inventory | undefined): void {
     pack: Array.isArray(next.pack) ? next.pack.filter((id) => !!gear(id)) : [],
     equip: { ...base.equip, ...(next.equip ?? {}) },
     light: Math.max(0, Math.min(100, next.light ?? base.light)),
+    levels: { ...base.levels, ...(next.levels ?? {}) },
   };
 }
 
@@ -171,13 +176,19 @@ export function bonusOf(key: HeroKey): Partial<Stats> {
 }
 
 /** A hero as they go into a fight: their stats with what they carry and wear. */
-export function equippedDef(key: HeroKey): UnitDef {
+/** A hero's level, from the pack's record of them. */
+export function levelOf(key: HeroKey): number {
+  return inv.levels[key]?.lv ?? 1;
+}
+
+/** A hero as they stand: grown to their level (or the level given), with what they wear and carry, and what they have learned. */
+export function equippedDef(key: HeroKey, lv = levelOf(key)): UnitDef {
   const base = HEROES.find((h) => h.id === key)!;
   const b = bonusOf(key);
-  const stats = { ...base.stats };
+  const stats = grownStats(key, lv);
   for (const k of STAT_KEYS) stats[k] += b[k] ?? 0;
   const wear = gear(inv.equip[key].wear);
-  return { ...base, stats, affinities: { ...base.affinities, ...(wear?.guard ?? {}) } };
+  return { ...base, stats, skills: skillsAt(key, lv), affinities: { ...base.affinities, ...(wear?.guard ?? {}) } };
 }
 
 /** What putting a piece on a hero would change, stat by stat, against what they have on now. */

@@ -1,5 +1,6 @@
 import type { Element, EncounterId, Skill } from './data';
-import { ACT_STRENGTH, Action, Battle, Unit, bossSetup, roadSetup, strengthen } from './game';
+import { Action, Battle, Unit, bossSetup, partyLevel, roadSetup } from './game';
+import { ACT_LEVEL, TIER_LEVEL } from './levels';
 import { KIN } from './kin';
 import { BOSSES, BOSS_ORDER } from './bosses';
 import { ledgerSnapshot, restoreLedger } from './ledger';
@@ -119,7 +120,7 @@ function play(b: Battle): Battle {
 }
 
 /** Many fights against one line-up at one strength. */
-export function bench(label: string, encounter: EncounterId, setup: () => void, k: number, runs = 24): SimResult {
+export function bench(label: string, encounter: EncounterId, setup: () => void, level: number, runs = 24): SimResult {
   const keep = JSON.stringify(inv);
   const ledger = ledgerSnapshot();
   let wins = 0;
@@ -130,10 +131,9 @@ export function bench(label: string, encounter: EncounterId, setup: () => void, 
   let crash: string | undefined;
   for (let i = 0; i < runs; i++) {
     setup();
+    partyLevel.at = level;
     const b = new Battle(0x5eed + i * 7919, encounter);
-    if (encounter !== 'boss' && k !== 1) {
-      for (const u of [...b.party, ...b.reserve]) strengthen(u, k);
-    }
+    partyLevel.at = 0;
     try {
       play(b);
     } catch (e) {
@@ -155,7 +155,7 @@ export function bench(label: string, encounter: EncounterId, setup: () => void, 
   return { label, runs, win: r(wins / runs), rounds: r(rounds / runs), left: r(wins ? left / wins : 0), fallen: r(wins ? fallen / wins : 0), foeLeft: r(runs - wins ? foeLeft / (runs - wins) : 0), crash };
 }
 
-/** Each creature, met as a pair on the road, by the party at its country's strength. */
+/** Each creature, met as a pair on the road, by a party at that creature's own level. */
 export function benchCreatures(runs = 24, only?: string[]): SimResult[] {
   return Object.values(KIN)
     .filter((k) => !only || only.includes(k.id))
@@ -169,13 +169,13 @@ export function benchCreatures(runs = 24, only?: string[]): SimResult[] {
           roadSetup.place = 'THE BENCH';
           roadSetup.names = undefined;
         },
-        ACT_STRENGTH[k.tier],
+        TIER_LEVEL[k.tier],
         runs,
       ),
     );
 }
 
-/** Each boss, at its act's strength, as the codex rehearses it. */
+/** Each boss, by a party at the level it should be by that act, as the codex rehearses it. */
 export function benchBosses(runs = 16, only?: string[]): SimResult[] {
   return BOSS_ORDER.filter((b) => !['warden', 'vespera1', 'vespera2'].includes(b.id) && (!only || only.includes(b.id))).map((d) =>
     bench(
@@ -183,10 +183,9 @@ export function benchBosses(runs = 16, only?: string[]): SimResult[] {
       'boss',
       () => {
         bossSetup.id = d.id;
-        bossSetup.scale = ACT_STRENGTH[d.act];
         bossSetup.back = 'codex';
       },
-      ACT_STRENGTH[d.act],
+      ACT_LEVEL[d.act],
       runs,
     ),
   );
@@ -194,5 +193,7 @@ export function benchBosses(runs = 16, only?: string[]): SimResult[] {
 
 /** The story's own fights of Act I, as written. */
 export function benchStory(runs = 16): SimResult[] {
-  return (['ferry', 'oil', 'court'] as EncounterId[]).map((enc) => bench(enc, enc, () => undefined, 1, runs));
+  // The levels a company would have by each: the first fight of the game, then a few fights on.
+  const at: Record<string, number> = { ferry: 1, oil: 2, court: 4 };
+  return (['ferry', 'oil', 'court'] as EncounterId[]).map((enc) => bench(enc, enc, () => undefined, at[enc], runs));
 }

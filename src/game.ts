@@ -120,7 +120,10 @@ export const belowSetup: { foes: string[]; lead: string } = { foes: ['echo', 'wi
 
 /** Who a fight on the road is against, and where: set by the journey before the fight starts. */
 /** Which boss a boss fight is against, where it came from, and the party's strength for a rehearsal. */
-export const bossSetup: { id: string; back: 'road' | 'codex' | 'map'; scale: number } = { id: 'hourkeeper', back: 'road', scale: 1 };
+export const bossSetup: { id: string; back: 'road' | 'codex' | 'map' } = { id: 'hourkeeper', back: 'road' };
+
+/** A level every hero fights at instead of their own (a codex rehearsal, the balance bench); 0 for their own. */
+export const partyLevel = { at: 0 };
 
 export const roadSetup: { foes: string[]; lead: string; place: string; names?: string[] } = { foes: ['smoothface'], lead: 'Something on the road.', place: 'THE ROAD' };
 
@@ -234,17 +237,6 @@ function speedMult(u: Unit): number {
 /** Sera's big plays spend the Lantern. */
 const LANTERN_SKILLS: Record<string, number> = { lumen: 5, lanternWard: 5 };
 
-/** A hero at an act's strength: what the party would be by then (k is 1 in Act I, 1.5 in Act II, 2.2 in III, 2.9 in IV). */
-export function strengthen(u: Unit, k: number): void {
-  const m = 0.6 + k * 0.4;
-  const st = u.def.stats;
-  u.def = { ...u.def, stats: { ...st, hp: Math.round(st.hp * k), atk: Math.round(st.atk * m), def: Math.round(st.def * m), mag: Math.round(st.mag * m), res: Math.round(st.res * m) } };
-  u.hp = u.def.stats.hp;
-}
-
-/** The party's strength for each act, and for a country by the hardest thing that lives there. */
-export const ACT_STRENGTH = [1, 1, 1.5, 2.2, 2.9];
-
 function makeUnit(def: UnitDef, side: Side, uid: string, x: number, y: number): Unit {
   return {
     uid,
@@ -336,7 +328,7 @@ export class Battle {
     this.place = encounter === 'court' ? 'THE DROWNED COURT' : encounter === 'under' || encounter === 'guild' ? 'UNDER-VELL' : encounter === 'road' ? roadSetup.place : encounter === 'boss' ? (BOSSES[bossSetup.id]?.where ?? 'THE DARK').toUpperCase() : DISTRICTS.find((d) => d.id === encounter)?.name ?? 'VELL';
     const units = roster.map((key, i) => {
       // Each hero comes in with what they carry and wear.
-      const def = equippedDef(key);
+      const def = equippedDef(key, partyLevel.at || undefined);
       const [x, y] = SLOTS[Math.min(i, SLOTS.length - 1)];
       const u = makeUnit(def, 'party', key, x, y);
       u.traits = traitsOf(key);
@@ -400,10 +392,6 @@ export class Battle {
         }
       }
       this.pushLog(d.lead, 'lilac');
-      // A rehearsal is fought at that act's strength.
-      if (bossSetup.scale !== 1) {
-        for (const u of [...this.party, ...this.reserve]) strengthen(u, bossSetup.scale);
-      }
     } else if (encounter === 'oil') {
       // The Oil Market: the Wick-mother and the wick-men she keeps lit.
       const d = BOSSES.wickmother;
