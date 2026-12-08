@@ -5,7 +5,7 @@ import { BOSSES, BOSS_ORDER, BOSS_TUNE, BOSS_TUNE_ID, bossState, registerBosses 
 import { Journey, JourneySnap } from './journey';
 import { BOSS_IDS, CREATURE_IDS, Entry, bestiaryEntry } from './lore';
 import { benchBosses, benchCreatures, benchStory } from './sim';
-import { ACT_LEVEL, Growth, award, xpToNext } from './levels';
+import { ACT_LEVEL, Growth, LEARN, LEVEL_CAP, TOMES, award, xpToNext } from './levels';
 import { GLYPHS } from './font';
 import {
   ACT_ONE_END,
@@ -776,6 +776,7 @@ function handleKey(k: string): void {
     case 'journey': {
       const out = journey.key(k);
       if (out?.kind === 'leave') go('map');
+      else if (out?.kind === 'shop') openShop(out.keeper, 'journey');
       else if (out?.kind === 'boss') {
         bossSetup.id = out.id;
         bossSetup.back = 'road';
@@ -1862,7 +1863,7 @@ let startSaid = false;
 let victoryLine: { who: string; text: string } | null = null;
 /** What each of the company gained from the last fight won, and what they became. */
 let growth: Growth[] = [];
-/** Everyone who walks with Sera: the whole company learns from every fight, waiting or not. */
+/** Everyone who walks with Sera; of them, only those who took the field learn from a fight. */
 const COMPANY: Hero[] = ['sera', 'bryn', 'linnet', 'odalys', 'ilm'];
 const pendingBarks: Array<{ at: number; uid: string; kind: BarkKind }> = [];
 
@@ -2344,10 +2345,10 @@ function drawGrowth(x: number, y: number): void {
     const cy = y + 2 + Math.floor(i / 3) * 3;
     const rec = inv.levels[g.key];
     const up = g.to > g.from;
-    screen.text(cx, cy, g.key.toUpperCase(), up ? INK.gold : INK.ink);
+    screen.text(cx, cy, g.key.toUpperCase(), up ? INK.gold : g.gained ? INK.ink : INK.dust);
     screen.text(cx + 8, cy, `LV ${rec.lv}`, up ? INK.gold : INK.slate);
-    screen.text(cx + 15, cy, `+${g.gained}`, INK.brass);
-    screen.bar(cx, cy + 1, 22, rec.lv >= 40 ? 1 : rec.xp / xpToNext(rec.lv), up ? INK.gold : INK.sage, INK.dust);
+    screen.text(cx + 15, cy, g.gained ? `+${g.gained}` : 'waited', g.gained ? INK.brass : INK.dust);
+    screen.bar(cx, cy + 1, 22, rec.lv >= LEVEL_CAP ? 1 : rec.xp / xpToNext(rec.lv), up ? INK.gold : g.gained ? INK.sage : INK.dust, INK.dust);
     if (up) news.push(`${g.key.charAt(0).toUpperCase()}${g.key.slice(1)} ${g.to - g.from > 1 ? `climbs to level ${g.to}` : `reaches level ${g.to}`}${g.learned.length ? ` and learns ${g.learned.join(' and ')}` : ''}.`);
   });
   if (news.length) screen.paragraph(x, y + 8, 100, news.join(' '), INK.ink, 2);
@@ -2363,7 +2364,8 @@ function commitWin(): void {
   for (const st of battle.items) inv.items[st.item.id] = st.count;
   inv.marks += REWARD[battle.encounter] ?? 0;
   // What the company learned from it. A rehearsal is only a rehearsal: it teaches nothing.
-  growth = rehearsing ? [] : award(inv.levels, battle.foes.map((f) => f.def.id), COMPANY, battle.released ? 1.25 : 1);
+  // Only whoever stood in the light during the fight learns from it.
+  growth = rehearsing ? [] : award(inv.levels, battle.foes.map((f) => f.def.id), [...battle.fought] as Hero[], COMPANY.filter((h) => battle.party.concat(battle.reserve).some((u) => u.def.id === h)), battle.released ? 1.25 : 1);
   if (growth.some((g) => g.to > g.from)) audio.sfx('confirm');
   // A street saved, a boss ended: the Lantern burns stronger for it.
   if (!rehearsing) {
@@ -2372,21 +2374,35 @@ function commitWin(): void {
   }
 }
 
-const SHOP_TABS = ['ITEMS', 'WEAPONS', 'WEARABLES', 'EQUIP'];
+const SHOP_TABS = ['ITEMS', 'WEAPONS', 'WEARABLES', 'SPELLS', 'EQUIP'];
+const TAB_SPELLS = 3;
+const TAB_EQUIP = 4;
+/** Who keeps the stall: Nan Tolly in the Lamplighters' hall, or Tamsin Quill on her boat at the Reedways. */
+let shopKeeper: 'nan' | 'tamsin' = 'nan';
+let shopBack: Scene = 'map';
+const TAMSIN: FolkStyle = { coat: INK.plum, trim: INK.gold, head: 'shawl', hair: INK.ember, apron: INK.lilac, prop: 'none' };
 const SHOP_PARTY: Hero[] = ['sera', 'bryn', 'linnet', 'odalys'];
 const NAN: FolkStyle = { coat: INK.slate, trim: INK.brass, head: 'bun', hair: INK.bone, apron: INK.brass, prop: 'none' };
 let shopTab = 0;
 let shopSel = 0;
 /** Choosing who puts on what was just bought. */
-let shopPick: { id: string; sel: number } | null = null;
+let shopPick: { id: string; sel: number; spell?: boolean } | null = null;
 let shopLine = '';
 
-function openShop(): void {
+function openShop(keeper: 'nan' | 'tamsin' = 'nan', back: Scene = 'map'): void {
+  shopKeeper = keeper;
+  shopBack = back;
   shopTab = 0;
   shopSel = 0;
   shopPick = null;
-  shopLine = 'Marks, love. Not names. I only take the one kind.';
+  shopLine = keeper === 'nan' ? 'Marks, love. Not names. I only take the one kind.' : 'Tamsin Quill. I sell what people bring me, and people bring me all sorts. Mind the jars.';
   go('shop');
+}
+
+/** Who can still learn a tome: those it suits who have not learned it yet. */
+function tomeLearners(id: string): Hero[] {
+  const tome = TOMES.find((x) => x.id === id)!;
+  return tome.who.filter((h) => !(inv.spells[h] ?? []).includes(id));
 }
 
 interface ShopRow {
@@ -2404,6 +2420,12 @@ function shopRows(): ShopRow[] {
     return ACT_ONE_STOCK.items.map((it) => {
       const item = ALL_ITEMS.find((x) => x.id === it.id)!;
       return { label: item.name, price: it.price, note: `x${inv.items[it.id] ?? 0}`, ok: inv.marks >= it.price, id: it.id };
+    });
+  }
+  if (shopTab === TAB_SPELLS) {
+    return TOMES.filter((x) => x.keeper === shopKeeper).map((tome) => {
+      const left = tomeLearners(tome.id);
+      return { label: tome.skill.name, price: left.length ? tome.price : undefined, note: left.length ? tome.who.map((h) => h[0].toUpperCase()).join(' ') : 'learned', ok: left.length > 0 && inv.marks >= tome.price, id: tome.id };
     });
   }
   if (shopTab === 1 || shopTab === 2) {
@@ -2424,6 +2446,33 @@ function shopRows(): ShopRow[] {
 }
 
 function shopKey(k: string): void {
+  if (shopPick?.spell) {
+    // Who learns the spell just chosen: only those it suits who don't know it yet.
+    const who = tomeLearners(shopPick.id);
+    if (k === 'up') shopPick.sel = (shopPick.sel + who.length) % (who.length + 1);
+    if (k === 'down') shopPick.sel = (shopPick.sel + 1) % (who.length + 1);
+    if (k === 'cancel' || (k === 'confirm' && shopPick.sel === who.length)) {
+      shopLine = shopKeeper === 'nan' ? 'Think on it. It keeps.' : 'No hurry. Nobody ever wants these back.';
+      shopPick = null;
+      return;
+    }
+    if (k === 'confirm') {
+      const tome = TOMES.find((x) => x.id === shopPick!.id)!;
+      const h = who[shopPick.sel];
+      if (inv.marks < tome.price) {
+        audio.sfx('deny');
+        shopLine = "That's more brass than you're carrying.";
+        shopPick = null;
+        return;
+      }
+      inv.marks -= tome.price;
+      inv.spells[h] = [...(inv.spells[h] ?? []), tome.id];
+      audio.sfx('name');
+      shopLine = `${h.charAt(0).toUpperCase()}${h.slice(1)} knows ${tome.skill.name} now. It doesn't come out again, mind.`;
+      shopPick = null;
+    }
+    return;
+  }
   if (shopPick) {
     if (k === 'up') shopPick.sel = (shopPick.sel + SHOP_PARTY.length) % (SHOP_PARTY.length + 1);
     if (k === 'down') shopPick.sel = (shopPick.sel + 1) % (SHOP_PARTY.length + 1);
@@ -2449,12 +2498,27 @@ function shopKey(k: string): void {
   if (k === 'up') shopSel = (shopSel + rows.length - 1) % rows.length;
   if (k === 'down') shopSel = (shopSel + 1) % rows.length;
   if (k === 'cancel') {
-    go('map');
+    go(shopBack);
     return;
   }
   if (k !== 'confirm') return;
   const row = rows[shopSel];
-  if (shopTab === 3) {
+  if (shopTab === TAB_SPELLS) {
+    if (!row || !tomeLearners(row.id).length) {
+      audio.sfx('deny');
+      shopLine = 'Everyone who could read that one already has.';
+      return;
+    }
+    if (!row.ok) {
+      audio.sfx('deny');
+      shopLine = "That's more brass than you're carrying.";
+      return;
+    }
+    shopPick = { id: row.id, sel: 0, spell: true };
+    shopLine = 'Who is going to learn it?';
+    return;
+  }
+  if (shopTab === TAB_EQUIP) {
     // Equip: each press puts on the next piece that fits, from what they have and what is in the pack.
     const h = row.hero!;
     if (row.slot === 'weapon') {
@@ -2507,8 +2571,9 @@ function statLine(h: Hero): string {
 
 function drawShop(): void {
   screen.fill(0, 0, COLS, ROWS, INK.ink);
-  screen.text(2, 1, "NAN TOLLY'S STALL", INK.gold);
-  screen.text(21, 1, "THE LAMPLIGHTERS' HALL", INK.dust);
+  const nan = shopKeeper === 'nan';
+  screen.text(2, 1, nan ? "NAN TOLLY'S STALL" : "TAMSIN QUILL'S BOAT", INK.gold);
+  screen.text(nan ? 21 : 23, 1, nan ? "THE LAMPLIGHTERS' HALL" : 'MOORED AT THE REEDWAYS', INK.dust);
   const purse = `${inv.marks} MARKS`;
   screen.text(157 - purse.length, 1, purse, INK.brass);
   screen.hline(0, 2, COLS, '-', INK.slate);
@@ -2519,9 +2584,9 @@ function drawShop(): void {
     screen.hline(4, r, 36, '_', INK.brass);
     for (let c = 6; c < 38; c += 4) screen.set(c, r - 1, ['o', 'U', '0', '8', 'o', 'u', '0', '8'][(c + r) % 8], [INK.ember, INK.teal, INK.gold, INK.lilac][(c + r) % 4]);
   }
-  drawFolk(screen, 16, 22, t, NAN, false, 'NAN TOLLY');
+  drawFolk(screen, 16, 22, t, nan ? NAN : TAMSIN, false, nan ? 'NAN TOLLY' : 'TAMSIN QUILL');
   screen.fill(4, 38, 36, 1, INK.brass);
-  screen.text(5, 41, 'NAN TOLLY', INK.brass);
+  screen.text(5, 41, nan ? 'NAN TOLLY' : 'TAMSIN QUILL', INK.brass);
   screen.paragraph(5, 43, 34, `"${shopLine}"`, INK.ink, 8);
 
   // The list.
@@ -2550,8 +2615,8 @@ function drawShop(): void {
     }
   });
   screen.hline(46, 50, 56, '-', INK.slate);
-  screen.text(47, 52, shopPick ? 'UP/DOWN  who     Z  put it on     X  pack' : shopTab === 3 ? 'UP/DOWN  choose     Z  change     X  leave' : 'UP/DOWN  choose     Z  buy     X  leave', INK.dust);
-  screen.text(47, 54, 'LEFT/RIGHT  items, weapons, wearables, equip', INK.dust);
+  screen.text(47, 52, shopPick?.spell ? 'UP/DOWN  who     Z  learn it     X  not yet' : shopPick ? 'UP/DOWN  who     Z  put it on     X  pack' : shopTab === TAB_EQUIP ? 'UP/DOWN  choose     Z  change     X  leave' : 'UP/DOWN  choose     Z  buy     X  leave', INK.dust);
+  screen.text(47, 54, 'LEFT/RIGHT  items, weapons, wearables, spells, equip', INK.dust);
 
   // The details: what a thing does, and for gear, what it would change for each of them.
   screen.window(106, 4, 52, 52, 'DETAILS');
@@ -2563,7 +2628,41 @@ function drawShop(): void {
     screen.text(109, 16, `IN THE PACK  ${inv.items[row.id] ?? 0}`, INK.brass);
     return;
   }
-  if (shopTab === 3 && row?.hero) {
+  if (shopTab === TAB_SPELLS && row) {
+    // A spell: what it does, what it costs to cast, and who can learn it.
+    const tome = TOMES.find((x) => x.id === row.id)!;
+    const k = tome.skill;
+    screen.text(109, 8, k.name, INK.ink);
+    screen.paragraph(109, 10, 46, k.desc, INK.slate, 4);
+    const what = k.kind === 'heal' ? 'HEAL' : k.kind === 'buff' ? (k.status ?? 'buff').toUpperCase() : k.kind === 'status' ? (k.status ?? '').toUpperCase() : `${k.element === 'none' ? (k.kind === 'phys' ? 'PHYS' : 'INK') : k.element.toUpperCase()} ${k.power}`;
+    const at = k.target === 'foes' ? 'EVERY FOE' : k.target === 'foe' ? 'ONE FOE' : k.target === 'allies' ? 'EVERYONE' : k.target === 'self' ? 'THEMSELF' : 'ONE ALLY';
+    screen.text(109, 15, `${what} · ${at} · ${k.cost} MP`, INK.plum);
+    screen.text(109, 17, 'NO LEVEL TEACHES THIS', INK.dust);
+    screen.text(109, 19, shopPick?.spell ? 'WHO LEARNS IT' : 'WHO CAN LEARN IT', INK.gold);
+    const left = tomeLearners(tome.id);
+    tome.who.forEach((h, i) => {
+      const y = 21 + i * 2;
+      const pickIdx = left.indexOf(h);
+      const on = shopPick?.spell && shopPick.sel === pickIdx && pickIdx >= 0;
+      if (on) {
+        screen.fill(108, y, 48, 1, INK.ink);
+        screen.set(107, y, '>', INK.gold);
+      }
+      screen.text(109, y, h.toUpperCase(), on ? INK.paper : pickIdx >= 0 ? INK.ink : INK.dust);
+      screen.text(118, y, pickIdx >= 0 ? `LV ${inv.levels[h].lv}` : 'knows it', pickIdx >= 0 ? INK.slate : INK.dust);
+    });
+    if (shopPick?.spell) {
+      const y = 21 + tome.who.length * 2;
+      const on = shopPick.sel === left.length;
+      if (on) {
+        screen.fill(108, y, 48, 1, INK.ink);
+        screen.set(107, y, '>', INK.gold);
+      }
+      screen.text(109, y, 'NOT YET', on ? INK.paper : INK.slate);
+    }
+    return;
+  }
+  if (shopTab === TAB_EQUIP && row?.hero) {
     screen.text(109, 8, row.hero.toUpperCase(), INK.ink);
     screen.paragraph(109, 10, 46, statLine(row.hero), INK.slate, 3);
     const e = inv.equip[row.hero];
@@ -2930,7 +3029,7 @@ function drawCodexParty(): void {
   screen.text(x, 15, def.role.toUpperCase(), INK.brass);
   const lvl = `LV ${rec.lv}`;
   screen.text(x + 76 - lvl.length, 13, lvl, INK.gold);
-  if (rec.lv < 40) {
+  if (rec.lv < LEVEL_CAP) {
     screen.bar(x + 54, 15, 22, rec.xp / xpToNext(rec.lv), INK.sage, INK.dust);
     const nxt = `${xpToNext(rec.lv) - rec.xp} to next`;
     screen.text(x + 76 - nxt.length, 16, nxt, INK.dust);
@@ -2939,13 +3038,20 @@ function drawCodexParty(): void {
   screen.text(x, 19, `HP ${def.stats.hp}    MP ${def.stats.mp}    SPD ${def.stats.spd}`, INK.ink);
   screen.text(x, 21, `ATK ${def.stats.atk}   DEF ${def.stats.def}   MAG ${def.stats.mag}   RES ${def.stats.res}   LCK ${def.stats.lck}`, INK.ink);
   screen.text(x, 24, 'SKILLS', INK.gold);
+  // Everything they know, two to a row; then what the next level brings.
+  const half = Math.ceil(def.skills.length / 2);
   def.skills.forEach((sk, i) => {
-    screen.text(x, 26 + i * 3, sk.name, INK.ink);
-    screen.text(x + 55, 26 + i * 3, `${sk.cost} MP`, INK.slate);
-    const desc = screen.wrap(sk.desc, 74)[0] ?? '';
-    screen.text(x, 27 + i * 3, desc, INK.dust);
+    const cx = x + (i < half ? 0 : 39);
+    const cy = 26 + (i < half ? i : i - half);
+    screen.text(cx, cy, sk.name, INK.ink);
+    screen.text(cx + 30, cy, `${sk.cost}`.padStart(3, ' '), INK.slate);
   });
-  const below = 26 + def.skills.length * 3 + 1;
+  const next = LEARN[entry.key as Hero].find(([at]) => at > rec.lv);
+  let below = 26 + half + 1;
+  if (next) {
+    screen.text(x, below, `NEXT  ${next[1].name} at level ${next[0]}`, INK.sage);
+    below += 2;
+  }
   const used = screen.paragraph(x, below, 74, entry.text, INK.slate, 5);
   screen.paragraph(x, Math.max(44, below + used + 1), 74, entry.quote, INK.plum, 3);
 }

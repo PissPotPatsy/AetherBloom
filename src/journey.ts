@@ -219,7 +219,7 @@ const MARK: Partial<Record<Terrain, [string, number, number]>> = {
   shallows: ['~', INK.dust, INK.panel], island: ['o', INK.bone, INK.slate], reef: ['*', INK.frost, INK.plum], inksea: ['~', INK.rose, INK.ink], edge: ['*', INK.paper, INK.lilac],
 };
 
-export type JourneyOut = { kind: 'fight'; foes: string[]; lead: string; place: string; names?: string[] } | { kind: 'boss'; id: string } | { kind: 'leave' } | null;
+export type JourneyOut = { kind: 'fight'; foes: string[]; lead: string; place: string; names?: string[] } | { kind: 'boss'; id: string } | { kind: 'shop'; keeper: 'tamsin' } | { kind: 'leave' } | null;
 
 /** Who waits at a place on the road, the first time the party comes to it. */
 export const ROAD_BOSSES: Record<string, { id: string; intro: Line[] }> = {
@@ -450,9 +450,16 @@ export class Journey {
     if (k === 'right') return this.step(1, 0);
     if (k === 'up') return this.step(0, -1);
     if (k === 'down') return this.step(0, 1);
+    // Tamsin Quill's boat is moored at the Reedways: Z there is a visit to her, not a look round.
+    if (k === 'confirm' && this.atTamsin()) return { kind: 'shop', keeper: 'tamsin' };
     if (k === 'confirm') this.mode = 'look';
     if (k === 'cancel') return { kind: 'leave' };
     return null;
+  }
+
+  /** Standing at the Reedways, where Tamsin Quill's boat is moored. */
+  atTamsin(): boolean {
+    return this.x === PLACES.reedways.x && this.y === PLACES.reedways.y;
   }
 
   draw(s: Screen, t: number): void {
@@ -540,7 +547,7 @@ export class Journey {
     if (this.note) s.paragraph(2, 41, 128, this.note, INK.dust, 1);
     s.text(2, 43, '@ the party    ? a place not yet seen    @ seen    ! an errand    ~ water    " moor    & woods    m hamlets    : roads', INK.dust);
     if (this.mode === 'map') {
-      s.text(2, 47, 'ARROWS  walk     Z  look around     X  back to the map of Vell', INK.slate);
+      s.text(2, 47, this.atTamsin() ? "ARROWS  walk     Z  Tamsin Quill's boat     X  back to the map of Vell" : 'ARROWS  walk     Z  look around     X  back to the map of Vell', this.atTamsin() ? INK.gold : INK.slate);
       s.paragraph(2, 50, 128, 'Every step turns the day a little. Out here there are fights with what lives in each country, people with rumours worth following, and places worth stopping for.', INK.dust, 3);
     }
   }

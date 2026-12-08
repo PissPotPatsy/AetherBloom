@@ -174,10 +174,15 @@ export function drawCommandWindow(s: Screen, battle: Battle, hud: HudState, t: n
   if (hud.menu !== 'target') {
     // A long list (a full pack) is set tighter so it fits the window.
     const step = rows.length > 5 ? 1 : 2;
-    rows.forEach((row, i) => {
-      if (i > 7) return;
+    // A long list (a hero with many skills) scrolls: eight rows at a time, following the choice.
+    const first = rows.length > 8 ? Math.max(0, Math.min(hud.sel - 6, rows.length - 8)) : 0;
+    if (first > 0) s.text(33, y0 - 1, '^', INK.gold);
+    if (first + 8 < rows.length) s.text(33, y0 + 8 * step - 1, 'v', INK.gold);
+    rows.forEach((row, idx) => {
+      const i = idx - first;
+      if (i < 0 || i > 7) return;
       const y = y0 + i * step;
-      const selected = i === hud.sel;
+      const selected = idx === hud.sel;
       if (selected) {
         s.fill(4, y - (step - 1), 31, step, INK.ink);
         s.set(3, y, Math.sin(t * 7) > -0.4 ? '>' : ' ', INK.gold);

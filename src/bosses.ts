@@ -693,7 +693,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   censor: {
     id: 'censor', name: 'The Censor', short: 'CENSOR', role: 'A living blot of ink that erases', actNo: 2, place: 'stacks', where: 'The Stacks',
-    lead: 'Between the shelves the ink has stood up. Where it touches the pages, the names go white.', w: 32, h: 24, stats: [1344, 49, 28, 68, 32, 22], aff: { ember: 1.4, radiant: 1.4, umbral: 0.4 }, death: 'unravel',
+    lead: 'Between the shelves the ink has stood up. Where it touches the pages, the names go white.', w: 32, h: 24, stats: [1344, 61, 28, 85, 32, 22], aff: { ember: 1.4, radiant: 1.4, umbral: 0.4 }, death: 'unravel',
     tell: 'The shears open wide before it cuts a word.',
     note: 'It cuts the party’s commands out of their menus, one by one. Every quarter of its ink you take off gives a word back, and radiant light shows a word again where it was cut.',
     paint: paintCensor,
@@ -718,7 +718,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   concordance: {
     id: 'concordance', name: 'The Concordance', short: 'CONCORDANCE', role: 'Ottilie’s machine, to ring every name at once', actNo: 2, place: 'everbell', where: 'The Ever-Bell',
-    lead: 'Under the Ever-Bell, Ottilie’s machine of brass and ink raises its hammers. "No one will ever be forgotten again."', w: 34, h: 25, stats: [933, 35, 34, 38, 30, 16], aff: { storm: 1.6, frost: 1.2, ember: 0.7 }, death: 'shatter',
+    lead: 'Under the Ever-Bell, Ottilie’s machine of brass and ink raises its hammers. "No one will ever be forgotten again."', w: 34, h: 25, stats: [1306, 33, 34, 36, 30, 16], aff: { storm: 1.6, frost: 1.2, ember: 0.7 }, death: 'shatter',
     adds: ['inkscribe', 'inkscribe'],
     tell: 'The gauge climbs a tone every turn. At five, it rings every name at once.',
     note: 'It gathers tones toward ringing everything: the more names the party holds, the harder that lands. Every guard in the party dampens it a tone; storm jars a tone loose. It cannot be fully stopped, only made to ring less.',
@@ -753,7 +753,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   overfedkiln: {
     id: 'overfedkiln', name: 'The Overfed Kiln', short: 'OVERFED KILN', role: 'A fire fed so many names it grew a shape', actNo: 3, place: 'greatkiln', where: 'The Kiln Island',
-    lead: 'The Great Kiln stands up out of its own fire. It shouts the last name it ate.', w: 36, h: 25, stats: [1968, 67, 30, 50, 26, 14], aff: { frost: 1.8, storm: 1.2, ember: -1 }, death: 'collapse',
+    lead: 'The Great Kiln stands up out of its own fire. It shouts the last name it ate.', w: 36, h: 25, stats: [2508, 74, 30, 55, 26, 14], aff: { frost: 1.8, storm: 1.2, ember: -1 }, death: 'collapse',
     tell: 'Its kiln-door mouth opens wide before it swallows.',
     note: 'It swallows: a party member loses a piece of their name and it heals. Every third of it you knock off crumbles away, and what is left is faster. Fire feeds it; frost cracks it.',
     paint: paintOverfedKiln,
@@ -778,7 +778,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   register: {
     id: 'register', name: 'The Register', short: 'REGISTER', role: 'What Ottilie Quaire became', actNo: 3, place: 'quire', where: 'The Drowned Registry',
-    lead: 'In the drowned halls a body of ink in a clerk’s collar is writing one name over every wall, and never spelling it the same way.', w: 28, h: 25, stats: [3195, 36, 26, 63, 36, 22], aff: { ember: 1.4, radiant: 1.3, frost: 0.7 }, death: 'unravel',
+    lead: 'In the drowned halls a body of ink in a clerk’s collar is writing one name over every wall, and never spelling it the same way.', w: 28, h: 25, stats: [5455, 45, 26, 79, 36, 22], aff: { ember: 1.4, radiant: 1.3, frost: 0.7 }, death: 'unravel',
     tell: 'She lifts the quill before she writes someone down.',
     note: 'She writes the party into her register: whoever is written down is held still for a turn. Once her ink is half spent, her son’s name, read off the Tollhouse wall, can be given back to her.',
     paint: paintRegister,
@@ -807,7 +807,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   overgraft: {
     id: 'overgraft', name: 'The Overgraft', short: 'OVERGRAFT', role: 'Every root in the orchard, knotted into one animal', actNo: 3, place: 'motherpane', where: 'The Glass Reef',
-    lead: 'The roots of the orchard have knotted into one animal. It reaches for you the way a gardener reaches for a cutting.', w: 40, h: 25, stats: [1169, 26, 30, 22, 26, 18], aff: { storm: 1.8, ember: 0.6 }, death: 'shatter',
+    lead: 'The roots of the orchard have knotted into one animal. It reaches for you the way a gardener reaches for a cutting.', w: 40, h: 25, stats: [2466, 29, 30, 25, 26, 18], aff: { storm: 1.8, ember: 0.6 }, death: 'shatter',
     tell: 'Its head pulls back, and the roots tighten.',
     note: 'It grafts one of the party in: they are held, and drained to feed it, until someone breaks the graft with storm or Together. Shardlings grow off it.',
     paint: paintOvergraft,
@@ -842,7 +842,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   sentrychoir: {
     id: 'sentrychoir', name: 'The Sentry Choir', short: 'SENTRY CHOIR', role: 'Every Sentry in the sea, ringing over each other', actNo: 3, place: 'everbell', where: 'The Bell Shards',
-    lead: 'Drawn to the broken bell, every Sentry in the sea has come. They begin to ring, one after another, in canon.', w: 18, h: 14, stats: [720, 45, 28, 0, 22, 18], aff: { storm: 1.6, umbral: 0.55 }, death: 'shatter',
+    lead: 'Drawn to the broken bell, every Sentry in the sea has come. They begin to ring, one after another, in canon.', w: 18, h: 14, stats: [1194, 50, 28, 0, 22, 18], aff: { storm: 1.6, umbral: 0.55 }, death: 'shatter',
     adds: ['sentrychoir', 'sentrychoir'],
     tell: 'Each bell swings back in turn. When all three are still standing at the end of a round, they ring together.',
     note: 'Three bells in canon. While all three stand, every round ends with them ringing together across the whole party. Break one and the canon breaks.',
@@ -865,7 +865,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   hesk2: {
     id: 'hesk2', name: 'Hesk Fenn, slipping', short: 'HESK', role: 'The Kiln-mother, losing her name', actNo: 3, place: 'greatkiln', where: 'The Kiln Island',
-    lead: 'Hesk is burning the living to keep them. Her own name is slipping: the blank is on her too.', w: 26, h: 25, stats: [3885, 60, 26, 60, 28, 22], aff: { frost: 1.5, ember: 0 }, death: 'collapse',
+    lead: 'Hesk is burning the living to keep them. Her own name is slipping: the blank is on her too.', w: 26, h: 25, stats: [4913, 67, 26, 67, 28, 22], aff: { frost: 1.5, ember: 0 }, death: 'collapse',
     tell: 'She raises the brand before she burns someone.',
     note: 'Every turn she loses a little more of herself. When she is low enough to listen, she asks Odalys to burn her name into a stone: say it, and it is kept, chosen rather than grabbed.',
     paint: (f, u) => paintHesk(f, u, true),
@@ -986,7 +986,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   everkept: {
     id: 'everkept', name: 'The Everkept', short: 'EVERKEPT', role: 'The weight itself', actNo: 4, place: 'edge', where: 'The Sea’s Edge',
-    lead: 'Out of the aether rises the weight itself: every lamp, ash-stone, glass tree, bell, register page and salted body the world would not put down, fused into one shape that wants nothing ever to end.', w: 42, h: 25, stats: [2214, 61, 34, 61, 34, 18], aff: {}, death: 'unravel',
+    lead: 'Out of the aether rises the weight itself: every lamp, ash-stone, glass tree, bell, register page and salted body the world would not put down, fused into one shape that wants nothing ever to end.', w: 42, h: 25, stats: [3168, 77, 34, 77, 34, 18], aff: {}, death: 'unravel',
     tell: 'The layer that is speaking lights up before it acts.',
     note: 'Its phases are the regions in reverse: ink, bells, glass, salt, ash, lamps. Each is weak to whoever learned that place’s lesson: ink to Linnet, salt to Bryn, ash to Odalys, lamps to Sera, and bells and glass to storm, since Tollen and Wren are not here. In its last phase it speaks in every loving voice.',
     paint: paintEverkept,

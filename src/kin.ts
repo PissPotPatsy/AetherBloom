@@ -144,7 +144,7 @@ export const KIN: Record<string, KinDef> = {
   reedwraith: {
     id: 'reedwraith', name: 'Reed-wraith', short: 'WRAITH', role: "A drowned ferryman's shape, woven of reeds", regions: ['reedways', 'wilds'], plan: 'folk',
     look: L(INK.sage, INK.teal, INK.panel, INK.frost), f: ['reeds', 'float'], size: 1.05, tier: 2,
-    stats: [148, 42, 12, 51, 16, 22], aff: { ember: 1.8, frost: 0.55 }, death: 'unravel',
+    stats: [191, 42, 12, 51, 16, 22], aff: { ember: 1.8, frost: 0.55 }, death: 'unravel',
     moves: [spell('Hiss of the Reeds', 'storm', 7, 3), hex('Wind Through the Beds', 'slow', 2, 1, 'all', 'storm')],
     tell: 'The reeds lean all one way, though there is no wind.',
   },
@@ -158,7 +158,7 @@ export const KIN: Record<string, KinDef> = {
   mudmourner: {
     id: 'mudmourner', name: 'Mud-mourner', short: 'MOURNER', role: 'River silt that weeps and keeps you', regions: ['reedways', 'wilds'], plan: 'heap',
     look: L(INK.dust, INK.slate, INK.panel, INK.frost), f: ['mud'], size: 1.05, tier: 2,
-    stats: [171, 62, 22, 44, 18, 8], aff: { ember: 1.4, frost: 0.55, storm: 0.7 }, death: 'melt',
+    stats: [171, 87, 22, 62, 18, 8], aff: { ember: 1.4, frost: 0.55, storm: 0.7 }, death: 'melt',
     moves: [{ ...hit('Holds On', 6, 3), special: 'pull' }, { kind: 'heal', name: 'Weeps', element: 'umbral', power: 18, target: 'self', weight: 1 }],
     tell: 'It begins to cry, and the ground softens.',
   },
@@ -175,14 +175,14 @@ export const KIN: Record<string, KinDef> = {
   ashhound: {
     id: 'ashhound', name: 'Ash-hound', short: 'ASHDOG', role: 'Dogs of cinder that follow the wind', regions: ['downs'], plan: 'beast',
     look: L(INK.bone, INK.dust, INK.slate, INK.ember), f: ['embers'], size: 0.95, tier: 2,
-    stats: [114, 32, 12, 10, 10, 30], aff: { frost: 1.6, ember: 0 }, death: 'collapse',
+    stats: [149, 32, 12, 10, 10, 30], aff: { frost: 1.6, ember: 0 }, death: 'collapse',
     moves: [hit('Burning Bite', 7, 3, 'ember'), hex('Scatters Embers', 'burn', 2, 1, 'all', 'ember')],
     tell: 'It drops its head and the embers on its back flare.',
   },
   kilngolem: {
     id: 'kilngolem', name: 'Kiln-golem', short: 'GOLEM', role: 'Name tablets of fired clay, walking', regions: ['downs'], plan: 'golem',
     look: L(INK.rose, INK.plum, INK.panel, INK.ember), f: ['tablets'], size: 1, tier: 2,
-    stats: [217, 59, 28, 12, 12, 8], aff: { storm: 1.6, frost: 1.3, ember: 0 }, death: 'shatter',
+    stats: [217, 93, 28, 19, 12, 8], aff: { storm: 1.6, frost: 1.3, ember: 0 }, death: 'shatter',
     moves: [hit('Falls On You', 12, 3), { ...hit('Cracks a Name Off', 6, 1), special: 'unmake' }],
     tell: 'Its top tablet grinds as it leans back.',
   },
@@ -213,7 +213,7 @@ export const KIN: Record<string, KinDef> = {
   saltwight: {
     id: 'saltwight', name: 'Salt-wight', short: 'SALT', role: 'Someone who stood too long on the pans', regions: ['saltmere'], plan: 'folk',
     look: L(INK.paper, INK.bone, INK.dust, INK.frost), f: ['crust', 'smooth'], size: 1, tier: 2,
-    stats: [145, 52, 24, 16, 12, 12], aff: { storm: 1.6, frost: 0.55, umbral: 0.7 }, death: 'shatter',
+    stats: [145, 69, 24, 21, 12, 12], aff: { storm: 1.6, frost: 0.55, umbral: 0.7 }, death: 'shatter',
     moves: [hit('Crust Blow', 9, 3), hex('Salts the Wound', 'burn', 2, 1, 'one', 'none')],
     tell: 'Salt sifts off its shoulders as it turns.',
     names: [['kin_pannet', 'Ivo Pannet', 'Raked the pans for his whole life, and stood out one evening to watch them dry.']],
@@ -237,7 +237,7 @@ export const KIN: Record<string, KinDef> = {
   grafted: {
     id: 'grafted', name: 'The Grafted', short: 'GRAFT', role: 'Gardeners half turned to glass', regions: ['orchard'], plan: 'folk',
     look: L(INK.frost, INK.lilac, INK.plum, INK.paper), f: ['branches', 'glass'], size: 1.05, tier: 3,
-    stats: [172, 35, 22, 25, 18, 16], aff: { storm: 1.8, ember: 0.55 }, death: 'shatter',
+    stats: [172, 49, 22, 35, 18, 16], aff: { storm: 1.8, ember: 0.55 }, death: 'shatter',
     moves: [hit('Branch Cut', 10, 3), spell('Bleeds Light', 'radiant', 8, 1)],
     tell: 'The branch in its arm rings like a struck glass.',
     names: [['kin_wren', 'Ash Wren', 'Wren’s cousin. She grafted her husband herself and then would not leave the tree.'], ['kin_lisle2', 'Tobit Lisle', 'Cut the first graft in the orchard, eighty years ago, and is most of a tree now.']],
@@ -245,21 +245,21 @@ export const KIN: Record<string, KinDef> = {
   prismmoth: {
     id: 'prismmoth', name: 'Prism-moth', short: 'PRISM', role: 'Splits light into seven colours, and one that hurts', regions: ['orchard'], plan: 'flyer',
     look: L(INK.paper, INK.lilac, INK.plum, INK.gold), f: ['moth', 'prism'], size: 1, tier: 3, hover: true,
-    stats: [97, 18, 12, 35, 22, 32], aff: { storm: 1.6, radiant: 0.55 }, death: 'shatter',
+    stats: [146, 25, 12, 49, 22, 32], aff: { storm: 1.6, radiant: 0.55 }, death: 'shatter',
     moves: [spell('The Eighth Colour', 'radiant', 9, 3), hex('Dazzle', 'slow', 2, 1, 'all', 'radiant')],
     tell: 'Its wings open and the light goes to bands.',
   },
   shardling: {
     id: 'shardling', name: 'Shardling', short: 'SHARD', role: 'Glass seedlings that walk', regions: ['orchard'], plan: 'crab',
     look: L(INK.paper, INK.frost, INK.lilac, INK.gold), f: ['spikes', 'glass'], size: 0.7, tier: 3,
-    stats: [88, 30, 18, 12, 12, 26], aff: { storm: 2 }, death: 'shatter',
+    stats: [138, 40, 18, 16, 12, 26], aff: { storm: 2 }, death: 'shatter',
     moves: [hit('Splinters', 7, 3), { ...hex('Calls the Grove', 'haste', 2, 1), kind: 'buff', target: 'allies', special: 'call' }],
     tell: 'Its points turn toward you.',
   },
   glassfox: {
     id: 'glassfox', name: 'Glass-fox', short: 'FOX', role: 'Clear as water; seen only by what it reflects', regions: ['orchard'], plan: 'beast',
     look: L(INK.paper, INK.frost, INK.lilac, INK.gold), f: ['glass'], size: 0.85, tier: 3,
-    stats: [87, 32, 14, 18, 18, 36], aff: { storm: 1.8, radiant: 0.7 }, death: 'shatter',
+    stats: [133, 32, 14, 18, 18, 36], aff: { storm: 1.8, radiant: 0.7 }, death: 'shatter',
     moves: [hit('Quick Bite', 8, 3), { ...hex('Not There', 'haste', 2, 1, 'one', 'none'), kind: 'buff', target: 'self' }],
     tell: 'For a moment there is nothing to see.',
   },
@@ -268,14 +268,14 @@ export const KIN: Record<string, KinDef> = {
   shelfgolem: {
     id: 'shelfgolem', name: 'Shelf-golem', short: 'SHELF', role: 'A bookcase, walking', regions: ['quire'], plan: 'golem',
     look: L(INK.brass, INK.plum, INK.panel, INK.bone), f: ['shelves'], size: 1, tier: 3,
-    stats: [143, 131, 30, 33, 16, 8], aff: { ember: 1.8, storm: 1.2 }, death: 'fold',
+    stats: [198, 183, 30, 46, 16, 8], aff: { ember: 1.8, storm: 1.2 }, death: 'fold',
     moves: [hit('Slams Its Shelves', 12, 3), { ...hit('Falls Open', 6, 1), special: 'pull' }],
     tell: 'Its shelves swing open, every one.',
   },
   inkscribe: {
     id: 'inkscribe', name: 'Ink-scribe', short: 'SCRIBE', role: "Ottilie's clerks, writing you into the register", regions: ['quire'], plan: 'folk',
     look: L(INK.bone, INK.slate, INK.panel, INK.ink), f: ['quill', 'hood'], size: 0.95, tier: 3,
-    stats: [136, 35, 16, 61, 24, 20], aff: { ember: 1.6, frost: 1.2, radiant: 0.8 }, death: 'fold',
+    stats: [136, 41, 16, 73, 24, 20], aff: { ember: 1.6, frost: 1.2, radiant: 0.8 }, death: 'fold',
     moves: [{ ...spell('Writes You Down', 'umbral', 8, 2), special: 'unmake' }, hex('Strikes You Out', 'silence', 2, 1)],
     tell: 'It dips the quill.',
     names: [['kin_vane', 'Clerk Vane', 'No relation to the Keeper, he always said. He was lying.'], ['kin_quaire2', 'Simeon Quaire', 'Ottilie’s brother, who copied the register by hand twice over.']],
@@ -283,14 +283,14 @@ export const KIN: Record<string, KinDef> = {
   censorling: {
     id: 'censorling', name: 'Censorling', short: 'CENSOR', role: 'A small blot with shears, cutting words out of the menu', regions: ['quire'], plan: 'golem',
     look: L(INK.paper, INK.bone, INK.slate, INK.ember), f: ['shears'], size: 0.95, tier: 3,
-    stats: [154, 63, 18, 69, 22, 18], aff: { ember: 1.6, storm: 1.3 }, death: 'fold',
+    stats: [154, 145, 18, 159, 22, 18], aff: { ember: 1.6, storm: 1.3 }, death: 'fold',
     moves: [hex('Cuts a Word', 'silence', 3, 3), hit('Snips', 8, 2)],
     tell: 'The shears open.',
   },
   indexcrawler: {
     id: 'indexcrawler', name: 'Index-crawler', short: 'INDEX', role: 'Card files that find you by your name', regions: ['quire'], plan: 'crawler',
     look: L(INK.paper, INK.bone, INK.dust, INK.ember), f: ['cards'], size: 1.1, tier: 3,
-    stats: [167, 30, 18, 22, 16, 22], aff: { ember: 1.8 }, death: 'fold',
+    stats: [167, 50, 18, 37, 16, 22], aff: { ember: 1.8 }, death: 'fold',
     moves: [hit('Finds You', 9, 3), { ...spell('Cross-reference', 'umbral', 7, 1, 'all'), special: 'unmake' }],
     tell: 'Its cards riffle to your name.',
   },
@@ -306,14 +306,14 @@ export const KIN: Record<string, KinDef> = {
   clapperhound: {
     id: 'clapperhound', name: 'Clapper-hound', short: 'CLAPPER', role: 'Iron clappers on legs, ringing as they run', regions: ['bellwold'], plan: 'beast',
     look: L(INK.bone, INK.dust, INK.slate, INK.gold), f: ['iron'], size: 0.95, tier: 3,
-    stats: [103, 38, 24, 0, 12, 28], aff: { storm: 1.6, umbral: 0.55 }, death: 'shatter',
+    stats: [112, 48, 24, 0, 12, 28], aff: { storm: 1.6, umbral: 0.55 }, death: 'shatter',
     moves: [hit('Rings You', 10, 3, 'storm'), hex('Deafening', 'silence', 1, 1, 'all', 'storm')],
     tell: 'It rears, and its clapper swings back.',
   },
   thedeaf: {
     id: 'thedeaf', name: 'The Deaf', short: 'DEAF', role: "Wax-eared folk who can't hear their names", regions: ['bellwold'], plan: 'folk',
     look: L(INK.bone, INK.rose, INK.plum, INK.bone), f: ['waxears', 'coat'], size: 1, tier: 3,
-    stats: [167, 38, 20, 12, 18, 16], aff: { ember: 1.4, storm: 0.55 }, death: 'collapse',
+    stats: [215, 53, 20, 17, 18, 16], aff: { ember: 1.4, storm: 0.55 }, death: 'collapse',
     moves: [hit('Hits Anything That Speaks', 11, 3), hex('Shouts', 'slow', 2, 1, 'all', 'storm')],
     tell: 'It turns toward the last thing said.',
     names: [['kin_tollen2', 'Edda Tollen', 'Tollen’s mother. She plugged her ears with wax the morning the bells stopped saying her name.'], ['kin_harl', 'Brother Harl', 'Rang the noon bell, and asked to be let off it.']],
@@ -321,14 +321,14 @@ export const KIN: Record<string, KinDef> = {
   belfrybat: {
     id: 'belfrybat', name: 'Belfry-bat', short: 'BAT', role: 'Shrieks on the hour', regions: ['bellwold'], plan: 'flyer',
     look: L(INK.bone, INK.dust, INK.plum, INK.rose), f: ['bat'], size: 1, tier: 3, hover: true,
-    stats: [114, 28, 10, 22, 14, 36], aff: { radiant: 1.6, storm: 1.3 }, death: 'collapse',
+    stats: [185, 28, 10, 22, 14, 36], aff: { radiant: 1.6, storm: 1.3 }, death: 'collapse',
     moves: [spell('Shrieks the Hour', 'storm', 7, 2, 'all'), hit('Bites', 7, 3)],
     tell: 'It hangs still, and the hour comes.',
   },
   weightgolem: {
     id: 'weightgolem', name: 'Weight-glass golem', short: 'WEIGHT', role: 'The weight of remembering, grown a shape', regions: ['bellwold'], plan: 'golem',
     look: L(INK.frost, INK.lilac, INK.plum, INK.ink), f: ['weight'], size: 1.1, tier: 3,
-    stats: [175, 62, 32, 40, 22, 12], aff: { storm: 1.8, radiant: 1.2 }, death: 'shatter',
+    stats: [175, 123, 32, 79, 22, 12], aff: { storm: 1.8, radiant: 1.2 }, death: 'shatter',
     moves: [hit('Bears Down', 18, 3), hex('The Weight', 'slow', 3, 1, 'all')],
     tell: 'Everything near it leans in.',
   },
@@ -369,7 +369,7 @@ export const KIN: Record<string, KinDef> = {
   drowned: {
     id: 'drowned', name: 'The Drowned', short: 'DROWNED', role: 'Smoothfaces and Brined under the sea', regions: ['sea', 'mouth', 'inksea'], plan: 'folk',
     look: L(INK.teal, INK.slate, INK.panel, INK.frost), f: ['smooth', 'drip', 'float'], size: 1, tier: 4,
-    stats: [169, 70, 22, 46, 22, 12], aff: { radiant: 1.6, storm: 1.4, ember: 0.4 }, death: 'melt',
+    stats: [209, 98, 22, 64, 22, 12], aff: { radiant: 1.6, storm: 1.4, ember: 0.4 }, death: 'melt',
     moves: [hit('Slow Embrace', 12, 3), { ...hex('Takes You Down', 'slow', 2, 1), special: 'pull' }],
     tell: 'Bubbles rise from where its mouth was.',
     names: [['kin_maud2', 'Ellis Ferrow, drowned', 'Maud’s husband again, under the sea now, still walking toward her window.']],
@@ -377,7 +377,7 @@ export const KIN: Record<string, KinDef> = {
   letterkin: {
     id: 'letterkin', name: 'Letterkin', short: 'LETTERS', role: 'Loose letters crawling into half-words', regions: ['inksea'], plan: 'crawler',
     look: L(INK.paper, INK.bone, INK.dust, INK.rose), f: ['letters'], size: 1.1, tier: 4,
-    stats: [141, 32, 16, 32, 20, 28], aff: { radiant: 1.6 }, death: 'unravel',
+    stats: [199, 47, 16, 47, 20, 28], aff: { radiant: 1.6 }, death: 'unravel',
     moves: [spell('Half a Word', 'umbral', 10, 3), { ...hit('Spells You', 8, 1), special: 'unmake' }],
     tell: 'The letters shuffle into a word you almost know.',
   },
@@ -391,7 +391,7 @@ export const KIN: Record<string, KinDef> = {
   reefgrafted: {
     id: 'reefgrafted', name: 'Reef-grafted', short: 'REEF', role: "The orchard's gardeners, now coral", regions: ['sea'], plan: 'folk',
     look: L(INK.rose, INK.plum, INK.panel, INK.gold), f: ['coral', 'branches', 'float'], size: 1.05, tier: 4,
-    stats: [136, 40, 26, 25, 22, 14], aff: { storm: 1.8, ember: 0.55 }, death: 'shatter',
+    stats: [136, 56, 26, 35, 22, 14], aff: { storm: 1.8, ember: 0.55 }, death: 'shatter',
     moves: [hit('Coral Cut', 13, 3), hex('Spores', 'burn', 3, 1, 'all', 'verdant')],
     tell: 'The coral opens like a hand.',
     names: [['kin_wren2', 'Hob Wren', 'Grew roses on the glass, before. Still grows something.']],
@@ -399,14 +399,14 @@ export const KIN: Record<string, KinDef> = {
   unwritten: {
     id: 'unwritten', name: 'Unwritten', short: 'UNWRIT', role: 'An outline with nothing inside', regions: ['inksea', 'sea'], plan: 'heap',
     look: L(INK.frost, INK.ink, INK.ink, INK.paper), f: ['unwritten'], size: 1.05, tier: 4,
-    stats: [134, 38, 20, 38, 26, 24], aff: { radiant: 2, umbral: -1 }, death: 'unravel',
+    stats: [134, 63, 20, 63, 26, 24], aff: { radiant: 2, umbral: -1 }, death: 'unravel',
     moves: [{ ...spell('Unsings', 'umbral', 11, 3), special: 'unmake' }, hex('Nothing Here', 'silence', 2, 1, 'all')],
     tell: 'Its outline flickers, and for a moment you can see through it.',
   },
   brood: {
     id: 'brood', name: "The Leviathan's brood", short: 'BROOD', role: 'Small serpents of unsung names', regions: ['inksea'], plan: 'crawler',
     look: L(INK.lilac, INK.plum, INK.panel, INK.rose), f: ['brood'], size: 1, tier: 4,
-    stats: [86, 45, 18, 36, 20, 32], aff: { radiant: 1.6, umbral: 0.55 }, death: 'unravel',
+    stats: [86, 36, 18, 29, 20, 32], aff: { radiant: 1.6, umbral: 0.55 }, death: 'unravel',
     moves: [hit('Bites a Letter Off', 10, 3), { ...hex('Calls the Brood', 'haste', 2, 1), kind: 'buff', target: 'allies', special: 'call' }],
     tell: 'It opens a mouth full of words.',
   },
@@ -425,9 +425,12 @@ export const KIN_TUNE_ID: Record<string, { hp?: number; atk?: number; mag?: numb
 export function kinUnit(k: KinDef): UnitDef {
   const m = TIER_MULT[k.tier];
   const [hp, atk, def, mag, res, spd] = k.stats;
+  // Guard grows gently with the country; force grows as fast as a hero's does, so a creature of a
+  // hard country can still hurt a company grown to meet it.
   const g = 0.75 + m / 4;
+  const f = 0.6 + 0.4 * m;
   const o = KIN_TUNE_ID[k.id] ?? {};
-  const stats: Stats = { hp: Math.round(hp * m * KIN_TUNE.hp * (o.hp ?? 1)), mp: 40, atk: Math.round(atk * g * KIN_TUNE.atk * (o.atk ?? 1)), def: Math.round(def * g), mag: Math.round(mag * g * KIN_TUNE.mag * (o.mag ?? 1)), res: Math.round(res * g), spd, lck: 8 };
+  const stats: Stats = { hp: Math.round(hp * m * KIN_TUNE.hp * (o.hp ?? 1)), mp: 40, atk: Math.round(atk * f * KIN_TUNE.atk * (o.atk ?? 1)), def: Math.round(def * g), mag: Math.round(mag * f * KIN_TUNE.mag * (o.mag ?? 1)), res: Math.round(res * g), spd, lck: 8 };
   return { id: k.id, name: k.name, short: k.short, role: k.role, sprite: k.id as never, stats, affinities: k.aff, skills: [], foe: true };
 }
 

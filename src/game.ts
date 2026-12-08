@@ -271,6 +271,8 @@ export class Battle {
   party: Unit[];
   /** Companions waiting out of the fight; Switch trades one for whoever is acting. */
   reserve: Unit[] = [];
+  /** Every hero who stood in the light at some point in this fight: only they learn from it. */
+  fought = new Set<string>();
   foes: Unit[];
   log: LogLine[] = [];
   turn = 0;
@@ -338,6 +340,7 @@ export class Battle {
     });
     this.party = units.slice(0, SLOTS.length);
     this.reserve = units.slice(SLOTS.length);
+    for (const u of this.party) this.fought.add(u.def.id);
     this.api = {
       b: this,
       log: (text, tone = 'ink') => this.pushLog(text, tone),
@@ -768,6 +771,7 @@ export class Battle {
     out.pose = out.hp > 0 ? 'idle' : 'fallen';
     this.party[slot] = incoming;
     this.reserve[r] = out;
+    this.fought.add(incoming.def.id);
     this.emit({ kind: 'spawn', unit: incoming, element: 'radiant' });
   }
 

@@ -1,4 +1,4 @@
-import { freshLevels, grownStats, skillsAt } from './levels';
+import { freshLevels, grownStats, skillsAt, tomeSkills } from './levels';
 import { Element, HEROES, HeroKey, ITEMS, Stats, StatusKind, UnitDef } from './data';
 
 /**
@@ -119,6 +119,8 @@ export interface Inventory {
   light: number;
   /** Each hero's level, and their experience toward the next. */
   levels: Record<HeroKey, { lv: number; xp: number }>;
+  /** Spells bought as tomes, by who learned them, in the order learned. */
+  spells: Record<HeroKey, string[]>;
 }
 
 export function freshInventory(): Inventory {
@@ -127,6 +129,7 @@ export function freshInventory(): Inventory {
   return {
     light: 60,
     levels: freshLevels(),
+    spells: { sera: [], bryn: [], linnet: [], odalys: [], ilm: [] },
     marks: 60,
     items,
     pack: [],
@@ -155,6 +158,7 @@ export function setInventory(next: Inventory | undefined): void {
     equip: { ...base.equip, ...(next.equip ?? {}) },
     light: Math.max(0, Math.min(100, next.light ?? base.light)),
     levels: { ...base.levels, ...(next.levels ?? {}) },
+    spells: { ...base.spells, ...(next.spells ?? {}) },
   };
 }
 
@@ -188,7 +192,7 @@ export function equippedDef(key: HeroKey, lv = levelOf(key)): UnitDef {
   const stats = grownStats(key, lv);
   for (const k of STAT_KEYS) stats[k] += b[k] ?? 0;
   const wear = gear(inv.equip[key].wear);
-  return { ...base, stats, skills: skillsAt(key, lv), affinities: { ...base.affinities, ...(wear?.guard ?? {}) } };
+  return { ...base, stats, skills: [...skillsAt(key, lv), ...tomeSkills(inv.spells?.[key] ?? [])], affinities: { ...base.affinities, ...(wear?.guard ?? {}) } };
 }
 
 /** What putting a piece on a hero would change, stat by stat, against what they have on now. */
