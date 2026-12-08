@@ -1,10 +1,13 @@
 import { COLS, INK, ROWS, Screen, bayerAt } from './render';
+import type { HeroKey } from './data';
 import {
   fine,
   paintChoir,
   paintCityReflection,
   paintEcho,
+  paintBryn,
   paintIlm,
+  paintLinnet,
   paintMoon,
   paintMoth,
   paintOdalys,
@@ -106,6 +109,52 @@ export const ODALYS = sprite(
     '   ..    ..',
   ],
   { '#': INK.plum, '.': INK.bone, ':': INK.rose, '*': INK.gold, '~': INK.ember, o: INK.ember },
+);
+
+export const BRYN = sprite(
+  [
+    '      .###.',
+    '     .#####.',
+    '    .#######.',
+    '     .#...#.',
+    '     .#...#.',
+    '    .#######.',
+    '   .#########.',
+    '   .####.####.',
+    '   .#########.',
+    '   .####.####.',
+    '   .#########.',
+    '   .:#:#:#:#:.',
+    '    .###.###.',
+    '    .###.###.',
+    '   .####.####.',
+    '    ...   ...',
+  ],
+  { '#': INK.brass, '.': INK.bone, ':': INK.bone, '*': INK.gold, o: INK.frost },
+);
+
+export const LINNET = sprite(
+  [
+    '      .##.',
+    '     .###.',
+    '    .####.',
+    '    .#..#.',
+    '    .#..#.',
+    '     .##.',
+    '    .####.',
+    '   .######.',
+    '   .###.##.',
+    '   .######.',
+    '   .######.',
+    '   .###.##.',
+    '  .########.',
+    '  .########.',
+    '  .########.',
+    '  .########.',
+    '   .##..##.',
+    '   ..   ..',
+  ],
+  { '#': INK.slate, '.': INK.bone, ':': INK.frost, '*': INK.gold, o: INK.gold },
 );
 
 export const SENTRY = sprite(
@@ -449,14 +498,14 @@ export type Pose = 'idle' | 'guard' | 'windup' | 'strike' | 'cast' | 'fallen';
 
 export function drawHero(
   s: Screen,
-  key: 'sera' | 'ilm' | 'odalys',
+  key: HeroKey,
   x: number,
   y: number,
   t: number,
   pose: Pose = 'idle',
   unmade = 0,
 ): void {
-  const art = key === 'sera' ? SERA : key === 'ilm' ? ILM : ODALYS;
+  const art = heroArt(key);
   let bob = 0;
   let dx = 0;
   if (pose === 'idle') bob = Math.round(Math.sin(t * 2.2 + (key === 'ilm' ? 1 : 0)) * 0.5);
@@ -483,6 +532,8 @@ export function drawHero(
     // Fine print: the rim, the eyes, the lantern and the sword are all in the dot plate.
     if (key === 'sera') paintSera(fine, px, py, t, pose);
     else if (key === 'ilm') paintIlm(fine, px, py, t, pose);
+    else if (key === 'bryn') paintBryn(fine, px, py, t, pose);
+    else if (key === 'linnet') paintLinnet(fine, px, py, t, pose);
     else paintOdalys(fine, px, py, t, pose);
     erodeFine(fine, unmade, t);
     fine.resolve(s);
@@ -522,6 +573,12 @@ export function drawHero(
   } else if (key === 'ilm') {
     s.set(px + 8, py + 2, 'o', INK.frost);
     s.set(px + 10, py + 2, 'o', INK.frost);
+  } else if (key === 'bryn') {
+    s.set(px + 6, py + 3, 'o', INK.frost);
+    s.set(px + 8, py + 3, 'o', INK.frost);
+  } else if (key === 'linnet') {
+    s.set(px + 5, py + 3, 'o', INK.gold);
+    s.set(px + 7, py + 3, 'o', INK.gold);
   } else {
     s.set(px + 6, py + 2, 'o', INK.ember);
     s.set(px + 8, py + 2, 'o', INK.ember);
@@ -540,6 +597,19 @@ export function drawHero(
     const pulse = 0.5 + 0.5 * Math.sin(t * 3.9);
     s.set(px + 4, py + 9, 'o', pulse > 0.5 ? INK.ember : INK.brass);
     s.set(px + 3, py + 9, '*', INK.gold);
+  } else if (key === 'bryn') {
+    // The barge hook, taller than she is, its head curled back toward the foes.
+    for (let r = -1; r < 16; r++) s.set(px + 1, py + r, '|', INK.brass);
+    s.set(px + 1, py - 2, ')', INK.bone);
+    s.set(px, py - 3, '_', INK.bone);
+    s.set(px - 1, py - 2, '(', INK.bone);
+  } else if (key === 'linnet') {
+    // Ledger at her chest, quill in the far hand, a drop of ink at its tip.
+    s.set(px + 1, py + 9, '[', INK.bone);
+    s.set(px + 2, py + 9, '=', INK.bone);
+    s.set(px + 10, py + 9, '/', INK.bone);
+    s.set(px + 11, py + 8, '/', INK.paper);
+    if (Math.sin(t * 2) > 0.3) s.set(px + 11, py + 10, '.', INK.plum);
   } else if (key === 'ilm') {
     // Staff, always taller than he is.
     for (let r = -1; r < 17; r++) s.set(px + 13, py + r, '|', INK.brass);
@@ -795,8 +865,8 @@ function lantern(s: Screen, x: number, y: number, t: number): void {
   }
 }
 
-export function heroArt(key: 'sera' | 'ilm' | 'odalys'): Sprite {
-  return key === 'sera' ? SERA : key === 'ilm' ? ILM : ODALYS;
+export function heroArt(key: HeroKey): Sprite {
+  return key === 'sera' ? SERA : key === 'ilm' ? ILM : key === 'bryn' ? BRYN : key === 'linnet' ? LINNET : ODALYS;
 }
 
 export function foeArt(key: 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo' | 'wickman'): Sprite {

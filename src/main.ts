@@ -5,10 +5,10 @@ import {
   CODEX_HEROES,
   DISTRICTS,
   EncounterId,
-  RELEASE,
   ELEMENT_INK,
   FOES,
   HEROES,
+  HeroKey,
   PROLOGUE,
   Skill,
   Item,
@@ -73,12 +73,11 @@ let tr: { to: Scene; t: number; swapped: boolean } | null = null;
 // Act I: which streets hold their light, where the map cursor is, and which story page is up.
 const saved = new Set<EncounterId>();
 let mapSel = 0;
-let encounter: EncounterId = 'oil';
-type PlateKind = 'district' | 'offer' | 'release' | 'actEnd';
+let encounter: EncounterId = 'ferry';
+type PlateKind = 'district' | 'court' | 'actEnd';
 let plate: PlateKind = 'district';
 let plateId: EncounterId = 'oil';
 let nextPlate: { kind: PlateKind; id: EncounterId } | null = null;
-let plateSel = 0;
 let plateReveal = 0;
 
 const keys: string[] = [];
@@ -343,7 +342,6 @@ function applyScene(to: Scene): void {
     plate = nextPlate.kind;
     plateId = nextPlate.id;
     nextPlate = null;
-    plateSel = 0;
     plateReveal = 0;
   }
   if (to === 'codex') {
@@ -370,11 +368,16 @@ function courtOpen(): boolean {
   return saved.has('oil') && saved.has('ferry');
 }
 
+/** Act I runs in order: the Ferry Steps, then the Oil Market, then the Court. */
 function districtState(id: EncounterId): MapNode['state'] {
   if (saved.has(id)) return 'lit';
+  if (id === 'oil' && !saved.has('ferry')) return 'locked';
   if (id === 'court' && !courtOpen()) return 'locked';
   return 'open';
 }
+
+/** The bestiary only lists what Act I can meet; the Choir's second form waits for the Drowned Choir. */
+const ACT_ONE_FOES = CODEX_FOES.filter((f) => f.key !== 'vespera2' && f.key !== 'echo');
 
 /** The map's nodes: the three districts that can still be saved, and two already lost to the river. */
 function mapNodes(): MapNode[] {
@@ -385,7 +388,6 @@ function mapNodes(): MapNode[] {
 }
 
 function plateText(): { kicker: string; title: string; body: string } {
-  if (plate === 'release') return RELEASE;
   if (plate === 'actEnd') return ACT_ONE_END;
   const d = DISTRICTS.find((x) => x.id === plateId)!;
   return { kicker: d.kicker, title: d.title, body: d.body };
@@ -503,36 +505,27 @@ function handleKey(k: string): void {
       if (k === 'confirm') {
         const d = DISTRICTS[mapSel];
         if (districtState(d.id) === 'locked') break;
-        openPlate(d.id === 'court' ? 'offer' : 'district', d.id);
+        openPlate(d.id === 'court' ? 'court' : 'district', d.id);
       }
       if (k === 'cancel') go('title');
       break;
     }
     case 'plate':
-      if (plate === 'offer' && (k === 'up' || k === 'down' || k === 'left' || k === 'right')) plateSel = (plateSel + 1) % 2;
       if (k === 'confirm') {
         const total = plateLines().total;
         if (plateReveal < total) {
           plateReveal = total;
           break;
         }
-        if (plate === 'district') {
+        if (plate === 'district' || plate === 'court') {
           encounter = plateId;
           newBattle();
           go('battle');
-        } else if (plate === 'offer') {
-          if (plateSel === 0) {
-            encounter = 'court';
-            newBattle();
-            go('battle');
-          } else {
-            openPlate('release', 'court');
-          }
         } else {
           go('title');
         }
       }
-      if (k === 'cancel' && (plate === 'district' || plate === 'offer')) go('map');
+      if (k === 'cancel' && (plate === 'district' || plate === 'court')) go('map');
       break;
     case 'codex':
       if (k === 'cancel') go(codexPrev);
@@ -588,7 +581,7 @@ function handleKey(k: string): void {
 }
 
 function tabLength(): number {
-  return codexTab === 0 ? CODEX_HEROES.length : codexTab === 1 ? CODEX_FOES.length : 1;
+  return codexTab === 0 ? CODEX_HEROES.length : codexTab === 1 ? ACT_ONE_FOES.length : 1;
 }
 
 function handleBattleKey(k: string): void {
@@ -648,6 +641,29 @@ function handleBattleKey(k: string): void {
     return;
   }
 
+  if (menu === 'switch') {
+    const waiting = battle.waiting();
+    const n = waiting.length + 1;
+    if (k === 'up') sel = (sel + n - 1) % n;
+    if (k === 'down') sel = (sel + 1) % n;
+    if (k === 'cancel') {
+      menu = 'command';
+      sel = 4;
+    }
+    if (k === 'confirm') {
+      if (sel >= waiting.length) {
+        menu = 'command';
+        sel = 4;
+        return;
+      }
+      if (battle.switchIn(waiting[sel])) {
+        menu = 'command';
+        sel = 0;
+      }
+    }
+    return;
+  }
+
   if (menu === 'item') {
     const n = battle.items.length + 1;
     if (k === 'up') sel = (sel + n - 1) % n;
@@ -673,7 +689,7 @@ function handleBattleKey(k: string): void {
     return;
   }
 
-  const commands = ['attack', 'skill', 'item', 'defend', 'flee'];
+  const commands = ['attack', 'skill', 'item', 'defend', 'switch'];
   if (k === 'up') sel = (sel + commands.length - 1) % commands.length;
   if (k === 'down') sel = (sel + 1) % commands.length;
   if (k === 'confirm') {
@@ -697,10 +713,10 @@ function handleBattleKey(k: string): void {
       sel = 0;
     }
     if (cmd === 'defend') submit({ kind: 'defend' });
-    // Flee is closed at the Court: the label says so, and it must not spend a turn.
-    if (cmd === 'flee') {
-      battle.pushLog('There is nowhere to run that the Choir is not.', 'lilac');
-      return;
+    if (cmd === 'switch') {
+      if (!battle.waiting().length) return;
+      menu = 'switch';
+      sel = 0;
     }
   }
 }
@@ -716,7 +732,7 @@ function submit(action: Action): void {
 // ------------------------------------------------------------------ fx
 
 function spriteFor(u: Unit): Sprite {
-  return u.side === 'party' ? heroArt(u.def.sprite as 'sera' | 'ilm' | 'odalys') : foeArt(u.def.sprite as 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo' | 'wickman');
+  return u.side === 'party' ? heroArt(u.def.sprite as HeroKey) : foeArt(u.def.sprite as 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo' | 'wickman');
 }
 
 function bounds(u: Unit): { x: number; y: number; w: number; h: number } {
@@ -863,12 +879,15 @@ function drawPrologue(): void {
     screen.set(136, 31, '.', INK.ember);
   } else if (prologueIdx === 1) {
     drawFoe(screen, 'vespera1', 112, 15, t * 0.6, 'cast');
+  } else if (prologueIdx === 2) {
+    const art = heroArt('sera');
+    drawHero(screen, 'sera', 103 + Math.floor((40 - art.w) / 2), 14 + Math.floor((28 - art.h) / 2), t * 0.7, 'idle');
   } else {
-    const key = prologueIdx === 2 ? 'sera' : 'ilm';
-    const art = heroArt(key);
-    drawHero(screen, key, 103 + Math.floor((40 - art.w) / 2), 14 + Math.floor((28 - art.h) / 2), t * 0.7, 'idle');
+    // The two visitors the song never reached.
+    drawHero(screen, 'bryn', 108, 21, t * 0.7, 'idle');
+    drawHero(screen, 'linnet', 127, 19, t * 0.7, 'idle');
   }
-  const captions = ['VELL, AT DUSK', 'THE READING, BACKWARDS', 'SERA VELL', 'ILM'];
+  const captions = ['VELL, AT DUSK', 'THE READING, BACKWARDS', 'SERA VELL', 'BRYN AND LINNET'];
   const cap = captions[prologueIdx];
   screen.text(103 + Math.floor((40 - cap.length) / 2), 43, cap, INK.dust);
 
@@ -904,7 +923,12 @@ function drawBattle(): void {
       }
       continue;
     }
-    drawFoe(screen, f.def.sprite as 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo', f.x + ox, f.y + oy, t, f.pose, f.hurt > 0);
+    if (battle.glimpse > 0 && f.def.id === 'vespera1' && (battle.glimpse < 2.25 || Math.sin(t * 40) > 0)) {
+      // The Court's last beat: for a breath the veil parts on the masks beneath.
+      drawFoe(screen, 'vespera2', f.x - 4 + ox, f.y + oy, t, 'idle', false);
+    } else {
+      drawFoe(screen, f.def.sprite as 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo', f.x + ox, f.y + oy, t, f.pose, f.hurt > 0);
+    }
     const a = spriteFor(f);
     const ratio = f.hp / f.def.stats.hp;
     if (f.def.id !== 'vespera1' && f.def.id !== 'vespera2') {
@@ -913,7 +937,7 @@ function drawBattle(): void {
   }
 
   for (const p of battle.party) {
-    drawHero(screen, p.def.sprite as 'sera' | 'ilm' | 'odalys', p.x + ox, p.y + oy, t, p.pose, p.unmade);
+    drawHero(screen, p.def.sprite as HeroKey, p.x + ox, p.y + oy, t, p.pose, p.unmade);
   }
 
   if (battle.active && battle.active.hp > 0) {
@@ -978,10 +1002,16 @@ function hudState(): HudState {
     if (it) hint = it.item.desc;
   } else if (menu === 'target') {
     hint = 'Choose a target.';
+  } else if (menu === 'switch') {
+    const w = battle.waiting()[sel];
+    hint = w ? `${w.def.name}, ${w.def.role.toLowerCase()}. Steps in and acts now.` : 'Back to the commands.';
+  } else if (menu === 'command' && sel === 4) {
+    hint = battle.waiting().length ? 'Trade places with someone waiting.' : 'No one is waiting.';
   }
   const list = targetList();
   const target = menu === 'target' ? list[Math.min(targetIdx, Math.max(0, list.length - 1))] ?? null : null;
-  return { menu, sel, active, target, skills, items, hint };
+  const reserves = battle.waiting().map((u) => ({ name: u.def.short, hp: `${u.hp}/${u.def.stats.hp}` }));
+  return { menu, sel, active, target, skills, items, hint, reserves };
 }
 
 function drawResults(win: boolean): void {
@@ -1001,14 +1031,14 @@ function drawResults(win: boolean): void {
       ['TURNS', String(battle.turnsTaken)],
       ['DAMAGE', String(battle.damageDealt)],
       ['ITEMS', String(battle.itemsUsed)],
-      ['STANDING', battle.party.filter((p) => p.hp > 0).map((p) => p.def.short).join('  ') || 'none'],
+      ['STANDING', [...battle.party, ...battle.reserve].filter((p) => p.hp > 0).map((p) => p.def.short).join('  ') || 'none'],
     ];
     rows.forEach(([k, v], i) => {
       screen.text(30, 25 + i * 2, k, INK.slate);
       screen.text(45, 25 + i * 2, v, INK.ink);
     });
     screen.hline(30, 34, 100, '-', INK.slate);
-    const line = court ? 'The drowned court folds back into its page. Somewhere beneath the ink, a street remembers its name.' : district?.saved ?? '';
+    const line = court ? 'Vespera is gone downriver, unbeaten, only finished for tonight. The drowned court folds back into its page.' : district?.saved ?? '';
     screen.paragraph(30, 36, 100, line, INK.slate, 2);
   } else {
     screen.tracked(30, 16, 'THE LANTERN GUTTERS', INK.ember, 1);
@@ -1018,12 +1048,10 @@ function drawResults(win: boolean): void {
       battle.encounter === 'oil'
         ? 'Light hurts them and fire does nothing. Ward Salt gives back what Gutter unwrites.'
         : battle.encounter === 'ferry'
-          ? 'Break the bells with storm. Keep Ward Salt for whoever the wick touches.'
+          ? 'Bring Odalys in with Switch. Brine Hook slows the bells; Salt Line gives back what the wick unwrites.'
           : battle.phase === 1
-            ? 'Break the bells with storm, and silence the Warden before it silences Ilm.'
-            : battle.phase === 2
-              ? 'Ward before Refrain. Veil Rend follows the drop of her veil.'
-              : 'Answer the breath, not the echoes. A ward before the Chorus buys a turn.';
+            ? 'The Warden hastes its bells: Errata strikes the haste out. Ward before the Lament.'
+            : 'Ward before Refrain. Veil Rend follows the drop of her veil. Salt Line answers Unmake.';
     screen.paragraph(30, 25, 100, advice, INK.slate, 4);
   }
 
@@ -1053,9 +1081,9 @@ function drawMap(): void {
   screen.hline(0, 2, COLS, '-', INK.slate);
 
   drawVellMap(screen, t, mapNodes(), [
-    [3, 0],
-    [0, 1],
-    [1, 2],
+    [3, 1],
+    [1, 0],
+    [0, 2],
     [2, 4],
   ]);
 
@@ -1065,7 +1093,8 @@ function drawMap(): void {
   screen.text(106, 8, d.name, INK.ink);
   screen.tracked(106, 10, d.kicker, INK.brass, 0);
   screen.hline(105, 12, 50, '-', INK.slate);
-  const status = state === 'lit' ? 'LIT' : state === 'locked' ? 'DARK - light the Oil Market and the Ferry Steps first' : 'DARK';
+  const status =
+    state === 'lit' ? 'LIT' : state === 'locked' ? (d.id === 'oil' ? 'DARK - the Ferry Steps first' : 'DARK - light the Ferry Steps and the Oil Market first') : 'DARK';
   screen.paragraph(106, 14, 49, status, state === 'lit' ? INK.brass : INK.plum, 2);
   screen.text(106, 17, 'IN THE DARK', INK.gold);
   screen.paragraph(106, 19, 49, d.foes, INK.slate, 2);
@@ -1080,7 +1109,7 @@ function drawPlate(): void {
   drawBackdrop(screen, t, true);
   const card = plateText();
   screen.window(12, 10, 136, 36);
-  const label = plate === 'actEnd' ? 'ACT I' : plate === 'release' ? 'AN ENDING' : 'ACT I';
+  const label = 'ACT I';
   screen.text(18, 12, label, INK.brass);
   screen.tracked(18, 14, card.kicker, INK.brass, 1);
   const { title, body, total } = plateLines();
@@ -1101,20 +1130,22 @@ function drawPlate(): void {
   screen.set(103, 41, '`', INK.dust);
   screen.set(142, 41, "'", INK.dust);
   let caption = '';
-  if (plate === 'district') {
-    const key = plateId === 'oil' ? 'wickman' : 'sentry';
-    const art = foeArt(key);
-    drawFoe(screen, key, 103 + Math.floor((40 - art.w) / 2), 14 + Math.floor((28 - art.h) / 2), t * 0.7, 'idle');
-    caption = plateId === 'oil' ? 'A WICK-MAN' : 'A HOLLOW SENTRY';
-  } else if (plate === 'offer') {
-    drawFoe(screen, 'vespera1', 112, 15, t * 0.6, plateSel === 1 ? 'cast' : 'idle');
+  if (plate === 'district' && plateId === 'ferry') {
+    const art = heroArt('odalys');
+    drawHero(screen, 'odalys', 103 + Math.floor((40 - art.w) / 2) - 2, 14 + Math.floor((28 - art.h) / 2), t * 0.7, 'cast');
+    caption = 'ODALYS FENN';
+  } else if (plate === 'district') {
+    const art = foeArt('wickman');
+    drawFoe(screen, 'wickman', 103 + Math.floor((40 - art.w) / 2), 14 + Math.floor((28 - art.h) / 2), t * 0.7, 'idle');
+    caption = 'A WICK-MAN';
+  } else if (plate === 'court') {
+    drawFoe(screen, 'vespera1', 112, 15, t * 0.6, 'idle');
     caption = 'VESPERA';
   } else {
-    const art = heroArt('sera');
-    // Release: Sera fades as the page reads; the end of the act: only her hand has gone.
-    const level = plate === 'release' ? Math.min(3, 1 + Math.floor(plateReveal / 70)) : 1;
-    drawHero(screen, 'sera', 103 + Math.floor((40 - art.w) / 2), 14 + Math.floor((28 - art.h) / 2), t * 0.7, 'idle', level);
-    caption = 'SERA VELL';
+    // The end of the act: Sera, her hand already gone clear, and Ilm, who joins at the water.
+    drawHero(screen, 'sera', 106, 19, t * 0.7, 'idle', 1);
+    drawHero(screen, 'ilm', 124, 20, t * 0.7, 'idle');
+    caption = 'SERA AND ILM';
   }
   screen.text(103 + Math.floor((40 - caption.length) / 2), 43, caption, INK.dust);
 
@@ -1123,20 +1154,10 @@ function drawPlate(): void {
     screen.text(18, 42, 'PRESS Z TO FINISH THE LINE', INK.dust);
     return;
   }
-  if (plate === 'offer') {
-    const opts = ['REFUSE', 'ACCEPT'];
-    opts.forEach((o, i) => {
-      const x = 18 + i * 16;
-      const on = i === plateSel;
-      if (on) screen.set(x - 2, 42, Math.sin(t * 7) > -0.4 ? '>' : ' ', INK.gold);
-      screen.text(x, 42, o, on ? INK.ink : INK.dust);
-    });
-    screen.text(52, 42, plateSel === 0 ? 'fight for the Court' : 'let her unsing your grief', INK.plum);
+  if (plate === 'court') {
+    screen.text(18, 42, 'Z  FACE THE BELLS     X  MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   } else if (plate === 'district') {
     screen.text(18, 42, 'Z  ENTER THE STREET     X  MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
-  } else if (plate === 'release') {
-    screen.text(18, 42, 'THE END  ·  RELEASE', INK.plum);
-    screen.text(52, 42, 'Z  TITLE', INK.dust);
   } else {
     screen.text(18, 42, 'TO BE CONTINUED DOWNRIVER', INK.brass);
     screen.text(52, 42, 'Z  TITLE', INK.dust);
@@ -1209,11 +1230,11 @@ function drawCodexParty(): void {
 
 function drawCodexBestiary(): void {
   drawList(
-    CODEX_FOES.map((f) =>
+    ACT_ONE_FOES.map((f) =>
       f.key === 'vespera1' ? 'VESPERA · VEIL' : f.key === 'vespera2' ? 'VESPERA · CHOIR' : f.title.split(',')[0],
     ),
   );
-  const entry = CODEX_FOES[Math.min(codexIdx, CODEX_FOES.length - 1)];
+  const entry = ACT_ONE_FOES[Math.min(codexIdx, ACT_ONE_FOES.length - 1)];
   const def = FOES[entry.key];
   screen.fill(39, 13, 34, 30, INK.ink);
   screen.set(39, 13, ',', INK.dust);
@@ -1266,9 +1287,11 @@ function drawCodexPlates(): void {
 
   screen.text(10, 35, 'MOTION STUDY · IDLE · THE PARTY ON PAPER', INK.dust);
   screen.fill(8, 36, 144, 18, INK.ink);
-  drawHero(screen, 'sera', 18, 36, t, 'idle');
-  drawHero(screen, 'ilm', 66, 36, t, 'idle');
-  drawHero(screen, 'odalys', 114, 37, t, 'idle');
+  const study: HeroKey[] = ['sera', 'bryn', 'linnet', 'odalys', 'ilm'];
+  study.forEach((key, i) => {
+    const art = heroArt(key);
+    drawHero(screen, key, 14 + i * 28 + Math.floor((16 - art.w) / 2), 54 - art.h, t, 'idle');
+  });
 }
 
 // ------------------------------------------------------------------ loop

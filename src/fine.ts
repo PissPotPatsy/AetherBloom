@@ -565,6 +565,203 @@ export function paintOdalys(f: Fine, cellX: number, cellY: number, t: number, po
   }
 }
 
+// ---------------------------------------------------------------- Bryn, in fine print
+
+/**
+ * Bryn Harrow, salt-barge hand: broad and short, a brass oilskin with a gold edge where the lantern
+ * catches it, a sage knit cap, salt crusting her sleeves and hem. The barge hook is taller than she is,
+ * its head curled back like a question. She draws it back on the windup, swings it out flat to strike,
+ * holds it across her body on guard, and flings salt from her free hand to cast.
+ */
+export function paintBryn(f: Fine, cellX: number, cellY: number, t: number, pose: FinePose = 'idle'): void {
+  const ox = cellX * 2;
+  const oy = cellY * 4;
+  const P = (x: number, y: number): [number, number] => [ox + x, oy + y];
+
+  // Boots and trousers, planted wide; the front foot steps in on a strike.
+  const step = pose === 'strike' ? -3 : 0;
+  f.poly([P(8, 44), P(13, 44), P(12 + step, 58), P(7 + step, 58)], INK.dust);
+  f.poly([P(16, 44), P(21, 44), P(23, 58), P(18, 58)], INK.slate);
+  f.rect(ox + 5 + step, oy + 58, 8, 5, INK.slate);
+  f.rect(ox + 17, oy + 58, 8, 5, INK.slate);
+  f.line(ox + 5 + step, oy + 58, ox + 12 + step, oy + 58, INK.dust);
+
+  // The oilskin: gold on the lit edge, brass across, dust on the far side, toggles down the front.
+  const coat = (x: number): number => (x < ox + 8 ? INK.gold : x > ox + 21 ? INK.dust : INK.brass);
+  f.poly([P(9, 18), P(21, 18), P(24, 30), P(25, 47), P(5, 47), P(6, 30)], coat);
+  f.line(ox + 15, oy + 20, ox + 15, oy + 46, INK.dust);
+  for (const y of [24, 30, 36, 42]) f.plot(ox + 14, oy + y, INK.bone);
+  // Salt dried white along the hem and cuffs.
+  for (let i = 0; i < 20; i++) {
+    const x = ox + 5 + i;
+    if (hash(i, 3) > 0.45) f.plot(x, oy + 46 - (hash(i, 5) > 0.7 ? 1 : 0), INK.bone);
+  }
+
+  // Head: a broad bone face, rose cheeks, frost eyes looking toward the foes, and the knit cap.
+  const lean = pose === 'strike' ? -2 : pose === 'windup' ? 1 : 0;
+  f.ellipse(ox + 15 + lean, oy + 12, 4.5, 6, INK.bone);
+  f.rect(ox + 12 + lean, oy + 12, 1, 2, INK.slate);
+  f.rect(ox + 15 + lean, oy + 12, 1, 2, INK.slate);
+  f.plot(ox + 12 + lean, oy + 15, INK.rose);
+  f.plot(ox + 17 + lean, oy + 15, INK.rose);
+  f.ellipse(ox + 15 + lean, oy + 6, 5.5, 4.5, (x) => (x > ox + 18 + lean ? INK.teal : INK.sage));
+  f.rect(ox + 10 + lean, oy + 8, 11, 2, INK.teal);
+  f.plot(ox + 15 + lean, oy + 1, INK.bone);
+  f.plot(ox + 16 + lean, oy + 1, INK.bone);
+
+  // The hook, by pose: the pole from base to head, then the curl of the hook.
+  const hooks: Record<string, Array<[number, number]>> = {
+    idle: [[3, 62], [3, -2], [2, -5], [0, -6], [-2, -5], [-3, -3], [-3, -1]],
+    cast: [[3, 62], [3, -2], [2, -5], [0, -6], [-2, -5], [-3, -3], [-3, -1]],
+    guard: [[1, 52], [26, 12], [28, 9], [28, 6], [26, 4], [24, 5]],
+    windup: [[17, 50], [6, -4], [5, -7], [3, -8], [1, -7], [0, -5]],
+    strike: [[16, 34], [-16, 30], [-19, 30], [-21, 32], [-21, 35], [-19, 37]],
+  };
+  const hk = hooks[pose] ?? hooks.idle;
+  const [bx, by] = hk[0];
+  const [tx, ty] = hk[1];
+  const hx = ox + tx + (bx - tx) * 0.55;
+  const hy = oy + ty + (by - ty) * 0.55;
+
+  // Far arm: down at her side, or raised high to fling salt.
+  if (pose === 'cast') {
+    thick(f, ox + 21, oy + 21, ox + 25, oy + 7, coat);
+    f.plot(ox + 25, oy + 6, INK.bone);
+  } else {
+    f.poly([P(21, 20), P(24, 20), P(26, 34), P(23, 34)], INK.dust);
+    f.plot(ox + 24, oy + 35, INK.bone);
+  }
+  // Near arm to the pole.
+  thick(f, ox + 9, oy + 21, hx, hy, coat);
+  f.line(ox + bx, oy + by, ox + tx, oy + ty, INK.dust);
+  f.line(ox + bx + 1, oy + by, ox + tx + 1, oy + ty, INK.brass);
+  for (let i = 1; i + 1 < hk.length; i++) f.line(ox + hk[i][0], oy + hk[i][1], ox + hk[i + 1][0], oy + hk[i + 1][1], INK.bone);
+  const [ex, ey] = hk[hk.length - 1];
+  f.plot(ox + ex, oy + ey, INK.frost);
+  f.plot(hx, hy, INK.bone);
+
+  f.outline(INK.ink);
+
+  // Salt: a few grains drifting off her, a bright fan when she flings it.
+  const grains = pose === 'cast' ? 16 : 5;
+  for (let i = 0; i < grains; i++) {
+    const life = (t * (pose === 'cast' ? 1.4 : 0.35) + i / grains) % 1;
+    let x = ox + 6 + hash(i, 9) * 18;
+    let y = oy + 20 + life * 40;
+    if (pose === 'cast') {
+      const a = -Math.PI * 0.9 + (i / grains) * Math.PI * 0.8;
+      x = ox + 25 + Math.cos(a) * life * 16;
+      y = oy + 6 + Math.sin(a) * life * 10 + life * life * 18;
+    }
+    if (f.get(Math.round(x), Math.round(y)) === EMPTY) f.plot(x, y, i % 3 ? INK.bone : INK.frost);
+  }
+  if (pose === 'strike') {
+    for (let i = 0; i < 9; i++) {
+      const x = ox - 18 + i * 3;
+      const y = oy + 38 + Math.sin(i) * 1.5;
+      if (f.get(Math.round(x), Math.round(y)) === EMPTY) f.plot(x, y, i % 2 ? INK.frost : INK.bone);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- Linnet, in fine print
+
+/**
+ * Linnet Crane, ink-clerk of Quire: the narrowest of the party, a long slate clerk's coat with a frost
+ * edge, a bone collar, hair pinned up in a bun, gold spectacles. A ledger in the near hand and a quill
+ * in the far one, fingertips black with ink. She draws the quill back on the windup, rules a line through
+ * the air to strike, holds the ledger up as a shield on guard, and opens it high to cast, letters rising.
+ */
+export function paintLinnet(f: Fine, cellX: number, cellY: number, t: number, pose: FinePose = 'idle'): void {
+  const ox = cellX * 2;
+  const oy = cellY * 4;
+  const P = (x: number, y: number): [number, number] => [ox + x, oy + y];
+  const sway = Math.round(Math.sin(t * 1.5));
+
+  // Small boots under a long hem.
+  f.rect(ox + 6, oy + 66, 4, 4, INK.slate);
+  f.rect(ox + 12, oy + 66, 4, 4, INK.slate);
+
+  // The coat: a frost edge where the lantern finds it, slate across, panel on the far side.
+  // The lit edge follows the coat's own left edge, two dots wide all the way down.
+  const edgeL = (y: number): number => {
+    const v = y - oy;
+    return v < 36 ? ox + 7 - ((v - 20) / 16) * 2 : ox + 5 + ((v - 36) / 30) * (sway - 2);
+  };
+  const coat = (x: number, y: number): number => (x - edgeL(y) < 1 ? INK.frost : x > ox + 15 ? INK.panel : INK.slate);
+  f.poly([P(7, 20), P(15, 20), P(17, 36), P(19 + sway, 66), P(3 + sway, 66), P(5, 36)], coat);
+  f.line(ox + 11, oy + 24, ox + 11 + sway, oy + 65, INK.panel);
+  f.line(ox + 5, oy + 36, ox + 17, oy + 36, INK.brass);
+  // The ink-pot at her belt.
+  f.rect(ox + 14, oy + 37, 3, 3, INK.frost);
+  f.plot(ox + 15, oy + 38, INK.ink);
+  // A narrow bone collar, open at the throat.
+  f.line(ox + 8, oy + 19, ox + 11, oy + 23, INK.bone);
+  f.line(ox + 14, oy + 19, ox + 11, oy + 23, INK.bone);
+
+  // Head: hair pinned up in a dust bun with a brass pin, a bone face, gold spectacles.
+  const lean = pose === 'strike' ? -2 : pose === 'windup' ? 1 : 0;
+  f.ellipse(ox + 12 + lean, oy + 9, 4.5, 6, INK.dust);
+  f.ellipse(ox + 15 + lean, oy + 3, 2.5, 3, INK.dust);
+  f.line(ox + 13 + lean, oy + 2, ox + 18 + lean, oy + 4, INK.brass);
+  f.ellipse(ox + 11 + lean, oy + 12, 3.2, 5, INK.bone);
+  f.plot(ox + 9 + lean, oy + 12, INK.gold);
+  f.plot(ox + 12 + lean, oy + 12, INK.gold);
+  f.plot(ox + 10 + lean, oy + 12, INK.brass);
+  f.plot(ox + 11 + lean, oy + 16, INK.rose);
+
+  // The ledger in the near hand: at her chest, up as a shield, or open high to cast.
+  const books: Record<string, [number, number, number, number]> = {
+    idle: [1, 27, 6, 8],
+    windup: [2, 28, 6, 8],
+    strike: [4, 30, 6, 8],
+    guard: [-2, 18, 7, 14],
+    cast: [-4, 10, 11, 7],
+  };
+  const [lx, ly, lw, lh] = books[pose] ?? books.idle;
+  thick(f, ox + 7, oy + 22, ox + lx + 2, oy + ly + 2, coat);
+  f.rect(ox + lx, oy + ly, lw, lh, INK.bone);
+  if (pose === 'cast') f.line(ox + lx + 5, oy + ly, ox + lx + 5, oy + ly + lh - 1, INK.plum);
+  else f.line(ox + lx, oy + ly, ox + lx, oy + ly + lh - 1, INK.plum);
+  for (let r = 2; r < lh - 1; r += 2) f.line(ox + lx + 2, oy + ly + r, ox + lx + lw - 2, oy + ly + r, INK.dust);
+
+  // The quill in the far hand, by pose: [hand x, hand y, tip x, tip y].
+  const quills: Record<string, [number, number, number, number]> = {
+    idle: [17, 34, 21, 24],
+    guard: [16, 30, 20, 21],
+    windup: [20, 18, 24, 9],
+    strike: [-2, 22, -9, 20],
+    cast: [19, 10, 22, -1],
+  };
+  const [qx, qy, tx, ty] = quills[pose] ?? quills.idle;
+  thick(f, ox + 15, oy + 22, ox + qx, oy + qy, coat);
+  f.line(ox + qx, oy + qy, ox + tx, oy + ty, INK.bone);
+  f.plot(ox + tx, oy + ty, INK.paper);
+  // Fingertips black with ink.
+  f.plot(ox + qx, oy + qy, INK.plum);
+  f.plot(ox + lx + 2, oy + ly + 2, INK.plum);
+
+  f.outline(INK.ink);
+
+  // A ruled line of ink drawn through the air on the strike.
+  if (pose === 'strike') {
+    for (let i = 0; i < 16; i++) f.plot(ox + tx - i * 1.5, oy + ty + 1, i % 2 ? INK.plum : INK.bone);
+  }
+  // Letters lifting off the open ledger as she casts, a slow drip from the quill otherwise.
+  if (pose === 'cast') {
+    for (let i = 0; i < 14; i++) {
+      const life = (t * 0.9 + i / 14) % 1;
+      const x = ox + lx + 1 + (i % 5) * 2 + Math.sin(t * 2 + i) * 2;
+      const y = oy + ly - 2 - life * 16;
+      if (f.get(Math.round(x), Math.round(y)) === EMPTY) f.plot(x, y, life > 0.6 ? INK.dust : INK.plum);
+    }
+  } else {
+    const drip = (t * 0.8) % 1;
+    const y = oy + ty + 2 + drip * 10;
+    if (pose === 'idle' && f.get(ox + tx, Math.round(y)) === EMPTY) f.plot(ox + tx, y, INK.plum);
+  }
+}
+
 // ---------------------------------------------------------------- the Hollow Sentry, in fine print
 
 /**
