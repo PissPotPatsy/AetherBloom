@@ -159,7 +159,7 @@ export const ERRANDS: Errand[] = [
     says: ['Somebody is cutting names out of the register at the Stacks.', 'The pages come out with little windows in them. I have counted three hundred.'],
     rumour: 'Names cut out of the register at the Stacks.', at: { x: PLACES.stacks.x, y: PLACES.stacks.y }, place: 'THE STACKS',
     arrive: ['Between the shelves, the sound of shears. Paper falls like snow, each scrap a name with nothing round it.'],
-    fight: { foes: ['censor', 'inkscribe'], lead: 'The Censor turns from the shelf. Its clerk dips a quill.' },
+    fight: { foes: ['censorling', 'inkscribe'], lead: 'A censorling turns from the shelf. Its clerk dips a quill.' },
     marks: 160, item: 'draught', done: 'You gather the cut names into an envelope. Someone in Quire will know where each one goes.',
   },
   {

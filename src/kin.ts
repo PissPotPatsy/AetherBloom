@@ -280,8 +280,8 @@ export const KIN: Record<string, KinDef> = {
     tell: 'It dips the quill.',
     names: [['kin_vane', 'Clerk Vane', 'No relation to the Keeper, he always said. He was lying.'], ['kin_quaire2', 'Simeon Quaire', 'Ottilie’s brother, who copied the register by hand twice over.']],
   },
-  censor: {
-    id: 'censor', name: 'Censor', short: 'CENSOR', role: 'Cuts words out of the menu', regions: ['quire'], plan: 'golem',
+  censorling: {
+    id: 'censorling', name: 'Censorling', short: 'CENSOR', role: 'A small blot with shears, cutting words out of the menu', regions: ['quire'], plan: 'golem',
     look: L(INK.paper, INK.bone, INK.slate, INK.ember), f: ['shears'], size: 0.95, tier: 3,
     stats: [70, 22, 18, 24, 22, 18], aff: { ember: 1.6, storm: 1.3 }, death: 'fold',
     moves: [hex('Cuts a Word', 'silence', 3, 3), hit('Snips', 8, 2)],

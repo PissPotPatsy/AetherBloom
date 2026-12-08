@@ -3,9 +3,10 @@ import { MapNode, drawBackdrop, drawFoe, drawVesperaTurn, drawFolk, drawHero, dr
 import { KIN, kinSize } from './kin';
 import { BOSSES, BOSS_ORDER, bossState } from './bosses';
 import { Journey, JourneySnap } from './journey';
+import { BOSS_IDS, CREATURE_IDS, Entry, bestiaryEntry } from './lore';
+import { GLYPHS } from './font';
 import {
   ACT_ONE_END,
-  CODEX_FOES,
   CODEX_HEROES,
   DISTRICTS,
   EncounterId,
@@ -610,22 +611,6 @@ function districtState(id: EncounterId): MapNode['state'] {
   return 'open';
 }
 
-/** The bestiary only lists what Act I can meet; the Choir's second form waits for the Drowned Choir. */
-const ACT_ONE_FOES: Array<{ key: string; title: string; stats: string; tell: string; note: string }> = [
-  ...CODEX_FOES.filter((f) => f.key !== 'vespera2' && f.key !== 'echo'),
-  // The rest of the bestiary, by where they live.
-  ...Object.values(KIN).map((k) => {
-    const st = FOES[k.id].stats;
-    return {
-      key: k.id,
-      title: k.name.toUpperCase(),
-      stats: `HP ${st.hp} · ATK ${st.atk} · DEF ${st.def} · MAG ${st.mag} · RES ${st.res} · SPD ${st.spd}`,
-      tell: k.tell,
-      note: `${k.role}. Found in ${k.regions.map((r) => (r === 'under' ? 'Under-Vell' : r)).join(', ')}. ${k.moves.map((m) => m.name).join(', ')}.${k.names ? ' It was someone: its name can be read off it and said back.' : ''}`,
-    };
-  }),
-];
-
 /** The map's nodes: the three districts that can still be saved, and two already lost to the river. */
 function mapNodes(): MapNode[] {
   const nodes: MapNode[] = DISTRICTS.map((d, i) => ({ name: d.name, x: d.x, y: d.y, state: districtState(d.id), selected: i === mapSel }));
@@ -1138,7 +1123,7 @@ function drawOverlay(): void {
 }
 
 function tabLength(): number {
-  return codexTab === 0 ? CODEX_HEROES.length : codexTab === 1 ? ACT_ONE_FOES.length : codexTab === 3 ? BOSS_ORDER.length : 1;
+  return codexTab === 0 ? CODEX_HEROES.length : codexTab === 1 ? CREATURE_IDS.length : codexTab === 3 ? BOSS_ORDER.length : 1;
 }
 
 function handleBattleKey(k: string): void {
@@ -1696,8 +1681,26 @@ function drawKinSheet(): void {
   });
 }
 
+/** One foe alone on a dark page, frozen at a moment, for the bestiary's moving pictures. */
+let specimen: { id: string; t: number; pose: Pose; hurt: boolean; dying: number } | null = null;
+function drawSpecimen(): { x: number; y: number; w: number; h: number } {
+  const sp = specimen!;
+  screen.fill(0, 0, COLS, ROWS, INK.ink);
+  const art = foeArt(sp.id);
+  const x = Math.floor((COLS - art.w) / 2);
+  const y = Math.floor((ROWS - art.h) / 2);
+  const fake = { chime: Math.floor(sp.t) % 3, tones: Math.floor(sp.t / 2) % 6, phase: Math.floor(sp.t / 3) % 6, part: 0, known: 1 };
+  drawFoe(screen, sp.id, x, y, sp.t, sp.pose, sp.hurt, sp.dying, fake);
+  return { x, y, w: art.w, h: art.h };
+}
+
 function render(): void {
   screen.clear();
+  if (specimen) {
+    drawSpecimen();
+    screen.present();
+    return;
+  }
   if (kinSheet) {
     drawKinSheet();
     screen.present();
@@ -2776,32 +2779,61 @@ function drawCodex(): void {
 function drawCodexBosses(): void {
   drawList(BOSS_ORDER.map((b) => `${b.act}  ${b.title.toUpperCase()}`));
   const entry = BOSS_ORDER[Math.min(codexIdx, BOSS_ORDER.length - 1)];
-  const d = BOSSES[entry.id];
   screen.fill(39, 13, 40, 30, INK.ink);
   const art = foeArt(entry.id);
-  const scale = d ? 1 : 1;
-  void scale;
   const bx = 39 + Math.max(0, Math.floor((40 - art.w) / 2));
   const by = 14 + Math.max(0, Math.floor((28 - art.h) / 2));
   const fake = { chime: Math.floor(t) % 3, tones: Math.floor(t / 2) % 6, phase: Math.floor(t / 3) % 6, part: 0, known: 1 };
   drawFoe(screen, entry.id, bx, by, t, Math.sin(t * 0.7) > 0.8 ? 'windup' : 'idle', false, 0, fake);
-  const x = 82;
-  screen.text(x, 13, entry.title.toUpperCase(), INK.ink);
-  screen.text(x, 15, `ACT ${['I', 'II', 'III', 'IV'][entry.act - 1]} · ${entry.where.toUpperCase()}`, INK.brass);
-  screen.hline(x, 17, 68, '-', INK.slate);
-  if (d) {
-    const st = FOES[d.id].stats;
-    screen.text(x, 19, `HP ${st.hp} · ATK ${st.atk} · DEF ${st.def} · MAG ${st.mag} · RES ${st.res} · SPD ${st.spd}`, INK.ink);
-    screen.text(x, 21, d.role.toUpperCase(), INK.plum);
-    screen.text(x, 23, 'TELL', INK.gold);
-    screen.paragraph(x, 25, 68, d.tell, INK.slate, 3);
-    screen.text(x, 29, 'HOW IT FIGHTS', INK.gold);
-    screen.paragraph(x, 31, 68, d.note, INK.slate, 8);
-  } else {
-    screen.paragraph(x, 19, 68, entry.id === 'warden' ? 'The veiled cantor of the Drowned Court, with two Hollow Sentries. A mouth, not a speaker: silence does not work on it.' : entry.id === 'vespera1' ? 'The Unmaking, veiled. When she is almost down she stops, and for a breath the veil parts on the masks beneath.' : 'Her second form. The fight opens with her whole turn from the Veil: the seams burn, the veil comes down, three masks on long throats turn to look at you.', INK.slate, 6);
-  }
-  if (storyFlags.has(`boss:${entry.id}`)) screen.text(x, 41, 'BEATEN IN THE STORY', INK.sage);
+  const bottom = drawEntry(bestiaryEntry(entry.id), 82, 68);
+  if (storyFlags.has(`boss:${entry.id}`)) screen.text(39, 45, 'BEATEN IN THE STORY', INK.sage);
+  void bottom;
 }
+
+/** One foe's page in the codex: who, where, how much of it, what it is and why, what it does. Returns the last row used. */
+function drawEntry(e: Entry, x: number, w: number): number {
+  let y = 13;
+  screen.text(x, y, e.name.toUpperCase(), INK.ink);
+  y += 1;
+  y += screen.paragraph(x, y, w, e.role.toUpperCase(), INK.brass);
+  screen.text(x, y, e.where.toUpperCase(), INK.dust);
+  y += 1;
+  screen.hline(x, y, w, '-', INK.slate);
+  y += 1;
+  screen.text(x, y, `HP ${e.hp}`, INK.ink);
+  screen.text(x + 9, y, `ARMOUR ${e.def}`, INK.ink);
+  screen.text(x + 21, y, `WARD ${e.res}`, INK.ink);
+  screen.text(x + 31, y, `SPEED ${e.spd}`, INK.ink);
+  y += 1;
+  y += screen.paragraph(x, y, w, e.affinity, e.affinity.startsWith('WEAK') ? INK.brass : INK.plum);
+  y += 1;
+  const section = (label: string, body: string, ink: number): void => {
+    if (!body) return;
+    screen.text(x, y, label, INK.gold);
+    y += 1;
+    y += screen.paragraph(x, y, w, body, ink);
+    y += 1;
+  };
+  section('WHAT IT IS', e.what, INK.slate);
+  section('WHY IT IS LIKE THIS', e.why, INK.slate);
+  screen.text(x, y, 'ATTACKS', INK.gold);
+  y += 1;
+  for (const at of e.attacks) {
+    screen.text(x, y, at.name, INK.ink);
+    screen.text(x + w - at.tag.length, y, at.tag, INK.plum);
+    y += 1;
+    y += screen.paragraph(x + 2, y, w - 2, at.text, INK.dust);
+  }
+  y += 1;
+  section('TELL', e.tell, INK.slate);
+  section('ARMOUR', e.armour, INK.slate);
+  if (e.names?.length) {
+    y += screen.paragraph(x, y, w, `IT WAS SOMEONE: ${e.names.join(', ')}. Read the name off it in the light.`, INK.sage);
+  }
+  entryBottom = y;
+  return y;
+}
+let entryBottom = 0;
 
 /** Fight any boss from the codex, at the strength the party would have by then. */
 function rehearse(id: string): void {
@@ -2877,37 +2909,17 @@ function drawCodexParty(): void {
 }
 
 function drawCodexBestiary(): void {
-  drawList(
-    ACT_ONE_FOES.map((f) =>
-      f.key === 'vespera1' ? 'VESPERA · VEIL' : f.key === 'vespera2' ? 'VESPERA · CHOIR' : f.title.split(',')[0],
-    ),
-  );
-  const entry = ACT_ONE_FOES[Math.min(codexIdx, ACT_ONE_FOES.length - 1)];
-  const def = FOES[entry.key];
+  drawList(CREATURE_IDS.map((id) => (KIN[id]?.name ?? FOES[id].name).toUpperCase()));
+  const id = CREATURE_IDS[Math.min(codexIdx, CREATURE_IDS.length - 1)];
   screen.fill(39, 13, 34, 30, INK.ink);
   screen.set(39, 13, ',', INK.dust);
   screen.set(72, 13, '.', INK.dust);
   screen.set(39, 42, '`', INK.dust);
   screen.set(72, 42, "'", INK.dust);
-  const art = foeArt(entry.key);
-  drawFoe(screen, entry.key, 39 + Math.floor((34 - art.w) / 2), 14 + Math.floor((28 - art.h) / 2), t, 'idle');
-
-  const x = 78;
-  screen.text(x, 13, entry.title, INK.ink);
-  screen.text(x, 15, def.role.toUpperCase(), INK.brass);
-  screen.hline(x, 17, 72, '-', INK.slate);
-  screen.text(x, 19, entry.stats, INK.ink);
-  screen.text(x, 22, 'TELL', INK.gold);
-  screen.paragraph(x, 24, 72, entry.tell, INK.slate, 3);
-  screen.text(x, 29, 'NOTE', INK.gold);
-  screen.paragraph(x, 31, 72, entry.note, INK.slate, 5);
-  screen.text(x, 39, 'AFFINITY', INK.gold);
-  const aff = Object.entries(def.affinities);
-  aff.forEach(([el, mult], i) => {
-    const label = mult === -1 ? `${el.toUpperCase()} ABSORB` : mult === 0 ? `${el.toUpperCase()} NULL` : `${el.toUpperCase()} ${mult > 1 ? 'WEAK' : mult < 0 ? 'ABSORB' : 'RESIST'}`;
-    const ink = mult > 1 ? INK.brass : INK.plum;
-    if (mult !== 1) screen.text(x, 41 + i, label, ink);
-  });
+  const art = foeArt(id);
+  const pose: Pose = (t % 6) > 5.2 ? 'windup' : (t % 6) > 4.8 ? 'strike' : 'idle';
+  drawFoe(screen, id, 39 + Math.floor((34 - art.w) / 2), 14 + Math.floor((28 - art.h) / 2), t, pose);
+  drawEntry(bestiaryEntry(id), 78, 72);
 }
 
 function drawCodexPlates(): void {
@@ -2984,6 +2996,31 @@ if (debugHook) {
       applyScene('battle');
     },
     key: (k: string) => handleBattleKey(k),
+    /** Freeze one foe on a dark page; returns where it is drawn, in cells. Null clears it. */
+    specimen: (id: string | null, time = 0, pose: Pose = 'idle', hurt = false, dying = 0) => {
+      specimen = id ? { id, t: time, pose, hurt, dying } : null;
+      if (!specimen) return null;
+      screen.clear();
+      const box = drawSpecimen();
+      screen.present();
+      return box;
+    },
+    /** The whole bestiary as data, and how far down the codex page each entry runs. */
+    bestiary: () => {
+      const all = [...CREATURE_IDS, ...BOSS_IDS].map((id) => bestiaryEntry(id));
+      const rows: Record<string, number> = {};
+      for (const e of all) {
+        screen.clear();
+        rows[e.id] = BOSS_IDS.includes(e.id) ? drawEntry(e, 82, 68) : drawEntry(e, 78, 72);
+      }
+      const missing = new Set<string>();
+      for (const e of all) for (const ch of JSON.stringify(e)) if (!(ch in GLYPHS) && ch.charCodeAt(0) > 126) missing.add(ch);
+      return { entries: all, rows, creatures: CREATURE_IDS, bosses: BOSS_IDS, missing: [...missing] };
+    },
+    codexAt: (tab: number, idx: number) => {
+      codexTab = tab;
+      codexIdx = idx;
+    },
     kinSheet: (pose: Pose | null, page = 0) => {
       kinSheet = pose ? { pose, page } : null;
     },
