@@ -1,0 +1,166 @@
+import { COLS, INK, Screen } from './render';
+
+/**
+ * The ledger: every name Sera finds, and what became of it. This is the game's one shared system for
+ * holding on and letting go. A name can be:
+ *
+ *  - held: it burns in her lantern. The light reaches further, but it burns oil faster, and the
+ *    Echoes (borrowed voices) come looking for what she carries.
+ *  - kept in a lamp: cut into a dead lamp with the Lampwright's Knife, which lights it again as a
+ *    Waystone. Kept is still holding; it just isn't Sera who carries it.
+ *  - given back: spoken to the one it belongs to, so they remember themselves for a breath and go.
+ *  - let go: opened over running water at a drain. It goes to the river, and it is gone.
+ *
+ * Nothing here is scored as good or bad. The game keeps count, and the endings remember.
+ */
+
+export type Fate = 'held' | 'kept' | 'given' | 'let';
+
+export interface NameDef {
+  name: string;
+  /** Where it was found. */
+  where: string;
+  /** The words on the tag, as the guild cut them. */
+  tag: string;
+  /** What the ledger says about them once read. */
+  note: string;
+}
+
+export const NAMES: Record<string, NameDef> = {
+  ellis: {
+    name: 'Ellis Ferrow',
+    where: 'Under the Oil Market, by the stair',
+    tag: 'ELLIS FERROW · LANE TWELVE · FOR MAUD · NOT CUT',
+    note: "Maud Ferrow's husband. His lamp in her window guttered all through the evening of the Reading. Fed three years past the spring fever.",
+  },
+  hask: {
+    name: 'Wenna Hask',
+    where: 'The Feeds',
+    tag: 'WENNA HASK · BAKERS ROW · NINETY YEARS · NOT CUT',
+    note: "The baker's mother, one of the six names on his lamp. She died in her sleep. He never asked for her line to be cut, and nobody told him it hadn't been.",
+  },
+  pip: {
+    name: 'Pip Lisle',
+    where: 'The Feeds',
+    tag: 'PIP LISLE · FERROW YARD · FIVE · NOT CUT',
+    note: 'Five years old. Under the tag, scratched in another hand: his mother still trims it.',
+  },
+  dace: {
+    name: 'Dace Rook',
+    where: 'The Feeds, in fresh paint',
+    tag: 'DACE ROOK · THE STEPS · TONIGHT',
+    note: "The paint was still wet. Someone down here is adding tonight's dead.",
+  },
+  tobin: {
+    name: 'Tobin Vane',
+    where: "Tobin's room",
+    tag: 'TOBIN VANE · SEVEN · MY BOY',
+    note: "Painted on a child's lamp small enough to hold in one hand. The first line the Keeper did not cut.",
+  },
+  marren: {
+    name: 'Tolly Marren',
+    where: 'The Gallery of Lines',
+    tag: 'TOLLY MARREN · THE EEL WEIR · NINETEEN · NOT CUT',
+    note: 'Drowned at the weir. Someone has polished this tag more than the others, often, with a sleeve.',
+  },
+  corin: {
+    name: 'Corin Ash',
+    where: 'The Gallery of Lines',
+    tag: 'CORIN ASH · FIRST LAMPLIGHTER · AT HIS POST · NOT CUT (HE ASKED)',
+    note: 'The guild’s first lamplighter, who stayed down here with the Keeper. His line feeds his own wick.',
+  },
+  crane: {
+    name: 'Agnes Crane',
+    where: 'Above the Letting Drain',
+    tag: 'AGNES CRANE · THE BRIDGE LAMP · FIFTY YEARS · CUT',
+    note: "The only cut tag in the tunnels: the last line cut before the Keeper stopped. The guild book says Agnes asked for it. \"Let it go out. I've seen enough bridges.\"",
+  },
+  hesper: {
+    name: 'Hesper Vane',
+    where: 'The Cistern',
+    tag: 'HESPER VANE · KEEPER OF THE LINES',
+    note: 'She told you herself. "Somebody should know it, for when I’m wax."',
+  },
+};
+
+export const FATE_LABEL: Record<Fate, string> = { held: 'HELD', kept: 'KEPT IN A LAMP', given: 'GIVEN BACK', let: 'LET GO' };
+const FATE_INK: Record<Fate, number> = { held: INK.gold, kept: INK.brass, given: INK.teal, let: INK.lilac };
+
+/** What has become of every name found so far, in the order they were found. */
+export const ledger: { fates: Record<string, Fate>; order: string[] } = { fates: {}, order: [] };
+
+export function knows(id: string): boolean {
+  return id in ledger.fates;
+}
+
+export function fateOf(id: string): Fate | undefined {
+  return ledger.fates[id];
+}
+
+/** Read a name: it goes into the ledger, held. Returns false if it was already there. */
+export function learn(id: string): boolean {
+  if (knows(id)) return false;
+  ledger.fates[id] = 'held';
+  ledger.order.push(id);
+  return true;
+}
+
+export function setFate(id: string, fate: Fate): void {
+  if (!knows(id)) ledger.order.push(id);
+  ledger.fates[id] = fate;
+}
+
+/** The names Sera can still say: everything found that has not been let go. */
+export function sayable(): string[] {
+  return ledger.order.filter((id) => ledger.fates[id] !== 'let');
+}
+
+export function held(): string[] {
+  return ledger.order.filter((id) => ledger.fates[id] === 'held');
+}
+
+export function count(fate: Fate): number {
+  return ledger.order.filter((id) => ledger.fates[id] === fate).length;
+}
+
+export function ledgerSnapshot(): Record<string, Fate> {
+  const out: Record<string, Fate> = {};
+  for (const id of ledger.order) out[id] = ledger.fates[id];
+  return out;
+}
+
+export function restoreLedger(data?: Record<string, Fate>): void {
+  ledger.fates = {};
+  ledger.order = [];
+  if (!data) return;
+  for (const [id, fate] of Object.entries(data)) if (NAMES[id]) setFate(id, fate);
+}
+
+/** The ledger as a page: names down the left, the chosen one's tag and story on the right. */
+export function drawLedger(s: Screen, sel: number): void {
+  s.window(6, 5, COLS - 12, 50, 'THE LEDGER');
+  const ids = ledger.order;
+  s.text(9, 8, `${count('held')} HELD   ${count('kept')} KEPT IN A LAMP   ${count('given')} GIVEN BACK   ${count('let')} LET GO`, INK.dust);
+  s.hline(8, 10, COLS - 16, '-', INK.slate);
+  if (!ids.length) {
+    s.paragraph(9, 12, 60, 'No names yet. They are on the walls, on the lines, on the lamps. Read them in the light.', INK.slate, 4);
+  }
+  ids.forEach((id, i) => {
+    const y = 12 + i * 3;
+    const on = i === sel;
+    const fate = ledger.fates[id];
+    if (on) s.set(8, y, '>', INK.gold);
+    s.text(10, y, NAMES[id].name, on ? INK.ink : INK.slate);
+    s.text(34, y, FATE_LABEL[fate], FATE_INK[fate]);
+  });
+  const id = ids[Math.min(sel, ids.length - 1)];
+  if (id) {
+    const d = NAMES[id];
+    s.text(62, 12, d.name.toUpperCase(), INK.ink);
+    s.text(62, 14, d.where, INK.brass);
+    s.paragraph(62, 17, 86, d.tag, INK.dust, 2);
+    s.paragraph(62, 21, 86, d.note, INK.slate, 10);
+  }
+  s.paragraph(9, 46, COLS - 20, 'Held names burn in the lantern: it reaches further and burns faster, and the Echoes come for what you carry. Cut one into a dead lamp to light a Waystone. Say one to whoever it belongs to. Let one go at a drain.', INK.dust, 4);
+  s.text(9, 52, 'UP/DOWN  names      L or X  close', INK.dust);
+}

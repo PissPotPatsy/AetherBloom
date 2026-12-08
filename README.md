@@ -123,6 +123,12 @@ Press **G** on the title or the map to open the atlas, move over any cell and pr
 
 **Animation.** Every pose change is eased between frames instead of snapping: the guard, the wind-up and the strike blend into each other, and walking has a real stride for the whole party and the people of Vell. Scenes can be lit for dusk, dawn or day.
 
+**Under-Vell: The Long Feed.** Once the Oil Market is lit, Z on it on the map goes down the stair behind the vats into the Lamplighters' oil tunnels, seen from above and lit by nothing but Sera's lantern and the lamps still burning. Every lamp in Vell is fed by a line down here, and every line has a brass tag with a name. Eleven years ago the Keeper of the Lines stopped cutting the lines of the dead, starting with her son's, and the poor quarter went dark for it. Walk the Stair, the Feeds, Tobin's room, the Gallery of Lines, the Letting Drain and the Cistern. Read the tags in the light (they come in Vellish and turn to English), meet Corin Ash asleep at his post, open the Keeper's door with the one name it is set to, fight the guild who stayed, and decide at the wheel whether to let the lines go. The lantern burns oil as you walk; guild flasks fill it. Battles below the streets have their own vaulted battleground. `?under=drowned` opens the Act III state: the same tunnels under the sea, where lamps lit with names still burn, and Hesper is either gone up or still turning the wheel in wax.
+
+**The ledger.** The one system the whole game shares for holding on and letting go. Every name read goes into the ledger (L), held. A held name burns in the lantern: further light, faster burning, and the Echoes come for what you carry. Cut a name into a dead lamp to light a Waystone (rest and save there), say a name to whoever it belongs to so they can go, or let it go at a drain, where it is gone for good. The game counts what you held and what you let go.
+
+![Under-Vell: Tobin's room, a fight in the tunnels, the drowned Gallery, and the ledger](docs/media/under-vell.png)
+
 ## The written world (a test of the new art)
 
 Press **N** (or the WRITTEN button) to switch on a test of the game's next look, where everything is drawn in words and light shows the writing. It works on the walking streets and in battle. Toggle it to compare it with the current look.
@@ -174,6 +180,8 @@ Add `?fine=1` to the address to start in fine print.
 | B | Nan Tolly's stall (on the map) |
 | N | The written world: the new art test |
 | G | The atlas of the world (title or map) |
+| L | The ledger of names (below the streets) |
+| Arrows | Walk in four directions below the streets |
 | C | Codex: party, bestiary and the fifteen inks |
 | F | Stillness: pause all motion |
 | V | Toggle fine print |
@@ -201,6 +209,8 @@ TypeScript and Vite, with no runtime dependencies. Everything is drawn into a 96
 | `src/world.ts` | The world grid: regions, terrain, heights, story places, the Flood, climates |
 | `src/backdrops.ts` | Battle backgrounds built from a cell: sky, skyline, props, ground, footing |
 | `src/atlas.ts` | The atlas: the world map, and a fight preview on any cell |
+| `src/explore.ts` | Exploring on foot: Under-Vell, lantern light and memory, tags, Waystones, the Keeper, dry and drowned |
+| `src/ledger.ts` | The ledger of names: held, kept in a lamp, given back, let go |
 | `src/vista.ts` | The view from any cell: rays over the height map, landmarks where they stand, haze, windows, smoke |
 | `src/weather.ts` | Wind, rain, fog and storms, and how everyone answers them |
 | `src/personality.ts` | Voices, pace, battle barks and walking chatter |

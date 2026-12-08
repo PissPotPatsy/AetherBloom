@@ -91,6 +91,9 @@ const SLOTS: Array<[number, number]> = [
 /** Act I's company: Sera with the two visitors, and Odalys from the Ferry Steps on. */
 export const ACT_ONE_ROSTER: HeroKey[] = ['sera', 'bryn', 'linnet', 'odalys'];
 
+/** Who a fight below the streets is against, set by the exploring scene before the fight starts. */
+export const belowSetup: { foes: string[]; lead: string } = { foes: ['echo', 'wickman'], lead: 'Something comes along the pipes toward the light.' };
+
 // ------------------------------------------------------------------ skills the foes use
 
 const E_STRIKE: Skill = { id: 'strike', name: 'Strike', cost: 0, element: 'none', target: 'foe', power: 6, kind: 'phys', desc: '', fx: 'strike' };
@@ -234,7 +237,7 @@ export class Battle {
   constructor(seed = 0xa17e, encounter: EncounterId = 'court', roster: HeroKey[] = ACT_ONE_ROSTER) {
     this.rng = mulberry32(seed);
     this.encounter = encounter;
-    this.place = encounter === 'court' ? 'THE DROWNED COURT' : DISTRICTS.find((d) => d.id === encounter)?.name ?? 'VELL';
+    this.place = encounter === 'court' ? 'THE DROWNED COURT' : encounter === 'under' || encounter === 'guild' ? 'UNDER-VELL' : DISTRICTS.find((d) => d.id === encounter)?.name ?? 'VELL';
     const units = roster.map((key, i) => {
       // Each hero comes in with what they carry and wear.
       const def = equippedDef(key);
@@ -247,7 +250,11 @@ export class Battle {
     });
     this.party = units.slice(0, SLOTS.length);
     this.reserve = units.slice(SLOTS.length);
-    if (encounter === 'oil') {
+    if (encounter === 'under' || encounter === 'guild') {
+      const spots: Array<[number, number]> = belowSetup.foes.length === 2 ? [[24, 19], [56, 17]] : [[16, 19], [40, 16], [64, 19]];
+      this.foes = belowSetup.foes.map((id, i) => makeUnit(FOES[id], 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
+      this.pushLog(belowSetup.lead, 'lilac');
+    } else if (encounter === 'oil') {
       this.foes = [
         makeUnit(FOES.wickman, 'foes', 'wickA', 18, 18),
         makeUnit(FOES.wickman, 'foes', 'wickB', 42, 16),

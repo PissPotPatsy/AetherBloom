@@ -117,7 +117,7 @@ export function drawCommandWindow(s: Screen, battle: Battle, hud: HudState, t: n
   const title = battle.active && battle.active.side === 'party' ? `COMMAND · ${battle.active.def.short}` : 'COMMAND';
   s.window(1, 38, 37, 20, title);
   if (!battle.active || battle.active.side === 'foes') {
-    s.text(3, 42, 'The court takes its turn.', INK.slate);
+    s.text(3, 42, 'The dark takes its turn.', INK.slate);
     s.text(3, 44, battle.active && battle.active.hp > 0 ? battle.active.def.name : 'The veil moves.', INK.ink);
     s.text(3, 47, 'Watch the tells.', INK.dust);
     s.text(3, 55, 'C  codex     F  stillness', INK.dust);

@@ -14,9 +14,11 @@ import {
   Skill,
   Item,
 } from './data';
-import { Action, Battle, FxEvent, Unit, hasStatus, lostSkill } from './game';
+import { Action, Battle, FxEvent, Unit, belowSetup, hasStatus, lostSkill } from './game';
 import { Fx, SwingKind, TravelStyle } from './fx';
 import { Walk } from './walk';
+import { Explore, UnderState } from './explore';
+import { ledgerSnapshot, restoreLedger } from './ledger';
 import { PRESETS, weather } from './weather';
 import { ENCOUNTER_PLACE, PLACES, cellAt, climateOf, world } from './world';
 import { Vista, drawFooting, drawVista } from './backdrops';
@@ -42,7 +44,7 @@ import {
   drawTargetMarker,
 } from './ui';
 
-type Scene = 'title' | 'walk' | 'prologue' | 'map' | 'plate' | 'battle' | 'results' | 'defeat' | 'codex' | 'shop' | 'atlas';
+type Scene = 'title' | 'walk' | 'prologue' | 'map' | 'plate' | 'battle' | 'results' | 'defeat' | 'codex' | 'shop' | 'atlas' | 'explore';
 
 const canvas = document.getElementById('screen') as HTMLCanvasElement;
 const screen = new Screen(canvas);
@@ -64,6 +66,15 @@ let codexPrev: Scene = 'title';
 let battle = new Battle();
 let walk = new Walk();
 let storyFlags = new Set<string>();
+/** The place being explored on foot, below the streets. */
+let explore: Explore | null = null;
+const below = (): boolean => battle.encounter === 'under' || battle.encounter === 'guild';
+
+/** Go down into Under-Vell: dry in Act I, drowned in Act III. */
+function startUnder(state: UnderState): void {
+  explore = new Explore(state, storyFlags);
+  go('explore');
+}
 /** A saved walk to put back on the next walking scene, instead of a new game. */
 let restoreWalk: WalkSnap | null = null;
 let titleSel = 0;
@@ -71,7 +82,7 @@ let titleSel = 0;
 type Overlay = { kind: 'pause'; sel: number } | { kind: 'slots'; mode: 'save' | 'load'; sel: number; back: 'pause' | 'title' } | null;
 let overlay: Overlay = null;
 /** Movement keys held down, for walking. */
-const held = { left: false, right: false };
+const held = { left: false, right: false, up: false, down: false };
 let t = 0;
 let still = false;
 
@@ -150,6 +161,9 @@ function mapKey(k: string): string | null {
     case 'r':
     case 'R':
       return 'retry';
+    case 'l':
+    case 'L':
+      return 'ledger';
     default:
       return null;
   }
@@ -164,11 +178,13 @@ canvas.addEventListener('pointerdown', () => {
 
 window.addEventListener('keyup', (e) => {
   const a = mapKey(e.key);
-  if (a === 'left' || a === 'right') held[a] = false;
+  if (a === 'left' || a === 'right' || a === 'up' || a === 'down') held[a] = false;
 });
 window.addEventListener('blur', () => {
   held.left = false;
   held.right = false;
+  held.up = false;
+  held.down = false;
 });
 
 window.addEventListener('keydown', (e) => {
@@ -207,7 +223,7 @@ window.addEventListener('keydown', (e) => {
   if (document.activeElement instanceof HTMLButtonElement) return;
   const a = mapKey(e.key);
   if (!a) return;
-  if (a === 'left' || a === 'right') held[a] = true;
+  if (a === 'left' || a === 'right' || a === 'up' || a === 'down') held[a] = true;
   if (['up', 'down', 'left', 'right', 'confirm'].includes(a)) e.preventDefault();
   if (e.repeat) return;
   keys.push(a);
@@ -415,7 +431,8 @@ function sceneMusic(to: Scene): TrackId | null | undefined {
   if (to === 'shop') return 'map';
   if (to === 'atlas') return 'map';
   if (to === 'plate') return 'map';
-  if (to === 'battle') return encounter === 'court' ? 'boss' : 'battle';
+  if (to === 'battle') return encounter === 'court' || encounter === 'guild' ? 'boss' : 'battle';
+  if (to === 'explore') return 'map';
   if (to === 'results') return 'victory';
   if (to === 'defeat') return 'defeat';
   return undefined;
@@ -441,6 +458,13 @@ const debugCell = (() => {
 })();
 
 function placeBattle(): void {
+  if ((encounter === 'under' || encounter === 'guild') && explore) {
+    // Below the streets: no sky, no weather, only the tunnel and the lantern.
+    const cell = cellAt(PLACES.market.x, PLACES.market.y, explore.state === 'drowned' ? 3 : 1);
+    battleVista = { cell, light: 'night', outside: { wind: 0, rain: 0, fog: 0.12 }, act: explore.state === 'drowned' ? 3 : 1, under: explore.state };
+    weather.climate({ wind: 0, rain: 0, fog: 0.08 }, true);
+    return;
+  }
   const place = PLACES[ENCOUNTER_PLACE[encounter] ?? 'steps'];
   const at = debugCell ?? { x: place.x, y: place.y };
   world.at = at;
@@ -474,6 +498,7 @@ function applyScene(to: Scene): void {
       saved.clear();
       storyFlags = new Set();
       setInventory(undefined);
+      restoreLedger(undefined);
     }
     mapSel = 0;
   }
@@ -610,6 +635,21 @@ function update(dt: number): void {
   }
 
   if (scene === 'walk') walk.update(still || overlay ? 0 : dt, overlay ? { left: false, right: false } : held);
+  if (scene === 'explore' && explore && !tr) {
+    explore.update(still || overlay ? 0 : dt, overlay ? { left: false, right: false, up: false, down: false } : held);
+    if (explore.battle) {
+      belowSetup.foes = explore.battle.foes;
+      belowSetup.lead = explore.battle.lead;
+      encounter = explore.battle.kind;
+      explore.battle = null;
+      newBattle();
+      go('battle');
+    } else if (explore.leaving) {
+      explore.leaving = false;
+      explore = null;
+      go('map');
+    }
+  }
 
   if (scene === 'battle') {
     if (battle.awaiting && !wasAwaiting) {
@@ -666,6 +706,15 @@ function handleKey(k: string): void {
       if (k === 'confirm') titleConfirm();
       break;
     }
+    case 'explore':
+      if (!explore) break;
+      if (k === 'cancel' && !explore.busy && !explore.ledgerOpen) {
+        overlay = { kind: 'pause', sel: 0 };
+        audio.sfx('confirm');
+        break;
+      }
+      explore.key(k);
+      break;
     case 'walk':
       if (k === 'cancel' && !walk.busy) {
         overlay = { kind: 'pause', sel: 0 };
@@ -695,6 +744,10 @@ function handleKey(k: string): void {
       if (k === 'confirm') {
         const d = DISTRICTS[mapSel];
         if (districtState(d.id) === 'locked') break;
+        if (d.id === 'oil' && districtState('oil') === 'lit') {
+          startUnder('dry');
+          break;
+        }
         openPlate(d.id === 'court' ? 'court' : 'district', d.id);
       }
       if (k === 'cancel') overlay = { kind: 'pause', sel: 0 };
@@ -733,6 +786,11 @@ function handleKey(k: string): void {
     case 'results':
       if (k === 'up' || k === 'down') optSel = (optSel + 1) % 2;
       if (k === 'cancel') {
+        if (below()) {
+          explore?.afterBattle(battle.encounter as 'under' | 'guild');
+          go('explore');
+          break;
+        }
         saved.add(battle.encounter);
         go('map');
         break;
@@ -740,6 +798,11 @@ function handleKey(k: string): void {
       if (k === 'confirm') {
         if (optSel === 1) {
           openCodex();
+          break;
+        }
+        if (below()) {
+          explore?.afterBattle(battle.encounter as 'under' | 'guild');
+          go('explore');
           break;
         }
         saved.add(battle.encounter);
@@ -750,6 +813,11 @@ function handleKey(k: string): void {
     case 'defeat':
       if (k === 'up' || k === 'down') optSel = (optSel + 1) % 2;
       if (k === 'cancel') {
+        if (below() && explore) {
+          explore.retreat();
+          go('explore');
+          break;
+        }
         go('map');
         break;
       }
@@ -757,6 +825,9 @@ function handleKey(k: string): void {
         if (optSel === 0) {
           newBattle();
           go('battle');
+        } else if (below() && explore) {
+          explore.retreat();
+          go('explore');
         } else go('map');
       }
       if (k === 'retry') {
@@ -789,7 +860,7 @@ function titleConfirm(): void {
 }
 
 function pauseOptions(): Array<{ label: string; ok: boolean }> {
-  const canSave = scene === 'map' || (scene === 'walk' && walk.canSave);
+  const canSave = scene === 'map' || (scene === 'walk' && walk.canSave) || (scene === 'explore' && !!explore?.canSave);
   return [
     { label: 'RESUME', ok: true },
     ...(scene === 'map' ? [{ label: "NAN TOLLY'S STALL", ok: true }] : []),
@@ -858,7 +929,8 @@ function overlayKey(k: string): void {
 }
 
 function currentSave(): SaveData {
-  const base = { v: 1 as const, when: Date.now(), saved: [...saved], story: [...storyFlags], inv: JSON.parse(JSON.stringify(inv)) };
+  const base = { v: 1 as const, when: Date.now(), saved: [...saved], story: [...storyFlags], inv: JSON.parse(JSON.stringify(inv)), ledger: ledgerSnapshot() };
+  if (scene === 'explore' && explore) return { ...base, chapter: 'act1', place: explore.placeName, explore: explore.snapshot() };
   if (scene === 'walk') return { ...base, chapter: 'prologue', place: walk.placeName, walk: walk.snapshot() };
   return { ...base, chapter: 'act1', place: 'THE MAP OF VELL' };
 }
@@ -871,10 +943,14 @@ function loadSlot(slot: number): void {
   for (const id of d.saved) saved.add(id);
   storyFlags = new Set(d.story);
   setInventory(d.inv);
+  restoreLedger(d.ledger);
   audio.sfx('save');
   if (d.chapter === 'prologue' && d.walk) {
     restoreWalk = d.walk;
     go('walk');
+  } else if (d.explore) {
+    explore = Explore.restore(d.explore, storyFlags);
+    go('explore');
   } else go('map');
 }
 
@@ -1299,6 +1375,7 @@ function render(): void {
   screen.clear();
   if (scene === 'title') drawTitle();
   else if (scene === 'walk') walk.draw(screen, t);
+  else if (scene === 'explore' && explore) explore.draw(screen, t);
   else if (scene === 'prologue') drawPrologue();
   else if (scene === 'map') drawMap();
   else if (scene === 'atlas') drawAtlas(screen, t);
@@ -1727,8 +1804,8 @@ function drawResults(win: boolean): void {
   const district = DISTRICTS.find((d) => d.id === battle.encounter);
 
   if (win) {
-    screen.tracked(30, 16, court ? 'THE LANTERN STILL LIT' : 'THE STREET STAYS LIT', INK.gold, 1);
-    screen.text(30, 19, court ? 'Vespera is quiet. The water lets go of Vell.' : `${district?.name ?? 'The street'} holds its light.`, INK.ink);
+    screen.tracked(30, 16, court ? 'THE LANTERN STILL LIT' : below() ? 'THE LANTERN STILL LIT' : 'THE STREET STAYS LIT', INK.gold, 1);
+    screen.text(30, 19, court ? 'Vespera is quiet. The water lets go of Vell.' : below() ? 'The tunnel is quiet again, apart from the valves.' : `${district?.name ?? 'The street'} holds its light.`, INK.ink);
     screen.hline(30, 22, 100, '-', INK.slate);
     const rows: Array<[string, string]> = [
       ['TURNS', String(battle.turnsTaken)],
@@ -1749,14 +1826,22 @@ function drawResults(win: boolean): void {
       screen.text(45, 25 + i * 2, v, INK.ink);
     });
     screen.hline(30, 34, 100, '-', INK.slate);
-    const line = court ? 'Vespera is gone downriver, unbeaten, only finished for tonight. The drowned court folds back into its page.' : district?.saved ?? '';
+    const line = court
+      ? 'Vespera is gone downriver, unbeaten, only finished for tonight. The drowned court folds back into its page.'
+      : battle.encounter === 'guild'
+        ? 'The guild who stayed down here are wax on the cistern floor. Nobody cut their lines either.'
+        : below()
+          ? 'Whatever came along the pipes has gone back to the dark.'
+          : district?.saved ?? '';
     screen.paragraph(30, 36, 100, line, INK.slate, 2);
   } else {
     screen.tracked(30, 16, 'THE LANTERN GUTTERS', INK.ember, 1);
     screen.text(30, 19, 'The Choir keeps the page.', INK.ink);
     screen.hline(30, 22, 100, '-', INK.slate);
     const advice =
-      battle.encounter === 'oil'
+      below()
+        ? 'They come sooner for someone carrying names. Cut a name into a dead lamp to rest by it, or let one go at the drain.'
+        : battle.encounter === 'oil'
         ? 'Light hurts them and fire does nothing. Ward Salt gives back what Gutter unwrites.'
         : battle.encounter === 'ferry'
           ? 'Bring Odalys in with Switch. Brine Hook slows the bells; Salt Line gives back what the wick unwrites.'
@@ -1766,7 +1851,7 @@ function drawResults(win: boolean): void {
     screen.paragraph(30, 25, 100, advice, INK.slate, 4);
   }
 
-  const options = win ? ['CONTINUE', 'CODEX'] : ['RETRY', 'MAP'];
+  const options = win ? ['CONTINUE', 'CODEX'] : ['RETRY', below() ? 'BACK TO THE LAMP' : 'MAP'];
   options.forEach((label, i) => {
     const y = 41 + i * 2;
     const active = i === optSel;
@@ -2078,7 +2163,10 @@ function drawMap(): void {
   screen.paragraph(106, 25, 49, d.id === 'court' ? 'The cathedral where the Choir sang the reading backwards. Vespera waits inside.' : d.body, INK.slate, 9);
   screen.hline(105, 48, 50, '-', INK.slate);
   screen.text(106, 50, 'ARROWS  district', INK.dust);
-  screen.text(106, 52, state === 'locked' ? 'Z  (dark)     X  pause' : 'Z  enter     X  pause', INK.dust);
+  screen.text(106, 52, state === 'locked' ? 'Z  (dark)     X  pause' : d.id === 'oil' && state === 'lit' ? 'Z  go down under the market' : 'Z  enter     X  pause', d.id === 'oil' && state === 'lit' ? INK.gold : INK.dust);
+  if (d.id === 'oil' && state === 'lit') {
+    screen.paragraph(106, 14, 49, storyFlags.has('under:done') ? (storyFlags.has('under:let') ? 'LIT. Below it, the Keeper keeps the living lines.' : 'LIT. Below it, the dead lines are still fed.') : 'LIT. A stair behind the vats goes down. Something below is still pumping.', INK.brass, 2);
+  }
   // The party talking between fights, each in their own voice.
   const stage = saved.has('oil') ? 'oil' : saved.has('ferry') ? 'ferry' : 'start';
   const talk = MAP_TALK[stage];
@@ -2344,6 +2432,14 @@ function frame(now: number): void {
 }
 requestAnimationFrame(frame);
 
+{
+  const u = new URLSearchParams(location.search).get('under');
+  if (u === 'dry' || u === 'drowned') {
+    for (const id of ['ferry', 'oil'] as EncounterId[]) saved.add(id);
+    startUnder(u);
+  }
+}
+
 // A small hook for the print room, only on a local build or with ?debug.
 const debugHook =
   location.hostname === 'localhost' ||
@@ -2360,6 +2456,8 @@ if (debugHook) {
     },
     battle: () => battle,
     walk: () => walk,
+    explore: () => explore,
+    startUnder,
     atlas,
     written,
     inv: () => inv,

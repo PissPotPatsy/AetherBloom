@@ -106,7 +106,7 @@ export const ACT_ONE_STOCK = {
 };
 
 /** What each fight pays, in marks. */
-export const REWARD: Record<string, number> = { ferry: 120, oil: 160, court: 260 };
+export const REWARD: Record<string, number> = { ferry: 120, oil: 160, court: 260, under: 40, guild: 150 };
 
 export interface Inventory {
   marks: number;

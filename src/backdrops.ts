@@ -22,6 +22,8 @@ export interface Vista {
   act: number;
   /** Which way the fight looks (an index into FACINGS); by default, the way the cell faces. */
   facing?: number;
+  /** A fight below the streets, in Under-Vell's tunnels: dry, or under the sea. */
+  under?: 'dry' | 'drowned';
 }
 
 /** The horizon row: sky above, ground below. */
@@ -550,6 +552,10 @@ function writeVista(s: Screen, v: Vista, t: number, skyTo: number, skyBg: Uint8A
 /** The whole background for a fight in this cell. */
 export function drawVista(s: Screen, v: Vista, t: number): void {
   s.fill(0, 0, COLS, ROWS, INK.ink);
+  if (v.under) {
+    drawUnder(s, v, t);
+    return;
+  }
   const p: Pano | null = viewFor(v, HZ);
   drawSky(s, v, t, p?.horizon ?? HZ);
   const skyBg = written.on ? s.bg.slice() : new Uint8Array(0);
@@ -561,6 +567,97 @@ export function drawVista(s: Screen, v: Vista, t: number): void {
   drawGround(s, v, t);
   if (p) drawViewNear(s, p, v, t);
   if (!drawSetPiece(s, v, t)) drawProps(s, v, t);
+}
+
+/**
+ * Below the streets: a brick vault going back into the dark, arch after arch, the feed pipes along
+ * both walls with their brass tags, alcove lamps on the dead lines, and the oil channel down the
+ * middle. Drowned, the water stands to the springing of the arches and the grates let down light.
+ */
+function drawUnder(s: Screen, v: Vista, t: number): void {
+  const drowned = v.under === 'drowned';
+  const vx = 52;
+  const vy = 19;
+  for (let y = 3; y < ROWS; y++) for (let x = 0; x < COLS; x++) s.bg[y * COLS + x] = grainAt(x, y) < 0.05 ? INK.panel : INK.ink;
+  // The channel and the floor, converging on the dark.
+  for (let y = vy + 1; y < 40; y++) {
+    const k = (y - vy) / (40 - vy);
+    const half = 3 + k * 26;
+    const floorHalf = 10 + k * 90;
+    for (let x = Math.floor(vx - floorHalf); x <= vx + floorHalf; x++) {
+      if (x < 0 || x >= COLS) continue;
+      const inChannel = Math.abs(x - vx) < half;
+      const bg = inChannel ? INK.ink : k > 0.6 ? INK.plum : k > 0.3 ? INK.panel : INK.ink;
+      s.bg[y * COLS + x] = bg;
+      if (inChannel && Math.sin(x * 0.6 + y * 1.7 + t * 1.6) > 0.9) W(s, x, y, '~', INK.brass);
+      else if (!inChannel && (x + y * 3) % 9 === 0 && k > 0.3) W(s, x, y, '_', INK.slate);
+    }
+  }
+  // Arches, far to near; each a ring of brick with the walls going down to the floor.
+  for (let a = 6; a >= 0; a--) {
+    const sc = 1 / (1 + a * 0.6);
+    const hw = 74 * sc;
+    const spring = vy - 2 * sc;
+    const crown = vy - 17 * sc;
+    const floor = vy + 21 * sc;
+    const ink = a > 3 ? INK.slate : a > 1 ? INK.plum : INK.rose;
+    const fill = a > 3 ? INK.panel : INK.plum;
+    for (let c = -hw; c <= hw; c += 0.5) {
+      const q = c / hw;
+      const y = Math.round(spring - Math.sqrt(Math.max(0, 1 - q * q)) * (spring - crown));
+      W(s, Math.round(vx + c), y, (Math.round(c) + a) % 3 ? '_' : '|', ink, fill);
+      if (a <= 2) W(s, Math.round(vx + c), y - 1, ' ', ink, INK.ink);
+    }
+    for (let y = Math.round(spring); y <= floor; y++) {
+      for (const side of [-1, 1]) {
+        const x = Math.round(vx + side * hw);
+        W(s, x, y, '|', ink, fill);
+        W(s, x - side, y, (y + a) % 2 ? '=' : '_', ink, fill);
+      }
+    }
+    // An alcove lamp at each pier, on a dead line, still fed.
+    if (!drowned || a > 4) {
+      for (const side of [-1, 1]) {
+        const x = Math.round(vx + side * (hw - 2 * sc - 1));
+        const y = Math.round(spring + 3 * sc);
+        W(s, x, y, 'o', Math.sin(t * 6 + a * 2 + side) > -0.5 ? INK.gold : INK.ember, a > 3 ? INK.panel : INK.brass);
+        if (written.on && a < 4) light.add(x, y, 6 * sc + 3, 0.5);
+      }
+    }
+  }
+  // The feed pipes, running along both walls into the dark, with their tags.
+  for (const side of [-1, 1]) {
+    for (const lane of [0, 1]) {
+      for (let k = 0.05; k <= 1; k += 0.004) {
+        const x = Math.round(vx + side * (74 * k + 2));
+        const y = Math.round(vy + (4 + lane * 3) * k);
+        if (x >= 0 && x < COLS) W(s, x, y, '=', k > 0.4 ? INK.brass : INK.dust, k > 0.4 ? INK.panel : undefined);
+      }
+      for (let n = 0; n < 6; n++) {
+        const k = 0.3 + n * 0.12;
+        const x = Math.round(vx + side * (74 * k + 2));
+        const y = Math.round(vy + (4 + lane * 3) * k) + 1;
+        W(s, x, y, toScript('aeilnorstu'[(n + lane * 3) % 10]), INK.ink, INK.bone);
+      }
+    }
+  }
+  if (drowned) {
+    // Under the sea: the water to the springing, a ripple line, light coming down through grates.
+    for (let y = vy - 1; y < 40; y++) for (let x = 0; x < COLS; x++) if (grainAt(x, y) < 0.55) s.bg[y * COLS + x] = y < vy + 3 ? INK.slate : INK.panel;
+    for (let x = 0; x < COLS; x++) if (Math.sin(x * 0.3 + t) > 0.3) W(s, x, vy - 1, '~', INK.frost);
+    for (let i = 0; i < 3; i++) {
+      const gx = 20 + i * 45;
+      for (let y = 4; y < 38; y++) if (grainAt(gx + y, y) < 0.5) W(s, gx + Math.round((y - 4) * 0.3), y, "'", INK.frost);
+    }
+    for (let i = 0; i < 20; i++) W(s, Math.floor(h(i, 21) * COLS), Math.round(36 - ((t * (1 + h(i, 22)) * 3 + h(i, 23) * 30) % 32)), 'o', INK.frost);
+  } else {
+    // Oil drips from the pipe joints.
+    for (let i = 0; i < 8; i++) {
+      const x = Math.floor(h(i, 31) * COLS);
+      const y = 8 + Math.floor(((t * 4 + h(i, 32) * 20) % 24));
+      W(s, x, y, "'", INK.brass);
+    }
+  }
 }
 
 /** Indoors there is no view: the dark of a room, for the set piece to furnish. */

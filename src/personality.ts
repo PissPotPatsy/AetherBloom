@@ -27,6 +27,18 @@ export interface Persona {
 }
 
 export const PERSONAS: Record<string, Persona> = {
+  hesper: {
+    style: 'The Keeper of the Lines. Plain, exact, unhurried; talks like she is reading out the oil book. Never raises her voice. Says her son\'s name as if it might spill.',
+    voice: { wave: 'triangle', pitch: 430, spread: 30, len: 0.045 },
+    pace: 0.8,
+    barks: {},
+  },
+  corin: {
+    style: 'A lamplighter, mostly wax. Talks like a man woken too early.',
+    voice: { wave: 'sine', pitch: 260, spread: 30, len: 0.05 },
+    pace: 0.75,
+    barks: {},
+  },
   sera: {
     style: 'Quiet, careful, kind. Counts things when she is afraid. Says the least anyone can and means all of it.',
     voice: { wave: 'triangle', pitch: 620, spread: 60, len: 0.035 },
@@ -155,6 +167,9 @@ export const SPEAKER: Record<string, string> = {
   'NAN TOLLY': 'nan',
   ODALYS: 'odalys',
   ILM: 'ilm',
+  'HESPER VANE': 'hesper',
+  'CORIN ASH': 'corin',
+  'A VOICE': 'hesper',
 };
 
 export function personaOf(who?: string): Persona | undefined {

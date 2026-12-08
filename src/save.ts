@@ -14,6 +14,8 @@ export interface WalkSnap {
 }
 
 import type { Inventory } from './shop';
+import type { ExploreSnap } from './explore';
+import type { Fate } from './ledger';
 
 export interface SaveData {
   v: 1;
@@ -26,6 +28,10 @@ export interface SaveData {
   walk?: WalkSnap;
   /** Marks, the pack and what everyone is wearing. Older saves have none and start fresh. */
   inv?: Inventory;
+  /** Every name found and what became of it. */
+  ledger?: Record<string, Fate>;
+  /** Where an explored place stood when it was saved (Under-Vell). */
+  explore?: ExploreSnap;
 }
 
 export const SLOTS = 3;
