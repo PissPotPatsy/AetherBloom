@@ -37,6 +37,21 @@ export function gust(t: number, phase = 0): number {
   return w * 4 + flutter + env.flare * (1.5 + Math.sin(t * 14 + phase));
 }
 
+/** A blink: a few frames shut every three to five seconds, sometimes twice. */
+export function blinking(t: number, seed: number): boolean {
+  const period = 3.1 + (seed % 5) * 0.45;
+  const ph = (t + seed * 1.37) % period;
+  return ph < 0.11 || (seed % 3 === 0 && ph > 0.24 && ph < 0.33);
+}
+
+/** A habit: a short thing a person does now and then, as 0..1 that eases in and out (period, length in s). */
+export function habitK(t: number, seed: number, period: number, len: number): number {
+  const ph = (t + seed * 3.1) % (period + (seed % 4));
+  if (ph > len) return 0;
+  const u = ph / len;
+  return Math.sin(Math.PI * Math.min(1, u * 1.25)) ** 0.7;
+}
+
 export class Fine {
   readonly dots = new Uint8Array(FW * FH).fill(EMPTY);
   private x0 = FW;
@@ -190,6 +205,52 @@ export class Fine {
     for (let i = 0; i < dots.length; i += 3) {
       const to = fn(dots[i], dots[i + 1], dots[i + 2], b);
       if (to) this.plot(to[0], to[1], dots[i + 2]);
+    }
+  }
+
+  /**
+   * Life, laid over any figure that stands still: breath lifts the shoulders and the head a dot on each
+   * in-breath (the chest stretches rather than tearing); the weight moves slowly from foot to foot, so the
+   * body leans a dot one way and then the other, the feet staying put; now and then the head turns a dot
+   * toward something; and the eyes blink. `k` scales it all (1 standing, 0.5 walking, 0 in a fight).
+   */
+  alive(t: number, seed: number, k = 1): void {
+    if (this.x1 < 0 || k <= 0) return;
+    const b = { x0: this.x0, y0: this.y0, x1: this.x1, y1: this.y1 };
+    const hgt = b.y1 - b.y0;
+    if (hgt < 12) return;
+    // Blink: eyes are bright dots with dark above and below them, in the top third of the figure.
+    if (blinking(t, seed)) {
+      const top = b.y0 + Math.round(hgt * 0.32);
+      for (let y = b.y0 + 1; y < top; y++) {
+        for (let x = b.x0; x <= b.x1; x++) {
+          const ink = this.dots[y * FW + x];
+          if (ink !== INK.gold && ink !== INK.frost && ink !== INK.paper && ink !== INK.ember && ink !== INK.rose) continue;
+          const up = this.dots[(y - 1) * FW + x];
+          const dn = this.dots[(y + 1) * FW + x];
+          if ((up === INK.ink || up === INK.panel) && (dn === INK.ink || dn === INK.panel)) this.dots[y * FW + x] = INK.slate;
+        }
+      }
+    }
+    const breath = Math.sin(t * 1.9 + seed * 2.3) > 0.35 ? 1 : 0;
+    const lean = Math.round(Math.sin(t * 0.42 + seed * 1.7) * 1.2 * k);
+    const glance = habitK(t, seed + 5, 13, 1.4) > 0.5 ? (seed % 2 ? 1 : -1) : 0;
+    if (!breath && !lean && !glance) return;
+    const chest = b.y0 + Math.round(hgt * 0.42);
+    const neck = b.y0 + Math.round(hgt * 0.24);
+    this.warp((x, y) => {
+      if (y > chest) return [x, y];
+      const up = (y - b.y0) / Math.max(1, chest - b.y0);
+      const dx = Math.round(lean * (1 - up) * 0.9 + (y < neck ? glance : 0) * 1);
+      const dy = breath && k >= 0.5 ? -1 : 0;
+      return [x + dx, y + dy];
+    });
+    // Fill the line the breath opened at the chest.
+    if (breath && k >= 0.5) {
+      for (let x = b.x0 - 2; x <= b.x1 + 2; x++) {
+        const below = this.get(x, chest + 1);
+        if (below !== EMPTY && this.get(x, chest) === EMPTY) this.plot(x, chest, below);
+      }
     }
   }
 
@@ -372,12 +433,15 @@ export function paintSera(f: Fine, cellX: number, cellY: number, t: number, pose
   const sway = Math.sin(t * 1.7);
   const step = stride(pose, t);
   // [hem swing, hood dip, front-foot stride]
-  const [hemF, hd, strideF] = mixPose(
+  const [hemF, hd0, strideF] = mixPose(
     { idle: [sway * 1.2, 0, 0], walk: [step * 2, 0, step * 2.5], guard: [0, 0, 0], windup: [1, 0, 0], strike: [-2, -1, -2], cast: [sway, 0, 0] },
     pose,
     blend,
   );
   const hem = Math.round(hemF + gust(t));
+  let hd = hd0;
+  const peer = pose === 'idle' && !blend ? Math.round(habitK(t, 1, 9, 2.6) * -1) : 0;
+  hd += peer;
 
   // Cloak in flat dust: a two-dot lilac rim where the lantern catches it, a slate band on the far side.
   const cloakEdge = (y: number): [number, number] => {
@@ -420,7 +484,9 @@ export function paintSera(f: Fine, cellX: number, cellY: number, t: number, pose
   f.plot(ox + 20 + hem - Math.round(step * 2), oy + 68, INK.dust);
 
   // Lantern arm and lantern: at the hip, or raised high to cast.
-  const [lxF, lyF] = mixPose({ idle: [2, 44], walk: [2 + step, 44], cast: [-1, 6] }, pose, blend);
+  // Her habit: now and then she lifts the lantern to look into the dark, and the hood turns after it.
+  const look = pose === 'idle' && !blend ? habitK(t, 1, 9, 2.6) : 0;
+  const [lxF, lyF] = mixPose({ idle: [2 - look * 2, 44 - look * 16], walk: [2 + step, 44], cast: [-1, 6] }, pose, blend);
   const lx = Math.round(lxF);
   const ly = Math.round(lyF);
   thick(f, ox + 8, oy + 25, ox + lx + 3, oy + ly - 3, cloak);
@@ -539,7 +605,9 @@ export function paintIlm(f: Fine, cellX: number, cellY: number, t: number, pose:
   f.plot(ox + 13 + lean, oy + 23, INK.bone);
 
   // Near arm and the book of names: held open and high to cast.
-  const [bxF, byF] = mixPose({ idle: [3, 33], cast: [1, 18], guard: [4, 30] }, pose, blend);
+  // His habit: he lifts the book close to read a name in it, and bows his head to it.
+  const read = pose === 'idle' && !blend ? habitK(t, 2, 11, 3.2) : 0;
+  const [bxF, byF] = mixPose({ idle: [3 + read, 33 - read * 10], cast: [1, 18], guard: [4, 30] }, pose, blend);
   const bx = Math.round(bxF);
   const by = Math.round(byF);
   thick(f, ox + 9, oy + 21, ox + bx + 3, oy + by, robe);
@@ -617,7 +685,9 @@ export function paintOdalys(f: Fine, cellX: number, cellY: number, t: number, po
 
   // Legs in a wide stance, slate trousers, brass-capped boots. The front foot steps in on a strike.
   const wk = stride(pose, t);
-  const [stepF] = mixPose({ idle: [0], walk: [wk * 3], strike: [-3], windup: [1] }, pose, blend);
+  // Her habit: she shifts her feet as if the deck were still moving under them.
+  const deck = pose === 'idle' && !blend ? Math.sin(t * 0.9) * habitK(t, 5, 12, 4) : 0;
+  const [stepF] = mixPose({ idle: [deck * 2], walk: [wk * 3], strike: [-3], windup: [1] }, pose, blend);
   const step = Math.round(stepF);
   const back = Math.round(-wk * 3);
   f.poly([P(6, 36), P(11, 36), P(8 + step, 56), P(3 + step, 56)], INK.slate);
@@ -749,7 +819,9 @@ export function paintBryn(f: Fine, cellX: number, cellY: number, t: number, pose
   }
 
   // Head: a broad bone face, rose cheeks, frost eyes looking toward the foes, and the knit cap.
-  const lean = Math.round(mixPose({ idle: [0], strike: [-2], windup: [1] }, pose, blend)[0]);
+  // His habit: he rolls his shoulders and settles his weight forward, as if the next one is his.
+  const roll = pose === 'idle' && !blend ? habitK(t, 3, 10, 1.8) : 0;
+  const lean = Math.round(mixPose({ idle: [-roll * 2], strike: [-2], windup: [1] }, pose, blend)[0]);
   f.ellipse(ox + 15 + lean, oy + 12, 4.5, 6, INK.bone);
   f.rect(ox + 12 + lean, oy + 12, 1, 2, INK.slate);
   f.rect(ox + 15 + lean, oy + 12, 1, 2, INK.slate);
@@ -870,7 +942,9 @@ export function paintLinnet(f: Fine, cellX: number, cellY: number, t: number, po
   f.line(ox + 14, oy + 19, ox + 11, oy + 23, INK.bone);
 
   // Head: hair pinned up in a dust bun with a brass pin, a bone face, gold spectacles.
-  const lean = Math.round(mixPose({ idle: [0], strike: [-2], windup: [1] }, pose, blend)[0]);
+  // Her habit: a quick look back over her shoulder, the way she came.
+  const back = pose === 'idle' && !blend ? habitK(t, 4, 8, 1.1) : 0;
+  const lean = Math.round(mixPose({ idle: [back * 2], strike: [-2], windup: [1] }, pose, blend)[0]);
   f.ellipse(ox + 12 + lean, oy + 9, 4.5, 6, INK.dust);
   f.ellipse(ox + 15 + lean, oy + 3, 2.5, 3, INK.dust);
   f.line(ox + 13 + lean, oy + 2, ox + 18 + lean, oy + 4, INK.brass);

@@ -936,11 +936,65 @@ export class Walk {
     }
   }
 
+  /**
+   * The city behind the street: two ranks of roofs further off, sliding past slower than the street as the
+   * camera goes, so the street stands in front of somewhere. The far rank is half air; the near one has
+   * its own lit windows, and now and then a lamp tower or a spire.
+   */
+  private drawBehind(s: Screen, cam: number, t: number): void {
+    const dusky = this.light === 'night' || this.light === 'dusk' || this.running;
+    const day = this.light === 'day';
+    const ranks = [
+      { k: 0.2, pitch: 9, hmin: 6, hmax: 17, lift: 12, fill: dusky ? INK.panel : day ? INK.bone : INK.lilac, air: dusky ? 0.45 : 0.6, edge: dusky ? INK.slate : day ? INK.dust : INK.rose, lit: dusky ? 0.1 : 0, seed: 11 },
+      { k: 0.5, pitch: 13, hmin: 10, hmax: 24, lift: 6, fill: dusky ? INK.panel : day ? INK.dust : INK.slate, air: 0, edge: dusky ? INK.slate : day ? INK.slate : INK.lilac, lit: dusky ? 0.22 : this.light === 'dawn' ? 0.06 : 0, seed: 23 },
+    ];
+    const ground = this.street === 'steps' ? FEET - 8 : FEET;
+    for (const R of ranks) {
+      const off = cam * R.k;
+      const i0 = Math.floor((off - 30) / R.pitch);
+      for (let i = i0; i < i0 + Math.ceil(COLS / R.pitch) + 6; i++) {
+        const w = R.pitch - 1 - Math.floor(hash(i, R.seed) * 3);
+        const x0 = Math.round(i * R.pitch - off);
+        const h = R.hmin + Math.floor(hash(i * 3, R.seed + 1) * (R.hmax - R.hmin));
+        const top = ground - R.lift - h;
+        const kind = hash(i * 5, R.seed + 2);
+        const peak = kind < 0.55 ? Math.floor(w / 2) : 0;
+        const spire = kind > 0.93;
+        for (let y = top - (peak ? Math.min(4, peak) : 0) - (spire ? 9 : 0); y < ground; y++) {
+          for (let c = 0; c < w; c++) {
+            const x = x0 + c;
+            if (x < 0 || x >= COLS || y < 3) continue;
+            let inside = y >= top;
+            let edge = y === top;
+            if (!inside && peak) {
+              const up = top - y;
+              const half = peak - Math.floor((up * peak) / Math.min(4, peak));
+              inside = Math.abs(c - peak) <= half && up <= Math.min(4, peak);
+              edge = inside && Math.abs(c - peak) === half;
+            }
+            if (!inside && spire) {
+              inside = Math.abs(c - Math.floor(w / 2)) <= (top - y > 6 ? 0 : 1) && top - y <= 9 - (peak ? 0 : 4) + 4;
+              edge = inside;
+            }
+            if (!inside) continue;
+            // The far rank thins into the air: a dither of the sky through it.
+            if (R.air && bayerAt(x, y) < R.air * (1 - (y - top) / Math.max(1, ground - top)) * 0.9) continue;
+            const win = !edge && y > top + 1 && (c % 3 === 1) && ((y - top) % 3 === 1) && hash(i * 31 + c, y * 7 + R.seed) < R.lit;
+            const flick = win && Math.sin(t * 0.7 + i + c) > -0.95;
+            s.set(x, y, win ? (R.k < 0.3 ? '.' : ':') : edge ? (peak && y < top ? (c < peak ? '/' : '\\') : '_') : ' ', win ? (flick ? INK.gold : INK.brass) : R.edge, R.fill);
+            if (win && R.k > 0.3 && written.on && hash(i, y) < 0.3) light.add(x, y, 2, 0.15);
+          }
+        }
+      }
+    }
+  }
+
   private drawStreet(s: Screen, t: number, st: Street, cam: number): void {
     const W = written.on;
     if (W) this.drawSkyWritten(s, cam, t);
     else this.drawSky(s, cam, t, this.running);
     if (W) skySnap.take(s);
+    this.drawBehind(s, cam, t);
     if (this.street === 'steps') this.drawRiver(s, t, cam);
 
     for (const h of st.houses) {

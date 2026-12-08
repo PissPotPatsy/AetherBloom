@@ -638,6 +638,8 @@ const FIGURE_NAME: Record<string, string> = {
   wickman: 'WICK',
 };
 
+const HERO_SEED: Record<HeroKey, number> = { sera: 1, ilm: 2, bryn: 3, linnet: 4, odalys: 5 };
+
 export function drawHero(
   s: Screen,
   key: HeroKey,
@@ -707,6 +709,8 @@ function drawHeroBase(
     else if (key === 'bryn') paintBryn(fine, px, py, t, pose, b);
     else if (key === 'linnet') paintLinnet(fine, px, py, t, pose, b);
     else paintOdalys(fine, px, py, t, pose, b);
+    // Breath, blinks and the weight moving: the party is alive between blows, less so on the move.
+    if (!opts.dying && !unmade) fine.alive(t, HERO_SEED[key], pose === 'idle' ? 1 : pose === 'walk' ? 0.5 : pose === 'guard' ? 0.5 : 0);
     erodeFine(fine, unmade, t);
     if (!opts.dying) braceForWeather(-1);
     if (weather.rain > 0.25) fine.sheen(INK.frost, weather.rain, t);
@@ -899,6 +903,7 @@ export function drawFolk(s: Screen, x: number, y: number, t: number, style: Folk
   weather.figure(x + 3, y, FOLK_W - 6);
   if (s.fineOn) {
     paintFolk(fine, x, y, t, style);
+    fine.alive(t, (x * 7 + y * 3) % 23, 1);
     braceForWeather(-1);
     if (weather.rain > 0.25) fine.sheen(INK.frost, weather.rain, t);
     if (flip) fine.mirror();
@@ -1318,29 +1323,44 @@ const riverRow = (c: number): number => 8 + c * 0.42 + Math.sin(c / 9) * 4;
 export function drawVellMap(s: Screen, t: number, nodes: MapNode[], paths: Array<[number, number]>): void {
   s.fill(1, 4, 100, 53, INK.ink);
 
-  // Streets: blocks of houses on dry land (pairs of cells, a lane every few rows), windows lit near
-  // districts that hold their light, and grey rubble where the river has already taken a district.
+  // Streets, seen from above and to the south: each block of houses has a roof (two rows, the ridge
+  // catching the light) and a front wall (one row) with its windows in it, so the city stands up off the
+  // page. Districts that hold their light have lit windows; where the river has taken a district, rubble.
+  // Further north (up the page) is further off, so the roofs there are a shade dimmer.
   for (let r = 5; r < 56; r++) {
-    if (r % 4 === 3) continue; // a lane
+    const rr = r % 4;
+    if (rr === 3) continue; // a lane
+    const far = r < 22;
     for (let c = 2; c < 100; c += 3) {
       if (Math.abs(r - riverRow(c)) < 3.5 || Math.abs(r - riverRow(c + 1)) < 3.5) continue;
-      if (hash(c * 3, r * 5) < 0.3) continue;
-      let bg: number = INK.panel;
-      let ch = hash(c, r * 7) > 0.8 ? '.' : ' ';
-      let ink: number = INK.slate;
+      const blk = Math.floor(r / 4);
+      if (hash(c * 3, blk * 5) < 0.3) continue;
+      let lit = false;
+      let lost = false;
       for (const n of nodes) {
         const d = Math.hypot((c - n.x) / 1.6, r - n.y);
-        if (d < 8 && n.state === 'lit') {
-          ch = hash(c, r) > 0.35 ? ':' : '.';
-          ink = Math.sin(t * 1.3 + c + r) > -0.7 ? INK.gold : INK.brass;
-        } else if (d < 7 && n.state === 'lost') {
-          bg = INK.ink;
-          ch = hash(c, r) > 0.5 ? ',' : '.';
-          ink = INK.slate;
+        if (d < 8 && n.state === 'lit') lit = true;
+        else if (d < 7 && n.state === 'lost') lost = true;
+      }
+      if (lost && !lit) {
+        s.set(c, r, hash(c, r) > 0.5 ? ',' : '.', INK.slate, INK.ink);
+        s.set(c + 1, r, hash(c + 1, r) > 0.6 ? ',' : ' ', INK.slate, INK.ink);
+        continue;
+      }
+      if (rr === 0) {
+        // The ridge, in the moon.
+        s.set(c, r, '_', far ? INK.panel : INK.slate, far ? INK.slate : INK.dust);
+        s.set(c + 1, r, '_', far ? INK.panel : INK.slate, far ? INK.slate : INK.dust);
+      } else if (rr === 1) {
+        s.set(c, r, ' ', INK.slate, far ? INK.panel : INK.slate);
+        s.set(c + 1, r, ' ', INK.slate, far ? INK.panel : INK.slate);
+      } else {
+        // The front wall, in shadow, windows in it.
+        for (const cc of [c, c + 1]) {
+          const on = lit && hash(cc, r * 7) > 0.35;
+          s.set(cc, r, on ? ':' : hash(cc, r) > 0.85 ? '.' : ' ', on ? (Math.sin(t * 1.3 + cc + r) > -0.7 ? INK.gold : INK.brass) : INK.slate, INK.ink);
         }
       }
-      s.set(c, r, ch, ink, bg);
-      s.set(c + 1, r, hash(c + 1, r) > 0.85 ? '.' : ' ', ink, bg);
     }
   }
 

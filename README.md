@@ -133,6 +133,12 @@ Press **G** on the title or the map to open the atlas, move over any cell and pr
 
 ![Vespera, the Veil, turning into the Choir in the Drowned Court](docs/media/vespera-turn.gif)
 
+**Depth everywhere.** Every battleground now goes back into the distance. Outdoors, the story's places stand on the same ground as the view behind them, drawn with one camera: the Ferry Steps go down into the river past mooring posts to the burning barge; the Oil Market's vats go back in two rows under their pipes; Lampwrights' Row and the Still are streets of houses with their walls, windows and gables going away from you; the Bridge is an arch over the water; the Reedways stand on stilts down the channel; the kiln-stones ring the Great Kiln; the Watchtower, Cinder's camp, the Brine-Houses, Saltmere's wind-pump, the glass orchard round the Mother Pane, the Ever-Bell in its frame and the drowned streets after the Flood all have near, middle and far, with colour going out of things as they go back. Indoors, the Clock Tower, the Hall, the Tollhouse, the Lantern Room, the Stacks and Quire's glass arcade over the canal are rooms you look down. The prologue's streets have the rest of the city behind them, two ranks of roofs sliding past slower than the street, and the Act I map stands the houses up off the page, roof and front wall, windows lit where the light holds.
+
+![Story battlegrounds in depth: the Oil Market, Lampwrights' Row, the Bridge, the Great Kiln, the Mother Pane, the Ever-Bell, the Still, Saltmere, the drowned Registry](docs/media/set-pieces.png)
+
+**Everyone breathes.** In fine print every figure is alive between blows: the shoulders and head lift a dot on each breath, the eyes blink, the weight moves slowly from foot to foot, and now and then the head turns toward something. Each of the party has a habit of their own: Sera lifts the lantern to look into the dark, Ilm brings the book up close to read a name, Bryn rolls his shoulders and settles forward, Linnet glances back the way she came, Odalys shifts her feet as if the deck were still moving. The townsfolk breathe and blink too.
+
 ## The written world (a test of the new art)
 
 Press **N** (or the WRITTEN button) to switch on a test of the game's next look, where everything is drawn in words and light shows the writing. It works on the walking streets and in battle. Toggle it to compare it with the current look.

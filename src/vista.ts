@@ -25,7 +25,9 @@ const D_MAX = 48;
 /** The camera turns a little right of the facing, so what a fight faces stands over the enemies, not behind the party. */
 const TURN = 24;
 /** Rows below the horizon that still belong to the view: the land lying flat ahead, behind the fighters. */
-export const NEAR = 5;
+export const NEAR = 9;
+/** The camera looks a little down: eye level sits this many rows above the ground line, so the land recedes all the way to the party's feet. */
+const PITCH = 6;
 
 const rad = (deg: number): number => (deg * Math.PI) / 180;
 
@@ -376,6 +378,134 @@ function hazeOf(v: Vista): { far: number; near: number } {
   }
 }
 
+/** The track the party is on, from under their feet to the horizon, in the material of the place. */
+type Track = 'cobbles' | 'dirt' | 'trail' | 'dike' | 'glass' | 'boards' | 'sand' | null;
+function trackOf(t: Terrain): Track {
+  switch (t) {
+    case 'street':
+    case 'quay':
+    case 'canal':
+    case 'tower':
+    case 'stacks':
+      return 'cobbles';
+    case 'fields':
+    case 'road':
+    case 'hamlet':
+    case 'hill':
+    case 'woods':
+    case 'belltower':
+      return 'dirt';
+    case 'moor':
+    case 'stones':
+    case 'kiln':
+      return 'trail';
+    case 'saltpan':
+    case 'brine':
+      return 'dike';
+    case 'orchard':
+      return 'glass';
+    case 'marsh':
+    case 'stilts':
+      return 'boards';
+    case 'shore':
+    case 'island':
+      return 'sand';
+    default:
+      return null;
+  }
+}
+/** Where the track runs: a little left of the middle, and how wide it is, in the world's units. */
+const TRACK_LAT = -0.3;
+const TRACK_HALF = 0.26;
+
+/** Ground that takes marks laid out in the world. */
+const GROUND_TEX = new Set<M>([M.Street, M.Field, M.Moor, M.Salt, M.GlassGround, M.Marsh, M.Hill, M.Shore, M.Scorch, M.Rock, M.Hedge]);
+
+/**
+ * A mark on the ground at a point of the world, or none. Laid on the land, so cobble seams, furrows
+ * and salt dikes run back toward the horizon and spread apart as they come near.
+ */
+function groundMark(mat: M, wx: number, wy: number, z: number, l: DayLight): [string, number] | null {
+  const day = l === 'day' || l === 'dawn';
+  const fine = Math.max(0, 1 - z / 6);
+  const f = (v: number): number => v - Math.floor(v);
+  const n = hsh(Math.floor(wx * 23), Math.floor(wy * 23), 97);
+  switch (mat) {
+    case M.Street: {
+      // Cobbles: courses across, joints staggered course by course.
+      const row = Math.floor(wy * 7);
+      if (f(wy * 7) < 0.22 * fine + 0.04) return ['_', day ? INK.dust : INK.slate];
+      if (f(wx * 7 + (row % 2) * 0.5) < 0.12 * fine) return ['|', day ? INK.dust : INK.slate];
+      return n < 0.04 ? ['.', INK.dust] : null;
+    }
+    case M.Field:
+    case M.Hedge:
+      // Furrows, and tufts between them.
+      if (f(wx * 5) < 0.12 * fine + 0.02) return [',', day ? INK.teal : INK.slate];
+      return n < 0.07 ? ['"', day ? INK.teal : INK.panel] : null;
+    case M.Hill:
+      return n < 0.1 ? ['"', day ? INK.sage : INK.dust] : n < 0.13 ? [',', INK.teal] : null;
+    case M.Moor:
+      // Heather in clumps, and the odd stone.
+      if (n < 0.12) return ['"', day ? INK.rose : INK.slate];
+      return n > 0.985 ? ['o', INK.dust] : null;
+    case M.Salt:
+      // The pans, ruled into squares by their dikes.
+      if (f(wx * 3) < 0.06 + 0.06 * fine || f(wy * 3) < 0.06 + 0.06 * fine) return ['=', day ? INK.dust : INK.slate];
+      return n < 0.06 ? ['.', INK.paper] : null;
+    case M.GlassGround:
+      return n < 0.08 ? [n < 0.04 ? '/' : '\\', INK.frost] : n > 0.98 ? ['*', INK.paper] : null;
+    case M.Marsh:
+      return n < 0.14 ? ['|', day ? INK.sage : INK.teal] : n < 0.2 ? ['~', INK.slate] : null;
+    case M.Shore:
+      if (f(wy * 2 + Math.sin(wx * 3) * 0.2) < 0.05 + 0.05 * fine) return ['~', INK.bone];
+      return n < 0.07 ? ['.', INK.brass] : null;
+    case M.Scorch:
+      return n < 0.1 ? ['`', n < 0.04 ? INK.ember : INK.slate] : null;
+    case M.Rock:
+      return n < 0.06 ? ['/', INK.slate] : n < 0.1 ? ['.', INK.dust] : null;
+  }
+  return null;
+}
+
+/** The look of the track at a point on it: lat across it, fwd along it. */
+function trackLook(track: Exclude<Track, null>, lat: number, fwd: number, z: number, l: DayLight): [string, number, number] {
+  const day = l === 'day' || l === 'dawn';
+  const f = (v: number): number => v - Math.floor(v);
+  const edge = Math.abs(lat) > TRACK_HALF - 0.025 - z * 0.002;
+  const fine = z < 5;
+  switch (track) {
+    case 'cobbles': {
+      if (edge) return ['|', INK.bone, day ? INK.slate : INK.dust];
+      const course = Math.floor(fwd * 9);
+      if (fine && f(fwd * 9) < 0.25) return ['_', day ? INK.bone : INK.dust, day ? INK.dust : INK.slate];
+      if (fine && f(lat * 14 + (course % 2) * 0.5) < 0.14) return ['|', day ? INK.bone : INK.dust, day ? INK.dust : INK.slate];
+      return [' ', INK.dust, day ? INK.dust : INK.slate];
+    }
+    case 'dirt': {
+      const rut = Math.abs(Math.abs(lat) - 0.07) < 0.012 + z * 0.003;
+      if (rut) return ['=', day ? INK.plum : INK.ink, day ? INK.brass : INK.plum];
+      if (edge) return ['"', day ? INK.teal : INK.slate, day ? INK.brass : INK.plum];
+      return [hsh(Math.floor(lat * 40), Math.floor(fwd * 30), 5) < 0.06 ? '.' : ' ', INK.plum, day ? INK.brass : INK.plum];
+    }
+    case 'trail':
+      if (edge) return ['"', day ? INK.rose : INK.dust, day ? INK.plum : INK.slate];
+      return [hsh(Math.floor(lat * 40), Math.floor(fwd * 30), 6) < 0.1 ? '.' : ' ', INK.bone, day ? INK.dust : INK.slate];
+    case 'dike':
+      if (edge) return ['=', INK.bone, day ? INK.slate : INK.panel];
+      return [f(fwd * 6) < 0.2 && fine ? '-' : ' ', INK.bone, day ? INK.dust : INK.slate];
+    case 'glass':
+      if (edge) return ['|', INK.frost, INK.lilac];
+      return [hsh(Math.floor(lat * 30), Math.floor(fwd * 20), 7) < 0.1 ? '*' : ' ', INK.paper, day ? INK.frost : INK.lilac];
+    case 'boards':
+      // Planks across the boardwalk, closer together as they go away.
+      if (fine && f(fwd * 12) < 0.3) return ['=', day ? INK.plum : INK.ink, INK.brass];
+      return [edge ? '|' : ' ', INK.plum, day ? INK.brass : INK.plum];
+    case 'sand':
+      return [hsh(Math.floor(lat * 40), Math.floor(fwd * 30), 8) < 0.08 ? '.' : ' ', INK.brass, day ? INK.bone : INK.slate];
+  }
+}
+
 /** Which band of distance a point is in: 0 near, 1 middle, 2 far, 3 farthest. */
 function bandOf(z: number, dView: number): number {
   return z < Math.max(4, dView * 0.16) ? 0 : z < dView * 0.36 ? 1 : z < dView * 0.66 ? 2 : 3;
@@ -489,6 +619,87 @@ function marksFor(act: number): Mark[] {
     out.push({ x: hm.x, y: hm.y, h: 0.11, w: 0.1, kind: 'church', pull: 0.5, seed: Math.floor(hsh(hm.x, hm.y, 64) * 1e6) });
   }
   marks.set(key, out);
+  return out;
+}
+
+/**
+ * The things standing close by, in this cell and the cells around it, by terrain: lamp posts and
+ * bollards on the quays, standing stones on the moor, glass trees, salt cones, tanks, reeds, stilts,
+ * cottages, fence posts, rocks. Each stands at its own place on the land, so they recede in rows.
+ */
+function nearMarks(cell: Cell, act: number): Mark[] {
+  const out: Mark[] = [];
+  const flood = act >= 3;
+  for (let y = cell.y - 4; y <= cell.y + 4; y++) {
+    for (let x = cell.x - 4; x <= cell.x + 4; x++) {
+      if (x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H) continue;
+      const c = cellAt(x, y, flood ? 3 : 1);
+      if (c.landmark && c !== cell) continue;
+      const add = (n: number, kind: string, h: number, w: number): void => {
+        for (let i = 0; i < n; i++) {
+          const r = hsh(x * 13 + i, y * 7, 131);
+          out.push({ x: x + 0.12 + hsh(x, y, 140 + i) * 0.76, y: y + 0.12 + hsh(x, y, 150 + i) * 0.76, h: h * (0.8 + r * 0.4), w, kind, pull: 0, seed: Math.floor(r * 1e6) });
+        }
+      };
+      switch (c.terrain) {
+        case 'street':
+          add(2, 'post', 0.085, 0.05);
+          break;
+        case 'quay':
+        case 'canal':
+          add(1, 'post', 0.085, 0.05);
+          add(3, 'bollard', 0.022, 0.06);
+          break;
+        case 'moor':
+          if (hsh(x, y, 160) > 0.6) add(1, 'stone', 0.035, 0.08);
+          break;
+        case 'stones':
+          add(3, 'stone', 0.04, 0.09);
+          break;
+        case 'orchard':
+          add(2, 'gtree', 0.075, 0.3);
+          break;
+        case 'reef':
+          add(2, 'spike', 0.035, 0.12);
+          break;
+        case 'saltpan':
+          add(2, 'cone', 0.016, 0.12);
+          break;
+        case 'brine':
+          add(1, 'tank', 0.03, 0.3);
+          break;
+        case 'marsh':
+          add(3, 'reeds', 0.018, 0.12);
+          break;
+        case 'stilts':
+          add(2, 'stilt', 0.05, 0.25);
+          break;
+        case 'fields':
+        case 'road':
+          add(2, 'fence', 0.014, 0.03);
+          if (hsh(x, y, 161) > 0.7) add(1, 'tree', 0.06, 0.25);
+          break;
+        case 'woods':
+          add(3, 'tree', 0.07, 0.25);
+          break;
+        case 'hamlet':
+          add(1, 'cottage', 0.04, 0.35);
+          add(2, 'fence', 0.014, 0.03);
+          break;
+        case 'hill':
+        case 'belltower':
+          if (hsh(x, y, 162) > 0.5) add(1, 'tree', 0.05, 0.22);
+          break;
+        case 'shore':
+        case 'island':
+          add(2, 'rock', 0.018, 0.14);
+          break;
+        case 'shallows':
+          if (c.region === 'vell' || hsh(x, y, 163) > 0.7) add(1, 'post', 0.04, 0.05);
+          break;
+      }
+    }
+  }
   return out;
 }
 
@@ -621,13 +832,16 @@ function build(v: Vista, hz: number): Pano {
     drops.push(((eye - sf.ground) * S) / (5 * Math.cos(a)));
   }
   drops.sort((m, n) => m - n);
-  const horizon = Math.round(hz - Math.max(0, Math.min(14, drops[Math.floor(drops.length / 2)] - 2)));
+  const horizon = Math.round(hz - PITCH - Math.max(0, Math.min(10, drops[Math.floor(drops.length / 2)] - 8)));
   p.horizon = horizon;
 
   const steps: number[] = [];
-  for (let d = 1.2; d < Math.min(D_MAX, dView * 1.15); d *= 1.03) steps.push(d);
+  for (let d = 0.3; d < Math.min(D_MAX, dView * 1.15); d *= 1.03) steps.push(d);
   const mats = new Uint8Array(N);
   const blocks = new Int32Array(N);
+  // Where on the land each cell of the picture is, for textures laid in the world, not on the screen.
+  const wxs = new Float32Array(N);
+  const wys = new Float32Array(N);
   const edge = new Uint8Array(N);
   let edgeMin = COLS;
   let edgeMax = -1;
@@ -655,6 +869,8 @@ function build(v: Vista, hz: number): Pano {
         mats[i] = sf.mat;
         blocks[i] = sf.block;
         p.depth[i] = z;
+        wxs[i] = x;
+        wys[i] = y;
         // A rim only where something stands up off the land, not on every row of flat ground.
         edge[i] = r === top && (ymin - top >= 2 || sf.top - sf.ground > 0.005) ? 1 : 0;
       }
@@ -677,6 +893,9 @@ function build(v: Vista, hz: number): Pano {
   // into the haze. Water keeps the sky's colour all the way out, so rivers and the sea shine.
   const lit = v.act === 1 && v.cell.region === 'vell' ? 0.14 : 0.4;
   const sheen = waterSheen(v.light);
+  const track = trackOf(v.cell.terrain);
+  const rxv = Math.cos(b);
+  const ryv = Math.sin(b);
   for (let r = 3; r < hz + NEAR; r++) {
     for (let c = 0; c < COLS; c++) {
       const i = r * COLS + c;
@@ -694,6 +913,20 @@ function build(v: Vista, hz: number): Pano {
       else bg = band === 0 ? body : band === 1 ? midOf(mat, v.light, haze) : band === 2 ? haze.near : haze.far;
       p.bg[i] = bg;
       const rim = edge[i] && !isWater;
+      // The track: laid on the land in front of the party, so it narrows away to the horizon.
+      if (track && r >= horizon && !rim && GROUND_TEX.has(mat) && z < 14) {
+        const dx = wxs[i] - ex;
+        const dy = wys[i] - ey;
+        const lat = dx * rxv + dy * ryv - TRACK_LAT;
+        const fwd = dx * fx + dy * fy;
+        if (Math.abs(lat) < TRACK_HALF && fwd > 0.3) {
+          const tk = trackLook(track, lat, fwd, z, v.light);
+          p.bg[i] = band >= 2 ? haze.near : tk[2];
+          p.g[i] = glyphIndex(tk[0]);
+          p.fg[i] = tk[1];
+          continue;
+        }
+      }
       if (rim && band <= 1) {
         let ch = edgeCh;
         if (mat === M.Roof || mat === M.Ruin || mat === M.Glass || mat === M.Stacks || mat === M.Board) {
@@ -717,6 +950,13 @@ function build(v: Vista, hz: number): Pano {
           p.g[i] = glyphIndex(texCh[Math.floor(q * 97) % texCh.length]);
           p.fg[i] = q > 0.95 ? INK.paper : tex;
         }
+      } else if (band === 0 && !isWater && GROUND_TEX.has(mat) && z < 7) {
+        // Near ground: marks laid out on the land itself, so their lines run back to the horizon.
+        const g = groundMark(mat, wxs[i], wys[i], z, v.light);
+        if (g) {
+          p.g[i] = glyphIndex(g[0]);
+          p.fg[i] = g[1];
+        }
       } else if (band <= 1 && !isWater) {
         const q = hsh(c * 3 + blk, r, mat);
         const dens = (mat === M.Roof || mat === M.Stacks ? 0.3 : 0.1) * (band === 0 ? 1 : 0.35);
@@ -732,19 +972,52 @@ function build(v: Vista, hz: number): Pano {
         if (band === 0) p.bg[i] = INK.brass;
         p.lamps.push(i);
       }
-      if (isWater && band <= 2 && hsh(c, r, 91) < 0.2) p.glints.push(i);
+      if (isWater && band <= 2 && hsh(c, r, 91) < (z < 4 ? 0.35 : 0.2)) p.glints.push(i);
     }
   }
 
   // The landmarks, far to near, each kept behind whatever stands in front of it.
   const ms: Array<[Mark, number, number]> = [];
-  for (const m of marksFor(act)) {
+  // Along the track's edges: whatever lines a way in this place, receding in two rows.
+  const lining: Record<string, [string, number, number]> = {
+    cobbles: ['post', 0.085, 0.05],
+    dirt: ['fence', 0.016, 0.03],
+    trail: ['stone', 0.03, 0.07],
+    dike: ['cone', 0.018, 0.12],
+    glass: ['gtree', 0.06, 0.25],
+    boards: ['reeds', 0.02, 0.1],
+    sand: ['rock', 0.014, 0.1],
+  };
+  const edges: Mark[] = [];
+  const tr = trackOf(v.cell.terrain);
+  if (tr) {
+    const [kind, mh, mw] = lining[tr];
+    const rxv = Math.cos(b);
+    const ryv = Math.sin(b);
+    const gap = kind === 'post' ? 1.6 : kind === 'fence' ? 0.7 : 1.1;
+    for (let z = 0.9; z < 12; z += gap * (1 + z * 0.04)) {
+      for (const side of [-1, 1]) {
+        const lat = TRACK_LAT + side * (TRACK_HALF + 0.04 + (kind === 'gtree' ? 0.18 : 0));
+        const x = ex + fx * z + rxv * lat;
+        const y = ey + fy * z + ryv * lat;
+        const sf = surface(x, y, act, grid, true);
+        if (sf.ground <= seaLevel(act) + 0.001) continue;
+        edges.push({ x, y, h: mh, w: mw, kind, pull: 0, seed: Math.floor(hsh(Math.round(z * 10), side, 17) * 1e6) });
+      }
+    }
+  }
+  for (const m of [...marksFor(act), ...nearMarks(v.cell, act), ...edges]) {
     const dx = m.x - ex;
     const dy = m.y - ey;
     const z = dx * fx + dy * fy;
+    if (m.pull === 0 && (z < 0.55 || z > 9)) continue;
+    if (m.pull === 0 && tr && !edges.includes(m)) {
+      const lat = -dx * fy + dy * fx - TRACK_LAT;
+      if (Math.abs(lat) < TRACK_HALF + 0.08) continue;
+    }
     // Nothing stands beyond where the land is drawn: no landmark floats in an empty sky.
-    if (z < 2.4 || z > Math.min(D_MAX, dView * 1.1)) continue;
-    if (Math.floor(m.x) === v.cell.x && Math.floor(m.y) === v.cell.y) continue;
+    if ((m.pull > 0 && z < 2.4) || z > Math.min(D_MAX, dView * 1.1)) continue;
+    if (m.pull > 0 && Math.floor(m.x) === v.cell.x && Math.floor(m.y) === v.cell.y) continue;
     const side = -dx * fy + dy * fx;
     const col = HALF + (HALF * (side / z)) / TAN_HALF;
     // (screen x grows to the right; the right of the view is clockwise of the facing)
@@ -784,7 +1057,7 @@ function drawMark(p: Pano, v: Vista, m: Mark, cx: number, base: number, z: numbe
     put(x, y, ch, fg, bg);
     keep = false;
   };
-  const rows = Math.min(22, (m.h * S) / z); // its height on screen
+  const rows = Math.min(m.pull === 0 ? 30 : 22, (m.h * S) / z); // its height on screen
   const cols = (m.w * HALF) / z / TAN_HALF; // its width on screen
   const top = base - rows;
   const rect = (x0: number, y0: number, w: number, hh: number, bg: number, ch = ' ', fg = INK.ink): void => {
@@ -965,6 +1238,107 @@ function drawMark(p: Pano, v: Vista, m: Mark, cx: number, base: number, z: numbe
       put(cx, top + rows * 0.35 - 2, '+', mid);
       if (night && rows > 3) glow(cx, top + rows * 0.7, ':', INK.gold, INK.brass);
       p.smoke.push([Math.round(cx + cols), Math.round(top + rows * 0.5), 1]);
+      break;
+    case 'post': {
+      // A lamp post: iron pole, a lamp head, lit or dark.
+      // Thin iron, however close: one stroke, two when it is right beside you.
+      const w = cols > 3 ? 2 : 1;
+      for (let y = Math.round(top + 1); y <= base; y++) for (let c = 0; c < w; c++) put(cx + c - w / 2, y, '|', c ? INK.slate : INK.brass);
+      const lit = night && m.seed % 3 !== 0 && v.act < 3;
+      if (rows > 4) {
+        put(cx - 1, top, '_', INK.brass);
+        put(cx + 1, top, '_', INK.brass);
+      }
+      (lit ? glow : put)(cx, top, 'o', lit ? INK.gold : INK.slate, lit && rows > 8 ? INK.brass : undefined);
+      if (lit) p.lamps.push(Math.round(top) * COLS + Math.round(cx));
+      break;
+    }
+    case 'bollard':
+      for (let y = Math.round(top); y <= base; y++) put(cx, y, y === Math.round(top) ? 'n' : '|', INK.dust, rows > 3 ? INK.slate : undefined);
+      break;
+    case 'stone': {
+      const w = Math.max(1, Math.round(cols));
+      for (let y = Math.round(top); y <= base; y++) for (let c = 0; c < w; c++) put(cx + c - w / 2, y, y === Math.round(top) ? (c === Math.floor(w / 2) ? 'n' : ' ') : hsh(c, y, m.seed) > 0.85 ? ',' : ' ', INK.sage, night ? INK.slate : INK.dust);
+      break;
+    }
+    case 'gtree': {
+      // A glass tree: a crown of facets on a lilac stem.
+      const crown = rows * 0.7;
+      for (let r = 0; r < crown; r++) {
+        const w = (cols / 2) * (r / Math.max(1, crown));
+        for (let c = -w; c <= w; c++) {
+          const edgeL = c - -w < 1;
+          const edgeR = w - c < 1;
+          const g = Math.sin(v.light === 'day' ? m.seed + r + c : m.seed * 0.1 + r * 0.7 + c) > 0.85;
+          put(cx + c, top + r, edgeL ? '/' : edgeR ? '\\' : g ? '*' : ' ', g ? INK.paper : INK.frost, (Math.round(c) + r) % 2 ? INK.lilac : INK.frost);
+        }
+      }
+      for (let y = Math.round(top + crown); y <= base; y++) put(cx, y, '|', INK.lilac);
+      break;
+    }
+    case 'spike':
+      for (let r = 0; r <= rows; r++) {
+        const w = (cols / 2) * (r / Math.max(1, rows));
+        for (let c = -w; c <= w; c++) put(cx + c, top + r, ' ', INK.frost, r < rows * 0.3 ? INK.frost : INK.lilac);
+      }
+      break;
+    case 'cone':
+      for (let r = 0; r <= rows; r++) {
+        const w = (cols / 2) * (r / Math.max(1, rows));
+        for (let c = -w; c <= w; c++) put(cx + c, top + r, c - -w < 1 ? '/' : w - c < 1 ? '\\' : ' ', INK.bone, INK.paper);
+      }
+      break;
+    case 'tank':
+      rect(cx - cols / 2, top, cols, rows + 1, INK.teal);
+      for (let c = 0; c < cols; c++) put(cx - cols / 2 + c, top, '_', INK.frost);
+      if (rows > 3) put(cx, top + rows / 2, 'o', INK.bone);
+      break;
+    case 'reeds':
+      for (let c = -cols / 2; c <= cols / 2; c += 1) {
+        const hh = rows * (0.6 + hsh(Math.round(c), m.seed, 3) * 0.4);
+        for (let y = Math.round(base - hh); y <= base; y++) put(cx + c, y, hsh(Math.round(c), y, m.seed) > 0.5 ? '|' : '/', night ? INK.teal : INK.sage);
+      }
+      break;
+    case 'stilt': {
+      // A stilt house: a hut on legs.
+      const hut = rows * 0.45;
+      rect(cx - cols / 2, top, cols, hut, night ? INK.panel : INK.dust);
+      for (let c = 0; c < cols; c++) put(cx - cols / 2 + c, top - 1, c < cols / 2 ? '/' : '\\', INK.brass);
+      for (let y = Math.round(top + hut); y <= base; y++) {
+        put(cx - cols / 2 + 1, y, '|', INK.brass);
+        put(cx + cols / 2 - 2, y, '|', INK.brass);
+      }
+      if (night && rows > 6) glow(cx, top + hut / 2, ':', INK.gold, INK.brass);
+      break;
+    }
+    case 'fence':
+      put(cx, top, '+', INK.brass);
+      for (let y = Math.round(top) + 1; y <= base; y++) put(cx, y, '|', INK.brass);
+      break;
+    case 'tree': {
+      // A round tree on a trunk.
+      const crown = rows * 0.65;
+      const rr = Math.max(1, crown / 2);
+      for (let r = -rr; r <= rr; r++) for (let c = -cols / 2; c <= cols / 2; c++) if ((c / (cols / 2)) ** 2 + (r / rr) ** 2 <= 1) put(cx + c, top + rr + r, hsh(Math.round(c), Math.round(r), m.seed) > 0.7 ? '&' : ' ', INK.teal, night ? INK.panel : (Math.round(c + r) % 3 ? INK.teal : INK.sage));
+      for (let y = Math.round(top + crown); y <= base; y++) put(cx, y, '|', INK.brass, rows > 10 ? INK.plum : undefined);
+      break;
+    }
+    case 'cottage': {
+      const wall = rows * 0.55;
+      rect(cx - cols / 2, top + rows - wall, cols, wall + 1, night ? INK.panel : INK.bone);
+      for (let r = 0; r < rows - wall; r++) {
+        const w = (cols / 2) * (r / Math.max(1, rows - wall)) + 1;
+        for (let c = -w; c <= w; c++) put(cx + c, top + r, c - -w < 1 ? '/' : w - c < 1 ? '\\' : '_', INK.brass, INK.plum);
+      }
+      if (night) glow(cx - cols / 4, top + rows - wall / 2, ':', INK.gold, INK.brass);
+      else put(cx - cols / 4, top + rows - wall / 2, ' ', INK.ink, INK.slate);
+      break;
+    }
+    case 'rock':
+      for (let c = -cols / 2; c <= cols / 2; c++) {
+        const hh = Math.round(Math.sqrt(Math.max(0, 1 - (c / (cols / 2)) ** 2)) * rows);
+        for (let r = 0; r <= hh; r++) put(cx + c, base - r, r === hh ? '_' : ' ', INK.sage, night ? INK.slate : INK.dust);
+      }
       break;
     case 'barrow':
       for (let c = -cols / 2; c <= cols / 2; c++) {
