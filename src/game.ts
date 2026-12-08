@@ -1,6 +1,7 @@
 import { DISTRICTS, EncounterId, FOES, HeroKey, ITEMS, Item, Skill, StatusKind, UnitDef, Element } from './data';
 import { Traits, equippedDef, inv, traitsOf } from './shop';
 import { NAMES, fateOf, held as heldNames, learn, setFate } from './ledger';
+import { KIN, KinDef, Move, kinSize } from './kin';
 import { DARK_BORN, FOE_NAMES, GIFT, GOAL_COST, GOAL_LABEL, Goal, HAZARD_LABEL, HAZARD_LEAD, Hazard, LANTERN_X, READ_LINE, pairName } from './tactics';
 
 export type Pose = 'idle' | 'guard' | 'windup' | 'strike' | 'cast' | 'fallen';
@@ -113,6 +114,24 @@ export const ACT_ONE_ROSTER: HeroKey[] = ['sera', 'bryn', 'linnet', 'odalys'];
 
 /** Who a fight below the streets is against, set by the exploring scene before the fight starts. */
 export const belowSetup: { foes: string[]; lead: string } = { foes: ['echo', 'wickman'], lead: 'Something comes along the pipes toward the light.' };
+
+/** Who a fight on the road is against, and where: set by the journey before the fight starts. */
+export const roadSetup: { foes: string[]; lead: string; place: string; names?: string[] } = { foes: ['smoothface'], lead: 'Something on the road.', place: 'THE ROAD' };
+
+/** Where a line of foes stands across the field: spaced by their widths, feet on the ground, flyers higher. */
+function lineUp(ids: string[]): Array<[number, number]> {
+  const sizes = ids.map((id) => (KIN[id] ? kinSize(KIN[id]) : { w: 12, h: 19 }));
+  const total = sizes.reduce((a, z) => a + z.w, 0);
+  // They come toward the light: the line starts well inside the field, nearer the lantern.
+  const gap = Math.max(1, Math.floor((76 - total) / (ids.length + 1)));
+  let x = 12 + gap;
+  return sizes.map((z, i) => {
+    const k = KIN[ids[i]];
+    const at: [number, number] = [x, 37 - z.h - (k?.hover ? 6 : 0) + (i % 2)];
+    x += z.w + gap;
+    return at;
+  });
+}
 
 // ------------------------------------------------------------------ skills the foes use
 
@@ -283,7 +302,7 @@ export class Battle {
   constructor(seed = 0xa17e, encounter: EncounterId = 'court', roster: HeroKey[] = ACT_ONE_ROSTER) {
     this.rng = mulberry32(seed);
     this.encounter = encounter;
-    this.place = encounter === 'court' ? 'THE DROWNED COURT' : encounter === 'under' || encounter === 'guild' ? 'UNDER-VELL' : DISTRICTS.find((d) => d.id === encounter)?.name ?? 'VELL';
+    this.place = encounter === 'court' ? 'THE DROWNED COURT' : encounter === 'under' || encounter === 'guild' ? 'UNDER-VELL' : encounter === 'road' ? roadSetup.place : DISTRICTS.find((d) => d.id === encounter)?.name ?? 'VELL';
     const units = roster.map((key, i) => {
       // Each hero comes in with what they carry and wear.
       const def = equippedDef(key);
@@ -296,7 +315,11 @@ export class Battle {
     });
     this.party = units.slice(0, SLOTS.length);
     this.reserve = units.slice(SLOTS.length);
-    if (encounter === 'under' || encounter === 'guild') {
+    if (encounter === 'road') {
+      const spots = lineUp(roadSetup.foes);
+      this.foes = roadSetup.foes.map((id, i) => makeUnit(FOES[id], 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
+      this.pushLog(roadSetup.lead, 'lilac');
+    } else if (encounter === 'under' || encounter === 'guild') {
       const spots: Array<[number, number]> = belowSetup.foes.length === 2 ? [[24, 19], [56, 17]] : [[16, 19], [40, 16], [64, 19]];
       this.foes = belowSetup.foes.map((id, i) => makeUnit(FOES[id], 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
       this.pushLog(belowSetup.lead, 'lilac');
@@ -324,6 +347,12 @@ export class Battle {
       this.pushLog('The court is quiet. The bells are not.', 'lilac');
     }
     this.foes.forEach((f) => this.christen(f));
+    // An errand's foe is someone in particular.
+    if (encounter === 'road' && roadSetup.names) {
+      roadSetup.names.forEach((id, i) => {
+        if (id && this.foes[i]) this.foes[i].nameId = id;
+      });
+    }
     // The pack, as it stands: the three every lamplighter carries, and anything else bought and not yet used.
     this.items = ITEMS.map((item) => ({ item, count: inv.items[item.id] ?? 0 })).filter((st) => st.count > 0 || ['tonic', 'ether', 'salt'].includes(st.item.id));
     this.pushLog('Sera lifts the lantern.', 'gold');
@@ -1017,6 +1046,13 @@ export class Battle {
   }
 
   private landSkill(actor: Unit, skill: Skill, targets: Unit[]): void {
+    if (skill.id.startsWith('kin_') && skill.id.split('_')[1] !== 'none') {
+      // The numbers first, then what the creature's move does beyond them.
+      const plain = { ...skill, id: 'kin_none' };
+      this.landSkill(actor, plain, targets);
+      this.kinSpecial(actor, skill, targets);
+      return;
+    }
     if (skill.kind === 'phys' || skill.kind === 'mag') {
       for (const t of targets) {
         if (t.hp > 0) this.emit({ kind: 'impact', target: t, element: skill.element, spell: skill.id, fx: skill.fx });
@@ -1277,6 +1313,8 @@ export class Battle {
   private aiAction(actor: Unit): Action {
     const party = this.living('party');
     const allies = this.living('foes');
+    const kin = KIN[actor.def.id];
+    if (kin) return this.kinAction(actor, kin, party, allies);
 
     if (hasStatus(actor, 'silence')) {
       if (actor.def.id === 'vespera1') return { kind: 'shed' };
@@ -1339,6 +1377,81 @@ export class Battle {
     return { kind: 'skill', skill: E_WORD, targets: [this.pick(this.targetPartyByTaunt())] };
   }
 
+  /** What one of the bestiary does: a weighted choice of its own moves, sensibly. */
+  private kinAction(actor: Unit, k: KinDef, party: Unit[], allies: Unit[]): Action {
+    const usable = k.moves.filter((m) => {
+      if (m.kind === 'heal') return actor.hp < actor.def.stats.hp * 0.6;
+      if (m.special === 'call') return allies.length < 4;
+      if (m.special === 'snuff') return this.flame > 0;
+      if (m.special === 'steal') return this.items.some((st) => st.count > 0);
+      if (m.kind === 'status' && m.status && m.target !== 'self' && m.target !== 'allies') return party.some((u) => !hasStatus(u, m.status!));
+      return true;
+    });
+    if (hasStatus(actor, 'silence')) {
+      const phys = usable.filter((m) => m.kind === 'phys');
+      if (!phys.length) return { kind: 'attack', target: this.pick(this.targetPartyByTaunt()) };
+    }
+    const pool = usable.length ? usable : k.moves.filter((m) => m.kind === 'phys');
+    let roll = this.rng() * pool.reduce((a, m) => a + m.weight, 0);
+    let move: Move = pool[0];
+    for (const m of pool) {
+      roll -= m.weight;
+      if (roll <= 0) {
+        move = m;
+        break;
+      }
+    }
+    const skill: Skill = {
+      id: `kin_${move.special ?? 'none'}_${k.id}`,
+      name: move.name,
+      cost: 0,
+      element: move.element,
+      target: move.target === 'all' ? 'foes' : move.target === 'self' ? 'self' : move.target === 'allies' ? 'allies' : 'foe',
+      power: move.power,
+      kind: move.kind,
+      status: move.status,
+      turns: move.turns,
+      desc: '',
+      fx: move.element === 'ember' ? 'cinderLance' : move.element === 'frost' ? 'frostbite' : move.element === 'storm' ? 'squall' : move.element === 'radiant' ? 'lumen' : move.kind === 'phys' ? 'strike' : 'lament',
+    };
+    const targets = move.target === 'all' ? party : move.target === 'self' ? [actor] : move.target === 'allies' ? allies : [this.pick(this.targetPartyByTaunt())];
+    return { kind: 'skill', skill, targets };
+  }
+
+  /** What a creature's move does beyond the numbers. */
+  private kinSpecial(actor: Unit, skill: Skill, targets: Unit[]): void {
+    const special = skill.id.split('_')[1];
+    const t = targets[0];
+    if (special === 'forget' || special === 'unmake') {
+      for (const u of targets) if (u.side === 'party' && u.hp > 0) this.unmake(u);
+    } else if (special === 'snuff') {
+      this.oil = Math.max(0, this.oil - 15);
+      this.pushLog('The lantern dims.', 'dust');
+      if (this.oil <= 0) this.flame = 0;
+    } else if (special === 'steal') {
+      const stack = this.items.find((st) => st.count > 0);
+      if (stack) {
+        stack.count -= 1;
+        this.pushLog(`${actor.def.short} takes a ${stack.item.name} from the pack.`, 'dust');
+      }
+    } else if (special === 'pull' && t && t.hp > 0) {
+      addStatus(t, 'slow', 2);
+      this.pushLog(`${t.def.short} is dragged down.`, 'frost');
+    } else if (special === 'call') {
+      const k = KIN[actor.def.id];
+      if (!k || this.living('foes').length >= 4) return;
+      const spots: Array<[number, number]> = [[4, 37 - kinSize(k).h], [30, 37 - kinSize(k).h], [56, 37 - kinSize(k).h]];
+      const alive = this.foes.filter((u) => u.hp > 0);
+      const spot = spots.find(([x]) => !alive.some((u) => Math.abs(u.x - x) < 12));
+      if (!spot) return;
+      const u = makeUnit(FOES[k.id], 'foes', `${k.id}${Math.floor(this.rng() * 9999)}`, spot[0], spot[1] - (k.hover ? 6 : 0));
+      this.foes.push(u);
+      this.christen(u);
+      this.emit({ kind: 'spawn', unit: u, element: 'umbral' });
+      this.pushLog(`Another ${k.name.toLowerCase().replace(/^the /, '')} comes.`, 'lilac');
+    }
+  }
+
   private spawnEchoes(actor: Unit): void {
     const echoes = this.foes.filter((u) => u.isEcho && u.hp > 0);
     if (echoes.length >= 2) return;
@@ -1398,7 +1511,7 @@ export class Battle {
     if (this.encounter !== 'court') {
       if (!this.living('foes').length) {
         this.outcome = 'win';
-        this.pushLog('The street holds its light.', 'gold');
+        this.pushLog(this.encounter === 'road' ? 'The road is quiet again.' : 'The street holds its light.', 'gold');
         return;
       }
       this.nextTurn();

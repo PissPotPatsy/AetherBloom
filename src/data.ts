@@ -41,7 +41,7 @@ export interface UnitDef {
   name: string;
   short: string;
   role: string;
-  sprite: HeroKey | FoeKey;
+  sprite: HeroKey | FoeKey | string;
   stats: Stats;
   affinities: Partial<Record<Element, number>>;
   skills: Skill[];
@@ -445,7 +445,7 @@ export const PROLOGUE: Array<{ kicker: string; title: string; body: string }> = 
   },
 ];
 
-export type EncounterId = 'oil' | 'ferry' | 'court' | 'under' | 'guild';
+export type EncounterId = 'oil' | 'ferry' | 'court' | 'under' | 'guild' | 'road';
 
 /** Act I: the districts of Vell the party can still save, in the order the map lists them. */
 export const DISTRICTS: Array<{

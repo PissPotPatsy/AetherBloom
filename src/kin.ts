@@ -1,0 +1,1074 @@
+import { Element, FOES, Stats, StatusKind, UnitDef } from './data';
+import { EMPTY, Fine, Paint, thick } from './fine';
+import type { DeathKind } from './fine';
+import { NAMES } from './ledger';
+import { INK } from './render';
+import { DARK_BORN, FOE_NAMES } from './tactics';
+import type { Region } from './world';
+
+/**
+ * The bestiary: every creature of the world beyond the six drawn by hand, each built from a body plan
+ * (a person, a beast, a flyer, a crawler, a heap, a golem, a crab, a boat) with its own look, features,
+ * moves, tell and death. The plans are painted in fine print at any size, and move in every pose.
+ */
+
+export type Plan = 'folk' | 'beast' | 'flyer' | 'crawler' | 'heap' | 'golem' | 'crab' | 'boat';
+export type Pose = 'idle' | 'guard' | 'windup' | 'strike' | 'cast' | 'fallen';
+
+export interface Look {
+  /** Lit edge, body, shaded edge, accent (eyes, flame, glints). */
+  lit: number;
+  body: number;
+  shade: number;
+  accent: number;
+}
+
+export interface Move {
+  name: string;
+  kind: 'phys' | 'mag' | 'status' | 'heal' | 'buff';
+  element: Element;
+  power: number;
+  target: 'one' | 'all' | 'self' | 'allies';
+  status?: StatusKind;
+  turns?: number;
+  weight: number;
+  /** Something beyond the numbers: forget a skill, snuff the lantern, call another, steal from the pack, pull under. */
+  special?: 'forget' | 'snuff' | 'call' | 'steal' | 'pull' | 'unmake';
+}
+
+export interface KinDef {
+  id: string;
+  name: string;
+  short: string;
+  role: string;
+  regions: Array<Region | 'under'>;
+  plan: Plan;
+  look: Look;
+  /** Features drawn on the plan. */
+  f: string[];
+  size: number;
+  /** 1 (Vell) to 4 (after the Flood): how hard it hits. */
+  tier: number;
+  stats: [number, number, number, number, number, number];
+  aff: Partial<Record<Element, number>>;
+  moves: Move[];
+  death: DeathKind;
+  /** What it does before it acts, said once in the field notes. */
+  tell: string;
+  /** Who it was, if it was someone: names that can be read off it and said back. */
+  names?: Array<[string, string, string]>;
+  /** Flies or floats: stands higher on the field. */
+  hover?: boolean;
+}
+
+// ------------------------------------------------------------------ the creatures
+
+const L = (lit: number, body: number, shade: number, accent: number): Look => ({ lit, body, shade, accent });
+const hit = (name: string, power: number, weight = 3, element: Element = 'none'): Move => ({ name, kind: 'phys', element, power, target: 'one', weight });
+const spell = (name: string, element: Element, power: number, weight = 2, target: 'one' | 'all' = 'one'): Move => ({ name, kind: 'mag', element, power, target, weight });
+const hex = (name: string, status: StatusKind, turns: number, weight = 1, target: 'one' | 'all' = 'one', element: Element = 'umbral'): Move => ({ name, kind: 'status', element, power: 0, target, status, turns, weight });
+
+export const KIN: Record<string, KinDef> = {
+  // Vell, drowning.
+  smoothface: {
+    id: 'smoothface', name: 'Smoothface', short: 'SMOOTH', role: 'A citizen whose name went out with their lamp', regions: ['vell'], plan: 'folk',
+    look: L(INK.bone, INK.dust, INK.slate, INK.rose), f: ['smooth', 'apron', 'mouth'], size: 0.95, tier: 1,
+    stats: [46, 20, 12, 10, 10, 14], aff: { radiant: 1.6, umbral: 0.55 }, death: 'melt',
+    moves: [hit('Reaches', 6, 3), { ...hex('Says Your Name Wrong', 'slow', 2, 1), special: 'unmake' }],
+    tell: 'Its mouth works at a name that is not there.',
+    names: [['kin_mabry', 'Hollis Mabry', 'The baker, who still wears the apron. He used to leave the end of the loaf on the step for the ferry children.'], ['kin_dunne', 'Ada Dunne', 'Washed the Court steps every morning for forty years and never once went in.']],
+  },
+  lampmoth: {
+    id: 'lampmoth', name: 'Lamp-moth', short: 'MOTH', role: 'Drawn to held names', regions: ['vell', 'under'], plan: 'flyer',
+    look: L(INK.paper, INK.bone, INK.dust, INK.gold), f: ['moth'], size: 1, tier: 1, hover: true,
+    stats: [28, 14, 8, 14, 10, 30], aff: { radiant: 2, ember: 1.4 }, death: 'unravel',
+    moves: [hit('Batters the Light', 4, 2), { ...spell('Dust of Wings', 'umbral', 6, 2), special: 'snuff' }],
+    tell: 'It circles the lantern, closer each time.',
+  },
+  gutterlost: {
+    id: 'gutterlost', name: 'Gutterlost', short: 'GUTTER', role: 'Names washed into the drains', regions: ['vell', 'under'], plan: 'crawler',
+    look: L(INK.frost, INK.dust, INK.slate, INK.paper), f: ['letters', 'wet'], size: 1, tier: 1,
+    stats: [40, 16, 10, 16, 14, 18], aff: { radiant: 1.4, frost: 0.55, ember: 1.3 }, death: 'unravel',
+    moves: [hit('Wet Grip', 5, 3), hex('Silt in the Mouth', 'silence', 2, 1)],
+    tell: 'The letters rear up out of the water and spell nothing.',
+  },
+  bellhound: {
+    id: 'bellhound', name: 'Bell-hound', short: 'HOUND', role: 'A small Sentry that runs ahead of the bells', regions: ['vell', 'bellwold'], plan: 'beast',
+    look: L(INK.gold, INK.brass, INK.plum, INK.bone), f: ['bellhead'], size: 0.85, tier: 1,
+    stats: [44, 22, 16, 0, 12, 28], aff: { storm: 1.6, umbral: 0.55 }, death: 'shatter',
+    moves: [hit('Snaps', 6, 3), { ...hex('Tolls for the Pack', 'haste', 2, 1, 'one'), kind: 'buff', target: 'allies', special: 'call' }],
+    tell: 'It plants its feet and its bell swings back.',
+  },
+  shadecutter: {
+    id: 'shadecutter', name: 'Shade-cutter', short: 'CUTTER', role: "A lampwright's apprentice gone to wick", regions: ['vell'], plan: 'folk',
+    look: L(INK.lilac, INK.dust, INK.slate, INK.ember), f: ['wickhead', 'knife', 'apron'], size: 0.85, tier: 1,
+    stats: [50, 24, 12, 12, 12, 24], aff: { radiant: 1.6, ember: 0, umbral: 0.55 }, death: 'melt',
+    moves: [hit('Cuts a Letter', 8, 3), { ...spell('Cuts Your Name', 'umbral', 7, 1), special: 'unmake' }],
+    tell: 'The knife comes up to a shade that is not there.',
+    names: [['kin_pell', 'Ned Pell', 'Fourteen. Mother Aubel’s apprentice for a year; his own name was the next shade on the bench.'], ['kin_orrin', 'Jory Orrin', 'Cut the Row’s house-numbers, and no names at all. He said numbers were steadier.']],
+  },
+
+  // Under-Vell.
+  lineleech: {
+    id: 'lineleech', name: 'Line-leech', short: 'LEECH', role: 'Drinks oil and memory', regions: ['under'], plan: 'crawler',
+    look: L(INK.rose, INK.plum, INK.panel, INK.ember), f: ['leech'], size: 1, tier: 1,
+    stats: [58, 18, 14, 16, 12, 12], aff: { radiant: 1.4, ember: 1.6, umbral: 0.55 }, death: 'melt',
+    moves: [{ ...hit('Latches On', 7, 2), special: 'forget' }, { ...spell('Drinks the Oil', 'umbral', 4, 1), special: 'snuff' }],
+    tell: 'It swells, and the line it hangs from goes quiet.',
+  },
+  valvewight: {
+    id: 'valvewight', name: 'Valve-wight', short: 'VALVE', role: 'A lamplighter fused to a valve wheel', regions: ['under'], plan: 'folk',
+    look: L(INK.brass, INK.slate, INK.panel, INK.gold), f: ['wheel', 'hood'], size: 1, tier: 2,
+    stats: [72, 24, 20, 12, 14, 14], aff: { radiant: 1.6, storm: 1.3, umbral: 0.55 }, death: 'fold',
+    moves: [hit('The Wheel Turns', 8, 3), hex('Shuts the Line', 'slow', 2, 1, 'all')],
+    tell: 'The wheel stops, and turns the other way.',
+    names: [['kin_tarrant', 'Bel Tarrant', 'Turned the Ferrow Yard valve for twenty years. Pip Lisle’s line ran through her wheel.'], ['kin_cobb', 'Wat Cobb', 'Hesper’s second. He would not leave her either.']],
+  },
+  tagswarm: {
+    id: 'tagswarm', name: 'Tag-swarm', short: 'TAGS', role: 'Loose brass tags, rattling names', regions: ['under'], plan: 'heap',
+    look: L(INK.gold, INK.brass, INK.plum, INK.paper), f: ['tags'], size: 1, tier: 1, hover: true,
+    stats: [36, 12, 8, 18, 18, 26], aff: { storm: 1.6, radiant: 1.2 }, death: 'unravel',
+    moves: [spell('Rattle of Names', 'umbral', 6, 3, 'all'), hex('Too Many Names', 'slow', 2, 1)],
+    tell: 'Every tag turns edge-on at once.',
+  },
+
+  // The Reedways.
+  faretaker: {
+    id: 'faretaker', name: 'Fare-taker', short: 'FARE', role: 'Stilt-folk who take a name as toll', regions: ['reedways'], plan: 'folk',
+    look: L(INK.sage, INK.teal, INK.slate, INK.brass), f: ['hood', 'pole', 'tags'], size: 1, tier: 1,
+    stats: [56, 22, 16, 12, 12, 18], aff: { ember: 1.3, frost: 0.7 }, death: 'collapse',
+    moves: [hit('Pole Sweep', 7, 3), { ...hex('Takes the Toll', 'slow', 1, 1), special: 'steal' }],
+    tell: 'It holds out a hand for the fare.',
+    names: [['kin_reeve', 'Ottar Reeve', 'Kept the north crossing. He wrote every fare in a book, and the book is gone.'], ['kin_linn', 'Sorrel Linn', 'Took a name as toll from everyone who passed, and kept them all in jars of reed-water.']],
+  },
+  reedwraith: {
+    id: 'reedwraith', name: 'Reed-wraith', short: 'WRAITH', role: "A drowned ferryman's shape, woven of reeds", regions: ['reedways', 'wilds'], plan: 'folk',
+    look: L(INK.sage, INK.teal, INK.panel, INK.frost), f: ['reeds', 'float'], size: 1.05, tier: 2,
+    stats: [50, 18, 12, 22, 16, 22], aff: { ember: 1.8, frost: 0.55 }, death: 'unravel',
+    moves: [spell('Hiss of the Reeds', 'storm', 7, 3), hex('Wind Through the Beds', 'slow', 2, 1, 'all', 'storm')],
+    tell: 'The reeds lean all one way, though there is no wind.',
+  },
+  weireel: {
+    id: 'weireel', name: 'Eel of the Weir', short: 'EEL', role: 'Long, pale, ringed with tags it swallowed', regions: ['reedways'], plan: 'crawler',
+    look: L(INK.paper, INK.bone, INK.dust, INK.brass), f: ['eel', 'tags'], size: 1.1, tier: 2,
+    stats: [80, 26, 14, 10, 14, 20], aff: { storm: 1.8, frost: 0.7 }, death: 'collapse',
+    moves: [hit('Coils', 9, 3), { ...hit('Drags Under', 6, 1), special: 'pull' }],
+    tell: 'It sinks, and the water goes still.',
+  },
+  mudmourner: {
+    id: 'mudmourner', name: 'Mud-mourner', short: 'MOURNER', role: 'River silt that weeps and keeps you', regions: ['reedways', 'wilds'], plan: 'heap',
+    look: L(INK.dust, INK.slate, INK.panel, INK.frost), f: ['mud'], size: 1.05, tier: 2,
+    stats: [90, 20, 22, 14, 18, 8], aff: { ember: 1.4, frost: 0.55, storm: 0.7 }, death: 'melt',
+    moves: [{ ...hit('Holds On', 6, 3), special: 'pull' }, { kind: 'heal', name: 'Weeps', element: 'umbral', power: 18, target: 'self', weight: 1 }],
+    tell: 'It begins to cry, and the ground softens.',
+  },
+
+  // The Ember Downs.
+  nameburnt: {
+    id: 'nameburnt', name: 'Nameburnt', short: 'BURNT', role: "Cinder's people, who burned their own names", regions: ['downs'], plan: 'folk',
+    look: L(INK.slate, INK.panel, INK.ink, INK.ember), f: ['crack', 'smooth'], size: 1, tier: 2,
+    stats: [64, 26, 16, 12, 14, 20], aff: { frost: 1.6, ember: 0 }, death: 'collapse',
+    moves: [hit('Charred Fist', 8, 3, 'ember'), hex('Smoulders', 'burn', 3, 1)],
+    tell: 'The cracks in it brighten.',
+    names: [['kin_hearth', 'Mother Hearth', 'She burned her name first, so the others would see it did not hurt. It did.'], ['kin_tamsin', 'Tamsin Rook', 'Dace Rook’s aunt. She left Vell for the Downs before the river came.']],
+  },
+  ashhound: {
+    id: 'ashhound', name: 'Ash-hound', short: 'ASHDOG', role: 'Dogs of cinder that follow the wind', regions: ['downs'], plan: 'beast',
+    look: L(INK.bone, INK.dust, INK.slate, INK.ember), f: ['embers'], size: 0.95, tier: 2,
+    stats: [52, 26, 12, 8, 10, 30], aff: { frost: 1.6, ember: 0 }, death: 'collapse',
+    moves: [hit('Burning Bite', 7, 3, 'ember'), hex('Scatters Embers', 'burn', 2, 1, 'all', 'ember')],
+    tell: 'It drops its head and the embers on its back flare.',
+  },
+  kilngolem: {
+    id: 'kilngolem', name: 'Kiln-golem', short: 'GOLEM', role: 'Name tablets of fired clay, walking', regions: ['downs'], plan: 'golem',
+    look: L(INK.rose, INK.plum, INK.panel, INK.ember), f: ['tablets'], size: 1, tier: 2,
+    stats: [120, 30, 28, 6, 12, 8], aff: { storm: 1.6, frost: 1.3, ember: 0 }, death: 'shatter',
+    moves: [hit('Falls On You', 12, 3), { ...hit('Cracks a Name Off', 6, 1), special: 'unmake' }],
+    tell: 'Its top tablet grinds as it leans back.',
+  },
+  smokewife: {
+    id: 'smokewife', name: 'Smokewife', short: 'SMOKE', role: "The Kiln's smoke, carrying last words", regions: ['downs'], plan: 'folk',
+    look: L(INK.dust, INK.slate, INK.panel, INK.ember), f: ['smoke', 'float', 'smooth'], size: 1.1, tier: 2, hover: true,
+    stats: [58, 14, 10, 26, 20, 22], aff: { storm: 1.8, ember: 0, frost: 1.2 }, death: 'unravel',
+    moves: [spell('Last Words', 'umbral', 9, 3), hex('Smoke in the Lungs', 'silence', 2, 1, 'all')],
+    tell: 'She breathes in, and the fire behind her dims.',
+  },
+  embercrow: {
+    id: 'embercrow', name: 'Ember-crow', short: 'CROW', role: 'Birds that steal lit things', regions: ['downs', 'wilds'], plan: 'flyer',
+    look: L(INK.bone, INK.slate, INK.panel, INK.ember), f: ['crow'], size: 1, tier: 2, hover: true,
+    stats: [40, 22, 10, 10, 12, 34], aff: { storm: 1.6, frost: 1.3 }, death: 'collapse',
+    moves: [hit('Pecks', 6, 3), { ...hit('Steals the Light', 3, 2), special: 'snuff' }],
+    tell: 'It cocks its head at the lantern.',
+  },
+
+  // Saltmere.
+  brined: {
+    id: 'brined', name: 'The Brined', short: 'BRINED', role: 'Preserved elders, asking to be put back', regions: ['saltmere'], plan: 'folk',
+    look: L(INK.frost, INK.sage, INK.teal, INK.bone), f: ['drip', 'smooth'], size: 0.95, tier: 2,
+    stats: [70, 16, 22, 18, 22, 8], aff: { ember: 1.4, frost: 0.55 }, death: 'fold',
+    moves: [hit('Polite Grip', 6, 3), hex('Brine-cold', 'slow', 2, 2)],
+    tell: 'It apologises, and reaches.',
+    names: [['kin_salter', 'Grandmother Salter', 'Asked to be brined so her grandson would have someone to visit. He came twice.'], ['kin_moyle', 'Elder Moyle', 'Ninety-one. Still counts the Saltmere boats from his tank.']],
+  },
+  saltwight: {
+    id: 'saltwight', name: 'Salt-wight', short: 'SALT', role: 'Someone who stood too long on the pans', regions: ['saltmere'], plan: 'folk',
+    look: L(INK.paper, INK.bone, INK.dust, INK.frost), f: ['crust', 'smooth'], size: 1, tier: 2,
+    stats: [66, 26, 24, 8, 12, 12], aff: { storm: 1.6, frost: 0.55, umbral: 0.7 }, death: 'shatter',
+    moves: [hit('Crust Blow', 9, 3), hex('Salts the Wound', 'burn', 2, 1, 'one', 'none')],
+    tell: 'Salt sifts off its shoulders as it turns.',
+    names: [['kin_pannet', 'Ivo Pannet', 'Raked the pans for his whole life, and stood out one evening to watch them dry.']],
+  },
+  brineeel: {
+    id: 'brineeel', name: 'Brine-eel', short: 'B.EEL', role: 'Guards the elders in their tanks', regions: ['saltmere'], plan: 'crawler',
+    look: L(INK.sage, INK.teal, INK.slate, INK.gold), f: ['eel'], size: 0.95, tier: 2,
+    stats: [62, 24, 14, 12, 14, 24], aff: { storm: 1.8 }, death: 'collapse',
+    moves: [hit('Lashes', 8, 3), { ...spell('Brine Spit', 'frost', 6, 1), special: 'pull' }],
+    tell: 'It coils behind the glass.',
+  },
+  saltcrab: {
+    id: 'saltcrab', name: 'Crystal-crab', short: 'CRAB', role: 'Grows its shell out of salt and names', regions: ['saltmere', 'sea'], plan: 'crab',
+    look: L(INK.paper, INK.bone, INK.dust, INK.frost), f: ['spikes'], size: 0.9, tier: 2,
+    stats: [70, 24, 30, 6, 16, 12], aff: { storm: 1.8, ember: 0.7 }, death: 'shatter',
+    moves: [hit('Pinches', 8, 3), { ...hex('Shell Up', 'ward', 2, 1), kind: 'buff', target: 'self' }],
+    tell: 'Both claws come up together.',
+  },
+
+  // The Glass Orchard.
+  grafted: {
+    id: 'grafted', name: 'The Grafted', short: 'GRAFT', role: 'Gardeners half turned to glass', regions: ['orchard'], plan: 'folk',
+    look: L(INK.frost, INK.lilac, INK.plum, INK.paper), f: ['branches', 'glass'], size: 1.05, tier: 3,
+    stats: [78, 28, 22, 20, 18, 16], aff: { storm: 1.8, ember: 0.55 }, death: 'shatter',
+    moves: [hit('Branch Cut', 10, 3), spell('Bleeds Light', 'radiant', 8, 1)],
+    tell: 'The branch in its arm rings like a struck glass.',
+    names: [['kin_wren', 'Ash Wren', 'Wren’s cousin. She grafted her husband herself and then would not leave the tree.'], ['kin_lisle2', 'Tobit Lisle', 'Cut the first graft in the orchard, eighty years ago, and is most of a tree now.']],
+  },
+  prismmoth: {
+    id: 'prismmoth', name: 'Prism-moth', short: 'PRISM', role: 'Splits light into seven colours, and one that hurts', regions: ['orchard'], plan: 'flyer',
+    look: L(INK.paper, INK.lilac, INK.plum, INK.gold), f: ['moth', 'prism'], size: 1, tier: 3, hover: true,
+    stats: [44, 14, 12, 28, 22, 32], aff: { storm: 1.6, radiant: 0.55 }, death: 'shatter',
+    moves: [spell('The Eighth Colour', 'radiant', 9, 3), hex('Dazzle', 'slow', 2, 1, 'all', 'radiant')],
+    tell: 'Its wings open and the light goes to bands.',
+  },
+  shardling: {
+    id: 'shardling', name: 'Shardling', short: 'SHARD', role: 'Glass seedlings that walk', regions: ['orchard'], plan: 'crab',
+    look: L(INK.paper, INK.frost, INK.lilac, INK.gold), f: ['spikes', 'glass'], size: 0.7, tier: 3,
+    stats: [40, 24, 18, 10, 12, 26], aff: { storm: 2 }, death: 'shatter',
+    moves: [hit('Splinters', 7, 3), { ...hex('Calls the Grove', 'haste', 2, 1), kind: 'buff', target: 'allies', special: 'call' }],
+    tell: 'Its points turn toward you.',
+  },
+  glassfox: {
+    id: 'glassfox', name: 'Glass-fox', short: 'FOX', role: 'Clear as water; seen only by what it reflects', regions: ['orchard'], plan: 'beast',
+    look: L(INK.paper, INK.frost, INK.lilac, INK.gold), f: ['glass'], size: 0.85, tier: 3,
+    stats: [50, 26, 14, 14, 18, 36], aff: { storm: 1.8, radiant: 0.7 }, death: 'shatter',
+    moves: [hit('Quick Bite', 8, 3), { ...hex('Not There', 'haste', 2, 1, 'one', 'none'), kind: 'buff', target: 'self' }],
+    tell: 'For a moment there is nothing to see.',
+  },
+
+  // Quire.
+  shelfgolem: {
+    id: 'shelfgolem', name: 'Shelf-golem', short: 'SHELF', role: 'A bookcase, walking', regions: ['quire'], plan: 'golem',
+    look: L(INK.brass, INK.plum, INK.panel, INK.bone), f: ['shelves'], size: 1, tier: 3,
+    stats: [130, 32, 30, 8, 16, 8], aff: { ember: 1.8, storm: 1.2 }, death: 'fold',
+    moves: [hit('Slams Its Shelves', 12, 3), { ...hit('Falls Open', 6, 1), special: 'pull' }],
+    tell: 'Its shelves swing open, every one.',
+  },
+  inkscribe: {
+    id: 'inkscribe', name: 'Ink-scribe', short: 'SCRIBE', role: "Ottilie's clerks, writing you into the register", regions: ['quire'], plan: 'folk',
+    look: L(INK.bone, INK.slate, INK.panel, INK.ink), f: ['quill', 'hood'], size: 0.95, tier: 3,
+    stats: [62, 16, 16, 28, 24, 20], aff: { ember: 1.6, frost: 1.2, radiant: 0.8 }, death: 'fold',
+    moves: [{ ...spell('Writes You Down', 'umbral', 8, 2), special: 'unmake' }, hex('Strikes You Out', 'silence', 2, 1)],
+    tell: 'It dips the quill.',
+    names: [['kin_vane', 'Clerk Vane', 'No relation to the Keeper, he always said. He was lying.'], ['kin_quaire2', 'Simeon Quaire', 'Ottilie’s brother, who copied the register by hand twice over.']],
+  },
+  censor: {
+    id: 'censor', name: 'Censor', short: 'CENSOR', role: 'Cuts words out of the menu', regions: ['quire'], plan: 'golem',
+    look: L(INK.paper, INK.bone, INK.slate, INK.ember), f: ['shears'], size: 0.95, tier: 3,
+    stats: [70, 22, 18, 24, 22, 18], aff: { ember: 1.6, storm: 1.3 }, death: 'fold',
+    moves: [hex('Cuts a Word', 'silence', 3, 3), hit('Snips', 8, 2)],
+    tell: 'The shears open.',
+  },
+  indexcrawler: {
+    id: 'indexcrawler', name: 'Index-crawler', short: 'INDEX', role: 'Card files that find you by your name', regions: ['quire'], plan: 'crawler',
+    look: L(INK.paper, INK.bone, INK.dust, INK.ember), f: ['cards'], size: 1.1, tier: 3,
+    stats: [76, 24, 18, 18, 16, 22], aff: { ember: 1.8 }, death: 'fold',
+    moves: [hit('Finds You', 9, 3), { ...spell('Cross-reference', 'umbral', 7, 1, 'all'), special: 'unmake' }],
+    tell: 'Its cards riffle to your name.',
+  },
+  marginghost: {
+    id: 'marginghost', name: 'Margin-ghost', short: 'MARGIN', role: "A note in a book's margin, still arguing", regions: ['quire'], plan: 'heap',
+    look: L(INK.bone, INK.slate, INK.panel, INK.lilac), f: ['margin'], size: 0.95, tier: 3, hover: true,
+    stats: [48, 10, 10, 26, 24, 26], aff: { ember: 1.6, radiant: 1.3 }, death: 'unravel',
+    moves: [spell('Objects', 'umbral', 8, 3), hex('Sic', 'slow', 2, 1)],
+    tell: 'It underlines something twice.',
+  },
+
+  // The Bellwold.
+  clapperhound: {
+    id: 'clapperhound', name: 'Clapper-hound', short: 'CLAPPER', role: 'Iron clappers on legs, ringing as they run', regions: ['bellwold'], plan: 'beast',
+    look: L(INK.bone, INK.dust, INK.slate, INK.gold), f: ['iron'], size: 0.95, tier: 3,
+    stats: [70, 30, 24, 0, 12, 28], aff: { storm: 1.6, umbral: 0.55 }, death: 'shatter',
+    moves: [hit('Rings You', 10, 3, 'storm'), hex('Deafening', 'silence', 1, 1, 'all', 'storm')],
+    tell: 'It rears, and its clapper swings back.',
+  },
+  thedeaf: {
+    id: 'thedeaf', name: 'The Deaf', short: 'DEAF', role: "Wax-eared folk who can't hear their names", regions: ['bellwold'], plan: 'folk',
+    look: L(INK.bone, INK.rose, INK.plum, INK.bone), f: ['waxears', 'coat'], size: 1, tier: 3,
+    stats: [76, 30, 20, 10, 18, 16], aff: { ember: 1.4, storm: 0.55 }, death: 'collapse',
+    moves: [hit('Hits Anything That Speaks', 11, 3), hex('Shouts', 'slow', 2, 1, 'all', 'storm')],
+    tell: 'It turns toward the last thing said.',
+    names: [['kin_tollen2', 'Edda Tollen', 'Tollen’s mother. She plugged her ears with wax the morning the bells stopped saying her name.'], ['kin_harl', 'Brother Harl', 'Rang the noon bell, and asked to be let off it.']],
+  },
+  belfrybat: {
+    id: 'belfrybat', name: 'Belfry-bat', short: 'BAT', role: 'Shrieks on the hour', regions: ['bellwold'], plan: 'flyer',
+    look: L(INK.bone, INK.dust, INK.plum, INK.rose), f: ['bat'], size: 1, tier: 3, hover: true,
+    stats: [42, 22, 10, 18, 14, 36], aff: { radiant: 1.6, storm: 1.3 }, death: 'collapse',
+    moves: [spell('Shrieks the Hour', 'storm', 7, 2, 'all'), hit('Bites', 7, 3)],
+    tell: 'It hangs still, and the hour comes.',
+  },
+  weightgolem: {
+    id: 'weightgolem', name: 'Weight-glass golem', short: 'WEIGHT', role: 'The weight of remembering, grown a shape', regions: ['bellwold'], plan: 'golem',
+    look: L(INK.frost, INK.lilac, INK.plum, INK.ink), f: ['weight'], size: 1.1, tier: 3,
+    stats: [150, 34, 32, 14, 22, 6], aff: { storm: 1.8, radiant: 1.2 }, death: 'shatter',
+    moves: [hit('Bears Down', 13, 3), hex('The Weight', 'slow', 3, 2, 'all')],
+    tell: 'Everything near it leans in.',
+  },
+
+  // The river country, on the road.
+  heronthing: {
+    id: 'heronthing', name: 'Heron-thing', short: 'HERON', role: "Too tall, in a fisherman's coat", regions: ['wilds', 'reedways'], plan: 'folk',
+    look: L(INK.dust, INK.slate, INK.panel, INK.gold), f: ['heron', 'coat'], size: 1.15, tier: 2,
+    stats: [66, 28, 14, 10, 14, 24], aff: { storm: 1.6, ember: 1.2 }, death: 'collapse',
+    moves: [hit('Spears', 10, 3), { ...hex('Stands Very Still', 'haste', 2, 1, 'one', 'none'), kind: 'buff', target: 'self' }],
+    tell: 'Its neck draws back.',
+    names: [['kin_garrow', 'Tam Garrow', 'A fisherman of Heron Bend. His wife still sets his place at the table every night.']],
+  },
+  ferryghost: {
+    id: 'ferryghost', name: 'Ferry-ghost', short: 'FERRY', role: 'A boat with no one in it, asking a fare', regions: ['wilds', 'reedways', 'mouth'], plan: 'boat',
+    look: L(INK.dust, INK.slate, INK.panel, INK.frost), f: [], size: 1, tier: 2, hover: true,
+    stats: [70, 20, 18, 22, 22, 14], aff: { radiant: 1.6, ember: 1.3, umbral: 0.55 }, death: 'unravel',
+    moves: [{ ...spell('Asks the Fare', 'umbral', 6, 2), special: 'steal' }, hit('Rams', 9, 3)],
+    tell: 'Its lantern lights, with nothing to light it.',
+  },
+  hedgeecho: {
+    id: 'hedgeecho', name: 'Hedge-echo', short: 'H.ECHO', role: 'The last thing someone said on this road', regions: ['wilds', 'still', 'downs'], plan: 'heap',
+    look: L(INK.sage, INK.teal, INK.slate, INK.lilac), f: ['hedge'], size: 0.95, tier: 2,
+    stats: [46, 12, 12, 22, 18, 24], aff: { radiant: 1.6, ember: 1.4, umbral: 0.55 }, death: 'unravel',
+    moves: [spell('Says It Again', 'umbral', 7, 3), hex('Over and Over', 'silence', 2, 1)],
+    tell: 'The hedge draws breath.',
+  },
+  tollbandit: {
+    id: 'tollbandit', name: 'Toll-bandit', short: 'BANDIT', role: 'Living people who rob names for the Registry', regions: ['wilds', 'still', 'saltmere'], plan: 'folk',
+    look: L(INK.brass, INK.plum, INK.panel, INK.gold), f: ['mask', 'knife', 'coat'], size: 1, tier: 2,
+    stats: [60, 26, 16, 10, 12, 24], aff: {}, death: 'collapse',
+    moves: [hit('Cudgel', 9, 3), { ...hit('Goes Through Your Pack', 3, 1), special: 'steal' }],
+    tell: 'He measures you for what you carry.',
+    names: [['kin_kett', 'Mags Kett', 'Sells names to the Registry at a shilling apiece. Keeps her own in her boot.'], ['kin_dorran', 'Young Dorran', 'Joined the bandits because they fed him. He still writes home.']],
+  },
+
+  // After the Flood.
+  drowned: {
+    id: 'drowned', name: 'The Drowned', short: 'DROWNED', role: 'Smoothfaces and Brined under the sea', regions: ['sea', 'mouth', 'inksea'], plan: 'folk',
+    look: L(INK.teal, INK.slate, INK.panel, INK.frost), f: ['smooth', 'drip', 'float'], size: 1, tier: 4,
+    stats: [96, 30, 22, 20, 22, 12], aff: { radiant: 1.6, storm: 1.4, ember: 0.4 }, death: 'melt',
+    moves: [hit('Slow Embrace', 12, 3), { ...hex('Takes You Down', 'slow', 2, 1), special: 'pull' }],
+    tell: 'Bubbles rise from where its mouth was.',
+    names: [['kin_maud2', 'Ellis Ferrow, drowned', 'Maud’s husband again, under the sea now, still walking toward her window.']],
+  },
+  letterkin: {
+    id: 'letterkin', name: 'Letterkin', short: 'LETTERS', role: 'Loose letters crawling into half-words', regions: ['inksea'], plan: 'crawler',
+    look: L(INK.paper, INK.bone, INK.dust, INK.rose), f: ['letters'], size: 1.1, tier: 4,
+    stats: [64, 26, 16, 26, 20, 28], aff: { radiant: 1.6 }, death: 'unravel',
+    moves: [spell('Half a Word', 'umbral', 10, 3), { ...hit('Spells You', 8, 1), special: 'unmake' }],
+    tell: 'The letters shuffle into a word you almost know.',
+  },
+  bellshard: {
+    id: 'bellshard', name: 'Bell-shard', short: 'B.SHARD', role: 'A broken piece of bell, still ringing', regions: ['sea', 'bellwold'], plan: 'heap',
+    look: L(INK.gold, INK.brass, INK.plum, INK.frost), f: ['shard'], size: 0.85, tier: 4, hover: true,
+    stats: [70, 28, 26, 22, 18, 22], aff: { storm: 1.8, umbral: 0.55 }, death: 'shatter',
+    moves: [spell('Rings Under Water', 'storm', 10, 3, 'all'), hit('Edge', 10, 2)],
+    tell: 'It hums, and the water rings.',
+  },
+  reefgrafted: {
+    id: 'reefgrafted', name: 'Reef-grafted', short: 'REEF', role: "The orchard's gardeners, now coral", regions: ['sea'], plan: 'folk',
+    look: L(INK.rose, INK.plum, INK.panel, INK.gold), f: ['coral', 'branches', 'float'], size: 1.05, tier: 4,
+    stats: [104, 32, 26, 20, 22, 14], aff: { storm: 1.8, ember: 0.55 }, death: 'shatter',
+    moves: [hit('Coral Cut', 13, 3), hex('Spores', 'burn', 3, 1, 'all', 'verdant')],
+    tell: 'The coral opens like a hand.',
+    names: [['kin_wren2', 'Hob Wren', 'Grew roses on the glass, before. Still grows something.']],
+  },
+  unwritten: {
+    id: 'unwritten', name: 'Unwritten', short: 'UNWRIT', role: 'An outline with nothing inside', regions: ['inksea', 'sea'], plan: 'heap',
+    look: L(INK.frost, INK.ink, INK.ink, INK.paper), f: ['unwritten'], size: 1.05, tier: 4,
+    stats: [88, 30, 20, 30, 26, 24], aff: { radiant: 2, umbral: -1 }, death: 'unravel',
+    moves: [{ ...spell('Unsings', 'umbral', 11, 3), special: 'unmake' }, hex('Nothing Here', 'silence', 2, 1, 'all')],
+    tell: 'Its outline flickers, and for a moment you can see through it.',
+  },
+  brood: {
+    id: 'brood', name: "The Leviathan's brood", short: 'BROOD', role: 'Small serpents of unsung names', regions: ['inksea'], plan: 'crawler',
+    look: L(INK.lilac, INK.plum, INK.panel, INK.rose), f: ['brood'], size: 1, tier: 4,
+    stats: [60, 30, 18, 24, 20, 32], aff: { radiant: 1.6, umbral: 0.55 }, death: 'unravel',
+    moves: [hit('Bites a Letter Off', 10, 3), { ...hex('Calls the Brood', 'haste', 2, 1), kind: 'buff', target: 'allies', special: 'call' }],
+    tell: 'It opens a mouth full of words.',
+  },
+};
+
+// ------------------------------------------------------------------ registration
+
+const TIER_MULT = [1, 1, 1.45, 2.1, 2.9];
+
+/** A unit's whole definition, for the battle: stats scaled by tier, moves as skills. */
+export function kinUnit(k: KinDef): UnitDef {
+  const m = TIER_MULT[k.tier];
+  const [hp, atk, def, mag, res, spd] = k.stats;
+  const stats: Stats = { hp: Math.round(hp * m), mp: 40, atk: Math.round(atk * (0.75 + m / 4)), def: Math.round(def * (0.75 + m / 4)), mag: Math.round(mag * (0.75 + m / 4)), res: Math.round(res * (0.75 + m / 4)), spd, lck: 8 };
+  return { id: k.id, name: k.name, short: k.short, role: k.role, sprite: k.id as never, stats, affinities: k.aff, skills: [], foe: true };
+}
+
+// Each creature into the battle's list of foes, and the names the people among them carry into the
+// ledger and the battle's name pools.
+for (const k of Object.values(KIN)) {
+  FOES[k.id] = kinUnit(k);
+  // What light hurts and the dark feeds is stronger out of the lantern's reach.
+  if ((k.aff.radiant ?? 1) >= 1.4 && (k.aff.umbral ?? 1) < 1) DARK_BORN.add(k.id);
+  if (!k.names) continue;
+  FOE_NAMES[k.id] = k.names.map(([id]) => ({ id }));
+  for (const [id, name, note] of k.names) {
+    if (!NAMES[id]) NAMES[id] = { name, where: `Read off ${k.name.toLowerCase().startsWith('the ') ? k.name.toLowerCase() : `a ${k.name.toLowerCase()}`}, in a fight`, tag: name.toUpperCase(), note };
+  }
+}
+
+/** The box a plan is drawn in, in dots, before scaling. */
+const BOX: Record<Plan, [number, number]> = {
+  folk: [24, 72],
+  beast: [40, 38],
+  flyer: [32, 30],
+  crawler: [46, 24],
+  heap: [34, 42],
+  golem: [32, 76],
+  crab: [36, 26],
+  boat: [46, 30],
+};
+
+/** How big a creature stands on the page, in cells. */
+export function kinSize(k: KinDef): { w: number; h: number } {
+  const [bw, bh] = BOX[k.plan];
+  return { w: Math.ceil((bw * k.size) / 2) + 1, h: Math.ceil((bh * k.size) / 4) + 1 };
+}
+
+/** A mask of the creature for the page: dust when it dies, the target box, the written world's frame. */
+export function kinRows(k: KinDef): string[] {
+  const { w, h } = kinSize(k);
+  const rows: string[] = [];
+  for (let r = 0; r < h; r++) {
+    let line = '';
+    for (let c = 0; c < w; c++) {
+      const dx = (c + 0.5) / w - 0.5;
+      const dy = (r + 0.5) / h - 0.5;
+      line += dx * dx * 3 + dy * dy * 2.2 < 0.6 ? '#' : ' ';
+    }
+    rows.push(line);
+  }
+  return rows;
+}
+
+// ------------------------------------------------------------------ painting
+
+const s1 = (v: number): number => Math.sin(v);
+
+/**
+ * Paint one creature at a cell position, in a pose, at time t. Each plan has its own idle life
+ * (breathing, a trot, wingbeats, a crawl), its own tell on the wind-up, a lunge on the strike, and a
+ * reach upward to cast. Foes face right, toward the party.
+ */
+export function paintKin(f: Fine, k: KinDef, cellX: number, cellY: number, t: number, pose: Pose, hurt: boolean): void {
+  const sc = k.size;
+  const ox = cellX * 2;
+  const oy = cellY * 4;
+  const ph = (cellX * 0.37 + cellY * 0.21) % 6.28;
+  const lean = pose === 'windup' ? -2 : pose === 'strike' ? 3 : 0;
+  const lift = pose === 'cast' ? -3 : 0;
+  const bob = k.hover ? Math.round(s1(t * 2.2 + ph) * 2) : 0;
+  const P = (x: number, y: number): [number, number] => [ox + x * sc, oy + (y + bob) * sc];
+  const X = (x: number): number => ox + x * sc;
+  const Y = (y: number): number => oy + (y + bob) * sc;
+  const look = hurt ? { ...k.look, body: INK.bone, lit: INK.paper } : k.look;
+  const side = (cx: number, w: number) => (x: number, _y?: number): number => (x < X(cx - w * 0.6) ? look.lit : x > X(cx + w * 0.6) ? look.shade : look.body);
+  const g = { f, k, t, pose, ph, lean, lift, P, X, Y, sc, look, side, has: (s: string) => k.f.includes(s) };
+  switch (k.plan) {
+    case 'folk':
+      folk(g);
+      break;
+    case 'beast':
+      beast(g);
+      break;
+    case 'flyer':
+      flyer(g);
+      break;
+    case 'crawler':
+      crawler(g);
+      break;
+    case 'heap':
+      heap(g);
+      break;
+    case 'golem':
+      golem(g);
+      break;
+    case 'crab':
+      crab(g);
+      break;
+    case 'boat':
+      boat(g);
+      break;
+  }
+  // A rim of light along the top of the body, so a dark creature still reads against a dark field.
+  if (!g.has('unwritten') && !g.has('tags') && !g.has('margin')) rim(f, look.lit);
+}
+
+/** The topmost dot of each column (and the left edge's) catches the light. */
+function rim(f: Fine, ink: number): void {
+  const b = f.box();
+  if (!b) return;
+  for (let x = b.x0; x <= b.x1; x++) {
+    for (let y = b.y0; y <= b.y1; y++) {
+      const v = f.get(x, y);
+      if (v === EMPTY) continue;
+      if (v === INK.ink) f.plot(x, y, ink);
+      break;
+    }
+  }
+}
+
+interface G {
+  f: Fine;
+  k: KinDef;
+  t: number;
+  pose: Pose;
+  ph: number;
+  lean: number;
+  lift: number;
+  P: (x: number, y: number) => [number, number];
+  X: (x: number) => number;
+  Y: (y: number) => number;
+  sc: number;
+  look: Look;
+  side: (cx: number, w: number) => (x: number, y: number) => number;
+  has: (s: string) => boolean;
+}
+
+function glints(g: G, x0: number, y0: number, x1: number, y1: number, n: number, ink: number): void {
+  for (let i = 0; i < n; i++) {
+    const x = x0 + ((i * 7.3 + 3) % (x1 - x0));
+    const y = y0 + ((i * 11.7 + 5) % (y1 - y0));
+    if (Math.sin(g.t * 3 + i * 1.9) > 0.6) g.f.plot(g.X(x), g.Y(y), ink);
+  }
+}
+
+/** A person, or what is left of one. */
+function folk(g: G): void {
+  const { f, t, pose, ph, lean, P, X, Y, look, has } = g;
+  const float = has('float');
+  const breath = Math.round(s1(t * 1.8 + ph) * 0.6);
+  const sway = s1(t * 1.3 + ph) * 1.2;
+  const u = lean + (has('heron') ? 1 : 0);
+  const top = has('heron') ? 18 : 22;
+  // Legs, or the hem trailing off into nothing.
+  if (!float) {
+    f.rect(X(7), Y(62), 3 * g.sc, 10 * g.sc, look.shade);
+    f.rect(X(14), Y(62), 3 * g.sc, 10 * g.sc, look.shade);
+    if (has('heron')) {
+      f.line(X(9), Y(60), X(8), Y(72), look.shade);
+      f.line(X(15), Y(60), X(16), Y(72), look.shade);
+    }
+  }
+  // The body.
+  const hem = float ? 70 : 64;
+  const body: Array<[number, number]> = [P(7 + u, top + breath), P(17 + u, top + breath), P(20, 42), P(22 + sway, hem), P(2 + sway, hem), P(4, 42)];
+  if (has('reeds')) {
+    // Woven of reeds: upright strokes in the shape of a body, gaps between, swaying.
+    for (let x = 3; x <= 21; x += 2) {
+      const lean2 = s1(t * 1.6 + x * 0.4 + ph) * 1.5;
+      const y0 = top + Math.abs(x - 12) * 0.6 + breath;
+      f.line(X(x + u * 0.5), Y(y0), X(x + lean2), Y(hem), x < 8 ? look.lit : x > 16 ? look.shade : look.body);
+    }
+  } else if (has('smoke')) {
+    f.poly(body, (x, y) => ((x * 3 + y * 5 + Math.floor(t * 6)) % 7 < 2 ? EMPTY_INK : y > Y(56) && (x + y) % 3 === 0 ? EMPTY_INK : g.side(12, 10)(x, y)));
+    for (let i = 0; i < 5; i++) {
+      const life = (t * 0.5 + i / 5) % 1;
+      f.plot(X(6 + i * 3 + s1(t + i) * 2), Y(top - 4 - life * 16), life < 0.5 ? look.body : look.shade);
+    }
+  } else {
+    f.poly(body, g.side(12, 8));
+  }
+  // What they wear and carry.
+  if (has('apron')) f.poly([P(8 + u, 32), P(16 + u, 32), P(17, 58), P(7, 58)], INK.bone);
+  if (has('coat')) {
+    f.line(X(12 + u), Y(top + 3), X(12), Y(hem - 1), look.shade);
+    for (let i = 0; i < 4; i++) f.plot(X(13 + u * (1 - i / 4)), Y(top + 6 + i * 7), INK.brass);
+  }
+  if (has('crust')) glints(g, 3, top, 21, hem, 18, INK.paper);
+  if (has('crack')) {
+    const glow = s1(t * 2 + ph) > 0 || pose === 'windup' ? look.accent : INK.rose;
+    f.line(X(8), Y(top + 6), X(12), Y(40), glow);
+    f.line(X(12), Y(40), X(9), Y(54), glow);
+    f.line(X(16), Y(top + 10), X(14), Y(50), glow);
+  }
+  if (has('glass')) {
+    f.poly([P(12 + u, top), P(17 + u, top), P(20, 42), P(22 + sway, hem), P(12 + sway, hem)], (x, y) => ((x + y) % 5 === 0 ? INK.paper : look.lit));
+    glints(g, 12, top, 22, hem, 8, INK.paper);
+  }
+  if (has('coral')) for (let i = 0; i < 7; i++) f.ellipse(X(4 + ((i * 5) % 17)), Y(top + 6 + ((i * 9) % 34)), 1.6 * g.sc, 1.6 * g.sc, i % 2 ? INK.rose : INK.gold);
+  if (has('tags')) for (let i = 0; i < 4; i++) f.plot(X(6 + i * 4), Y(38 + (i % 2)), INK.gold);
+  if (has('drip')) {
+    for (let i = 0; i < 3; i++) {
+      const life = (t * 0.7 + i / 3) % 1;
+      f.plot(X(5 + i * 7), Y(hem + life * 7), INK.frost);
+    }
+  }
+  // The near arm, and what is in the hand.
+  const hand: Record<string, [number, number]> = { idle: [19, 44], guard: [18, 30], windup: [6, top - 6], strike: [27, 36], cast: [19, top - 10], fallen: [19, 44] };
+  const [hx, hy] = hand[pose] ?? hand.idle;
+  thick(f, X(16 + u), Y(top + 3), X(hx), Y(hy + (pose === 'idle' ? Math.round(sway) : 0)), look.body, 2);
+  if (has('knife')) f.line(X(hx), Y(hy), X(hx + (pose === 'strike' ? 5 : 2)), Y(hy - 4), INK.frost);
+  if (has('quill')) {
+    f.line(X(hx), Y(hy), X(hx + 2), Y(hy - 7), INK.bone);
+    const drip = (t * 1.2) % 1;
+    f.plot(X(hx), Y(hy + 1 + drip * 6), INK.ink);
+  }
+  if (has('pole')) {
+    const py = pose === 'strike' ? 0 : pose === 'windup' ? -6 : -2;
+    f.line(X(hx - 1), Y(top - 14 + py), X(hx + 1), Y(72), INK.brass);
+  }
+  if (has('branches')) {
+    const ring = pose === 'windup' ? INK.paper : INK.frost;
+    f.line(X(hx), Y(hy), X(hx + 4), Y(hy - 6), ring);
+    f.line(X(hx + 4), Y(hy - 6), X(hx + 8), Y(hy - 8), ring);
+    f.line(X(hx + 4), Y(hy - 6), X(hx + 5), Y(hy - 11), ring);
+    f.line(X(7), Y(top + 1), X(3), Y(top - 8), ring);
+    f.line(X(3), Y(top - 8), X(0), Y(top - 10), ring);
+    glints(g, 0, top - 12, 26, top + 4, 5, INK.paper);
+  }
+  if (has('wheel')) {
+    // The valve wheel, fused into the hands, always turning.
+    const cx = X(22);
+    const cy = Y(40);
+    const r = 8 * g.sc;
+    const turn = t * (pose === 'windup' ? -3 : 1.2);
+    f.ellipse(cx, cy, r, r, (x, y) => (Math.abs(Math.hypot(x - cx, y - cy) - r) < 1.2 ? INK.brass : EMPTY_INK));
+    for (let s = 0; s < 4; s++) {
+      const a = turn + (s * Math.PI) / 2;
+      f.line(cx, cy, cx + Math.cos(a) * r, cy + Math.sin(a) * r, INK.brass);
+    }
+    f.plot(cx, cy, INK.gold);
+  }
+  // The head.
+  const hx0 = 12 + u + (pose === 'cast' ? 0 : 0);
+  const hy0 = top - 9 + breath + g.lift;
+  if (has('heron')) {
+    // A long neck and a narrow head, the beak toward you; it draws back to strike.
+    const neck = pose === 'windup' ? -4 : pose === 'strike' ? 6 : 0;
+    f.line(X(13 + u), Y(top), X(15 + neck), Y(top - 12), look.body);
+    f.line(X(14 + u), Y(top), X(16 + neck), Y(top - 12), look.body);
+    f.ellipse(X(16 + neck), Y(top - 14), 3 * g.sc, 2.5 * g.sc, look.body);
+    f.line(X(18 + neck), Y(top - 14), X(28 + neck * 1.4), Y(top - 12), INK.brass);
+    f.plot(X(16 + neck), Y(top - 15), look.accent);
+  } else if (has('wickhead')) {
+    f.ellipse(X(hx0), Y(hy0), 4 * g.sc, 6.5 * g.sc, (x) => (x > X(hx0 + 2) ? INK.bone : INK.paper));
+    f.line(X(hx0), Y(hy0 - 7), X(hx0), Y(hy0 - 9), INK.ink);
+    const tall = pose === 'windup' ? 1.5 : 2.6 + s1(t * 9) * 0.5;
+    f.ellipse(X(hx0) + s1(t * 5) * 0.6, Y(hy0 - 10 - tall / 2), 1.4, tall, look.accent);
+    f.plot(X(hx0), Y(hy0 - 10), INK.gold);
+  } else if (has('hood')) {
+    f.ellipse(X(hx0), Y(hy0), 5.5 * g.sc, 8 * g.sc, g.side(hx0, 4));
+    f.ellipse(X(hx0 + 1), Y(hy0 + 2), 3 * g.sc, 4.5 * g.sc, INK.ink);
+    f.plot(X(hx0), Y(hy0 + 1), look.accent);
+    f.plot(X(hx0 + 2), Y(hy0 + 1), look.accent);
+  } else {
+    const face: Paint = has('smooth') ? (x) => (x > X(hx0 + 2) ? look.body : INK.bone) : g.side(hx0, 3);
+    f.ellipse(X(hx0), Y(hy0), 4.5 * g.sc, 7 * g.sc, face);
+    if (has('mask')) f.rect(X(hx0 - 4), Y(hy0 - 1), 9 * g.sc, 2 * g.sc, INK.ink);
+    if (!has('smooth')) {
+      f.plot(X(hx0 + 1), Y(hy0 - 1), look.accent);
+      f.plot(X(hx0 + 3), Y(hy0 - 1), look.accent);
+    }
+    if (has('mouth') || has('smooth')) {
+      // The mouth that outlived the name: it keeps trying to say it.
+      const open = pose === 'windup' || pose === 'cast' ? 2 : Math.max(0, Math.round(s1(t * 3.1 + ph) * 1.4));
+      f.line(X(hx0 - 1), Y(hy0 + 3), X(hx0 + 2), Y(hy0 + 3), INK.plum);
+      if (open > 0) f.rect(X(hx0 - 1), Y(hy0 + 3), 3 * g.sc, open, INK.ink);
+    }
+    if (has('waxears')) {
+      f.ellipse(X(hx0 - 4), Y(hy0), 1.4, 2, INK.bone);
+      f.ellipse(X(hx0 + 4), Y(hy0), 1.4, 2, INK.bone);
+    }
+  }
+  f.outline(INK.ink);
+  if (has('smoke') || has('reeds')) return;
+  // The tell, drawn: a glow at the hand or the head while it gathers itself.
+  if (pose === 'windup' || pose === 'cast') f.plot(X(hx) + 1, Y(hy) - 1, look.accent);
+}
+
+/** Four legs: hounds, foxes, things of iron. */
+function beast(g: G): void {
+  const { f, t, pose, ph, lean, P, X, Y, look, has } = g;
+  const trot = pose === 'idle' ? s1(t * 2.4 + ph) : 0;
+  const crouch = pose === 'windup' ? 3 : 0;
+  const dx = lean * 1.5;
+  const by = 18 + crouch;
+  // Legs: a slow weight shift in idle, braced on the wind-up, stretched on the lunge.
+  const legs: Array<[number, number, number]> = [
+    [11, 1, 0],
+    [15, -1, 1.5],
+    [27, 1, 3],
+    [31, -1, 4.5],
+  ];
+  for (const [lx, dir, p2] of legs) {
+    const swing = pose === 'strike' ? dir * 3 : Math.round(trot * dir * 1.5 + s1(t * 1.2 + p2) * 0.4);
+    f.line(X(lx + dx), Y(by + 4), X(lx + dx + swing), Y(37), look.shade);
+    f.line(X(lx + dx + 1), Y(by + 4), X(lx + dx + swing + 1), Y(37), look.shade);
+  }
+  // Body and tail.
+  const tailUp = pose === 'windup' ? -6 : s1(t * 3 + ph) * 2;
+  f.line(X(7 + dx), Y(by - 2), X(1 + dx), Y(by - 8 + tailUp), look.body);
+  f.line(X(7 + dx), Y(by - 1), X(2 + dx), Y(by - 7 + tailUp), look.body);
+  const breath = s1(t * 2 + ph) * 0.5;
+  f.ellipse(X(20 + dx), Y(by), 13 * g.sc, (6.5 + breath) * g.sc, g.has('glass') ? (x, y) => ((x + y) % 4 === 0 ? INK.paper : (x * 3 + y) % 7 === 0 ? look.lit : EMPTY_INK) : g.side(20 + dx, 9));
+  // Head: down and forward on the wind-up, up on a cast.
+  const hy = by - 5 + (pose === 'windup' ? 4 : pose === 'cast' ? -5 : 0);
+  const hx = 34 + dx + (pose === 'strike' ? 3 : 0);
+  if (has('bellhead')) {
+    f.poly([P(hx - 3, hy - 5), P(hx + 3, hy - 5), P(hx + 6, hy + 4), P(hx - 6, hy + 4)], (x) => (x < X(hx - 2) ? look.lit : look.body));
+    const swing = pose === 'windup' ? -2 : s1(t * 4 + ph) * 1.2;
+    f.plot(X(hx + swing), Y(hy + 5), INK.ink);
+    f.plot(X(hx + swing), Y(hy + 6), look.shade);
+  } else {
+    f.ellipse(X(hx), Y(hy), 5 * g.sc, 4 * g.sc, has('glass') ? (x, y) => ((x + y) % 3 === 0 ? INK.paper : EMPTY_INK) : g.side(hx, 3));
+    f.poly([P(hx + 3, hy - 1), P(hx + 9, hy + 1), P(hx + 3, hy + 3)], has('glass') ? INK.paper : look.body);
+    f.poly([P(hx - 3, hy - 3), P(hx - 1, hy - 8), P(hx + 1, hy - 3)], look.shade);
+    f.plot(X(hx + 2), Y(hy - 1), look.accent);
+    if (pose === 'strike' || pose === 'windup') f.line(X(hx + 4), Y(hy + 2), X(hx + 8), Y(hy + 2), INK.ink);
+  }
+  if (has('iron')) {
+    // A clapper hanging from its belly, swinging as it runs.
+    const sw = s1(t * 4 + ph) * 3 + (pose === 'windup' ? -4 : 0);
+    f.line(X(20 + dx), Y(by + 5), X(20 + dx + sw), Y(by + 12), INK.slate);
+    f.ellipse(X(20 + dx + sw), Y(by + 13), 2, 2, INK.gold);
+  }
+  if (!has('glass')) f.outline(INK.ink);
+  if (has('embers')) {
+    for (let i = 0; i < 6; i++) {
+      const life = (t * 0.9 + i / 6) % 1;
+      f.plot(X(10 + i * 4 + dx), Y(by - 8 - life * 10), life < 0.4 ? INK.gold : life < 0.7 ? INK.ember : INK.rose);
+    }
+    for (let i = 0; i < 3; i++) if (s1(t * 2 + i * 2) > 0) f.plot(X(6 + i * 10), Y(38), INK.ember);
+  }
+  if (has('glass')) glints(g, 8 + dx, by - 7, 40 + dx, by + 6, 6, INK.gold);
+}
+
+/** Wings: moths, crows, bats. */
+function flyer(g: G): void {
+  const { f, t, pose, ph, lean, P, X, Y, look, has } = g;
+  const beat = pose === 'windup' ? -1 : pose === 'cast' ? 1.2 : s1(t * (has('moth') || has('prism') ? 7 : 9) + ph);
+  const cx = 16 + lean * 1.5;
+  const cy = 15 + (pose === 'strike' ? 3 : 0);
+  const wing = (dir: number, ink: Paint): void => {
+    const tipY = cy - 11 * beat;
+    const tipX = cx + dir * (14 - Math.abs(beat) * 2);
+    f.poly([P(cx, cy - 2), P(tipX, tipY), P(cx + dir * 12, cy + 4 + (has('bat') ? 3 : 0)), P(cx, cy + 3)], ink);
+    if (has('bat')) {
+      for (let k = 1; k <= 3; k++) f.line(X(cx), Y(cy), X(cx + dir * 4 * k), Y(tipY + (cy + 4 - tipY) * (k / 4)), INK.ink);
+    }
+  };
+  let wingInk: Paint = look.body;
+  if (has('prism')) {
+    const bands = [INK.rose, INK.gold, INK.sage, INK.frost, INK.lilac, INK.plum, INK.ember];
+    wingInk = (x, y) => bands[Math.abs(Math.floor((x - X(cx)) / 2 + (y - Y(cy)) / 3 + t * 2)) % bands.length];
+  } else if (has('moth')) {
+    wingInk = (x, y) => (Math.hypot(x - X(cx + (x > X(cx) ? 7 : -7)), y - Y(cy - 3)) < 2.2 ? look.accent : (x + y) % 6 === 0 ? look.shade : look.body);
+  } else if (has('crow')) wingInk = (x) => (Math.abs(x - X(cx)) > 9 ? look.shade : look.body);
+  wing(-1, wingInk);
+  wing(1, wingInk);
+  // Body.
+  f.ellipse(X(cx), Y(cy + 1), 2.5 * g.sc, 5 * g.sc, has('crow') ? look.body : look.shade);
+  if (has('crow')) {
+    f.ellipse(X(cx + 3), Y(cy - 3), 3, 2.5, look.body);
+    f.poly([P(cx + 5, cy - 4), P(cx + 10, cy - 3), P(cx + 5, cy - 2)], INK.brass);
+    f.plot(X(cx + 4), Y(cy - 4), look.accent);
+  } else {
+    f.plot(X(cx - 1), Y(cy - 3), look.accent);
+    f.plot(X(cx + 1), Y(cy - 3), look.accent);
+  }
+  if (has('moth') || has('prism')) {
+    f.line(X(cx - 1), Y(cy - 4), X(cx - 4), Y(cy - 9), look.shade);
+    f.line(X(cx + 1), Y(cy - 4), X(cx + 4), Y(cy - 9), look.shade);
+  }
+  if (has('bat')) {
+    f.poly([P(cx - 2, cy - 4), P(cx - 3, cy - 8), P(cx - 1, cy - 5)], look.shade);
+    f.poly([P(cx + 2, cy - 4), P(cx + 3, cy - 8), P(cx + 1, cy - 5)], look.shade);
+  }
+  f.outline(INK.ink);
+  // Dust off the wings.
+  if (has('moth') || has('prism')) {
+    for (let i = 0; i < 4; i++) {
+      const life = (t * 0.8 + i / 4 + ph) % 1;
+      if (life < 0.7) f.plot(X(cx - 8 + i * 5), Y(cy + 6 + life * 14), look.lit);
+    }
+  }
+}
+
+/** Long things that crawl and coil: letters, leeches, card files, eels, the brood. */
+function crawler(g: G): void {
+  const { f, t, pose, ph, lean, X, Y, look, has } = g;
+  const n = has('eel') ? 12 : has('cards') ? 9 : has('leech') ? 7 : has('letters') ? 6 : 10;
+  const rear = pose === 'windup' ? 1 : pose === 'strike' ? -0.3 : pose === 'cast' ? 0.7 : 0;
+  const speed = pose === 'idle' ? 2.2 : 4;
+  for (let i = 0; i < n; i++) {
+    const k = i / (n - 1);
+    const x = 3 + k * 38 + lean * 2 * k;
+    const wave = s1(t * speed + ph - k * 5) * (has('eel') ? 3 : 1.5);
+    // The head end rears up on the wind-up.
+    const y = (has('leech') ? 15 : 18) + wave - (k > 0.65 ? (k - 0.65) * 34 * rear : 0) - (has('eel') ? Math.sin(k * Math.PI) * 14 : 0);
+    const r = has('leech') ? 8.5 - Math.abs(k - 0.45) * 9 : has('brood') ? 3.2 : has('eel') ? 3.4 : has('letters') ? 5 : 3.2;
+    if (has('cards')) {
+      f.rect(X(x - 2.5), Y(y - 3.5), 5 * g.sc, 7 * g.sc, i % 2 ? INK.bone : INK.paper);
+      f.line(X(x - 1.5), Y(y - 1), X(x + 1.5), Y(y - 1), INK.dust);
+      f.line(X(x - 1.5), Y(y + 1), X(x + 1), Y(y + 1), INK.dust);
+      f.line(X(x - 2), Y(y + 4), X(x - 3), Y(23), INK.slate);
+      f.line(X(x + 2), Y(y + 4), X(x + 3), Y(23), INK.slate);
+    } else if (has('letters')) {
+      // Each segment a letter, half-made, legs of ink under it.
+      const glyph = (i * 7 + Math.floor(t * 0.6)) % 4;
+      const ink = i === n - 1 ? look.accent : i % 3 === 0 ? look.lit : look.body;
+      const q = r * 0.75;
+      if (glyph === 0) f.ellipse(X(x), Y(y), r, r * 1.2, (xx, yy) => (Math.abs(Math.hypot(xx - X(x), (yy - Y(y)) / 1.2) - r + 0.8) < 1.1 ? ink : EMPTY_INK));
+      else if (glyph === 1) {
+        thick(f, X(x - q), Y(y + q * 1.4), X(x), Y(y - q * 1.4), ink, 1.5);
+        thick(f, X(x), Y(y - q * 1.4), X(x + q), Y(y + q * 1.4), ink, 1.5);
+        f.line(X(x - q / 2), Y(y + q / 2), X(x + q / 2), Y(y + q / 2), ink);
+      } else if (glyph === 2) {
+        thick(f, X(x - q), Y(y - q * 1.4), X(x - q), Y(y + q * 1.4), ink, 1.5);
+        f.line(X(x - q), Y(y - q * 1.4), X(x + q), Y(y - q * 1.4), ink);
+        f.line(X(x - q), Y(y), X(x + q / 2), Y(y), ink);
+      } else {
+        thick(f, X(x - q), Y(y - q * 1.4), X(x + q), Y(y + q * 1.4), ink, 1.5);
+        thick(f, X(x + q), Y(y - q * 1.4), X(x - q), Y(y + q * 1.4), ink, 1.5);
+      }
+      if (has('wet')) f.plot(X(x), Y(y + 4), INK.frost);
+      f.line(X(x - 1), Y(y + r), X(x - 1 + s1(t * 6 + i) * 1.5), Y(23), INK.slate);
+      f.line(X(x + 1), Y(y + r), X(x + 1 - s1(t * 6 + i) * 1.5), Y(23), INK.slate);
+    } else {
+      const shade: Paint = (xx, yy) => (yy < Y(y - r * 0.4) ? look.lit : yy > Y(y + r * 0.4) ? look.shade : look.body);
+      f.ellipse(X(x), Y(y), r * g.sc, r * g.sc * (has('leech') ? 0.9 : 1), shade);
+      if (has('tags') && i % 3 === 1) f.plot(X(x), Y(y), INK.gold);
+      if (has('brood') && i % 2 === 0) f.plot(X(x), Y(y - 1), INK.lilac);
+    }
+    if (i === n - 1 && !has('letters') && !has('cards')) {
+      // The head: eyes, and a mouth that opens to strike.
+      f.plot(X(x + 1), Y(y - 1), look.accent);
+      if (has('leech')) f.ellipse(X(x + 3), Y(y), 1.6, 2.2, pose === 'idle' ? INK.plum : INK.rose);
+      else if (pose !== 'idle') f.line(X(x + 2), Y(y + 1), X(x + 5), Y(y + 2), INK.ink);
+    }
+  }
+  if (has('eel') || has('wet')) {
+    // The water it comes out of.
+    for (let x = 0; x < 46; x += 2) if (s1(t * 2 + x * 0.6) > -0.3) g.f.plot(X(x), Y(23), INK.frost);
+  }
+  if (!has('letters')) f.outline(INK.ink);
+}
+
+/** Heaps and clouds: mud, tags, a shard of bell, an outline, a hedge, a margin note. */
+function heap(g: G): void {
+  const { f, t, pose, ph, lean, P, X, Y, look, has } = g;
+  const cx = 17 + lean;
+  if (has('mud')) {
+    const swell = s1(t * 1.1 + ph) * 1.5 + (pose === 'windup' ? 3 : 0);
+    f.poly([P(2, 42), P(4, 26 - swell), P(10, 14 - swell), P(17 + lean, 10 - swell), P(25, 15 - swell), P(31, 27 - swell), P(33, 42)], (x, y) => ((x * 5 + y * 3) % 11 === 0 ? look.lit : g.side(17, 10)(x, y)));
+    // A face pressed into it, weeping.
+    f.ellipse(X(cx - 3), Y(22 - swell), 1.6, 2.4, INK.ink);
+    f.ellipse(X(cx + 3), Y(22 - swell), 1.6, 2.4, INK.ink);
+    f.ellipse(X(cx), Y(30 - swell), 2.5, pose === 'idle' ? 1.2 : 2.6, INK.ink);
+    for (let i = 0; i < 2; i++) {
+      const life = (t * 0.6 + i * 0.5) % 1;
+      f.plot(X(cx - 3 + i * 6), Y(25 - swell + life * 12), INK.frost);
+    }
+    f.outline(INK.ink);
+    return;
+  }
+  if (has('tags')) {
+    // A cloud of brass tags, each on its own orbit, closing in on the wind-up.
+    const tight = pose === 'windup' ? 0.6 : pose === 'strike' ? 1.3 : 1;
+    for (let i = 0; i < 40; i++) {
+      const a = t * (0.8 + (i % 5) * 0.15) + i * 2.4;
+      const r = (6 + (i % 7) * 2) * tight;
+      const x = cx + Math.cos(a) * r * 1.2;
+      const y = 20 + Math.sin(a * 1.3) * r * 0.8;
+      const edge = Math.sin(a * 2) > 0.3 || pose === 'windup';
+      f.rect(X(x), Y(y), edge ? 1 : 3, 3, i % 4 === 0 ? INK.gold : edge ? look.shade : look.body);
+    }
+    return;
+  }
+  if (has('shard')) {
+    // A curved piece of bell, tipped, ringing: rings go out from it on the hum.
+    const tip = s1(t * 1.4 + ph) * 3 + lean;
+    f.poly([P(8 + tip, 12), P(24 + tip, 8), P(28, 30), P(22, 34), P(20, 20), P(10, 22)], g.side(18, 8));
+    f.line(X(8 + tip), Y(12), X(24 + tip), Y(8), INK.gold);
+    f.outline(INK.ink);
+    const ring = (t * 0.9) % 1;
+    for (let a = 0; a < 6.28; a += 0.35) f.plot(X(18 + Math.cos(a) * (8 + ring * 14)), Y(22 + Math.sin(a) * (5 + ring * 9)), ring < 0.5 ? INK.frost : INK.slate);
+    return;
+  }
+  if (has('unwritten')) {
+    // Only an outline: a person-shape drawn in dots, nothing inside, flickering.
+    const pts: Array<[number, number]> = [[17, 2], [22, 6], [22, 12], [27, 16], [28, 30], [25, 42], [9, 42], [6, 30], [7, 16], [12, 12], [12, 6]];
+    for (let i = 0; i < pts.length; i++) {
+      const [ax, ay] = pts[i];
+      const [bx, by] = pts[(i + 1) % pts.length];
+      for (let k = 0; k < 1; k += 0.08) {
+        if (s1(t * 6 + i * 3 + k * 20) < -0.75) continue;
+        f.plot(X(ax + (bx - ax) * k + lean), Y(ay + (by - ay) * k), (i + Math.floor(k * 10)) % 3 ? look.lit : INK.paper);
+      }
+    }
+    if (pose !== 'idle') f.plot(X(17 + lean), Y(9), INK.paper);
+    return;
+  }
+  if (has('hedge')) {
+    f.ellipse(X(17), Y(26), 15 * g.sc, 16 * g.sc, (x, y) => ((x * 3 + y * 7) % 9 === 0 ? look.lit : (x + y * 2) % 13 === 0 ? INK.panel : look.body));
+    // The veil-fringe inside the hedge, and a hand raised to a mouth.
+    const breathe = pose === 'windup' ? 3 : s1(t * 1.5 + ph) * 1.2;
+    for (let x = 10; x < 25; x += 2) f.line(X(x), Y(18 - breathe), X(x + s1(t * 2 + x) * 0.8), Y(26), look.accent);
+    f.ellipse(X(17 + lean), Y(22), 2.2, pose === 'cast' || pose === 'windup' ? 2.6 : 1, INK.ink);
+    f.outline(INK.ink);
+    return;
+  }
+  // A margin note: lines of handwriting shaped like a figure, arguing (they rewrite themselves).
+  for (let r = 0; r < 12; r++) {
+    const y = 6 + r * 3;
+    const half = r < 3 ? 3 + r * 1.5 : r < 8 ? 8 : 8 - (r - 8) * 1.2;
+    const jitter = Math.floor(t * 2 + r);
+    for (let x = cx - half; x < cx + half; x += 1) {
+      if (((Math.round(x) + jitter * 3 + r * 5) % 5) === 0) continue;
+      f.plot(X(x + s1(t + r) * 0.5), Y(y + ((Math.round(x) + jitter) % 2)), r % 4 === 0 ? look.accent : look.lit);
+    }
+  }
+  // Two underlines, struck on the tell.
+  if (pose !== 'idle') {
+    f.line(X(cx - 8), Y(41), X(cx + 8), Y(41), look.accent);
+    f.line(X(cx - 7), Y(42), X(cx + 7), Y(42), look.accent);
+  }
+}
+
+/** Big made things that walk: clay tablets, a bookcase, weight-glass, a pair of shears. */
+function golem(g: G): void {
+  const { f, t, pose, ph, lean, P, X, Y, look, has } = g;
+  const step = s1(t * 1.1 + ph);
+  const tilt = lean * 1.5 + (pose === 'idle' ? step * 0.6 : 0);
+  if (has('tablets')) {
+    // Stacked tablets, each a little off the one below; the top one grinds back on the wind-up.
+    for (let i = 0; i < 6; i++) {
+      const y = 66 - i * 11;
+      const w = 22 - Math.abs(i - 2) * 2;
+      const off = tilt * (i / 5) + s1(t * 0.8 + i) * 0.5;
+      f.rect(X(16 - w / 2 + off), Y(y), w * g.sc, 10 * g.sc, (x, yy) => ((x + yy * 3) % 9 === 0 ? look.lit : i % 2 ? look.body : look.shade));
+      // Names pressed into each one.
+      for (let k = 0; k < 4; k++) f.plot(X(16 - w / 2 + off + 3 + k * 4), Y(y + 4), INK.ink);
+      if (i === 5 && (pose === 'windup' || pose === 'cast')) f.line(X(16 - w / 2 + off), Y(y), X(16 + w / 2 + off), Y(y + 10), look.accent);
+    }
+    f.rect(X(9), Y(72), 4 * g.sc, 4 * g.sc, look.shade);
+    f.rect(X(19), Y(72), 4 * g.sc, 4 * g.sc, look.shade);
+    f.outline(INK.ink);
+    return;
+  }
+  if (has('shelves')) {
+    const open = pose === 'windup' ? 6 : pose === 'strike' ? 2 : Math.max(0, s1(t * 0.7 + ph) * 2);
+    f.rect(X(3 + tilt), Y(6), 26 * g.sc, 66 * g.sc, look.body);
+    for (let r = 0; r < 5; r++) {
+      const y = 9 + r * 12;
+      f.line(X(4 + tilt), Y(y + 10), X(28 + tilt), Y(y + 10), look.lit);
+      // Spines, their colours shifting as the books shuffle.
+      for (let b = 0; b < 10; b++) {
+        const ink = [INK.rose, INK.sage, INK.frost, INK.bone, INK.lilac, INK.gold][(b + r * 3 + Math.floor(t * 0.5 + b * 0.3)) % 6];
+        f.rect(X(5 + b * 2.3 + tilt), Y(y + 1 + ((b * 7 + r) % 3)), 1.6, 9 - ((b * 7 + r) % 3), ink);
+      }
+    }
+    // The doors swing out on the tell.
+    f.poly([P(3 + tilt, 6), P(3 + tilt - open, 8), P(3 + tilt - open, 70), P(3 + tilt, 72)], look.shade);
+    f.poly([P(29 + tilt, 6), P(29 + tilt + open, 8), P(29 + tilt + open, 70), P(29 + tilt, 72)], look.shade);
+    f.rect(X(6), Y(72), 3, 4, look.shade);
+    f.rect(X(24), Y(72), 3, 4, look.shade);
+    f.outline(INK.ink);
+    return;
+  }
+  if (has('weight')) {
+    // A block of weight-glass, the dark of everything remembered at its heart, the air bending in toward it.
+    const pulse = s1(t * 1.6 + ph);
+    f.poly([P(6 + tilt, 14), P(26 + tilt, 10), P(30, 70), P(2, 72)], (x, y) => ((x + y) % 6 === 0 ? INK.paper : x < X(10) ? look.lit : x > X(24) ? look.shade : look.body));
+    f.ellipse(X(16 + tilt / 2), Y(40), (5 + pulse) * g.sc, (8 + pulse) * g.sc, look.accent);
+    f.outline(INK.ink);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * 6.28 + t * 0.4;
+      const r = 22 - ((t * 6 + i * 3) % 10);
+      f.plot(X(16 + Math.cos(a) * r), Y(40 + Math.sin(a) * r * 1.6), INK.slate);
+    }
+    return;
+  }
+  // The Censor: tall and thin, a pair of shears for a head, strips of cut paper falling off it.
+  const open = pose === 'windup' ? 0.7 : pose === 'strike' ? 0 : 0.25 + s1(t * 2 + ph) * 0.1;
+  f.poly([P(12 + tilt, 24), P(20 + tilt, 24), P(22, 72), P(10, 72)], g.side(16, 5));
+  for (const dir of [-1, 1]) {
+    const a = -Math.PI / 2 + dir * open;
+    f.line(X(16 + tilt), Y(24), X(16 + tilt + Math.cos(a) * 18), Y(24 + Math.sin(a) * 20), INK.frost);
+    f.line(X(16 + tilt + 1), Y(24), X(16 + tilt + 1 + Math.cos(a) * 17), Y(24 + Math.sin(a) * 19), look.lit);
+  }
+  f.ellipse(X(16 + tilt), Y(26), 2.5, 2.5, look.accent);
+  f.outline(INK.ink);
+  for (let i = 0; i < 5; i++) {
+    const life = (t * 0.5 + i / 5) % 1;
+    f.rect(X(8 + i * 4), Y(30 + life * 40), 1, 3, INK.bone);
+  }
+}
+
+/** A crab of salt, or a walking glass seedling. */
+function crab(g: G): void {
+  const { f, t, pose, ph, lean, P, X, Y, look, has } = g;
+  const claw = pose === 'windup' ? -6 : pose === 'strike' ? 3 : s1(t * 1.4 + ph) * 1;
+  const dx = lean;
+  for (let i = 0; i < 4; i++) {
+    const lx = 8 + i * 6 + dx;
+    const sw = s1(t * 3 + i * 1.3 + ph) * 1.2;
+    f.line(X(lx), Y(16), X(lx - 3 + sw), Y(26), look.shade);
+  }
+  f.ellipse(X(18 + dx), Y(15), 12 * g.sc, 6 * g.sc, g.side(18 + dx, 8));
+  if (has('spikes')) {
+    for (let i = 0; i < 6; i++) {
+      const x = 9 + i * 3.5 + dx;
+      const h = 4 + ((i * 5) % 4) + (has('glass') ? 3 : 0);
+      f.poly([P(x - 1.5, 11), P(x, 11 - h), P(x + 1.5, 11)], i % 2 ? look.lit : INK.paper);
+    }
+  }
+  for (const [cx, dir] of [[29, 1], [7, -1]] as Array<[number, number]>) {
+    f.line(X(cx + dx), Y(15), X(cx + dx + dir * 3), Y(10 + claw), look.body);
+    f.ellipse(X(cx + dx + dir * 4), Y(8 + claw), 3 * g.sc, 2.4 * g.sc, look.lit);
+    f.line(X(cx + dx + dir * 4), Y(8 + claw), X(cx + dx + dir * 7), Y(7 + claw - (pose === 'idle' ? 0 : 2)), INK.ink);
+  }
+  f.plot(X(22 + dx), Y(12), look.accent);
+  f.plot(X(25 + dx), Y(12), look.accent);
+  f.outline(INK.ink);
+  if (has('glass')) glints(g, 6, 4, 32, 20, 5, INK.gold);
+}
+
+/** A boat with no one in it. */
+function boat(g: G): void {
+  const { f, t, pose, ph, lean, P, X, Y, look } = g;
+  const tilt = (pose === 'windup' ? -2 : pose === 'strike' ? 2 : s1(t * 1.2 + ph) * 0.8) + lean * 0.3;
+  f.poly([P(2, 18 - tilt), P(44, 16 + tilt), P(38, 26), P(8, 26)], g.side(23, 14));
+  f.line(X(2), Y(18 - tilt), X(44), Y(16 + tilt), look.lit);
+  // The pole standing in the stern, and the prow lantern that lights itself.
+  f.line(X(10), Y(17 - tilt), X(6), Y(0), INK.brass);
+  f.line(X(42), Y(16 + tilt), X(42), Y(8 + tilt), INK.brass);
+  const lit = pose !== 'idle' || s1(t * 0.7 + ph) > 0.6;
+  f.rect(X(41), Y(8 + tilt), 3, 4, lit ? look.accent : INK.slate);
+  f.outline(INK.ink);
+  for (let x = 0; x < 46; x += 2) if (s1(t * 2 + x * 0.5) > -0.2) f.plot(X(x), Y(28), INK.frost);
+}
+
+/** Painted as nothing: lets a paint function leave a dot empty. */
+const EMPTY_INK = EMPTY;

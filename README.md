@@ -151,6 +151,19 @@ Every figure in fine print now also rocks back from a blow, and the foes breathe
 
 ![Battle systems: the dark past the lantern's reach, a guard in time, Linnet and Sera acting together, a wick-man let go by name](docs/media/battle-tactics.png)
 
+**The whole bestiary.** Forty-four more creatures, every one in the world bible, each from the country it belongs to and the way that country holds on. Smoothfaces still in the baker's apron, Lamp-moths drawn to the names you hold, Gutterlost crawling up the drains as wet letters, Bell-hounds, Shade-cutters; Line-leeches that make you forget a skill, Valve-wights turning their wheels, Tag-swarms; Fare-takers who take a name as toll, Reed-wraiths, the Eel of the Weir, the weeping Mud-mourner; the Nameburnt, Ash-hounds, Kiln-golems of stacked tablets, the Smokewife, Ember-crows that steal the lantern's light; the Brined, Salt-wights, Brine-eels, Crystal-crabs; the Grafted, Prism-moths, Shardlings, the Glass-fox you only see by its glints; Shelf-golems, Ink-scribes, the Censor, the Index-crawler, the Margin-ghost; Clapper-hounds, the Deaf, Belfry-bats, the Weight-glass golem; the Heron-thing, the Ferry-ghost, the Hedge-echo, Toll-bandits; and after the Flood the Drowned, Letterkin, Bell-shards, the Reef-grafted, the Unwritten and the Leviathan's brood. They are built from eight body plans (a person, a beast, a flyer, a crawler, a heap, a golem, a crab, a boat) and painted in fine print with their own idle life (breath, a trot, wingbeats, a crawl, a swarm's orbit, a wheel always turning), their own wind-up as the tell, a lunge to strike, a reach to cast, a rock back when hit, and their own death. Each has its own moves: some make you forget a skill, snuff the lantern, call another of their kind, go through your pack, or drag you down. The ones who were people carry names that can be read off them and said back. All of them are in the codex.
+
+![The bestiary: forty-four creatures from eight body plans](docs/media/bestiary.png)
+
+**The road.** J on the map of Vell sets out on foot across the whole river country, cell by cell, the day turning as you walk. Every country has its danger and what lives in it; now and then something happens:
+- **A fight** with what lives there, on that very cell's battleground, in its light and weather and ground.
+- **The party talking** among themselves about where they are.
+- **A traveller with a rumour**, which goes on the list and is marked on the map: a lamp lit in an empty house at Ferrow Green, moths thick as snow at Wickham Lees, something in a drowned fisherman's coat at Heron Bend, a fallen bell ringing in the river at Thornbury, crows at a name-stone on the Downs, a grandmother wandered out of her tank onto the salt pans, names cut out of the register at the Stacks, a gardener's son walking as a glass seedling, a woman on the shore at Low Sedge waiting to be told her name. Follow one and it ends in a fight, or a name given back, or simply in someone going home.
+- **A place seen for the first time**: every story place is shown in full, letterboxed, receding into the distance, with what it is and what it means.
+Z on the road looks around from wherever you stand. The road saves with the game.
+
+![The road: a rumour followed to Heron Bend, the Kilnhold seen for the first time, the fight, and the coat brought home](docs/media/the-road.png)
+
 ## The written world (a test of the new art)
 
 Press **N** (or the WRITTEN button) to switch on a test of the game's next look, where everything is drawn in words and light shows the writing. It works on the walking streets and in battle. Toggle it to compare it with the current look.
@@ -202,6 +215,7 @@ Add `?fine=1` to the address to start in fine print.
 | B | Nan Tolly's stall (on the map) |
 | N | The written world: the new art test |
 | G | The atlas of the world (title or map) |
+| J | The road: set out on foot across the world (on the map) |
 | L | The ledger of names (below the streets) |
 | Arrows | Walk in four directions below the streets |
 | C | Codex: party, bestiary and the fifteen inks |

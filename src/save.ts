@@ -15,6 +15,7 @@ export interface WalkSnap {
 
 import type { Inventory } from './shop';
 import type { ExploreSnap } from './explore';
+import type { JourneySnap } from './journey';
 import type { Fate } from './ledger';
 
 export interface SaveData {
@@ -32,6 +33,9 @@ export interface SaveData {
   ledger?: Record<string, Fate>;
   /** Where an explored place stood when it was saved (Under-Vell). */
   explore?: ExploreSnap;
+  /** The road: where the party stood, the day, the errands heard and done, the places seen. */
+  journey?: JourneySnap;
+  onRoad?: boolean;
 }
 
 export const SLOTS = 3;

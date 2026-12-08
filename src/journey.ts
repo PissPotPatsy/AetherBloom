@@ -1,0 +1,508 @@
+import { drawHero } from './art';
+import { DayLight, drawFooting, drawVista } from './backdrops';
+import type { HeroKey } from './data';
+import { KIN } from './kin';
+import { NAMES, knows, learn } from './ledger';
+import { COLS, INK, ROWS, Screen } from './render';
+import { inv } from './shop';
+import { HAMLETS, PLACES, Region, Terrain, WORLD_H, WORLD_W, cellAt, climateOf, world } from './world';
+import { PRESETS, weather } from './weather';
+
+/**
+ * The journey: the party walking the river country cell by cell on the world map. Every step the
+ * day turns a little; now and then something happens: a fight with what lives there, the party
+ * talking among themselves, a traveller with a rumour that becomes an errand, or a place seen for
+ * the first time, shown in full and explained.
+ */
+
+// ------------------------------------------------------------------ what can happen
+
+type Line = [HeroKey | string, string];
+
+/** The party talking on the road, by region. Each is one short exchange. */
+const BANTER: Partial<Record<Region, Line[][]>> = {
+  vell: [
+    [['sera', 'Count the lit windows with me.'], ['bryn', 'Nine.'], ['sera', 'Eleven. You missed the two in the attics. They are the ones nobody would notice going out.']],
+    [['linnet', 'Every street here has a name, and another name under it.'], ['odalys', 'And another under that, if you dig. The river has been reading them all.']],
+  ],
+  reedways: [
+    [['bryn', 'Stilts all the way to the edge of the world. Who builds a town that expects to drown?'], ['linnet', 'Someone who has watched it happen before, and stayed.']],
+    [['odalys', 'The reeds are whispering.'], ['sera', 'They do that.'], ['odalys', 'They are whispering names, Sera.']],
+  ],
+  downs: [
+    [['odalys', "My mother's name is in one of these stones."], ['bryn', 'Which one?'], ['odalys', 'I never asked. That was the point of burning it.']],
+    [['linnet', 'The ash gets into everything.'], ['odalys', 'That is how they keep you. You carry a little of every name away on your boots.']],
+  ],
+  saltmere: [
+    [['bryn', 'They pickle their grandparents.'], ['linnet', 'They keep them. It is not the same.'], ['bryn', '...It is a bit the same.']],
+    [['sera', 'The salt is so white it hurts.'], ['linnet', 'Everything kept too long goes white.']],
+  ],
+  orchard: [
+    [['linnet', "Don't touch the trees."], ['bryn', "I wasn't going to."], ['linnet', 'You were. Everyone does. That is how the gardeners started.']],
+    [['sera', 'There is a face in that one.'], ['odalys', 'There is a face in all of them. Keep walking.']],
+  ],
+  quire: [[['linnet', 'I used to dream about this city. Every name written down and kept dry.'], ['sera', 'And now?'], ['linnet', "Now I think about the ones who weren't written down."]]],
+  bellwold: [[['bryn', "It's noon."], ['sera', 'How do you know?'], ['bryn', "Every bell in the valley just said someone's name at once."]]],
+  wilds: [
+    [['sera', 'No lamps out here.'], ['bryn', 'No names either. Just the road.'], ['linnet', 'The road has a name.'], ['bryn', 'Does it?'], ['linnet', 'Everyone who ever walked it.']],
+    [['odalys', 'Smell that? Rain on dust.'], ['sera', 'It smells like before.']],
+  ],
+  mouth: [[['linnet', 'The river is widest here. As if it is tired.'], ['sera', 'It has carried a lot.']]],
+  still: [[['bryn', 'Nobody is visiting anybody.'], ['linnet', 'They think that if they keep still enough nothing will change.'], ['sera', 'Does it work?'], ['linnet', 'Look around.']]],
+  sea: [[['sera', 'Vell is under there somewhere.'], ['odalys', 'So is everything. Row.']]],
+};
+
+/** A place, the first time the party comes to it: shown in full, with what it is. */
+const SIGHTS: Record<string, string> = {
+  hall: "The Lamplighters' Hall. Sera grew up under this roof, among ladders and oil and the smell of hot brass. Every lamp the order tends has its name on a board inside, and someone still dusts the boards.",
+  row: "Lampwrights' Row, where the shades are cut. The lantern-makers cut every name in Vell but their own: it was bad luck, they said. It was the first street to go dark.",
+  market: 'The Oil Market: barges and vats, and the poor quarter round them. Under the vats a stair goes down to the lines that feed every lamp in the city.',
+  steps: 'The Ferry Steps. At dusk the ferrymen used to stand here and read the city from the water, window by window, like a page.',
+  court: 'The Court of Names. Every lantern-name in Vell was written here once, and sung once a year. On the last night it was sung backwards.',
+  clock: 'The Clock Tower, stopped at the hour the lamps went out. Nobody has wound it. Nobody wants to know what time it would say.',
+  bridge: "The Lamplighters' Bridge. Agnes Crane kept its lamp for fifty years and then asked for her line to be cut. \"I've seen enough bridges.\"",
+  tollhouse: 'The Tollhouse on the road out of Vell. Everyone who left paid in coin. After the Choir, the keepers began asking for names instead.',
+  reedways: 'The Reedways: a town on stilts in a sea of reeds. The houses are built to be drowned and built again. The people here have always expected the water.',
+  kilnhold: 'The Kilnhold. Standing stones pressed with ash, a name burned into each. Ash cannot be unwritten: it can no longer change.',
+  greatkiln: 'The Great Kiln. The Downs burn their names here so the Choir cannot unsing them. It has not gone out in two hundred years, and it is getting hungrier.',
+  watchtower: 'The Watchtower over the moor. From the top you can see the river all the way to the sea, and on clear nights the rose window of the Drowned Choir, still burning.',
+  cinder: "Cinder's camp. The Nameburnt burned their own names to hide from the Choir. They are gentle, and charcoal-dark, and they cannot remember what they were afraid of.",
+  brinehouses: 'The Brine-Houses. Saltmere keeps its elders in tanks of green water and visits them on feast days. Some of them still nod.',
+  saltmere: 'Saltmere: pans of salt to the edge of sight, white enough to hurt. Salt keeps. That is the whole of what they believe.',
+  motherpane: "The Mother Pane, the first glass tree, grafted with the orchard's first dead. Stand close and you can see their faces in the facets. They can see you.",
+  orchard: 'The Glass Orchard. The dead are grafted into crystal trees here and kept for ever. The gardeners turn to glass from the fingertips in.',
+  quire: 'Quire, the city of scribes, built over a glass canal. Every name in the world is written down here, in ink: the weakest hold of all.',
+  stacks: 'The Stacks: the register of every name, shelf on shelf. The ink is fading from the bottom rows, where the damp gets in.',
+  lanternroom: "The Lantern Room. The scribes read by a lamp that has burned since Quire was founded. The name on its shade is the city's own.",
+  bellwold: 'The Bellwold: hill towns crowded with bell towers. Every name is rung at dawn and dusk so the air remembers it. The air is getting tired.',
+  everbell: 'The Ever-Bell, bigger than a house, every name in the river country cut round its lip. When it rings, the whole valley says everyone at once.',
+  choir: "The Drowned Choir. The rose window still burns above the water. Under it the singers' veils move with nobody inside them.",
+  still: 'The Still, an island where nothing changes. Nobody visits anybody. They believe that if they keep still enough, the Choir will not notice them.',
+  inksea: 'The Ink Sea, where unmade names wash up. The water is black and full of letters, and some of them are trying to spell something.',
+  edge: "The Sea's Edge. Past here the world has not been sung yet.",
+};
+
+/** An errand: someone on the road says something, and it leads somewhere. */
+interface Errand {
+  id: string;
+  who: string;
+  regions: Region[];
+  says: string[];
+  /** One line for the rumours list. */
+  rumour: string;
+  at: { x: number; y: number };
+  place: string;
+  arrive: string[];
+  fight?: { foes: string[]; lead: string; names?: string[] };
+  /** A name the errand puts in the ledger. */
+  name?: string;
+  marks: number;
+  item?: string;
+  done: string;
+}
+
+const hamlet = (name: string): { x: number; y: number } => {
+  const h = HAMLETS.find((v) => v.name === name)!;
+  return { x: Math.round(h.x), y: Math.round(h.y) };
+};
+
+export const ERRANDS: Errand[] = [
+  {
+    id: 'ferrowlamp', who: 'A BARGE-WOMAN', regions: ['vell', 'reedways'],
+    says: ['There is a lamp still lit in Ferrow Green, in a house where everyone has gone.', 'Nobody is feeding it. Nobody knows whose it is. I row past it every night and I cannot stand it.'],
+    rumour: 'A lamp lit in an empty house at Ferrow Green.', at: hamlet('Ferrow Green'), place: 'FERROW GREEN',
+    arrive: ['The house is empty, the door off its hinges. On the sill a lamp burns with no oil in it.', 'The name on the shade is PIP LISLE. Five years old. His mother still trims it, wherever she is.'],
+    name: 'pip', marks: 60, item: 'oil', done: 'The lamp goes out, gently, as if it had been waiting for someone to read it.',
+  },
+  {
+    id: 'moths', who: "A LAMPLIGHTER'S APPRENTICE", regions: ['vell', 'wilds'],
+    says: ['The moths are thick at Wickham Lees. Thick as snow.', 'They only come to held names. Something there is holding a great many.'],
+    rumour: 'Moths thick as snow at Wickham Lees.', at: hamlet('Wickham Lees'), place: 'WICKHAM LEES',
+    arrive: ['In the middle of the green, a lantern on a post, still lit, its shade cut with forty names.', 'Somebody hung every name in the village on it before they left. The moths have found it.'],
+    fight: { foes: ['lampmoth', 'lampmoth', 'lampmoth'], lead: 'The moths turn from the lantern to yours.' },
+    marks: 120, done: 'The forty names burn on in the village lantern, steadier now. Someone will come back for them.',
+  },
+  {
+    id: 'heron', who: "A FISHERMAN'S WIDOW", regions: ['reedways', 'wilds', 'mouth'],
+    says: ['Something stands in the shallows at Heron Bend. Too tall. It wears my husband’s coat.', 'His name was Tam Garrow. If it is him, tell him I set his place every night. If it is not, I do not want to know.'],
+    rumour: "Something in Tam Garrow's coat at Heron Bend.", at: hamlet('Heron Bend'), place: 'HERON BEND',
+    arrive: ['It stands in the shallows with its back to you, quite still, in a fisherman’s coat that is far too short for it.'],
+    fight: { foes: ['heronthing'], lead: 'It turns. There is nothing of a face, only the coat.', names: ['kin_garrow'] },
+    name: 'kin_garrow', marks: 130, done: 'The coat lies folded on the bank. You take it back to her. She does not ask.',
+  },
+  {
+    id: 'bellriver', who: "A BELL-RINGER'S DAUGHTER", regions: ['bellwold', 'wilds'],
+    says: ["My father's bell fell from the tower at Thornbury and rolled into the river.", 'It is still ringing. I can hear it at night, under the water, saying his name.'],
+    rumour: 'A fallen bell ringing in the river at Thornbury.', at: hamlet('Thornbury'), place: 'THORNBURY',
+    arrive: ['The river goes round a bend below the tower. Something under the water is ringing, very slowly, the same name over and over.'],
+    fight: { foes: ['bellshard', 'bellshard'], lead: 'The bell has broken. Its pieces come up out of the water, still ringing.' },
+    marks: 150, item: 'tonic', done: 'The ringing stops. Upstream, his daughter will hear it stop, and know.',
+  },
+  {
+    id: 'ashstone', who: 'A CHILD OF THE NAMEBURNT', regions: ['downs'],
+    says: ["There's a stone at Ashby Rood with my mother's ash in it.", 'The crows took the top off it to get at the embers. I can’t reach to put it back.'],
+    rumour: 'Crows at a name-stone at Ashby Rood.', at: hamlet('Ashby Rood'), place: 'ASHBY ROOD',
+    arrive: ['The stone stands on its own at the edge of the moor, its cap-stone thrown down in the heather.', 'Black birds sit on it in a row, picking at the last warm ash.'],
+    fight: { foes: ['embercrow', 'embercrow', 'embercrow'], lead: 'The crows lift, all at once, toward the lantern.' },
+    marks: 110, done: 'You set the cap-stone back. Her mother’s name is still in there: nobody can read it, and nobody can take it.',
+  },
+  {
+    id: 'salter', who: 'A SALTMERE GRANDSON', regions: ['saltmere'],
+    says: ['Grandmother Salter climbed out of her tank and walked down to the pans.', 'Will you bring her back? Gently. She only wanted to see them.'],
+    rumour: 'Grandmother Salter wandering the salt pans.', at: { x: PLACES.saltmere.x, y: PLACES.saltmere.y }, place: 'THE SALT PANS',
+    arrive: ['She is standing on the pans in the evening, quite still, salt drying white on her shoulders.', '"Oh," she says, when she sees you. "Have you come to put me back?"'],
+    fight: { foes: ['brined'], lead: 'She apologises, and reaches for you anyway. Say her name and she might remember herself.', names: ['kin_salter'] },
+    marks: 100, done: 'She walks back with you, slowly, and lets herself be helped into the tank. "Thank you," she says. "It was very white."',
+  },
+  {
+    id: 'cutpages', who: 'A CLERK ON THE ROAD', regions: ['quire', 'wilds'],
+    says: ['Somebody is cutting names out of the register at the Stacks.', 'The pages come out with little windows in them. I have counted three hundred.'],
+    rumour: 'Names cut out of the register at the Stacks.', at: { x: PLACES.stacks.x, y: PLACES.stacks.y }, place: 'THE STACKS',
+    arrive: ['Between the shelves, the sound of shears. Paper falls like snow, each scrap a name with nothing round it.'],
+    fight: { foes: ['censor', 'inkscribe'], lead: 'The Censor turns from the shelf. Its clerk dips a quill.' },
+    marks: 160, item: 'draught', done: 'You gather the cut names into an envelope. Someone in Quire will know where each one goes.',
+  },
+  {
+    id: 'seedling', who: 'A GARDENER WITH GLASS FINGERS', regions: ['orchard'],
+    says: ['Under the Mother Pane there is a seedling walking. It is my son’s graft.', 'Do not hurt it if you can help it. If you cannot, do not tell me.'],
+    rumour: "A gardener's son's graft walking under the Mother Pane.", at: { x: PLACES.motherpane.x, y: PLACES.motherpane.y }, place: 'THE MOTHER PANE',
+    arrive: ['Among the roots of the great glass tree, small things of glass walk in circles, ringing faintly when they touch.'],
+    fight: { foes: ['shardling', 'shardling'], lead: 'They turn their points toward the light.' },
+    marks: 140, done: 'One seedling stays still when the rest are broken. You plant it in the shade of the Mother Pane. It stays.',
+  },
+  {
+    id: 'shoresister', who: 'A MAN FROM THE STILL', regions: ['still', 'wilds'],
+    says: ['My sister has stood on the shore at Low Sedge for a week. She will not come in.', 'She says she is waiting to be told her name.'],
+    rumour: 'A woman waiting on the shore at Low Sedge.', at: hamlet('Low Sedge'), place: 'LOW SEDGE',
+    arrive: ['She is standing at the water’s edge with her shoes in her hand.', 'You tell her what her brother calls her: Nell. She laughs, as if she had only forgotten where she put it, and walks home.'],
+    marks: 80, done: 'Nell goes home. Her brother will not believe you did nothing but say it.',
+  },
+];
+
+
+/** What lives where: the creatures a fight in each region draws from. */
+function kinFor(region: Region): string[] {
+  const list = Object.values(KIN)
+    .filter((k) => k.regions.includes(region))
+    .map((k) => k.id);
+  if (region === 'vell') list.push('wickman', 'sentry');
+  if (region === 'mouth' || region === 'edge') list.push('echo');
+  return list.length ? list : ['smoothface'];
+}
+
+// ------------------------------------------------------------------ the journey
+
+const LIGHTS: DayLight[] = ['dusk', 'night', 'night', 'dawn', 'day', 'day'];
+const BLOCKED: Terrain[] = ['sea', 'inksea', 'edge', 'reef'];
+
+const MARK: Partial<Record<Terrain, [string, number, number]>> = {
+  street: ['#', INK.dust, INK.panel], quay: ['=', INK.dust, INK.slate], canal: ['~', INK.teal, INK.slate], cathedral: ['+', INK.lilac, INK.plum],
+  tower: ['I', INK.bone, INK.slate], river: ['~', INK.teal, INK.slate], marsh: [',', INK.sage, INK.slate], stilts: ['H', INK.brass, INK.slate],
+  moor: ['"', INK.rose, INK.plum], stones: ['n', INK.dust, INK.plum], kiln: ['A', INK.gold, INK.ember], saltpan: ['-', INK.paper, INK.bone],
+  brine: ['u', INK.teal, INK.bone], orchard: ['^', INK.frost, INK.lilac], glasscanal: ['=', INK.frost, INK.teal], stacks: ['|', INK.gold, INK.brass],
+  hill: ['n', INK.sage, INK.teal], belltower: ['A', INK.brass, INK.teal], fields: ['"', INK.sage, INK.panel], woods: ['&', INK.teal, INK.panel],
+  road: [':', INK.brass, INK.panel], hamlet: ['m', INK.gold, INK.slate], shore: ['.', INK.bone, INK.brass], sea: ['~', INK.slate, INK.ink],
+  shallows: ['~', INK.dust, INK.panel], island: ['o', INK.bone, INK.slate], reef: ['*', INK.frost, INK.plum], inksea: ['~', INK.rose, INK.ink], edge: ['*', INK.paper, INK.lilac],
+};
+
+export type JourneyOut = { kind: 'fight'; foes: string[]; lead: string; place: string; names?: string[] } | { kind: 'leave' } | null;
+
+export interface JourneySnap {
+  x: number;
+  y: number;
+  steps: number;
+  heard: string[];
+  done: string[];
+  seen: string[];
+}
+
+export class Journey {
+  x = PLACES.steps.x;
+  y = PLACES.steps.y;
+  steps = 0;
+  heard = new Set<string>();
+  done = new Set<string>();
+  seen = new Set<string>(['steps']);
+  /** What is on screen besides the map: someone talking, a place shown, or the view from here. */
+  mode: 'map' | 'talk' | 'sight' | 'look' = 'map';
+  private lines: Array<{ who: string; text: string }> = [];
+  private lineAt = 0;
+  private sightOf: string | null = null;
+  /** The errand whose fight is on, to finish when the party comes back. */
+  pending: string | null = null;
+  private after: (() => void) | null = null;
+  private rng = Math.random;
+  note = '';
+
+  get light(): DayLight {
+    return LIGHTS[Math.floor(this.steps / 8) % LIGHTS.length];
+  }
+
+  get cell() {
+    return cellAt(this.x, this.y, world.act);
+  }
+
+  snapshot(): JourneySnap {
+    return { x: this.x, y: this.y, steps: this.steps, heard: [...this.heard], done: [...this.done], seen: [...this.seen] };
+  }
+
+  static restore(s: JourneySnap): Journey {
+    const j = new Journey();
+    j.x = s.x;
+    j.y = s.y;
+    j.steps = s.steps;
+    j.heard = new Set(s.heard);
+    j.done = new Set(s.done);
+    j.seen = new Set(s.seen);
+    return j;
+  }
+
+  /** Back from a fight: finish an errand that was fought for, or say the road is quiet. */
+  afterFight(won: boolean): void {
+    const e = this.pending ? ERRANDS.find((v) => v.id === this.pending) : null;
+    this.pending = null;
+    if (!won) {
+      // A loss on the road: they come to at the last place they knew, a little poorer.
+      this.x = PLACES.steps.x;
+      this.y = PLACES.steps.y;
+      inv.marks = Math.max(0, inv.marks - 30);
+      this.say([['', 'They come to on the Ferry Steps, with no memory of the road back. Someone has gone through their pockets.']]);
+      return;
+    }
+    if (e) this.finish(e);
+  }
+
+  private finish(e: Errand): void {
+    this.done.add(e.id);
+    inv.marks += e.marks;
+    if (e.item) inv.items[e.item] = (inv.items[e.item] ?? 0) + 1;
+    if (e.name && !knows(e.name)) learn(e.name);
+    const got = `+${e.marks} marks${e.item ? `, and a ${e.item === 'oil' ? 'flask of lamp oil' : e.item === 'tonic' ? 'Lantern Tonic' : e.item === 'draught' ? 'Long Draught' : e.item}` : ''}${e.name ? `. ${NAMES[e.name]?.name ?? ''} goes into the ledger` : ''}.`;
+    this.say([['', e.done], ['', got]]);
+  }
+
+  private say(lines: Line[], then?: () => void): void {
+    this.lines = lines.map(([who, text]) => ({ who: who ? (who.length < 8 ? who.toUpperCase() : who) : '', text }));
+    this.lineAt = 0;
+    this.mode = 'talk';
+    this.after = then ?? null;
+  }
+
+  /** One step: where it lands, and what happens there. */
+  private step(dx: number, dy: number): JourneyOut {
+    const nx = Math.max(0, Math.min(WORLD_W - 1, this.x + dx));
+    const ny = Math.max(0, Math.min(WORLD_H - 1, this.y + dy));
+    const to = cellAt(nx, ny, world.act);
+    if (BLOCKED.includes(to.terrain)) {
+      this.note = to.terrain === 'edge' ? 'Past here the world is not sung yet.' : 'Open water. There is no road across it.';
+      return null;
+    }
+    this.x = nx;
+    this.y = ny;
+    this.steps += 1;
+    this.note = '';
+    weather.climate(climateOf(to, world.story));
+    // An errand reached.
+    const e = ERRANDS.find((v) => this.heard.has(v.id) && !this.done.has(v.id) && v.at.x === nx && v.at.y === ny);
+    if (e) {
+      if (e.fight) {
+        const fight = e.fight;
+        this.say(e.arrive.map((t) => ['', t] as Line), () => {
+          this.pending = e.id;
+          this.out = { kind: 'fight', foes: fight.foes, lead: fight.lead, place: e.place, names: fight.names };
+        });
+      } else this.say(e.arrive.map((t) => ['', t] as Line), () => this.finish(e));
+      return null;
+    }
+    // A place seen for the first time.
+    if (to.landmark && SIGHTS[to.landmark] && !this.seen.has(to.landmark)) {
+      this.seen.add(to.landmark);
+      this.sightOf = to.landmark;
+      this.mode = 'sight';
+      this.lines = [{ who: to.name.toUpperCase(), text: SIGHTS[to.landmark] }];
+      this.lineAt = 0;
+      return null;
+    }
+    // Otherwise, now and then, something on the road.
+    const quiet = to.terrain === 'road' ? 0.07 : to.terrain === 'hamlet' ? 0.05 : to.landmark ? 0.03 : 0.12;
+    if (this.rng() > quiet + (this.light === 'night' ? 0.04 : 0)) return null;
+    const roll = this.rng();
+    const errand = ERRANDS.find((v) => v.regions.includes(to.region) && !this.heard.has(v.id));
+    if (errand && roll < 0.3) {
+      this.heard.add(errand.id);
+      this.say([...errand.says.map((t) => [errand.who, t] as Line), ['', `Rumour noted: ${errand.rumour}`]]);
+      return null;
+    }
+    const talk = BANTER[to.region];
+    if (talk && roll < 0.5) {
+      this.say(talk[Math.floor(this.rng() * talk.length)]);
+      return null;
+    }
+    // A fight with what lives here.
+    const pool = kinFor(to.region);
+    const n = 1 + Math.floor(this.rng() * (pool.length > 2 ? 3 : 2));
+    const foes = Array.from({ length: n }, () => pool[Math.floor(this.rng() * pool.length)]);
+    const first = KIN[foes[0]];
+    return { kind: 'fight', foes, lead: first ? `${first.name} on the road. ${first.tell}` : 'Something on the road.', place: to.name.toUpperCase() };
+  }
+
+  private out: JourneyOut = null;
+
+  key(k: string): JourneyOut {
+    if (this.mode === 'talk' || this.mode === 'sight') {
+      if (k === 'confirm' || k === 'cancel') {
+        this.lineAt += 1;
+        if (this.lineAt >= this.lines.length) {
+          this.mode = 'map';
+          this.sightOf = null;
+          const then = this.after;
+          this.after = null;
+          then?.();
+        }
+      }
+      const o = this.out;
+      this.out = null;
+      return o;
+    }
+    if (this.mode === 'look') {
+      if (k === 'confirm' || k === 'cancel') this.mode = 'map';
+      return null;
+    }
+    if (k === 'left') return this.step(-1, 0);
+    if (k === 'right') return this.step(1, 0);
+    if (k === 'up') return this.step(0, -1);
+    if (k === 'down') return this.step(0, 1);
+    if (k === 'confirm') this.mode = 'look';
+    if (k === 'cancel') return { kind: 'leave' };
+    return null;
+  }
+
+  draw(s: Screen, t: number): void {
+    if (this.mode === 'look' || this.mode === 'sight') {
+      this.drawView(s, t);
+      return;
+    }
+    this.drawMap(s, t);
+    if (this.mode === 'talk') this.drawTalk(s, t);
+  }
+
+  private drawMap(s: Screen, t: number): void {
+    s.fill(0, 0, COLS, ROWS, INK.ink);
+    s.text(2, 1, 'THE ROAD', INK.gold);
+    s.text(12, 1, 'the river country, on foot', INK.dust);
+    const ln = this.light.toUpperCase();
+    s.text(156 - ln.length, 1, ln, this.light === 'night' ? INK.slate : INK.brass);
+    s.hline(0, 2, COLS, '-', INK.slate);
+    const OX = 2;
+    const OY = 4;
+    // The map, seen from the south and a little above: further north is further off and a shade dimmer.
+    for (let y = 0; y < WORLD_H; y++) {
+      for (let x = 0; x < WORLD_W; x++) {
+        const c = cellAt(x, y, world.act);
+        const [ch, fg, bg] = MARK[c.terrain] ?? ['.', INK.slate, INK.ink];
+        const far = y < 10;
+        const sx = OX + x * 2;
+        const sy = OY + y;
+        s.fill(sx, sy, 2, 1, far && bg !== INK.ink ? INK.panel : bg);
+        s.set(sx, sy, ch, far ? INK.slate : fg);
+        if (c.landmark && SIGHTS[c.landmark]) s.set(sx + 1, sy, this.seen.has(c.landmark) ? '@' : '?', this.seen.has(c.landmark) ? INK.gold : INK.bone);
+        else if ((x + y) % 2 === 0) s.set(sx + 1, sy, ch, far ? INK.slate : fg);
+      }
+    }
+    // Errands heard and not done, marked where they lead.
+    for (const e of ERRANDS) {
+      if (!this.heard.has(e.id) || this.done.has(e.id)) continue;
+      if (Math.sin(t * 4) > -0.2) s.set(OX + e.at.x * 2, OY + e.at.y, '!', INK.ember, INK.ink);
+    }
+    // The party: the lantern, and its light round them.
+    const px = OX + this.x * 2;
+    const py = OY + this.y;
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -4; dx <= 5; dx++) {
+        if (dx * dx / 16 + (dy * dy) / 4 > 1) continue;
+        const i = (py + dy) * COLS + px + dx;
+        if (py + dy < OY || py + dy >= OY + WORLD_H || px + dx < OX || px + dx >= OX + WORLD_W * 2) continue;
+        if (s.fg[i] !== undefined && (dx || dy)) s.fg[i] = INK.brass;
+      }
+    }
+    // The party itself: a lit block that pulses, so it can always be found.
+    const on = Math.sin(t * 5) > -0.2;
+    s.set(px, py, '@', INK.ink, on ? INK.gold : INK.brass);
+    s.set(px + 1, py, '*', on ? INK.paper : INK.gold, on ? INK.ember : INK.plum);
+    s.set(px - 1, py, '[', INK.paper);
+    s.set(px + 2, py, ']', INK.paper);
+
+    // The panel: where they are, what they have heard.
+    const c = this.cell;
+    s.window(132, 4, 27, 36, 'HERE');
+    s.paragraph(134, 7, 24, c.name, INK.ink, 3);
+    s.text(134, 11, c.region.toUpperCase(), INK.brass);
+    s.text(134, 12, c.terrain, INK.slate);
+    // How dangerous the country is: the hardest thing that lives here.
+    const danger = Math.max(1, ...kinFor(c.region).map((id) => KIN[id]?.tier ?? 1));
+    s.text(134, 13, 'DANGER', INK.slate);
+    for (let i = 0; i < 4; i++) s.set(141 + i * 2, 13, i < danger ? '#' : '.', i < danger ? (danger >= 3 ? INK.ember : INK.brass) : INK.slate);
+    s.text(134, 14, `step ${this.steps}`, INK.dust);
+    s.text(134, 15, `marks ${inv.marks}`, INK.dust);
+    s.text(134, 17, 'RUMOURS', INK.gold);
+    let y = 19;
+    const open = ERRANDS.filter((e) => this.heard.has(e.id) && !this.done.has(e.id));
+    if (!open.length) s.paragraph(134, y, 24, 'Nothing yet. People on the road talk.', INK.dust, 2);
+    for (const e of open) {
+      const lines = s.wrap(`! ${e.rumour}`, 24).slice(0, 3);
+      if (y + lines.length > 35) break;
+      lines.forEach((ln, i) => s.text(134, y + i, ln, i === 0 ? INK.ink : INK.slate));
+      y += lines.length + 1;
+    }
+    const doneN = ERRANDS.filter((e) => this.done.has(e.id)).length;
+    if (doneN) s.text(134, 37, `${doneN} errand${doneN > 1 ? 's' : ''} done`, INK.sage);
+    if (this.note) s.paragraph(2, 41, 128, this.note, INK.dust, 1);
+    s.text(2, 43, '@ the party    ? a place not yet seen    @ seen    ! an errand    ~ water    " moor    & woods    m hamlets    : roads', INK.dust);
+    if (this.mode === 'map') {
+      s.text(2, 47, 'ARROWS  walk     Z  look around     X  back to the map of Vell', INK.slate);
+      s.paragraph(2, 50, 128, 'Every step turns the day a little. Out here there are fights with what lives in each country, people with rumours worth following, and places worth stopping for.', INK.dust, 3);
+    }
+  }
+
+  private drawTalk(s: Screen, t: number): void {
+    const line = this.lines[this.lineAt];
+    if (!line) return;
+    s.fill(0, 44, COLS, 16, INK.ink);
+    s.window(2, 45, 156, 13);
+    const hero = ['SERA', 'BRYN', 'LINNET', 'ODALYS', 'ILM'].includes(line.who);
+    if (line.who) s.text(5, 47, line.who, hero ? INK.brass : INK.plum);
+    s.paragraph(5, line.who ? 49 : 48, 148, line.text, INK.ink, 5);
+    s.text(140, 56, Math.sin(t * 5) > 0 ? 'Z  ...' : '', INK.slate);
+  }
+
+  /** The view from here: the cell's own vista, going back into the distance. */
+  private drawView(s: Screen, t: number): void {
+    const c = this.cell;
+    const v = { cell: c, light: this.light, outside: climateOf(c, world.story) ?? PRESETS.clear, act: world.act };
+    drawVista(s, v, t);
+    drawFooting(s, v, t);
+    weather.drawFogBack(s, 16, 38);
+    if (this.mode === 'look') {
+      drawHero(s, 'sera', 104, 17, t, 'idle');
+      drawHero(s, 'bryn', 122, 18, t + 0.3, 'idle');
+      drawHero(s, 'linnet', 140, 19, t + 0.6, 'idle');
+    }
+    weather.drawFront(s, 3, 38, [33, 37], false);
+    s.fill(0, 0, COLS, 3, INK.ink);
+    s.text(2, 1, c.name.toUpperCase(), INK.gold);
+    s.text(4 + c.name.length, 1, `${c.region} · ${c.terrain}`, INK.dust);
+    s.fill(0, 39, COLS, ROWS - 39, INK.ink);
+    s.hline(0, 39, COLS, '-', INK.slate);
+    if (this.mode === 'sight') {
+      // Letterboxed, the way a place is shown for the first time.
+      const line = this.lines[this.lineAt];
+      const shown = line ? line.text : '';
+      s.tracked(4, 42, (this.sightOf ? c.name : '').toUpperCase(), INK.gold, 1);
+      s.paragraph(4, 45, 150, shown, INK.bone, 6);
+      s.text(140, 56, Math.sin(t * 5) > 0 ? 'Z  ...' : '', INK.slate);
+    } else {
+      s.paragraph(4, 42, 150, SIGHTS[c.landmark ?? ''] ?? `${c.name}. The party stops, and looks.`, INK.slate, 5);
+      s.text(4, 56, 'Z  back to the road', INK.dust);
+    }
+  }
+}

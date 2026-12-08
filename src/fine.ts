@@ -10,9 +10,9 @@ import { COLS, INK, INK_LUM, NO_BG, ROWS, Screen, bayerAt, dotGlyph } from './re
 
 export const FW = COLS * 2; // 320
 export const FH = ROWS * 4; // 240
-const EMPTY = 255;
+export const EMPTY = 255;
 
-type Paint = number | ((x: number, y: number) => number);
+export type Paint = number | ((x: number, y: number) => number);
 
 function hash(x: number, y: number): number {
   let h = Math.imul(x + 11, 374761393) ^ Math.imul(y + 7, 668265263);
@@ -64,6 +64,11 @@ export class Fine {
     if (y < this.y0) this.y0 = y;
     if (x > this.x1) this.x1 = x;
     if (y > this.y1) this.y1 = y;
+  }
+
+  /** The bounds of what is painted, or null when nothing is. */
+  box(): { x0: number; y0: number; x1: number; y1: number } | null {
+    return this.x1 < 0 ? null : { x0: this.x0, y0: this.y0, x1: this.x1, y1: this.y1 };
   }
 
   get(x: number, y: number): number {
@@ -369,7 +374,7 @@ function mixPose<T extends number[]>(table: Record<string, T>, pose: FinePose, b
 const stride = (pose: FinePose, t: number): number => (pose === 'walk' ? Math.sin(t * 11) : 0);
 
 /** A limb or shaft about w dots thick from a to b, thickened across its main direction. */
-function thick(f: Fine, ax: number, ay: number, bx: number, by: number, p: Paint, w = 3): void {
+export function thick(f: Fine, ax: number, ay: number, bx: number, by: number, p: Paint, w = 3): void {
   const across = Math.abs(bx - ax) * 3 > Math.abs(by - ay) * 2.25;
   const lo = -Math.floor(w / 2);
   for (let k = lo; k < lo + w; k++) {

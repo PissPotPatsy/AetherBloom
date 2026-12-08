@@ -1,5 +1,6 @@
 import { inv } from './shop';
 import { weather } from './weather';
+import { KIN, kinRows, kinSize, paintKin } from './kin';
 import { darker, figureBegin, figureEnd, grain, hash3, inscribe, light, skySnap, written } from './written';
 import { COLS, INK, ROWS, Screen, bayerAt, toScript } from './render';
 import type { HeroKey } from './data';
@@ -963,7 +964,7 @@ export function drawCloseup(s: Screen, x: number, y: number, w: number, h: numbe
 
 export function drawFoe(
   s: Screen,
-  key: 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo' | 'wickman',
+  key: string,
   x: number,
   y: number,
   t: number,
@@ -1057,7 +1058,7 @@ function cellDeath(s: Screen, art: Sprite, px: number, py: number, plate: number
 
 function drawFoeBase(
   s: Screen,
-  key: 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo' | 'wickman',
+  key: string,
   x: number,
   y: number,
   t: number,
@@ -1065,6 +1066,20 @@ function drawFoeBase(
   hurt = false,
   dying = 0,
 ): void {
+  const kin = KIN[key];
+  if (kin) {
+    // The rest of the bestiary: always in dots, whatever the print, since each is built from a plan.
+    env.wind = weather.gusting;
+    env.flare = 0;
+    if (pose !== 'fallen') weather.figure(x + 2, y, kinSize(kin).w - 4);
+    paintKin(fine, kin, x, y, t, pose === 'fallen' || pose === 'walk' ? 'idle' : pose, hurt);
+    if (!dying) fine.alive(t, (x * 3 + y) % 29, pose === 'idle' ? 1 : 0);
+    if (hurt && !dying) recoil(-1);
+    if (weather.rain > 0.25) fine.sheen(INK.frost, weather.rain * 0.7, t);
+    if (dying > 0) fine.warp((dx, dy, _ink, b) => deathMove(kin.death, dx, dy, b, dying, x * 31 + y));
+    fine.resolve(s);
+    return;
+  }
   const art = foeArt(key);
   let bob = 0;
   if (pose === 'idle') bob = Math.round(Math.sin(t * (key === 'sentry' ? 1.6 : 1.1) + x) * 0.6);
@@ -1311,7 +1326,12 @@ export function heroArt(key: HeroKey): Sprite {
   return key === 'sera' ? SERA : key === 'ilm' ? ILM : key === 'bryn' ? BRYN : key === 'linnet' ? LINNET : ODALYS;
 }
 
-export function foeArt(key: 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo' | 'wickman'): Sprite {
+export function foeArt(key: string): Sprite {
+  const k = KIN[key];
+  if (k) {
+    const { w, h } = kinSize(k);
+    return { rows: kinRows(k), map: { '#': k.look.body }, w, h };
+  }
   return key === 'sentry' ? SENTRY : key === 'warden' ? WARDEN : key === 'vespera1' ? VESPERA : key === 'vespera2' ? CHOIR : key === 'wickman' ? WICK : ECHO;
 }
 

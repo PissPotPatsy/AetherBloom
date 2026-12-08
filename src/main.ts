@@ -1,5 +1,7 @@
 import { MarkStyle, bleed, chip, drawFlyers, drawMarks, light, reveal as revealPage, sceneSnap, shed, spell, tickMarks, written } from './written';
 import { MapNode, drawBackdrop, drawFoe, drawVesperaTurn, drawFolk, drawHero, drawQuay, drawTitlePlate, drawVellMap, foeArt, heroArt, Sprite } from './art';
+import { KIN, kinSize } from './kin';
+import { Journey, JourneySnap } from './journey';
 import {
   ACT_ONE_END,
   CODEX_FOES,
@@ -14,7 +16,7 @@ import {
   Skill,
   Item,
 } from './data';
-import { Action, Battle, FxEvent, TURN_TIME, Unit, belowSetup, hasStatus, lostSkill } from './game';
+import { Action, Battle, FxEvent, Pose, TURN_TIME, Unit, belowSetup, hasStatus, lostSkill, roadSetup } from './game';
 import { Fx, SwingKind, TravelStyle } from './fx';
 import { Walk } from './walk';
 import { Explore, UnderState } from './explore';
@@ -45,7 +47,7 @@ import {
   drawTargetMarker,
 } from './ui';
 
-type Scene = 'title' | 'walk' | 'prologue' | 'map' | 'plate' | 'battle' | 'results' | 'defeat' | 'codex' | 'shop' | 'atlas' | 'explore';
+type Scene = 'title' | 'walk' | 'prologue' | 'map' | 'plate' | 'battle' | 'results' | 'defeat' | 'codex' | 'shop' | 'atlas' | 'explore' | 'journey';
 
 const canvas = document.getElementById('screen') as HTMLCanvasElement;
 const screen = new Screen(canvas);
@@ -67,6 +69,8 @@ let codexPrev: Scene = 'title';
 let battle = new Battle();
 let walk = new Walk();
 let storyFlags = new Set<string>();
+/** The party on the road, wherever they last stopped. */
+let journey = new Journey();
 /** The place being explored on foot, below the streets. */
 let explore: Explore | null = null;
 const below = (): boolean => battle.encounter === 'under' || battle.encounter === 'guild';
@@ -172,6 +176,9 @@ function mapKey(k: string): string | null {
     case 'l':
     case 'L':
       return 'ledger';
+    case 'j':
+    case 'J':
+      return 'journey';
     default:
       return null;
   }
@@ -446,6 +453,7 @@ function sceneMusic(to: Scene): TrackId | null | undefined {
   if (to === 'plate') return 'map';
   if (to === 'battle') return encounter === 'court' || encounter === 'guild' ? 'boss' : 'battle';
   if (to === 'explore') return 'map';
+  if (to === 'journey') return 'map';
   if (to === 'results') return 'victory';
   if (to === 'defeat') return 'defeat';
   return undefined;
@@ -489,6 +497,14 @@ function placeBattle(): void {
     battle.oil = Math.round(explore.oil);
     battle.flame = battle.oil <= 0 ? 0 : battle.oil < 30 ? 1 : 2;
     battle.setGround(hazardFor('canal', undefined, { rain: 0, fog: 0 }, 1, explore.state));
+    return;
+  }
+  if (encounter === 'road') {
+    const cell = journey.cell;
+    const wx = climateOf(cell, world.story);
+    battleVista = { cell, light: journey.light, outside: wx, act: world.act };
+    weather.climate(wx, true);
+    battle.setGround(hazardFor(cell.terrain, cell.landmark, wx, world.act));
     return;
   }
   const place = PLACES[ENCOUNTER_PLACE[encounter] ?? 'steps'];
@@ -573,7 +589,20 @@ function districtState(id: EncounterId): MapNode['state'] {
 }
 
 /** The bestiary only lists what Act I can meet; the Choir's second form waits for the Drowned Choir. */
-const ACT_ONE_FOES = CODEX_FOES.filter((f) => f.key !== 'vespera2' && f.key !== 'echo');
+const ACT_ONE_FOES: Array<{ key: string; title: string; stats: string; tell: string; note: string }> = [
+  ...CODEX_FOES.filter((f) => f.key !== 'vespera2' && f.key !== 'echo'),
+  // The rest of the bestiary, by where they live.
+  ...Object.values(KIN).map((k) => {
+    const st = FOES[k.id].stats;
+    return {
+      key: k.id,
+      title: k.name.toUpperCase(),
+      stats: `HP ${st.hp} · ATK ${st.atk} · DEF ${st.def} · MAG ${st.mag} · RES ${st.res} · SPD ${st.spd}`,
+      tell: k.tell,
+      note: `${k.role}. Found in ${k.regions.map((r) => (r === 'under' ? 'Under-Vell' : r)).join(', ')}. ${k.moves.map((m) => m.name).join(', ')}.${k.names ? ' It was someone: its name can be read off it and said back.' : ''}`,
+    };
+  }),
+];
 
 /** The map's nodes: the three districts that can still be saved, and two already lost to the river. */
 function mapNodes(): MapNode[] {
@@ -649,6 +678,10 @@ function update(dt: number): void {
     }
     if (k === 'shop') {
       if (scene === 'map') openShop();
+      continue;
+    }
+    if (k === 'journey') {
+      if (scene === 'map' && !tr) go('journey');
       continue;
     }
     if (k === 'atlas') {
@@ -727,6 +760,22 @@ function handleKey(k: string): void {
     case 'atlas':
       if (atlasKey(k) === 'leave') go(atlas.back as Scene);
       break;
+    case 'journey': {
+      const out = journey.key(k);
+      if (out?.kind === 'leave') go('map');
+      else if (out?.kind === 'fight') {
+        roadSetup.foes = out.foes;
+        roadSetup.lead = out.lead;
+        roadSetup.place = out.place;
+        roadSetup.names = out.names;
+        // What a fight on the road is worth: more, further from home.
+        REWARD.road = out.foes.reduce((a, id) => a + 14 * (KIN[id]?.tier ?? 1), 0);
+        encounter = 'road';
+        newBattle();
+        go('battle');
+      }
+      break;
+    }
     case 'title': {
       const opts = titleOptions();
       if (k === 'up' || k === 'left') titleSel = (titleSel + opts.length - 1) % opts.length;
@@ -813,6 +862,11 @@ function handleKey(k: string): void {
       break;
     case 'results':
       if (k === 'up' || k === 'down') optSel = (optSel + 1) % 2;
+      if (battle.encounter === 'road' && (k === 'cancel' || (k === 'confirm' && optSel === 0))) {
+        journey.afterFight(true);
+        go('journey');
+        break;
+      }
       if (k === 'cancel') {
         if (below()) {
           if (explore) explore.oil = battle.oil;
@@ -842,6 +896,11 @@ function handleKey(k: string): void {
       break;
     case 'defeat':
       if (k === 'up' || k === 'down') optSel = (optSel + 1) % 2;
+      if (battle.encounter === 'road' && (k === 'cancel' || (k === 'confirm' && optSel === 1))) {
+        journey.afterFight(false);
+        go('journey');
+        break;
+      }
       if (k === 'cancel') {
         if (below() && explore) {
           explore.retreat();
@@ -959,7 +1018,8 @@ function overlayKey(k: string): void {
 }
 
 function currentSave(): SaveData {
-  const base = { v: 1 as const, when: Date.now(), saved: [...saved], story: [...storyFlags], inv: JSON.parse(JSON.stringify(inv)), ledger: ledgerSnapshot() };
+  const base = { v: 1 as const, when: Date.now(), saved: [...saved], story: [...storyFlags], inv: JSON.parse(JSON.stringify(inv)), ledger: ledgerSnapshot(), journey: journey.snapshot() };
+  if (scene === 'journey') return { ...base, chapter: 'act1', place: `ON THE ROAD · ${journey.cell.name.toUpperCase()}`, onRoad: true };
   if (scene === 'explore' && explore) return { ...base, chapter: 'act1', place: explore.placeName, explore: explore.snapshot() };
   if (scene === 'walk') return { ...base, chapter: 'prologue', place: walk.placeName, walk: walk.snapshot() };
   return { ...base, chapter: 'act1', place: 'THE MAP OF VELL' };
@@ -974,6 +1034,7 @@ function loadSlot(slot: number): void {
   storyFlags = new Set(d.story);
   setInventory(d.inv);
   restoreLedger(d.ledger);
+  journey = d.journey ? Journey.restore(d.journey as JourneySnap) : new Journey();
   audio.sfx('save');
   if (d.chapter === 'prologue' && d.walk) {
     restoreWalk = d.walk;
@@ -981,7 +1042,8 @@ function loadSlot(slot: number): void {
   } else if (d.explore) {
     explore = Explore.restore(d.explore, storyFlags);
     go('explore');
-  } else go('map');
+  } else if (d.onRoad) go('journey');
+  else go('map');
 }
 
 function drawOverlay(): void {
@@ -1560,14 +1622,37 @@ function handleFx(ev: FxEvent): void {
 
 // ------------------------------------------------------------------ render
 
+/** The print room's sheet of the bestiary: twelve creatures a page, in one pose. */
+let kinSheet: { pose: Pose; page: number } | null = null;
+function drawKinSheet(): void {
+  if (!kinSheet) return;
+  screen.fill(0, 0, COLS, ROWS, INK.panel);
+  const ids = Object.keys(KIN).slice(kinSheet.page * 12, kinSheet.page * 12 + 12);
+  ids.forEach((id, i) => {
+    const k = KIN[id];
+    const cx = (i % 4) * 40;
+    const cy = Math.floor(i / 4) * 20;
+    const sz = kinSize(k);
+    screen.fill(cx + 1, cy + 1, 38, 19, INK.ink);
+    drawFoe(screen, id, cx + 20 - Math.floor(sz.w / 2), cy + 19 - sz.h - (k.hover ? 2 : 0), t + i * 0.37, kinSheet!.pose, false);
+    screen.text(cx + 2, cy + 19, k.name.toUpperCase().slice(0, 30), INK.bone);
+  });
+}
+
 function render(): void {
   screen.clear();
+  if (kinSheet) {
+    drawKinSheet();
+    screen.present();
+    return;
+  }
   if (scene === 'title') drawTitle();
   else if (scene === 'walk') walk.draw(screen, t);
   else if (scene === 'explore' && explore) explore.draw(screen, t);
   else if (scene === 'prologue') drawPrologue();
   else if (scene === 'map') drawMap();
   else if (scene === 'atlas') drawAtlas(screen, t);
+  else if (scene === 'journey') journey.draw(screen, t);
   else if (scene === 'plate') drawPlate();
   else if (scene === 'battle') drawBattle();
   else if (scene === 'shop') drawShop();
@@ -2096,8 +2181,9 @@ function drawResults(win: boolean): void {
   const district = DISTRICTS.find((d) => d.id === battle.encounter);
 
   if (win) {
-    screen.tracked(30, 16, court ? 'THE LANTERN STILL LIT' : below() ? 'THE LANTERN STILL LIT' : 'THE STREET STAYS LIT', INK.gold, 1);
-    screen.text(30, 19, court ? 'Vespera is quiet. The water lets go of Vell.' : below() ? 'The tunnel is quiet again, apart from the valves.' : `${district?.name ?? 'The street'} holds its light.`, INK.ink);
+    const road = battle.encounter === 'road';
+    screen.tracked(30, 16, road ? 'THE ROAD GOES ON' : court ? 'THE LANTERN STILL LIT' : below() ? 'THE LANTERN STILL LIT' : 'THE STREET STAYS LIT', INK.gold, 1);
+    screen.text(30, 19, road ? `${battle.place.charAt(0)}${battle.place.slice(1).toLowerCase()} is quiet again.` : court ? 'Vespera is quiet. The water lets go of Vell.' : below() ? 'The tunnel is quiet again, apart from the valves.' : `${district?.name ?? 'The street'} holds its light.`, INK.ink);
     screen.hline(30, 22, 100, '-', INK.slate);
     const rows: Array<[string, string]> = [
       ['TURNS', String(battle.turnsTaken)],
@@ -2127,7 +2213,11 @@ function drawResults(win: boolean): void {
         ? 'The guild who stayed down here are wax on the cistern floor. Nobody cut their lines either.'
         : below()
           ? 'Whatever came along the pipes has gone back to the dark.'
-          : district?.saved ?? '';
+          : battle.encounter === 'road'
+            ? battle.released
+              ? 'Some of what you met out here was someone once, and went home with their name.'
+              : 'Whatever it was, it was someone once. The road does not say who.'
+            : district?.saved ?? '';
     screen.paragraph(30, 36, 100, line, INK.slate, 2);
   } else {
     screen.tracked(30, 16, 'THE LANTERN GUTTERS', INK.ember, 1);
@@ -2481,6 +2571,7 @@ function drawMap(): void {
   mapTalkSpoken = spoken;
   screen.text(106, 54, "B  Nan Tolly's stall", INK.brass);
   screen.text(131, 54, 'G  the atlas', INK.dust);
+  screen.text(131, 56, 'J  the road', INK.gold);
   // The weather over Vell tonight falls on the map too.
   weather.drawFront(screen, 3, 58, [57, 58], false, 102);
   const purse = `${inv.marks} MARKS`;
@@ -2608,8 +2699,15 @@ function drawCodex(): void {
 }
 
 function drawList(labels: string[]): void {
-  labels.forEach((label, i) => {
-    const y = 13 + i * 3;
+  // A long list scrolls: sixteen rows round the one selected.
+  const spacing = labels.length > 10 ? 2 : 3;
+  const rows = spacing === 2 ? 16 : 10;
+  const first = Math.max(0, Math.min(labels.length - rows, codexIdx - Math.floor(rows / 2)));
+  if (first > 0) screen.text(10, 11, '^ more', INK.dust);
+  if (first + rows < labels.length) screen.text(10, 13 + rows * spacing, 'v more', INK.dust);
+  labels.slice(first, first + rows).forEach((label, j) => {
+    const i = first + j;
+    const y = 13 + j * spacing;
     const active = i === codexIdx;
     if (active) {
       screen.fill(8, y - 1, 27, 2, INK.ink);
@@ -2756,7 +2854,20 @@ if (debugHook) {
       applyScene('battle');
     },
     key: (k: string) => handleBattleKey(k),
+    kinSheet: (pose: Pose | null, page = 0) => {
+      kinSheet = pose ? { pose, page } : null;
+    },
     menuState: () => ({ menu, sel }),
+    journey: () => journey,
+    fightRoad: (foes: string[]) => {
+      roadSetup.foes = foes;
+      roadSetup.lead = 'A test of the road.';
+      roadSetup.place = 'THE ROAD';
+      roadSetup.names = undefined;
+      encounter = 'road';
+      newBattle();
+      applyScene('battle');
+    },
     walk: () => walk,
     explore: () => explore,
     startUnder,
