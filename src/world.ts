@@ -258,6 +258,8 @@ export function cellAt(x: number, y: number, act = 1): Cell {
  */
 export function climateOf(cell: Cell, story: StoryWeather): WeatherSet {
   const base = PRESETS[story];
+  // Indoors: the weather is on the windows, not on you.
+  if (cell.landmark && ['hall', 'tollhouse', 'lanternroom', 'clock', 'court', 'choir', 'stacks'].includes(cell.landmark)) return { wind: 0, rain: 0, fog: 0, storm: false };
   const local = { ...base };
   switch (cell.terrain) {
     case 'quay':

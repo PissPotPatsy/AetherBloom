@@ -2,7 +2,7 @@ import { COLS, INK, ROWS, Screen, bayerAt, toScript } from './render';
 import { fine, paintMoon } from './fine';
 import { Cell, Region, Terrain } from './world';
 import { WeatherSet, weather } from './weather';
-import { inscribe, light, written } from './written';
+import { darker, hash3, inscribe, light, written } from './written';
 
 /**
  * Battle backgrounds, built from the cell the fight is in. Five layers, each chosen and laid out by
@@ -647,11 +647,392 @@ export function drawFooting(s: Screen, v: Vista, t: number): void {
   if (written.on) light.add(lx, top - 2, 16, 0.75, 0.08 * Math.sin(t * 9));
 }
 
+/** What each region is written with, in the written world. */
+const REGION_WORDS: Record<Region, string> = {
+  vell: 'tolly marren hask oriel ferrow rook aubel sedge ',
+  reedways: 'fare paid fare paid never read ',
+  downs: 'ash keeps what fire takes ',
+  saltmere: 'salt keeps salt keeps ',
+  orchard: 'grafted kept grafted kept ',
+  quire: 'name born died entered ',
+  bellwold: 'rung at dawn rung at dusk ',
+  wilds: 'the river road to the sea ',
+  mouth: 'the water does not keep a name ',
+  sea: 'the water does not keep a name ',
+  still: 'quiet quiet quiet ',
+  inksea: 'unwritten unwritten ',
+  edge: 'bloom ',
+};
+const HYMN = 'who will read us when the reader is gone   the water does not keep a name   say it once more   ';
+
+/**
+ * The written world over a battleground: the hymn set in lines across the sky with words worn away,
+ * and every solid shape on the skyline written with what its region keeps, in Vellish.
+ */
+function writeVista(s: Screen, v: Vista, t: number, skyTo: number, skyBg: Uint8Array): void {
+  const words = toScript(REGION_WORDS[v.cell.region]);
+  const drift = Math.floor(t * 0.6);
+  for (let y = 4; y < skyTo; y++) {
+    for (let x = 0; x < COLS; x++) {
+      const i = y * COLS + x;
+      if (s.g[i]) continue;
+      const bg = s.bg[i];
+      const sky = bg === skyBg[i];
+      if (y % 2 === 0 && y < 20 && sky) {
+        // The hymn, high up: whole words, sparse.
+        if (hash3(Math.floor((x + drift + y * 13) / 9), y, 23) < 0.16) {
+          const ch = HYMN[(x + drift + y * 13) % HYMN.length];
+          if (ch !== ' ') s.set(x, y, toScript(ch), darker(bg, -1));
+        }
+      } else if (y % 2 === 1 && y >= 10 && !sky) {
+        // Shapes on the skyline are written with the region's words.
+        const ch = words[(x + y * 7) % words.length];
+        if (ch !== ' ' && bg !== INK.ink) s.set(x, y, ch, darker(bg, -1));
+      }
+    }
+  }
+}
+
 /** The whole background for a fight in this cell. */
 export function drawVista(s: Screen, v: Vista, t: number): void {
   s.fill(0, 0, COLS, ROWS, INK.ink);
   drawSky(s, v, t);
+  const skyBg = written.on ? s.bg.slice() : new Uint8Array(0);
   drawFar(s, v, t);
+  if (written.on) writeVista(s, v, t, HZ, skyBg);
   drawGround(s, v, t);
-  drawProps(s, v, t);
+  if (!drawSetPiece(s, v, t)) drawProps(s, v, t);
+}
+
+// ------------------------------------------------------------------ the story's places, set by hand
+
+function box(s: Screen, x: number, y: number, w: number, hh: number, bg: number, edge?: number): void {
+  for (let r = 0; r < hh; r++) {
+    for (let c = 0; c < w; c++) {
+      const e = edge !== undefined && (r === 0 || c === 0 || c === w - 1);
+      W(s, x + c, y + r, e ? (r === 0 ? '_' : '|') : ' ', edge ?? INK.dust, bg);
+    }
+  }
+}
+
+function fireAt(s: Screen, x: number, y: number, w: number, t: number, big = 1): void {
+  for (let i = 0; i < 10 * big; i++) {
+    const fx = x + Math.floor(h(i, 3) * w);
+    const fy = y - Math.floor(h(i, 5) * 4 * big + Math.sin(t * 7 + i) * 1.4);
+    W(s, fx, fy, ['^', '*', '`', "'"][i % 4], [INK.gold, INK.ember, INK.rose, INK.paper][(i + Math.floor(t * 6)) % 4]);
+  }
+  if (written.on) light.add(x + w / 2, y - 2, 18 + w, 0.95, 0.1 * Math.sin(t * 8));
+}
+
+/**
+ * Each story place has its own set, drawn over the cell's skyline. Returns false where a place has no
+ * set of its own (the cell's props are drawn instead).
+ */
+export function drawSetPiece(s: Screen, v: Vista, t: number): boolean {
+  const lm = v.cell.landmark;
+  const night = v.light === 'night' || v.light === 'dusk';
+  switch (lm) {
+    case 'steps': {
+      // The Ferry Steps: stone stairs running down into the river from the left, mooring posts, the
+      // ferrymen's poles, and Odalys's pyre barge burning on the water.
+      for (let k = 0; k < 10; k++) {
+        const x = k * 7;
+        const y = 12 + k * 2;
+        for (let r = y; r < HZ + 2; r++) for (let c = 0; c < 8; c++) W(s, x + c, r, r === y ? '=' : (r - y) % 2 ? ' ' : '_', r === y ? INK.bone : INK.slate, INK.dust);
+      }
+      for (let i = 0; i < 4; i++) for (let y = HZ - 4; y < HZ + 3; y++) W(s, 72 + i * 6, y, '#', INK.brass);
+      for (let i = 0; i < 3; i++) for (let y = 6 + i * 2; y < HZ + 2; y++) W(s, 40 + i * 17 + Math.round((y - 6) * 0.2), y, '/', INK.brass);
+      const bx = 14;
+      for (let c = 0; c < 26; c++) W(s, bx + c, HZ + 2, c === 0 ? '\\' : c === 25 ? '/' : '_', INK.brass, INK.plum);
+      for (let c = 2; c < 24; c += 3) W(s, bx + c, HZ + 1, '=', INK.bone);
+      fireAt(s, bx + 3, HZ, 20, t, 3);
+      return true;
+    }
+    case 'market': {
+      // The Oil Market: great brass-banded vats, pipes between them, striped stall awnings, drums.
+      for (let i = 0; i < 4; i++) {
+        const x = 2 + i * 22;
+        const top = 12 + (i % 2) * 3;
+        box(s, x, top, 14, HZ + 1 - top, INK.plum);
+        for (let r = top + 2; r < HZ; r += 5) for (let c = 0; c < 14; c++) W(s, x + c, r, '=', INK.brass);
+        for (let c = 0; c < 14; c++) W(s, x + c, top, c % 2 ? '-' : '_', INK.brass);
+        if (i < 3) for (let c = 14; c < 22; c++) W(s, x + c, top + 4, '=', INK.slate);
+        W(s, x + 7, top - 1, 'o', night ? INK.ember : INK.slate);
+      }
+      for (let i = 0; i < 3; i++) {
+        const x = 8 + i * 30;
+        for (let c = 0; c < 12; c++) W(s, x + c, 22, c % 2 ? '\\' : '/', c % 4 < 2 ? INK.rose : INK.bone);
+        W(s, x, 23, '|', INK.brass);
+        W(s, x + 11, 23, '|', INK.brass);
+      }
+      for (let i = 0; i < 6; i++) box(s, 4 + i * 14, HZ - 2, 4, 3, INK.ember, INK.brass);
+      // Oil on the water: a slick that catches the light.
+      for (let x = 0; x < 96; x++) if (Math.sin(x * 0.3 + t) > 0.6) W(s, x, HZ + 2, '~', [INK.rose, INK.gold, INK.teal, INK.lilac][x % 4]);
+      return true;
+    }
+    case 'court':
+    case 'choir': {
+      drawNave(s, v, t);
+      // The altar on its steps, the two lamps on it (one lit), and the Choir's loft above.
+      box(s, 36, HZ - 3, 22, 4, INK.slate, INK.dust);
+      box(s, 40, HZ - 6, 14, 3, INK.panel, INK.bone);
+      W(s, 43, HZ - 7, 'o', INK.gold);
+      W(s, 50, HZ - 7, 'o', INK.slate);
+      if (written.on) light.add(43, HZ - 6, 16, 0.8);
+      for (let c = 0; c < COLS; c += 6) W(s, c, 4, c % 12 ? '^' : 'n', INK.slate);
+      if (lm === 'choir') {
+        // The Drowned Choir's organ, its pipes standing out of the water.
+        for (let i = 0; i < 14; i++) for (let y = 4 + (i % 4) * 2; y < 16; y++) W(s, 110 + i * 3, y, '|', i % 2 ? INK.bone : INK.dust);
+      }
+      return true;
+    }
+    case 'clock': {
+      // Inside the Clock Tower: the back of the great dial, its numerals mirrored, gears and the bell.
+      for (let y = 3; y < HZ; y++) for (let x = 0; x < COLS; x++) s.bg[y * COLS + x] = bayerAt(x, y) < 0.12 ? INK.slate : INK.panel;
+      for (let r = -9; r <= 9; r++) {
+        for (let c = -16; c <= 16; c++) {
+          const d = Math.sqrt((c / 1.7) ** 2 + r * r);
+          if (d > 9.4) continue;
+          W(s, 48 + c, 14 + r, d > 8.6 ? 'o' : ' ', INK.bone, d > 8.6 ? undefined : INK.panel);
+        }
+      }
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        W(s, Math.round(48 - Math.cos(a) * 13), Math.round(14 + Math.sin(a) * 7.5), 'XIIVXIIVXIIV'[k], INK.dust);
+      }
+      W(s, 48, 13, '|', INK.bone);
+      W(s, 48, 12, '|', INK.bone);
+      W(s, 47, 14, '/', INK.bone);
+      for (let i = 0; i < 3; i++) {
+        const cx = 8 + i * 70;
+        for (let k = 0; k < 14; k++) {
+          const a = (k / 14) * Math.PI * 2 + (i % 2 ? 0.2 : -0.2) * t;
+          W(s, Math.round(cx + Math.cos(a) * 8), Math.round(24 + Math.sin(a) * 4.5), k % 2 ? '#' : 'o', INK.brass);
+        }
+      }
+      return true;
+    }
+    case 'row': {
+      // Lampwrights' Row: workshop fronts with shades hung in every window, cut and uncut.
+      for (let i = 0; i < 4; i++) {
+        const x = 2 + i * 24;
+        box(s, x, 10, 20, HZ + 1 - 10, INK.panel, INK.slate);
+        for (let r = 0; r < 3; r++) {
+          for (let c = 0; c < 4; c++) {
+            const sx = x + 2 + c * 4;
+            const sy = 13 + r * 5;
+            W(s, sx, sy, '/', INK.brass);
+            W(s, sx + 1, sy, '_', INK.brass);
+            W(s, sx + 2, sy, '\\', INK.brass);
+            W(s, sx + 1, sy + 1, toScript('aeilnorst'[(i + r + c) % 9]), INK.gold, (i + r + c) % 3 ? INK.ink : INK.brass);
+          }
+        }
+        if (i === 1) inscribe(s, x + 6, 10, 8, 'aubel', INK.paper);
+      }
+      return true;
+    }
+    case 'hall': {
+      // The Lamplighters' Hall, water to the knee: hooks of lamps, a long table, the tall doors.
+      for (let y = 3; y < HZ; y++) for (let x = 0; x < COLS; x++) s.bg[y * COLS + x] = bayerAt(x, y) < 0.1 ? INK.panel : INK.ink;
+      for (let x = 4; x < 92; x += 5) {
+        W(s, x, 8, 'J', INK.brass);
+        W(s, x, 9, 'o', (x * 3) % 7 === 0 ? INK.gold : INK.slate);
+      }
+      box(s, 70, 6, 14, HZ - 6, INK.slate, INK.brass);
+      for (let c = 0; c < 40; c++) W(s, 14 + c, HZ - 2, '_', INK.brass);
+      W(s, 14, HZ - 1, '|', INK.brass);
+      W(s, 53, HZ - 1, '|', INK.brass);
+      return true;
+    }
+    case 'bridge': {
+      // The Lamplighters' Bridge: one stone arch over the canal.
+      for (let c = 0; c < 96; c++) {
+        const y = 18 + Math.round((((c - 48) / 48) ** 2) * 6);
+        for (let r = y; r < y + 3; r++) W(s, c, r, r === y ? '=' : ' ', INK.dust, INK.slate);
+      }
+      for (let c = 20; c < 76; c++) {
+        const y = 21 + Math.round(Math.sqrt(Math.max(0, 1 - ((c - 48) / 28) ** 2)) * -0) + Math.round((1 - Math.sqrt(Math.max(0, 1 - ((c - 48) / 28) ** 2))) * 8);
+        W(s, c, y + 3, '_', INK.dust);
+      }
+      return true;
+    }
+    case 'tollhouse': {
+      // Inside the Tollhouse: every wall papered with names paid as fares, never read aloud.
+      for (let y = 3; y < HZ; y++) inscribe(s, 0, y, COLS, 'fare paid by a name nobody will read ', y % 2 ? INK.dust : INK.slate, y * 11);
+      for (let y = 3; y < HZ; y++) for (let x = 0; x < COLS; x++) s.bg[y * COLS + x] = INK.panel;
+      for (let i = 0; i < 6; i++) for (let y = 3; y < HZ + 2; y++) W(s, 6 + i * 16, y, '|', INK.brass, INK.ink);
+      return true;
+    }
+    case 'reedways': {
+      for (let i = 0; i < 4; i++) {
+        const x = 4 + i * 24;
+        box(s, x, 12, 16, 8, INK.panel, INK.dust);
+        for (let c = 0; c < 16; c++) W(s, x + c, 11, c < 8 ? '/' : '\\', INK.dust);
+        for (let y = 20; y < HZ + 2; y++) {
+          W(s, x + 1, y, '|', INK.brass);
+          W(s, x + 14, y, '|', INK.brass);
+        }
+        for (let y = 20; y < HZ; y++) W(s, x + 8, y, y % 2 ? '#' : '-', INK.dust);
+        if (night) W(s, x + 4, 15, ':', INK.gold, INK.brass);
+        for (let c = 0; c < 10; c++) W(s, x + 3 + c, 21 + Math.round(Math.sin(c * 0.6) * 0.6), '+', INK.slate);
+      }
+      return true;
+    }
+    case 'kilnhold':
+    case 'greatkiln': {
+      // A ring of standing stones pressed with ash-names; in the middle, the kiln.
+      for (let i = 0; i < 7; i++) {
+        const x = 4 + i * 13;
+        const hh = 7 + (i % 3) * 2;
+        box(s, x, HZ + 1 - hh, 4, hh, INK.dust);
+        for (let r = 0; r < hh - 1; r += 2) W(s, x + 1, HZ + 1 - hh + r + 1, toScript('ash'[r % 3]), INK.ink, INK.dust);
+      }
+      if (lm === 'greatkiln') {
+        for (let r = 0; r < 14; r++) {
+          const half = Math.round(Math.sqrt(Math.max(0, 196 - (14 - r) ** 2)) * 1.3);
+          for (let c = -half; c <= half; c++) W(s, 48 + c, HZ - 14 + r, ' ', INK.ember, (c + r) % 4 ? INK.plum : INK.rose);
+        }
+        for (let r = 0; r < 6; r++) for (let c = -5; c <= 5; c++) W(s, 48 + c, HZ - 6 + r, ['^', '*', ' '][(r * 7 + c + Math.floor(t * 9)) % 3 & 3] ?? ' ', INK.gold, INK.ember);
+        fireAt(s, 43, HZ - 14, 10, t, 1.5);
+      } else fireAt(s, 44, HZ, 8, t);
+      return true;
+    }
+    case 'watchtower': {
+      box(s, 40, 5, 10, HZ + 1 - 5, INK.slate, INK.dust);
+      for (let y = 8; y < HZ; y += 4) W(s, 44, y, ':', night ? INK.gold : INK.ink, INK.ink);
+      fireAt(s, 41, 5, 8, t, 1.4);
+      return true;
+    }
+    case 'cinder': {
+      // Cinder's camp: a fire, ragged shelters, and the Nameburnt around it, charcoal-dark.
+      fireAt(s, 42, HZ, 10, t, 1.6);
+      for (let i = 0; i < 3; i++) {
+        const x = 6 + i * 32;
+        for (let r = 0; r < 6; r++) for (let c = -r; c <= r; c++) W(s, x + 8 + c, HZ - 6 + r, c === -r ? '/' : c === r ? '\\' : ' ', INK.dust, INK.panel);
+      }
+      for (let i = 0; i < 5; i++) {
+        const x = 26 + i * 9;
+        box(s, x, HZ - 6, 3, 6, INK.ink);
+        W(s, x + 1, HZ - 7, 'o', INK.ink, INK.ink);
+        W(s, x + 1, HZ - 5, '.', INK.ember);
+      }
+      return true;
+    }
+    case 'brinehouses': {
+      // The brine-houses: tanks of green water, each with an elder sitting very still inside.
+      for (let i = 0; i < 4; i++) {
+        const x = 3 + i * 23;
+        box(s, x, 14, 18, HZ + 1 - 14, INK.teal, INK.frost);
+        box(s, x + 6, 19, 5, 6, INK.sage);
+        W(s, x + 8, 18, 'o', INK.bone, INK.sage);
+        for (let k = 0; k < 4; k++) W(s, x + 2 + k * 4, 15 + Math.round(Math.sin(t + k + i) * 0.6), 'o', INK.frost);
+      }
+      return true;
+    }
+    case 'saltmere': {
+      for (let i = 0; i < 5; i++) {
+        const x = 4 + i * 18;
+        for (let r = 0; r < 6; r++) for (let c = -r; c <= r; c++) W(s, x + c, HZ - 5 + r, c === -r ? '/' : c === r ? '\\' : ' ', INK.bone, INK.paper);
+      }
+      // A wind-pump, turning.
+      for (let y = 8; y < HZ; y++) W(s, 84, y, '|', INK.brass);
+      for (let k = 0; k < 4; k++) {
+        const a = t * 2 + (k * Math.PI) / 2;
+        for (let r = 1; r < 6; r++) W(s, Math.round(84 + Math.cos(a) * r * 1.7), Math.round(8 + Math.sin(a) * r), '*', INK.bone);
+      }
+      return true;
+    }
+    case 'motherpane': {
+      // The Mother Pane: one tree of glass far bigger than the rest, faces in its facets.
+      for (let r = 0; r < 20; r++) {
+        for (let c = -r * 2; c <= r * 2; c++) {
+          const glint = Math.sin(t * 1.3 + c * 0.7 + r) > 0.9;
+          W(s, 48 + c, 3 + r, c === -r * 2 ? '/' : c === r * 2 ? '\\' : glint ? '*' : (c + r) % 9 === 0 ? 'o' : ' ', glint ? INK.paper : INK.bone, (c + r) % 3 ? INK.lilac : INK.frost);
+        }
+      }
+      for (let y = 23; y < HZ + 2; y++) for (let c = -2; c <= 2; c++) W(s, 48 + c, y, '|', INK.lilac, INK.plum);
+      return true;
+    }
+    case 'quire': {
+      // Quire: glass roofs over the canal in long arches overhead, census pages on every wall.
+      for (let x = 0; x < COLS; x++) {
+        const k = (x % 24) / 23;
+        const y = 4 + Math.round(Math.sin(k * Math.PI) * -0 + (1 - Math.sin(k * Math.PI)) * 5);
+        W(s, x, y, x % 24 === 0 ? '|' : '_', INK.frost);
+        for (let r = y + 1; r < y + 2; r++) W(s, x, r, ' ', INK.frost, INK.panel);
+      }
+      for (let i = 0; i < 4; i++) {
+        const x = 2 + i * 24;
+        box(s, x, 12, 20, HZ + 1 - 12, INK.bone);
+        for (let y = 13; y < HZ; y += 2) inscribe(s, x + 1, y, 18, 'name born died entered ', INK.dust, y * 5 + i);
+      }
+      return true;
+    }
+    case 'lanternroom': {
+      // The Lantern Room: Sera's lamp in a brass soot-collector, and the glass cell.
+      for (let y = 3; y < HZ; y++) for (let x = 0; x < COLS; x++) s.bg[y * COLS + x] = bayerAt(x, y) < 0.15 ? INK.panel : INK.ink;
+      box(s, 40, 8, 16, 18, INK.brass, INK.gold);
+      for (let y = 4; y < 8; y++) W(s, 47, y, '|', INK.brass);
+      W(s, 48, 18, 'o', INK.gold, INK.brass);
+      fireAt(s, 45, 18, 6, t);
+      for (let y = 6; y < HZ; y++) {
+        W(s, 6, y, '|', INK.frost);
+        W(s, 24, y, '|', INK.frost);
+      }
+      return true;
+    }
+    case 'everbell':
+    case 'shoal': {
+      if (lm === 'shoal') {
+        for (let c = 0; c < 90; c++) {
+          const y = HZ - 1 - Math.round(Math.sin((c / 90) * Math.PI) * 6);
+          for (let r = y; r < HZ + 2; r++) W(s, c, r, ' ', INK.dust, INK.slate);
+        }
+        return true;
+      }
+      // The Ever-Bell in its frame: bigger than a house.
+      box(s, 20, 4, 3, HZ - 3, INK.brass);
+      box(s, 72, 4, 3, HZ - 3, INK.brass);
+      for (let c = 20; c < 75; c++) W(s, c, 4, '=', INK.brass);
+      for (let r = 0; r < 20; r++) {
+        const half = Math.round(6 + r * 0.9 + (r > 16 ? (r - 16) * 2 : 0));
+        for (let c = -half; c <= half; c++) W(s, 48 + c, 6 + r, ' ', INK.gold, c < -half + 2 ? INK.gold : c > half - 3 ? INK.ember : INK.brass);
+      }
+      inscribe(s, 36, 16, 25, 'every name in the river ', INK.ink, 0);
+      return true;
+    }
+    case 'still': {
+      // The Still: neat cottages in a row, window boxes, a calm street; nobody visiting anybody.
+      for (let i = 0; i < 5; i++) {
+        const x = 2 + i * 19;
+        box(s, x, 16, 16, HZ + 1 - 16, INK.bone, INK.dust);
+        for (let c = 0; c < 16; c++) W(s, x + c, 15, c < 8 ? '/' : '\\', INK.rose);
+        box(s, x + 6, 22, 4, HZ + 1 - 22, INK.sage);
+        W(s, x + 2, 19, '*', INK.rose);
+        W(s, x + 12, 19, '*', INK.gold);
+      }
+      return true;
+    }
+    case 'inksea': {
+      // The Leviathan, far off: a serpent made of loose letters, rising and going under.
+      for (let k = 0; k < 120; k++) {
+        const x = 10 + k * 0.7;
+        const y = 18 - Math.sin(k * 0.09 + t * 0.4) * 6;
+        if (y < HZ - 1) W(s, Math.round(x), Math.round(y), toScript('abcdefghijklmnopqrstuvwxyz'[k % 26]), k % 7 ? INK.slate : INK.rose);
+      }
+      return true;
+    }
+    case 'edge': {
+      // The sea's edge: the aether rising, the first blooms opening in the air.
+      for (let i = 0; i < 26; i++) {
+        const x = Math.floor(h(i, 9) * 96);
+        const y = HZ - ((t * (2 + h(i, 4) * 3) + h(i, 7) * 30) % 26);
+        W(s, x, Math.round(y), '*', [INK.paper, INK.gold, INK.bone, INK.lilac][i % 4]);
+        W(s, x - 1, Math.round(y), '(', INK.lilac);
+        W(s, x + 1, Math.round(y), ')', INK.lilac);
+      }
+      return true;
+    }
+  }
+  return false;
 }

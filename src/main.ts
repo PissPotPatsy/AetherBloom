@@ -21,7 +21,7 @@ import { PRESETS, weather } from './weather';
 import { ENCOUNTER_PLACE, PLACES, cellAt, climateOf, world } from './world';
 import { Vista, drawFooting, drawVista } from './backdrops';
 import { atlas, atlasKey, drawAtlas } from './atlas';
-import { BarkKind, bark } from './personality';
+import { BarkKind, MAP_TALK, NARRATOR, PERSONAS, bark } from './personality';
 import { ACT_ONE_STOCK, GEAR, REWARD, canWear, diff, equipPiece, equippedDef, gear, inv, owns, setInventory, traitText, unwear } from './shop';
 import type { HeroKey as Hero } from './data';
 import { ITEMS as ALL_ITEMS } from './data';
@@ -453,7 +453,11 @@ function placeBattle(): void {
 function applyScene(to: Scene): void {
   scene = to;
   if (to === 'battle') placeBattle();
-  else if (to === 'map' || to === 'plate' || to === 'shop' || to === 'results' || to === 'defeat') weather.climate(PRESETS[world.story]);
+  else if (to === 'plate' && nextPlate?.kind === 'actEnd') weather.climate(PRESETS.mist, true);
+  else if (to === 'plate' && nextPlate) {
+    const place = PLACES[ENCOUNTER_PLACE[nextPlate.id] ?? 'steps'];
+    weather.climate(climateOf(cellAt(place.x, place.y, world.act), world.story), true);
+  } else if (to === 'map' || to === 'plate' || to === 'shop' || to === 'results' || to === 'defeat') weather.climate(PRESETS[world.story]);
   else if (to === 'title' || to === 'atlas' || to === 'prologue') weather.climate(PRESETS.clear, true);
   keys.length = 0;
   const m = sceneMusic(to);
@@ -641,6 +645,7 @@ function update(dt: number): void {
   }
   fx.update(still ? 0 : dt);
   weather.update(still ? 0 : dt);
+  if (scene === 'map') mapTalkT += still ? 0 : dt;
 
   for (const ev of battle.fx) handleFx(ev);
   battle.fx.length = 0;
@@ -2074,6 +2079,23 @@ function drawMap(): void {
   screen.hline(105, 48, 50, '-', INK.slate);
   screen.text(106, 50, 'ARROWS  district', INK.dust);
   screen.text(106, 52, state === 'locked' ? 'Z  (dark)     X  pause' : 'Z  enter     X  pause', INK.dust);
+  // The party talking between fights, each in their own voice.
+  const stage = saved.has('oil') ? 'oil' : saved.has('ferry') ? 'ferry' : 'start';
+  const talk = MAP_TALK[stage];
+  const ln = talk[Math.floor(mapTalkT / 7) % talk.length];
+  const age = mapTalkT % 7;
+  const who = PERSONAS[ln[0]];
+  screen.hline(105, 36, 50, '-', INK.slate);
+  screen.text(106, 38, ln[0].toUpperCase(), INK.brass);
+  const talkLines = screen.wrap(ln[1], 48);
+  let leftTalk = age * 60 * (who?.pace ?? 1);
+  talkLines.slice(0, 4).forEach((tl, i) => {
+    screen.sweep(106, 40 + i * 2, tl, Math.max(0, leftTalk), INK.ink, INK.brass);
+    leftTalk -= tl.length;
+  });
+  const spoken = Math.floor(age * 60 * (who?.pace ?? 1));
+  if (spoken < ln[1].length && spoken > mapTalkSpoken) audio.voice(who?.voice ?? NARRATOR);
+  mapTalkSpoken = spoken;
   screen.text(106, 54, "B  Nan Tolly's stall", INK.brass);
   screen.text(131, 54, 'G  the atlas', INK.dust);
   // The weather over Vell tonight falls on the map too.
@@ -2082,10 +2104,49 @@ function drawMap(): void {
   screen.text(155 - purse.length, 46, purse, INK.brass);
 }
 
+/** The place a story page is about: where the next fight is, or, at the end of Act I, the Ferry Steps at dawn. */
+let pasteVignette: () => void = () => undefined;
+let mapTalkT = 0;
+let mapTalkSpoken = 0;
+
+function plateVista(): Vista {
+  if (plate === 'actEnd') return { cell: cellAt(PLACES.steps.x, PLACES.steps.y, 1), light: 'dawn', outside: PRESETS.mist, act: 1 };
+  const place = PLACES[ENCOUNTER_PLACE[plateId] ?? 'steps'];
+  return { cell: cellAt(place.x, place.y, world.act), light: world.light, outside: PRESETS[world.story], act: world.act };
+}
+
 function drawPlate(): void {
-  drawBackdrop(screen, t, true);
+  // The page lies over the place it is about; its picture is a window onto that place.
+  const pv = plateVista();
+  drawVista(screen, pv, t);
+  drawFooting(screen, pv, t);
+  weather.drawFogBack(screen, 16, 38);
+  weather.drawFront(screen, 3, 38, [33, 37], written.on);
+  const VW = 40;
+  const VH = 29;
+  const sx0 = 56;
+  const sy0 = 8;
+  const cut = { g: new Uint16Array(VW * VH), fg: new Uint8Array(VW * VH), bg: new Uint8Array(VW * VH) };
+  for (let y = 0; y < VH; y++) {
+    for (let x = 0; x < VW; x++) {
+      const i = (sy0 + y) * COLS + sx0 + x;
+      cut.g[y * VW + x] = screen.g[i];
+      cut.fg[y * VW + x] = screen.fg[i];
+      cut.bg[y * VW + x] = screen.bg[i];
+    }
+  }
   const card = plateText();
   screen.window(12, 10, 136, 36);
+  pasteVignette = () => {
+    for (let y = 0; y < VH; y++) {
+      for (let x = 0; x < VW; x++) {
+        const i = (13 + y) * COLS + 103 + x;
+        screen.g[i] = cut.g[y * VW + x];
+        screen.fg[i] = cut.fg[y * VW + x];
+        screen.bg[i] = cut.bg[y * VW + x];
+      }
+    }
+  };
   const label = 'ACT I';
   screen.text(18, 12, label, INK.brass);
   screen.tracked(18, 14, card.kicker, INK.brass, 1);
@@ -2099,8 +2160,8 @@ function drawPlate(): void {
     left -= line.length;
   });
 
-  // The vignette: who this page is about.
-  screen.fill(103, 13, 40, 29, INK.ink);
+  // The vignette: who this page is about, standing in the place.
+  pasteVignette();
   screen.set(103, 13, ',', INK.dust);
   screen.set(142, 13, '.', INK.dust);
   screen.set(103, 41, '`', INK.dust);

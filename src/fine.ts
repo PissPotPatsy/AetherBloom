@@ -28,7 +28,7 @@ const dither = (x: number, y: number, ratio: number): boolean => bayerAt(x, y) <
  * blows toward their back), `flare` is a power gust from their own casting, 0 to 1. Callers set it
  * before painting a figure; the painters move hems, robes, veils and hair by it.
  */
-export const env = { wind: 0, flare: 0 };
+export const env = { wind: 0, flare: 0, weapon: '' };
 
 /** How far, in dots, cloth near the hem is pushed this instant: wind, a flutter that grows with it, a flare. */
 export function gust(t: number, phase = 0): number {
@@ -326,17 +326,26 @@ function sword(f: Fine, gx: number, gy: number, deg: number): [number, number] {
   const c = Math.cos(a);
   const s = Math.sin(a);
   const at = (along: number, off = 0): [number, number] => [gx + (c * along - s * off) / 3, gy + (s * along + c * off) / 2.25];
+  // Each blade looks like what it is: plain steel, wick-steel with a gold edge, or the captain's brass blade.
+  const steel = env.weapon === 'sera2' ? INK.gold : INK.bone;
+  const edge = env.weapon === 'sera1' ? INK.gold : env.weapon === 'sera2' ? INK.paper : INK.frost;
   for (let p = 2; p <= 100; p += 1.5) {
     const [x, y] = at(p);
-    f.plot(x, y, INK.bone);
+    f.plot(x, y, steel);
     if (p > 8 && p < 94) {
       const [ex, ey] = at(p, 3);
-      f.plot(ex, ey, INK.frost);
+      f.plot(ex, ey, edge);
     }
   }
   for (let o = -9; o <= 9; o += 1.5) {
     const [x, y] = at(0, o);
     f.plot(x, y, INK.brass);
+  }
+  if (env.weapon === 'sera2') {
+    // A little lamp set in the guard.
+    const [lx, ly] = at(4, 0);
+    f.rect(lx - 1, ly - 1, 3, 3, INK.gold);
+    f.plot(lx, ly, INK.paper);
   }
   for (let p = -2; p >= -12; p -= 1.5) {
     const [x, y] = at(p);
@@ -538,6 +547,11 @@ export function paintIlm(f: Fine, cellX: number, cellY: number, t: number, pose:
   f.line(ox + bx, oy + by, ox + bx, oy + by + 5, INK.plum);
   f.line(ox + bx + 2, oy + by + 2, ox + bx + 3, oy + by + 2, INK.dust);
   f.line(ox + bx + 2, oy + by + 4, ox + bx + 3, oy + by + 4, INK.dust);
+  if (env.weapon === 'ilm1') {
+    // Someone else's notes, in the margin, in lilac.
+    f.line(ox + bx + 4, oy + by + 1, ox + bx + 4, oy + by + 5, INK.lilac);
+    f.plot(ox + bx + 1, oy + by + 1, INK.lilac);
+  }
 
   // The staff, by pose: base and top.
   const staves: Record<string, [number, number, number, number]> = {
@@ -667,6 +681,17 @@ export function paintOdalys(f: Fine, cellX: number, cellY: number, t: number, po
   f.plot(ox + hx, oy + hy, INK.bone);
   f.rect(fx, fy, fs, fs, flick > 0.5 ? INK.gold : INK.ember);
   if (fs >= 4) f.rect(fx + 1, fy + 1, fs - 2, fs - 2, INK.bone);
+  if (env.weapon === 'odalys1') {
+    // The Kiln Brand burns higher and whiter, with a ring of heat round it.
+    f.rect(fx, fy - 2, fs, 2, flick > 0.5 ? INK.ember : INK.gold);
+    f.plot(ox + hx, fy - 3, INK.paper);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + t * 3;
+      const px = ox + hx + Math.cos(a) * (fs + 1);
+      const py = fy + fs / 2 + Math.sin(a) * (fs * 0.8);
+      if (f.get(Math.round(px), Math.round(py)) === EMPTY) f.plot(px, py, INK.rose);
+    }
+  }
   f.plot(ox + hx, fy - 1, INK.ember);
   if (flick > 0.4) f.plot(ox + hx, fy - 2, INK.gold);
   const sparks = pose === 'cast' ? 12 : pose === 'strike' ? 9 : 6;
@@ -775,6 +800,14 @@ export function paintBryn(f: Fine, cellX: number, cellY: number, t: number, pose
   const [ex, ey] = hk[hk.length - 1];
   f.plot(ox + ex, oy + ey, INK.frost);
   f.plot(hx, hy, INK.bone);
+  if (env.weapon === 'bryn1') {
+    // Salt-iron: the hook crusted white, the crust glinting.
+    for (let i = 1; i < hk.length; i++) {
+      f.plot(ox + hk[i][0] + 1, oy + hk[i][1], INK.paper);
+      if (Math.sin(t * 3 + i) > 0.6) f.plot(ox + hk[i][0], oy + hk[i][1] - 1, INK.frost);
+    }
+    for (let k = 0; k < 6; k++) f.plot(ox + bx + (tx - bx) * (k / 6) + 2, oy + by + (ty - by) * (k / 6), INK.paper);
+  }
 
   f.outline(INK.ink);
 
@@ -872,8 +905,11 @@ export function paintLinnet(f: Fine, cellX: number, cellY: number, t: number, po
   };
   const [qx, qy, tx, ty] = mixPose(quills, pose, blend).map(Math.round);
   thick(f, ox + 15, oy + 22, ox + qx, oy + qy, coat);
-  f.line(ox + qx, oy + qy, ox + tx, oy + ty, INK.bone);
-  f.plot(ox + tx, oy + ty, INK.paper);
+  // The Registry Nib is a gold nib on a black quill.
+  const nib = env.weapon === 'linnet1';
+  f.line(ox + qx, oy + qy, ox + tx, oy + ty, nib ? INK.plum : INK.bone);
+  f.plot(ox + tx, oy + ty, nib ? INK.gold : INK.paper);
+  if (nib) f.plot(ox + tx + Math.sign(tx - qx), oy + ty + Math.sign(ty - qy), INK.gold);
   // Fingertips black with ink.
   f.plot(ox + qx, oy + qy, INK.plum);
   f.plot(ox + lx + 2, oy + ly + 2, INK.plum);

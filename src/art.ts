@@ -1,3 +1,4 @@
+import { inv } from './shop';
 import { weather } from './weather';
 import { darker, figureBegin, figureEnd, grain, hash3, inscribe, light, skySnap, written } from './written';
 import { COLS, INK, ROWS, Screen, bayerAt, toScript } from './render';
@@ -695,6 +696,7 @@ function drawHeroBase(
   // The air around them: the wind (in their own frame: they face left unless flipped) and their own power.
   env.wind = (opts.flip ? -1 : 1) * weather.gusting;
   env.flare = pose === 'cast' ? 1 : pose === 'strike' ? 0.5 : 0;
+  env.weapon = inv.equip[key]?.weapon ?? '';
   weather.figure(px + 2, py, art.w - 4);
   if (fineArt) {
     // Fine print: the rim, the eyes, the lantern and the sword are all in the dot plate.

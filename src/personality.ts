@@ -168,3 +168,66 @@ export function bark(key: string, kind: BarkKind): string | null {
   if (!list || !list.length) return null;
   return list[Math.floor(Math.random() * list.length)];
 }
+
+/**
+ * Talk on the map of Vell between fights, by how far the night has gone: who is with Sera says what
+ * they would say. Each entry is [speaker, line].
+ */
+export const MAP_TALK: Record<'start' | 'ferry' | 'oil', Array<[string, string]>> = {
+  start: [
+    ['sera', 'There\u2019s a fire on the Ferry Steps. Someone\u2019s still out there.'],
+    ['bryn', 'Then we go and say hello. Carefully.'],
+    ['linnet', 'The Steps are the only way to the Court. (According to my map.) (My map is wrong.)'],
+    ['sera', 'Three of us. One lamp. That\u2019s enough to start.'],
+  ],
+  ferry: [
+    ['odalys', 'You walk like people who\u2019ve never been ash. Keep up.'],
+    ['bryn', 'She\u2019s charming.'],
+    ['linnet', 'Odalys, could you not stand quite so close to the ledger.'],
+    ['odalys', 'No.'],
+    ['sera', 'One street lit. I\u2019ll count the rest later.'],
+  ],
+  oil: [
+    ['sera', 'The Court. That\u2019s where she is.'],
+    ['odalys', 'Good. I\u2019d like a word with her.'],
+    ['bryn', 'The bells are louder this end. Don\u2019t like it.'],
+    ['linnet', 'If I don\u2019t come back, my notes are in the left pocket. (The other left.)'],
+    ['sera', 'Everyone comes back. That\u2019s the arithmetic.'],
+  ],
+};
+
+/** Road talk for the river country, ready for the chapters that walk it. */
+export const REGION_TALK: Record<string, Array<[string, string]>> = {
+  reedways: [
+    ['bryn', 'Stilts. Proper boats under every house. I could live here.'],
+    ['odalys', 'Nobody here has a name worth burning. Restful.'],
+    ['ilm', 'The Ferrymen\u2026 do not look up. They never did.'],
+    ['linnet', 'They paper their walls with fares. (Unindexed!) (I need to sit down.)'],
+  ],
+  downs: [
+    ['odalys', 'Home. Don\u2019t touch the stones.'],
+    ['bryn', 'Wind\u2019s got teeth up here.'],
+    ['ilm', 'Ash on the wind. Someone is\u2026 keeping someone.'],
+    ['sera', 'Every stone has a name on it. I stopped counting at forty.'],
+  ],
+  saltmere: [
+    ['bryn', 'Smell that? That\u2019s home. Mind the pans, they bite.'],
+    ['linnet', 'They keep their dead in brine. (Is that a register?) (It\u2019s a register.)'],
+    ['odalys', 'Salt. Slower than fire and twice as smug.'],
+  ],
+  orchard: [
+    ['ilm', 'Listen. The trees are\u2026 asking for something.'],
+    ['sera', 'They\u2019re beautiful. I don\u2019t think they want to be.'],
+    ['linnet', 'Every tree is a person. I\u2019m going to be sick. (Quietly.)'],
+  ],
+  quire: [
+    ['linnet', 'Home. Everything here is written down. (It doesn\u2019t help.)'],
+    ['odalys', 'A whole city of paper. Don\u2019t tempt me.'],
+    ['ilm', 'I have\u2026 a page here. Somewhere. Don\u2019t look for it.'],
+  ],
+  bellwold: [
+    ['bryn', 'Wax in the ears and shouting. Like a harbour on market day.'],
+    ['ilm', 'The bells were the first\u2026 the first thing I loved. And the second.'],
+    ['sera', 'Every name in the river, rung once a year. I\u2019d like to hear mine.'],
+  ],
+};
