@@ -23,6 +23,20 @@ function hash(x: number, y: number): number {
 /** A 4x4 ordered threshold at dot resolution, for gradients inside fine art. */
 const dither = (x: number, y: number, ratio: number): boolean => bayerAt(x, y) < ratio;
 
+/**
+ * The air around whoever is being painted. `wind` is the wind across them in their own frame (positive
+ * blows toward their back), `flare` is a power gust from their own casting, 0 to 1. Callers set it
+ * before painting a figure; the painters move hems, robes, veils and hair by it.
+ */
+export const env = { wind: 0, flare: 0 };
+
+/** How far, in dots, cloth near the hem is pushed this instant: wind, a flutter that grows with it, a flare. */
+export function gust(t: number, phase = 0): number {
+  const w = env.wind;
+  const flutter = Math.sin(t * 9 + phase) * Math.min(1.2, Math.abs(w) * 1.6);
+  return w * 4 + flutter + env.flare * (1.5 + Math.sin(t * 14 + phase));
+}
+
 export class Fine {
   readonly dots = new Uint8Array(FW * FH).fill(EMPTY);
   private x0 = FW;
@@ -150,6 +164,22 @@ export class Fine {
       }
     }
     for (let i = 0; i < rim.length; i += 2) this.plot(rim[i], rim[i + 1], ink);
+  }
+
+  /** Rain on a figure: the topmost dot of each column catches the wet, and some dots below it run. */
+  sheen(ink: number, amount: number, t: number): void {
+    if (this.x1 < 0 || amount <= 0) return;
+    const tick = Math.floor(t * 6);
+    for (let x = this.x0; x <= this.x1; x++) {
+      for (let y = this.y0; y <= this.y1; y++) {
+        if (this.dots[y * FW + x] === EMPTY) continue;
+        if (hash(x, 3) < 0.25 + amount * 0.5) this.dots[y * FW + x] = ink;
+        // A drop running down from the top.
+        const run = y + 2 + ((tick + Math.floor(hash(x, 9) * 30)) % 14);
+        if (hash(x, tick) < amount * 0.22 && run <= this.y1 && this.dots[run * FW + x] !== EMPTY) this.dots[run * FW + x] = ink;
+        break;
+      }
+    }
   }
 
   /**
@@ -311,7 +341,7 @@ export function paintSera(f: Fine, cellX: number, cellY: number, t: number, pose
     pose,
     blend,
   );
-  const hem = Math.round(hemF);
+  const hem = Math.round(hemF + gust(t));
 
   // Cloak in flat dust: a two-dot lilac rim where the lantern catches it, a slate band on the far side.
   const cloakEdge = (y: number): [number, number] => {
@@ -448,7 +478,7 @@ export function paintIlm(f: Fine, cellX: number, cellY: number, t: number, pose:
   const oy = cellY * 4;
   const P = (x: number, y: number): [number, number] => [ox + x, oy + y];
   const drift = Math.sin(t * 1.3);
-  const hemW = Math.round(drift);
+  const hemW = Math.round(drift + gust(t, 1));
 
   // Robe: sage on the lit edge, teal across, slate on the far side.
   const robeEdgeL = (y: number): number => ox + 8 - ((y - oy - 17) / 49) * 3;
@@ -558,7 +588,8 @@ export function paintOdalys(f: Fine, cellX: number, cellY: number, t: number, po
 
   // Jacket: rose where her own flame lights it, plum across, slate on the far side.
   const coat = (x: number): number => (x < ox + 7 ? INK.rose : x > ox + 16 ? INK.slate : INK.plum);
-  f.poly([P(6, 19), P(18, 19), P(19, 37), P(5, 37)], coat);
+  const jh = Math.round(gust(t, 2) * 0.6);
+  f.poly([P(6, 19), P(18, 19), P(19 + jh, 37), P(5 + jh, 37)], coat);
   f.line(ox + 12, oy + 21, ox + 12, oy + 36, INK.ink);
   f.line(ox + 5, oy + 36, ox + 19, oy + 36, INK.brass);
   f.plot(ox + 8, oy + 37, INK.gold);
@@ -655,7 +686,8 @@ export function paintBryn(f: Fine, cellX: number, cellY: number, t: number, pose
 
   // The oilskin: gold on the lit edge, brass across, dust on the far side, toggles down the front.
   const coat = (x: number): number => (x < ox + 8 ? INK.gold : x > ox + 21 ? INK.dust : INK.brass);
-  f.poly([P(9, 18), P(21, 18), P(24, 30), P(25, 47), P(5, 47), P(6, 30)], coat);
+  const ch = Math.round(gust(t, 3) * 0.7);
+  f.poly([P(9, 18), P(21, 18), P(24, 30), P(25 + ch, 47), P(5 + ch, 47), P(6, 30)], coat);
   f.line(ox + 15, oy + 20, ox + 15, oy + 46, INK.dust);
   for (const y of [24, 30, 36, 42]) f.plot(ox + 14, oy + y, INK.bone);
   // Salt dried white along the hem and cuffs.
@@ -754,7 +786,7 @@ export function paintLinnet(f: Fine, cellX: number, cellY: number, t: number, po
   const oy = cellY * 4;
   const P = (x: number, y: number): [number, number] => [ox + x, oy + y];
   const wk = stride(pose, t);
-  const sway = Math.round(pose === 'walk' ? wk * 2 : Math.sin(t * 1.5));
+  const sway = Math.round((pose === 'walk' ? wk * 2 : Math.sin(t * 1.5)) + gust(t, 4));
 
   // Small boots under a long hem, stepping out from under it when she walks.
   f.rect(ox + 6 + Math.round(wk * 2), oy + 66 - (wk > 0 ? 1 : 0), 4, 4, INK.slate);
@@ -861,7 +893,7 @@ export function paintFolk(f: Fine, cellX: number, cellY: number, t: number, st: 
   const ox = cellX * 2;
   const oy = cellY * 4;
   const P = (x: number, y: number): [number, number] => [ox + x, oy + y];
-  const sway = Math.round(Math.sin(t * 1.4 + cellX) * 0.8);
+  const sway = Math.round(Math.sin(t * 1.4 + cellX) * 0.8 + gust(t, cellX));
 
   f.rect(ox + 7, oy + 58, 4, 5, INK.slate);
   f.rect(ox + 13, oy + 58, 4, 5, INK.slate);
@@ -1045,7 +1077,8 @@ export function paintWarden(f: Fine, cellX: number, cellY: number, t: number, ra
   f.plot(ox + 13, oy + 25, INK.plum);
 
   // Robe, with two folds and a bone hem.
-  f.poly([P(6, 27), P(20, 27), P(23, 42), P(22, 80), P(4, 80), P(3, 42)], robe);
+  const rw = Math.round(gust(t, 5) * 0.8);
+  f.poly([P(6, 27), P(20, 27), P(23, 42), P(22 + rw, 80), P(4 + rw, 80), P(3, 42)], robe);
   f.line(ox + 9, oy + 34, ox + 8, oy + 78, INK.slate);
   f.line(ox + 17, oy + 34, ox + 18, oy + 78, INK.slate);
   f.line(ox + 4, oy + 80, ox + 22, oy + 80, INK.bone);
@@ -1092,7 +1125,8 @@ export function paintVespera(f: Fine, cellX: number, cellY: number, t: number, p
 
   // The veil.
   const veil = (x: number): number => (x < ox + 6 ? INK.lilac : x > ox + 26 ? INK.slate : INK.plum);
-  f.poly([P(10, 16), P(22, 16), P(28, 40), P(30, 100), P(2, 100), P(4, 40)], veil);
+  const vw = Math.round(gust(t, 6) * 1.4);
+  f.poly([P(10, 16), P(22, 16), P(28, 40), P(30 + vw, 100), P(2 + vw, 100), P(4, 40)], veil);
   for (let y = oy + 24; y < oy + 100; y++) {
     const k = (y - oy) * 0.18 + t * 0.6;
     // The seams burn bone before Refrain, as the veil drops.

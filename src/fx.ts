@@ -1,4 +1,23 @@
-import { INK, Screen } from './render';
+import { INK, Screen, toScript } from './render';
+
+/** How a spell crosses the field from whoever cast it to whoever it is for. */
+export type TravelStyle = 'bolt' | 'orb' | 'lob' | 'chain' | 'scatter' | 'wave' | 'script' | 'strikeout' | 'sky' | 'ring' | 'none';
+
+/** What each weapon looks like when it swings. */
+export type SwingKind = 'blade' | 'hook' | 'pen' | 'brand' | 'book' | 'bell' | 'censer' | 'wick' | 'veil' | 'echo';
+
+interface Projectile {
+  style: TravelStyle;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  delay: number;
+  age: number;
+  dur: number;
+  ink: number;
+  word: string;
+}
 
 const GLYPHS = ['.', ',', ':', ';', '+', '*', "'", '`', '~', '-', '=', '/', '\\'];
 
@@ -38,11 +57,13 @@ export class Fx {
   particles: Particle[] = [];
   beams: Beam[] = [];
   floaters: Floater[] = [];
+  projectiles: Projectile[] = [];
   flash = 0;
   flashInk: number = INK.bone;
   shake = 0;
 
   clear(): void {
+    this.projectiles = [];
     this.particles = [];
     this.beams = [];
     this.floaters = [];
@@ -284,7 +305,94 @@ export class Fx {
     this.shake = Math.max(this.shake, 0.1);
   }
 
+  /** A single drifting mark: auras, weather on the field, anything small and continuous. */
+  mote(x: number, y: number, vx: number, vy: number, life: number, ch: string, ink: number, gravity = 0): void {
+    if (this.particles.length > 700) return;
+    this.spawn(x, y, vx, vy, life, ch, ink, gravity);
+  }
+
+  /** Power gathering on a caster before it goes: marks drawn in from a ring around them. */
+  channel(x: number, y: number, ink: number, ch = '.'): void {
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2 + Math.random() * 0.3;
+      const r = 6 + Math.random() * 3;
+      const life = 0.32 + Math.random() * 0.12;
+      this.spawn(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.55, (-Math.cos(a) * r) / life, (-Math.sin(a) * r * 0.55) / life, life, i % 3 ? ch : '*', ink, 0);
+    }
+  }
+
+  /** A spell on its way: launched after `delay`, arriving `dur` later, drawn in its own style. */
+  travel(style: TravelStyle, x1: number, y1: number, x2: number, y2: number, ink: number, word = '', delay = 0.12, dur = 0.4): void {
+    if (style === 'none') return;
+    this.projectiles.push({ style, x1, y1, x2, y2, delay, age: 0, dur, ink, word });
+  }
+
+  /**
+   * A weapon's own swing, at (x, y), toward `dir` (-1 left, 1 right). An aura ink, when the weapon
+   * carries one, threads its light through the stroke.
+   */
+  swing(kind: SwingKind, x: number, y: number, dir: number, aura?: number): void {
+    const arc = (r: number, a0: number, a1: number, n: number, chs: string, ink: number, life = 0.22, spin = 0): void => {
+      for (let i = 0; i < n; i++) {
+        const a = a0 + ((a1 - a0) * i) / (n - 1);
+        const px = x + Math.cos(a) * r * dir;
+        const py = y + Math.sin(a) * r * 0.6;
+        this.spawn(px, py, Math.cos(a) * spin * dir, Math.sin(a) * spin, life + i * 0.012, chs[i % chs.length], ink, 0);
+      }
+    };
+    switch (kind) {
+      case 'blade':
+        // A clean crescent, top to bottom, the edge bright.
+        arc(6, -1.3, 1.1, 11, '\\|/-', INK.paper, 0.16, 3);
+        arc(5, -1.1, 0.9, 8, "'.", aura ?? INK.frost, 0.22, 6);
+        break;
+      case 'hook':
+        // A wide low sweep, the chain rattling out, salt thrown off the iron.
+        arc(8, -0.2, 1.4, 12, '~-~o', INK.dust, 0.24, 2);
+        for (let i = 0; i < 8; i++) this.spawn(x + dir * 4, y + 3, dir * (4 + Math.random() * 10), -4 - Math.random() * 6, 0.5, '.', aura ?? INK.bone, 14);
+        break;
+      case 'pen':
+        // One fast stab, a line of ink, and a splash at its end.
+        for (let i = 0; i < 9; i++) this.spawn(x + dir * i, y, dir * 2, 0, 0.12 + i * 0.01, i === 8 ? '>' : '-', INK.lilac, 0);
+        for (let i = 0; i < 7; i++) this.spawn(x + dir * 9, y, dir * (2 + Math.random() * 6), (Math.random() - 0.5) * 8, 0.45, Math.random() > 0.5 ? ',' : '.', aura ?? INK.plum, 10);
+        break;
+      case 'brand':
+        // A burning arc; embers left hanging in it.
+        arc(6, -1.0, 1.0, 10, '^*`', INK.ember, 0.2, 2);
+        for (let i = 0; i < 10; i++) this.spawn(x + dir * (3 + Math.random() * 5), y + (Math.random() - 0.5) * 6, dir * 2, -6 - Math.random() * 6, 0.6, Math.random() > 0.5 ? '`' : "'", aura ?? INK.gold, -2);
+        break;
+      case 'book':
+        // The book snaps open: pages flap out, and frost after them.
+        for (let i = 0; i < 10; i++) this.spawn(x, y - 2, dir * (6 + Math.random() * 10), (Math.random() - 0.7) * 10, 0.5, i % 2 ? '=' : '-', INK.bone, 4);
+        for (let i = 0; i < 8; i++) this.spawn(x + dir * 3, y, dir * (3 + Math.random() * 8), (Math.random() - 0.5) * 6, 0.55, '*', aura ?? INK.frost, 0);
+        break;
+      case 'bell':
+        // The bell swings and tolls: rings of sound.
+        this.ring(x, y, INK.brass, 3, 14, 'o');
+        this.ring(x, y, INK.dust, 6, 18, '.');
+        break;
+      case 'censer':
+        arc(7, -1.2, 1.2, 12, '()', INK.plum, 0.25, 2);
+        for (let i = 0; i < 10; i++) this.spawn(x + dir * 5, y, dir * Math.random() * 4, -3 - Math.random() * 4, 0.8, ':', INK.lilac, -1);
+        break;
+      case 'wick':
+        // A lash of flame off the wick-head, and wax spattering.
+        for (let i = 0; i < 8; i++) this.spawn(x + dir * i, y - 4 + Math.round(Math.sin(i) * 1.5), dir * 3, 0, 0.18 + i * 0.015, '~', INK.ember, 0);
+        for (let i = 0; i < 6; i++) this.spawn(x + dir * 6, y, dir * Math.random() * 6, -2, 0.6, '.', INK.bone, 16);
+        break;
+      case 'veil':
+        // The veil ripples out like a wave of cloth.
+        for (let r = 0; r < 6; r++) for (let k = -3; k <= 3; k++) this.spawn(x + dir * r * 2, y + k * 2, dir * 10, 0, 0.18 + r * 0.04, '~', r % 2 ? INK.plum : INK.lilac, 0);
+        break;
+      case 'echo':
+        for (let i = 0; i < 8; i++) this.spawn(x, y, dir * (4 + i * 2), (Math.random() - 0.5) * 3, 0.4, '?', INK.lilac, 0);
+        break;
+    }
+  }
+
   update(dt: number): void {
+    for (const p of this.projectiles) p.age += dt;
+    this.projectiles = this.projectiles.filter((p) => p.age < p.delay + p.dur + 0.05);
     this.flash = Math.max(0, this.flash - dt);
     this.shake = Math.max(0, this.shake - dt);
     for (const p of this.particles) {
@@ -304,7 +412,102 @@ export class Fx {
     this.floaters = this.floaters.filter((f) => f.life > 0);
   }
 
+  private drawProjectile(s: Screen, p: Projectile, ox: number, oy: number): void {
+    const u = (p.age - p.delay) / p.dur;
+    if (u < 0 || u > 1) return;
+    const e = u * u * (3 - 2 * u);
+    const at = (k: number, lift = 0): [number, number] => [
+      Math.round(p.x1 + (p.x2 - p.x1) * k) + ox,
+      Math.round(p.y1 + (p.y2 - p.y1) * k - Math.sin(k * Math.PI) * lift) + oy,
+    ];
+    const dir = Math.sign(p.x2 - p.x1) || 1;
+    switch (p.style) {
+      case 'bolt': {
+        // A lance of light: the whole line drawn at once, brightest at its head.
+        for (let i = 0; i <= 24; i++) {
+          const k = (i / 24) * e;
+          const [x, y] = at(k);
+          s.set(x, y, i > 21 ? '*' : '=', i > 18 ? INK.paper : p.ink);
+        }
+        break;
+      }
+      case 'orb': {
+        const [x, y] = at(e, 2);
+        s.set(x, y, '@', p.ink);
+        for (let k = 1; k < 5; k++) {
+          const [tx, ty] = at(Math.max(0, e - k * 0.04), 2);
+          s.set(tx, ty, k < 2 ? 'o' : '.', p.ink);
+        }
+        break;
+      }
+      case 'lob': {
+        const [x, y] = at(e, 9);
+        s.set(x, y, '*', INK.gold);
+        s.set(x - dir, y, '^', p.ink);
+        for (let k = 1; k < 6; k++) {
+          const [tx, ty] = at(Math.max(0, e - k * 0.035), 9);
+          s.set(tx, ty, k % 2 ? '`' : "'", p.ink);
+        }
+        break;
+      }
+      case 'chain': {
+        for (let i = 0; i <= 20; i++) {
+          const k = (i / 20) * e;
+          const [x, y] = at(k, 2);
+          s.set(x, y, i % 2 ? '-' : 'o', i === 20 ? INK.paper : p.ink);
+        }
+        const [hx, hy] = at(e, 2);
+        s.set(hx, hy, 'J', INK.bone);
+        break;
+      }
+      case 'scatter': {
+        for (let k = 0; k < 7; k++) {
+          const spread = (k - 3) * 0.9;
+          const [x, y] = at(Math.min(1, e * (0.85 + (k % 3) * 0.07)), 2);
+          s.set(x, Math.round(y + spread * e), k % 2 ? '.' : ':', p.ink);
+        }
+        break;
+      }
+      case 'wave': {
+        const [x, y] = at(e);
+        for (let k = -3; k <= 3; k++) s.set(x - dir * Math.abs(k), y + k, k % 2 ? '~' : ')', p.ink);
+        break;
+      }
+      case 'script': {
+        // A line written across the field in Vellish, letter by letter.
+        const word = toScript(p.word || 'ledger');
+        const n = Math.max(1, Math.round(e * 30));
+        for (let i = 0; i < n; i++) {
+          const [x, y] = at(i / 30);
+          s.set(x, y, word[i % word.length], i > n - 3 ? INK.paper : p.ink);
+        }
+        break;
+      }
+      case 'strikeout': {
+        const [x, y] = at(e);
+        for (let k = -4; k <= 4; k++) s.set(x + k, y, '-', k === 0 ? INK.paper : p.ink);
+        break;
+      }
+      case 'sky': {
+        // Called down from above: a column falling onto the target.
+        const top = 3;
+        const yy = Math.round(top + (p.y2 - top) * e);
+        for (let y = top; y <= yy; y++) s.set(Math.round(p.x2 + Math.sin(y) * 0.6) + ox, y + oy, y === yy ? '*' : '|', y === yy ? INK.paper : p.ink);
+        break;
+      }
+      case 'ring': {
+        const r = 2 + e * 10;
+        for (let i = 0; i < 20; i++) {
+          const a = (i / 20) * Math.PI * 2;
+          s.set(Math.round(p.x1 + Math.cos(a) * r) + ox, Math.round(p.y1 + Math.sin(a) * r * 0.55) + oy, 'o', p.ink);
+        }
+        break;
+      }
+    }
+  }
+
   draw(s: Screen, ox: number, oy: number): void {
+    for (const p of this.projectiles) this.drawProjectile(s, p, ox, oy);
     for (const b of this.beams) {
       const steps = Math.max(Math.abs(b.x2 - b.x1), Math.abs(b.y2 - b.y1));
       for (let i = 0; i <= steps; i++) {

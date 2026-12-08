@@ -97,6 +97,12 @@ Enemies telegraph their moves (the bell swings before Toll, the censer rises bef
 
 ![Nan Tolly's stall: who wears the gloves?](docs/media/shop.png)
 
+**Weather.** Every street and every fight has its own weather, and it keeps moving: a breeze on Lampwrights' Row, wind through the Oil Market, mist coming off the river at the Ferry Steps, and a storm blowing down the streets on the run. In battle the Ferry Steps are misty, the Oil Market is windy and the Court is a storm with lightning. Everyone answers it: cloaks, hems, robes and veils blow with the wind, rain lands on heads and shoulders and runs down them, drops splash on the street and the water, fog lies low between the people and the houses, and leaves, paper and loose letters blow past. Add `?weather=storm` (or `rain`, `fog`, `mist`, `wind`, `breeze`, `clear`) to the address to hold the weather.
+
+**Every swing and spell is animated.** Each weapon has its own stroke: Sera's blade cuts a crescent, Bryn's hook sweeps low and throws salt, Linnet's pen stabs and splashes ink, Odalys's brand leaves embers in the air, Ilm's book snaps open in a flurry of pages; the foes toll, swing censers, lash flame and ripple their veils. Spells gather power on the caster first, with the caster's clothes flaring out, then cross the field in their own way: a lance of light, a lobbed fireball, a hooked chain, thrown salt, a line written in Vellish, a blot of ink, a strike-through, bolts from the sky, rings of sound. Special weapons radiate what they carry (radiant motes off a wick-steel blade, embers off a kiln brand, salt off the hook, ink off the nib), and statuses show on the body: a ward turning around someone, haste streaming off behind, regen rising, burning, slowed, silenced.
+
+![A storm on the Ferry Steps: rain, spells and auras](docs/media/storm-battle.gif)
+
 **Animation.** Every pose change is eased between frames instead of snapping: the guard, the wind-up and the strike blend into each other, and walking has a real stride for the whole party and the people of Vell. Scenes can be lit for dusk, dawn or day.
 
 ## The written world (a test of the new art)

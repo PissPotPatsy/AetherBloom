@@ -5,6 +5,17 @@ import type { HeroKey } from './data';
 import { audio } from './audio';
 import type { WalkSnap } from './save';
 import { Expr, PortraitKey, drawInsert, drawPortrait } from './portraits';
+import { PRESETS, WeatherSet, weather } from './weather';
+
+/** Each street's weather. The run is a storm off the river, blowing the way she runs. */
+const CLIMATE: Record<string, WeatherSet> = {
+  row: PRESETS.breeze,
+  market: { wind: 0.5, rain: 0, fog: 0.05 },
+  steps: PRESETS.mist,
+  court: { wind: 0, rain: 0, fog: 0 },
+  run: { wind: -0.85, rain: 0.95, fog: 0.2, storm: true },
+  dawn: { wind: 0.2, rain: 0.1, fog: 0.35 },
+};
 import { bleed, darker, drawMarks, grain, hash3, inscribe, light, nameOver, reveal, sceneSnap, shed, skySnap, tickMarks, written } from './written';
 
 /** The written world: what each house's walls are written with, and what each lamp holds. */
@@ -759,9 +770,11 @@ export class Walk {
     }
 
     const W = written.on && this.street !== 'court';
-    if (W) light.clear(this.running ? 0.12 : { dusk: 0.5, dawn: 0.66, day: 0.95, night: 0.12 }[this.light]);
+    weather.climate(CLIMATE[this.street === 'court' ? 'court' : this.running ? 'run' : this.light === 'dawn' ? 'dawn' : this.street]);
+    if (W) light.clear((this.running ? 0.12 : { dusk: 0.5, dawn: 0.66, day: 0.95, night: 0.12 }[this.light]) * (1 - weather.dimming));
     if (this.street === 'court') this.drawCourt(s, t);
     else this.drawStreet(s, t, st, cam);
+    if (this.street !== 'court') weather.drawFogBack(s, 12, FEET + 2, cam);
     if (W) sceneSnap.take(s);
 
     // People, back to front: the people of the street, the followers, then Sera.
@@ -788,6 +801,7 @@ export class Walk {
     if (this.running && this.street !== 'court') this.drawDark(s, cam, t);
 
     if (W) this.drawWritten(s, t, st, cam);
+    if (this.street !== 'court') weather.drawFront(s, 3, FEET + 2, [FEET, FEET + 1], written.on);
 
     // The close-up of the first unmade face.
     if (this.closeup >= 0) drawCloseup(s, 56, 6, 48, 30, t, this.closeup);

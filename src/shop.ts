@@ -11,6 +11,8 @@ export type Slot = 'weapon' | 'wear';
 export interface Traits {
   /** Plain attacks strike with this element. */
   strike?: Element;
+  /** How much of that element's full force a plain attack carries, 0 to 1 (1 if unset). */
+  blend?: number;
   /** Attacks and skills that land may leave this on the foe. */
   onHit?: { status: StatusKind; chance: number; turns: number };
   /** Begins every fight with these. */
@@ -51,8 +53,8 @@ export const GEAR: Gear[] = [
   { id: 'odalys0', name: 'Pyre Brand', slot: 'weapon', who: 'odalys', price: 0, bonus: {}, desc: 'A torch of bound reeds, lit from the pyre.' },
   { id: 'ilm0', name: 'Book of Storms', slot: 'weapon', who: 'ilm', price: 0, bonus: {}, desc: 'His own book. Fewer pages than it had.' },
   // Weapons.
-  { id: 'sera1', name: 'Wick-Steel Blade', slot: 'weapon', who: 'sera', price: 220, bonus: { atk: 6 }, traits: { strike: 'radiant' }, desc: 'Steel quenched in lamp oil. It cuts with light, which the Choir cannot bear.' },
-  { id: 'sera2', name: 'Brass Lantern-Blade', slot: 'weapon', who: 'sera', price: 420, bonus: { atk: 9, mag: 4 }, traits: { strike: 'radiant', power: { radiant: 0.25 }, crit: 0.05 }, desc: 'A lamplighter-captain’s blade, a little lamp set in the guard.' },
+  { id: 'sera1', name: 'Wick-Steel Blade', slot: 'weapon', who: 'sera', price: 320, bonus: { atk: 5 }, traits: { strike: 'radiant', blend: 0.6 }, desc: 'Steel quenched in lamp oil. It cuts with light, which the Choir cannot bear.' },
+  { id: 'sera2', name: 'Brass Lantern-Blade', slot: 'weapon', who: 'sera', price: 600, bonus: { atk: 8, mag: 4 }, traits: { strike: 'radiant', blend: 0.8, power: { radiant: 0.25 }, crit: 0.05 }, desc: 'A lamplighter-captain’s blade, a little lamp set in the guard.' },
   { id: 'bryn1', name: 'Salt-Iron Hook', slot: 'weapon', who: 'bryn', price: 200, bonus: { atk: 6, def: 2 }, traits: { onHit: { status: 'slow', chance: 0.3, turns: 2 } }, desc: 'Iron cured in brine. What it catches, it holds back.' },
   { id: 'linnet1', name: 'Registry Nib', slot: 'weapon', who: 'linnet', price: 220, bonus: { mag: 6, res: 2 }, traits: { onHit: { status: 'silence', chance: 0.2, turns: 2 }, mpTurn: 2 }, desc: 'A senior clerk’s nib. It writes before you finish thinking, and strikes out what it disagrees with.' },
   { id: 'odalys1', name: 'Kiln Brand', slot: 'weapon', who: 'odalys', price: 240, bonus: { mag: 7 }, traits: { power: { ember: 0.25 }, onHit: { status: 'burn', chance: 0.3, turns: 3 } }, desc: 'Fired in a kiln on the Downs. It never quite goes out.' },
@@ -75,7 +77,7 @@ export function traitText(g: Gear): string[] {
   const out: string[] = [];
   const verb = (st: StatusKind): string => (st === 'slow' ? 'slow' : st === 'burn' ? 'burn' : st === 'silence' ? 'silence' : st);
   const name = (st: StatusKind): string => st.charAt(0).toUpperCase() + st.slice(1);
-  if (t.strike) out.push(`Attacks strike with ${t.strike}.`);
+  if (t.strike) out.push(t.blend && t.blend < 1 ? `Attacks carry ${t.blend >= 0.75 ? 'strong' : 'some'} ${t.strike} light.` : `Attacks strike with ${t.strike}.`);
   if (t.onHit) out.push(`Hits may ${verb(t.onHit.status)} the foe (${Math.round(t.onHit.chance * 100)}%).`);
   if (t.start) for (const st of t.start) out.push(`Starts every fight with ${name(st.status)}.`);
   if (t.mpTurn) out.push(`+${t.mpTurn} MP every turn.`);
@@ -219,7 +221,10 @@ export function traitsOf(key: HeroKey): Traits {
   for (const g of [gear(e.weapon), gear(e.wear)]) {
     const t = g?.traits;
     if (!t) continue;
-    if (t.strike) out.strike = t.strike;
+    if (t.strike) {
+      out.strike = t.strike;
+      out.blend = t.blend;
+    }
     if (t.onHit) out.onHit = t.onHit;
     if (t.start) out.start = [...(out.start ?? []), ...t.start];
     if (t.mpTurn) out.mpTurn = (out.mpTurn ?? 0) + t.mpTurn;

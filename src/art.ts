@@ -1,7 +1,9 @@
+import { weather } from './weather';
 import { darker, figureBegin, figureEnd, grain, hash3, inscribe, light, skySnap, written } from './written';
 import { COLS, INK, ROWS, Screen, bayerAt, toScript } from './render';
 import type { HeroKey } from './data';
 import {
+  env,
   fine,
   paintChoir,
   paintCityReflection,
@@ -688,6 +690,10 @@ function drawHeroBase(
     s.halo(art.rows, px, py, INK.dust);
   }
 
+  // The air around them: the wind (in their own frame: they face left unless flipped) and their own power.
+  env.wind = (opts.flip ? -1 : 1) * weather.gusting;
+  env.flare = pose === 'cast' ? 1 : pose === 'strike' ? 0.5 : 0;
+  weather.figure(px + 2, py, art.w - 4);
   if (fineArt) {
     // Fine print: the rim, the eyes, the lantern and the sword are all in the dot plate.
     const b = opts.blend;
@@ -697,6 +703,7 @@ function drawHeroBase(
     else if (key === 'linnet') paintLinnet(fine, px, py, t, pose, b);
     else paintOdalys(fine, px, py, t, pose, b);
     erodeFine(fine, unmade, t);
+    if (weather.rain > 0.25) fine.sheen(INK.frost, weather.rain, t);
     if (opts.flip) fine.mirror();
     fine.resolve(s);
   }
@@ -713,6 +720,7 @@ function drawHeroBase(
 
   if (!fineArt) {
     s.sprite(art.rows, px, py, art.map, plate);
+    cellStreamers(s, art.rows, px, py, art.map, plate, t);
     // Unmade, in cells: parts of the plate go blank or pale.
     if (unmade > 0) {
       for (let r = 0; r < art.rows.length; r++) {
@@ -833,6 +841,26 @@ const FOLK = sprite(
 export const FOLK_W = 12;
 export const FOLK_H = 16;
 
+/**
+ * In cell print, cloth in the wind: the downwind edge of the lower half of a figure frays into
+ * streamers in its own ink, longer and quicker the harder it blows.
+ */
+function cellStreamers(s: Screen, rows: string[], px: number, py: number, map: Record<string, number>, plate: number, t: number): void {
+  const w = weather.gusting;
+  if (Math.abs(w) < 0.3) return;
+  const right = w > 0;
+  const start = Math.floor(rows.length * 0.4);
+  for (let r = start; r < rows.length; r++) {
+    const line = rows[r];
+    let c = right ? line.length - 1 : 0;
+    while (c >= 0 && c < line.length && line[c] === ' ') c += right ? -1 : 1;
+    if (c < 0 || c >= line.length) continue;
+    const ink = map[line[c]] ?? plate;
+    const len = Math.round((Math.abs(w) - 0.25) * 3 * (0.5 + 0.5 * Math.sin(t * 8 + r * 1.3)));
+    for (let k = 1; k <= len; k++) s.set(px + c + (right ? k : -k), py + r, k === len ? (right ? '`' : ',') : '~', k > 1 ? darker(ink, 1) : ink);
+  }
+}
+
 /** Anyone in Vell, 12x16 cells: dot art in fine print, a plain plate in cells. */
 export function drawFolk(s: Screen, x: number, y: number, t: number, style: FolkStyle, flip = false, name = ''): void {
   if (written.on && !s.fineOn && name) {
@@ -841,14 +869,19 @@ export function drawFolk(s: Screen, x: number, y: number, t: number, style: Folk
     figureEnd(s, name);
     return;
   }
+  env.wind = (flip ? -1 : 1) * weather.gusting;
+  env.flare = 0;
+  weather.figure(x + 3, y, FOLK_W - 6);
   if (s.fineOn) {
     paintFolk(fine, x, y, t, style);
+    if (weather.rain > 0.25) fine.sheen(INK.frost, weather.rain, t);
     if (flip) fine.mirror();
     fine.resolve(s);
     return;
   }
   s.silhouette(FOLK.rows, x + 1, y + 1, INK.ink);
   s.sprite(FOLK.rows, x, y, { '#': style.coat, '.': style.trim }, style.coat);
+  cellStreamers(s, FOLK.rows, x, y, { '#': style.coat, '.': style.trim }, style.coat, t);
   if (style.head !== 'hood') for (let c = 4; c < 7; c++) for (let r = 2; r < 4; r++) s.set(x + c, y + r, ' ', INK.bone, INK.bone);
   if (!style.smooth) {
     s.set(x + 4, y + 2, '.', style.head === 'hood' ? INK.gold : INK.ink);
@@ -927,6 +960,10 @@ function drawFoeBase(
   const px = x;
   const py = y + bob;
   const plate = art.map['#'] ?? INK.panel;
+  // Foes face right, toward the party: their power flares cloth back to the left.
+  env.wind = weather.gusting;
+  env.flare = pose === 'cast' ? -1 : pose === 'strike' ? -0.5 : 0;
+  if (pose !== 'fallen') weather.figure(px + 2, py, art.w - 4);
   if (s.fineOn && pose !== 'fallen') {
     // Fine print: every foe has its own dot plate, tells included.
     if (key === 'sentry') paintSentry(fine, px, py, t, hurt, pose);
@@ -935,6 +972,7 @@ function drawFoeBase(
     else if (key === 'vespera2') paintChoir(fine, px, py, t, pose);
     else if (key === 'wickman') paintWickman(fine, px, py, t, pose, hurt);
     else paintEcho(fine, px, py, t, pose);
+    if (weather.rain > 0.25) fine.sheen(INK.frost, weather.rain * 0.7, t);
     fine.resolve(s);
     return;
   }
@@ -943,6 +981,7 @@ function drawFoeBase(
     s.halo(art.rows, px, py, INK.slate);
   }
   s.sprite(art.rows, px, py, art.map, plate);
+  if (pose !== 'fallen') cellStreamers(s, art.rows, px, py, art.map, plate, t);
 
   if (key === 'sentry') {
     s.set(px + 5, py + 2, '-', hurt ? INK.bone : INK.ember);

@@ -60,6 +60,10 @@ export interface FxEvent {
   amount?: number;
   crit?: boolean;
   spell?: string;
+  /** The skill's own animation key. */
+  fx?: string;
+  /** A plain weapon attack, not a skill. */
+  swing?: boolean;
 }
 
 export interface ItemStack {
@@ -478,7 +482,7 @@ export class Battle {
       });
       r.at(windup, () => {
         actor.pose = 'strike';
-        this.emit({ kind: 'cast', unit: actor, element: 'none' });
+        this.emit({ kind: 'cast', unit: actor, element: 'none', target: action.target, swing: true });
       });
       // A weapon can give a plain attack an element: a wick-steel blade cuts with light.
       const strike = actor.traits?.strike ? { ...E_STRIKE, element: actor.traits.strike } : E_STRIKE;
@@ -491,7 +495,7 @@ export class Battle {
       r.at(0, () => {
         actor.pose = skill.kind === 'phys' ? 'windup' : 'cast';
         this.pushLog(`${actor.def.short}: ${skill.name}.`, 'gold');
-        this.emit({ kind: 'cast', unit: actor, element: skill.element, spell: skill.id });
+        this.emit({ kind: 'cast', unit: actor, element: skill.element, spell: skill.id, fx: skill.fx, target: action.targets[0] });
       });
       r.at(0.28, () => {
         if (skill.kind === 'phys') actor.pose = 'strike';
@@ -571,7 +575,7 @@ export class Battle {
   private landSkill(actor: Unit, skill: Skill, targets: Unit[]): void {
     if (skill.kind === 'phys' || skill.kind === 'mag') {
       for (const t of targets) {
-        if (t.hp > 0) this.emit({ kind: 'impact', target: t, element: skill.element, spell: skill.id });
+        if (t.hp > 0) this.emit({ kind: 'impact', target: t, element: skill.element, spell: skill.id, fx: skill.fx });
       }
       this.landDamage(actor, targets, skill);
       if (skill.id === 'gutter') for (const t of targets) this.unmake(t);
@@ -619,7 +623,7 @@ export class Battle {
     }
     if (skill.kind === 'status') {
       for (const t of targets) {
-        this.emit({ kind: 'impact', target: t, element: skill.element, spell: skill.id });
+        this.emit({ kind: 'impact', target: t, element: skill.element, spell: skill.id, fx: skill.fx });
         if (skill.status === 'silence' && (t.def.id === 'warden' || t.def.id === 'vespera2')) {
           this.pushLog(`${t.def.short} is a mouth, not a speaker. Unaffected.`, 'dust');
           this.emit({ kind: 'resist', target: t });
@@ -634,7 +638,7 @@ export class Battle {
     if (skill.kind === 'special' && skill.id === 'errata') {
       for (const t of targets) {
         if (t.hp <= 0) continue;
-        this.emit({ kind: 'impact', target: t, element: skill.element, spell: skill.id });
+        this.emit({ kind: 'impact', target: t, element: skill.element, spell: skill.id, fx: skill.fx });
         const struck = t.statuses.find((st) => st.kind === 'haste' || st.kind === 'ward' || st.kind === 'regen');
         if (struck) {
           t.statuses = t.statuses.filter((st) => st !== struck);
@@ -692,7 +696,9 @@ export class Battle {
       this.emit({ kind: 'resist', target });
       return;
     }
-    amount *= affinity;
+    // A weapon's element on a plain blow carries only part of the element's full force.
+    const blend = physical && actor.traits?.strike === element ? actor.traits.blend ?? 1 : 1;
+    amount *= 1 + (affinity - 1) * blend;
     if (element !== 'none') amount *= 1 + (actor.traits?.power?.[element] ?? 0);
     if (target.guard) amount *= 0.5;
     if (hasStatus(target, 'ward')) amount *= 0.75;

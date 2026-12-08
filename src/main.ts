@@ -14,16 +14,17 @@ import {
   Skill,
   Item,
 } from './data';
-import { Action, Battle, FxEvent, Unit, lostSkill } from './game';
-import { Fx } from './fx';
+import { Action, Battle, FxEvent, Unit, hasStatus, lostSkill } from './game';
+import { Fx, SwingKind, TravelStyle } from './fx';
 import { Walk } from './walk';
+import { PRESETS, WeatherSet, weather } from './weather';
 import { ACT_ONE_STOCK, GEAR, REWARD, canWear, diff, equipPiece, equippedDef, gear, inv, owns, setInventory, traitText, unwear } from './shop';
 import type { HeroKey as Hero } from './data';
 import { ITEMS as ALL_ITEMS } from './data';
 import { audio, TrackId } from './audio';
 import { SLOTS, SaveData, WalkSnap, latestSlot, readSlot, slotLabel, writeSlot } from './save';
 import type { FolkStyle, PoseBlend } from './fine';
-import { COLS, INK, PALETTE_HEX, ROWS, Screen, bayerAt } from './render';
+import { COLS, INK, PALETTE_HEX, ROWS, Screen, bayerAt, toScript } from './render';
 import {
   HudState,
   MenuKind,
@@ -407,8 +408,17 @@ function sceneMusic(to: Scene): TrackId | null | undefined {
   return undefined;
 }
 
+/** The weather of each fight: mist on the Ferry Steps, wind and ash in the Oil Market, a storm over the Court. */
+const BATTLE_CLIMATE: Record<string, WeatherSet> = {
+  ferry: { wind: 0.15, rain: 0.2, fog: 0.45 },
+  oil: { wind: -0.65, rain: 0, fog: 0.1 },
+  court: { ...PRESETS.storm, wind: 0.6, rain: 0.75 },
+};
+
 function applyScene(to: Scene): void {
   scene = to;
+  if (to === 'battle') weather.climate(BATTLE_CLIMATE[encounter] ?? PRESETS.clear, true);
+  else if (to !== 'walk') weather.climate(PRESETS.clear, true);
   keys.length = 0;
   const m = sceneMusic(to);
   if (m !== undefined) audio.music(m);
@@ -586,6 +596,7 @@ function update(dt: number): void {
     battle.update(still ? 0 : dt);
   }
   fx.update(still ? 0 : dt);
+  weather.update(still ? 0 : dt);
 
   for (const ev of battle.fx) handleFx(ev);
   battle.fx.length = 0;
@@ -1025,7 +1036,87 @@ function battleSound(ev: FxEvent): void {
   else if (ev.kind === 'resist') audio.sfx('deny');
 }
 
+/** How each skill crosses the field, by its animation key. Self and ally skills have no travel. */
+const TRAVEL: Record<string, TravelStyle> = {
+  lumen: 'bolt',
+  cinderLance: 'bolt',
+  emberNova: 'lob',
+  stormfall: 'sky',
+  hush: 'wave',
+  saltLine: 'scatter',
+  brineHook: 'chain',
+  ledgerLine: 'script',
+  blot: 'orb',
+  errata: 'strikeout',
+  toll: 'ring',
+  lament: 'wave',
+  keen: 'orb',
+  refrain: 'wave',
+  veilRend: 'wave',
+  unmake: 'orb',
+  chorus: 'wave',
+  hollowWord: 'orb',
+};
+
+const SWING: Record<string, SwingKind> = {
+  sera: 'blade',
+  bryn: 'hook',
+  linnet: 'pen',
+  odalys: 'brand',
+  ilm: 'book',
+  sentry: 'bell',
+  warden: 'censer',
+  wickman: 'wick',
+  vespera1: 'veil',
+  vespera2: 'veil',
+  echo: 'echo',
+};
+
+const CHANNEL_MARK: Record<string, string> = { ember: '^', frost: '*', storm: '+', radiant: "'", umbral: ':', verdant: ',', none: '.' };
+
+/** The ink a hero's weapon radiates, if it is a special one. */
+function weaponAura(u: Unit): number | undefined {
+  const tr = u.traits;
+  if (!tr) return undefined;
+  if (tr.strike === 'radiant' || tr.power?.radiant) return INK.gold;
+  if (tr.onHit?.status === 'burn' || tr.power?.ember) return INK.ember;
+  if (tr.onHit?.status === 'slow') return INK.bone;
+  if (tr.onHit?.status === 'silence') return INK.lilac;
+  if (tr.power?.storm) return INK.frost;
+  return undefined;
+}
+
 function handleFx(ev: FxEvent): void {
+  if (ev.kind === 'cast' && ev.unit) {
+    // A swing or a spell starts with whoever is doing it.
+    const ub = bounds(ev.unit);
+    const ux = ub.x + ub.w / 2;
+    const uy = ub.y + ub.h / 2;
+    const ink = ELEMENT_INK[ev.element ?? 'none'];
+    const dir = ev.unit.side === 'party' ? -1 : 1;
+    battleSound(ev);
+    if (written.on && ev.spell) {
+      const sk = ev.unit.def.skills.find((k) => k.id === ev.spell);
+      lastCast = sk ? { x: ux, y: ub.y + 2, name: sk.name } : null;
+    }
+    if (ev.swing) {
+      const kind = SWING[ev.unit.def.id] ?? 'blade';
+      fx.swing(kind, dir < 0 ? ub.x - 1 : ub.x + ub.w + 1, uy, dir, weaponAura(ev.unit));
+      return;
+    }
+    if (ev.fx) {
+      fx.channel(ux, uy - 2, ink === INK.dust ? INK.lilac : ink, CHANNEL_MARK[ev.element ?? 'none'] ?? '.');
+      const style = TRAVEL[ev.fx];
+      if (style && ev.target) {
+        const tb = bounds(ev.target);
+        const name = ev.unit.def.skills.find((k) => k.id === ev.spell)?.name ?? '';
+        fx.travel(style, ux + dir * 4, uy - 2, tb.x + tb.w / 2, tb.y + tb.h / 2, ink === INK.dust ? INK.lilac : ink, name, 0.14, 0.42);
+      }
+      return;
+    }
+    fx.ring(ux, uy - 2, INK.lilac, 2, 8, '.');
+    return;
+  }
   const target = ev.target ?? ev.unit;
   if (!target) return;
   const b = bounds(target);
@@ -1035,10 +1126,6 @@ function handleFx(ev: FxEvent): void {
   battleSound(ev);
   if (written.on) {
     // The written world: a skill is its name, spelled across the field; a blow knocks letters off a name.
-    if (ev.kind === 'cast' && ev.spell && ev.unit) {
-      const sk = ev.unit.def.skills.find((k) => k.id === ev.spell);
-      lastCast = sk ? { x: cx, y: b.y + 2, name: sk.name } : null;
-    }
     if ((ev.kind === 'impact' || ev.kind === 'hit' || ev.kind === 'heal' || ev.kind === 'buff') && lastCast) {
       spell(lastCast.name, lastCast.x, lastCast.y, cx, b.y + 2, t, ink === INK.dust || ink === INK.bone ? INK.gold : ink);
       lastCast = null;
@@ -1051,7 +1138,7 @@ function handleFx(ev: FxEvent): void {
       fx.ring(cx, cy - 2, INK.lilac, 2, 8, '.');
       break;
     case 'impact':
-      if (ev.spell) fx.cast(ev.spell, cx, cy, ink);
+      if (ev.fx || ev.spell) fx.cast(ev.fx ?? ev.spell ?? '', cx, cy, ink);
       break;
     case 'hit':
       fx.hit(cx, cy, ev.amount ?? 0, ink, !!ev.crit);
@@ -1227,15 +1314,69 @@ function blendFor(u: Unit): PoseBlend {
 }
 
 let lastBattleT = 0;
+let lastAuraT = 0;
+let auraClock = 0;
+
+/**
+ * What each fighter radiates: a special weapon's own light (radiant motes off a wick-steel blade, embers
+ * off a kiln brand, salt off the hook, ink off the nib, frost off the book), and every status shows on
+ * the body: a ward turning round them, haste streaming off behind, regen rising, burning, slowed,
+ * silenced.
+ */
+function drawAuras(): void {
+  const dt = Math.min(0.1, Math.max(0, t - lastAuraT));
+  lastAuraT = t;
+  auraClock += dt;
+  const tick = auraClock > 0.07;
+  if (tick) auraClock = 0;
+  for (const u of [...battle.party, ...battle.foes]) {
+    if (u.hp <= 0) continue;
+    const b = bounds(u);
+    const cx = b.x + b.w / 2;
+    const party = u.side === 'party';
+    const back = party ? 1 : -1;
+    if (tick) {
+      const aura = party ? weaponAura(u) : undefined;
+      if (aura !== undefined) {
+        // The weapon is carried low on the side facing the foes.
+        const wx = party ? b.x + 1 : b.x + b.w - 1;
+        const wy = b.y + b.h * 0.5 + (Math.random() - 0.5) * 4;
+        if (aura === INK.gold) fx.mote(wx, wy, (Math.random() - 0.5) * 2, -5 - Math.random() * 3, 0.6, Math.random() > 0.8 ? '*' : "'", Math.random() > 0.6 ? INK.paper : INK.gold);
+        else if (aura === INK.ember) fx.mote(wx, wy - 2, (Math.random() - 0.5) * 3, -6 - Math.random() * 4, 0.55, Math.random() > 0.5 ? '`' : '^', Math.random() > 0.5 ? INK.ember : INK.gold, -1);
+        else if (aura === INK.bone) fx.mote(wx, wy, (Math.random() - 0.5) * 2, 1, 0.7, '.', INK.bone, 10);
+        else if (aura === INK.lilac) fx.mote(wx, wy, 0, 2, 0.8, Math.random() > 0.7 ? toScriptChar() : ',', INK.lilac, 7);
+        else fx.mote(wx + Math.cos(t * 4) * 2, wy + Math.sin(t * 4) * 2, 0, -1, 0.4, '+', Math.random() > 0.5 ? INK.frost : INK.lilac);
+      }
+      if (hasStatus(u, 'regen')) fx.mote(cx + (Math.random() - 0.5) * b.w * 0.7, b.y + b.h - 2, 0, -5, 0.8, '+', INK.sage);
+      if (hasStatus(u, 'burn')) fx.mote(cx + (Math.random() - 0.5) * b.w * 0.8, b.y + b.h * (0.3 + Math.random() * 0.6), (Math.random() - 0.5) * 2, -7, 0.45, Math.random() > 0.5 ? '^' : '`', Math.random() > 0.5 ? INK.ember : INK.gold, -2);
+      if (hasStatus(u, 'slow')) fx.mote(cx + (Math.random() - 0.5) * b.w * 0.7, b.y + b.h * 0.4, 0, 3, 0.7, ':', INK.teal, 12);
+      if (hasStatus(u, 'haste')) fx.mote(cx + back * (b.w / 2), b.y + 2 + Math.random() * (b.h - 4), back * 16, 0, 0.25, '-', INK.dust);
+    }
+    if (hasStatus(u, 'ward')) {
+      // A ward turns round them, two motes on an ellipse, one in front, one behind.
+      for (let k = 0; k < 3; k++) {
+        const a = t * 2.2 + (k * Math.PI * 2) / 3;
+        screen.set(Math.round(cx + Math.cos(a) * (b.w / 2 + 1)), Math.round(b.y + b.h * 0.55 + Math.sin(a) * 2), 'o', Math.sin(a) > 0 ? INK.frost : INK.slate);
+      }
+    }
+    if (hasStatus(u, 'silence') && Math.sin(t * 4) > -0.3) screen.text(Math.round(cx) - 1, b.y - 2, '...', INK.dust);
+  }
+}
+
+/** One random letter of the world's script, for ink dripping off a pen. */
+function toScriptChar(): string {
+  return toScript('aeilnorstu'[Math.floor(Math.random() * 10)]);
+}
 let battleMarkClock = 0;
 let battleMarkSeed = 0;
 let lastCast: { x: number; y: number; name: string } | null = null;
 
 function drawBattle(): void {
   const W = written.on;
-  if (W) light.clear(0.22);
+  if (W) light.clear(0.22 * (1 - weather.dimming) + weather.flash * 0.6);
   drawBackdrop(screen, t);
   drawQuay(screen, t);
+  weather.drawFogBack(screen, 16, 38);
   if (W) {
     // Sera's lantern lights the field around her; the others carry what they carry.
     for (const p of battle.party) {
@@ -1279,6 +1420,7 @@ function drawBattle(): void {
   for (const p of battle.party) {
     drawHero(screen, p.def.sprite as HeroKey, p.x + ox, p.y + oy, t, p.pose, p.unmade, { blend: blendFor(p) });
   }
+  drawAuras();
 
   if (battle.active && battle.active.hp > 0) {
     const a = spriteFor(battle.active);
@@ -1315,6 +1457,7 @@ function drawBattle(): void {
     drawMarks(screen);
     drawFlyers(screen, t);
   }
+  weather.drawFront(screen, 3, 38, [33, 37], W);
 
   drawBossLabel(screen, battle);
   fx.draw(screen, ox, oy);
