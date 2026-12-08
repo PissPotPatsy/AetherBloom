@@ -1,4 +1,4 @@
-import { COLS, INK, Screen, bayerAt, glyphIndex, toScript } from './render';
+import { COLS, INK, Screen, glyphIndex, grainAt, toScript } from './render';
 import { Cell, HAMLETS, INDOORS, PLACES, Terrain, WORLD_H, WORLD_W, cellAt, landHeight, riverC, riverHalf, vnoise2 } from './world';
 import { light, written } from './written';
 import { weather } from './weather';
@@ -22,6 +22,10 @@ const HALF = 80; // the screen's middle column
 const TAN_HALF = 1; // a 90° field of view
 const S = 300; // rows per unit of height at one cell's distance
 const D_MAX = 48;
+/** The camera turns a little right of the facing, so what a fight faces stands over the enemies, not behind the party. */
+const TURN = 24;
+/** Rows below the horizon that still belong to the view: the land lying flat ahead, behind the fighters. */
+export const NEAR = 5;
 
 const rad = (deg: number): number => (deg * Math.PI) / 180;
 
@@ -139,7 +143,7 @@ function surface(x: number, y: number, act: number, grid: Terrain[], bare = fals
     if (Math.abs(y - riverC(x)) < riverHalf(x) && x < 60) water = true;
     if (tr === 'stilts' || tr === 'canal') water = water || hsh(x * 2, y * 2, 3) < 0.5;
   } else {
-    if (tr === 'island') water = e < sea + 0.01;
+    if (tr === 'island') water = false;
     else water = water || e < sea;
     if (tr === 'island') e = Math.max(e, sea + 0.03);
   }
@@ -334,7 +338,7 @@ function look(mat: M, l: DayLight): Look {
     case M.Edge:
       return [INK.lilac, INK.paper, '*', INK.bone, "*'."];
     case M.Roof:
-      return day ? [INK.dust, INK.slate, '^', INK.slate, '#'] : [INK.ink, INK.slate, '^', INK.panel, '#'];
+      return day ? [INK.dust, INK.slate, '^', INK.slate, '#'] : [INK.panel, INK.dust, '^', INK.slate, '#'];
     case M.Canopy:
       return day ? [INK.teal, INK.sage, '&', INK.panel, '&o'] : [INK.panel, INK.teal, '&', INK.ink, '&o'];
     case M.Glass:
@@ -344,7 +348,7 @@ function look(mat: M, l: DayLight): Look {
     case M.Reeds:
       return day ? [INK.sage, INK.teal, '|', INK.teal, '|/'] : [INK.panel, INK.teal, '|', INK.slate, '|'];
     case M.Stacks:
-      return day ? [INK.bone, INK.frost, '=', INK.dust, '|'] : [INK.panel, INK.frost, '=', INK.brass, '|'];
+      return day ? [INK.slate, INK.frost, '=', INK.dust, '|'] : [INK.panel, INK.frost, '=', INK.brass, '|'];
     case M.Hedge:
       return day ? [INK.teal, INK.sage, '"', INK.sage, '"'] : [INK.ink, INK.teal, '"', INK.panel, '"'];
     case M.Ruin:
@@ -446,14 +450,14 @@ function marksFor(act: number): Mark[] {
     out.push({ x, y, h, w, kind, pull, seed: Math.floor(hsh(x * 7, y * 7, 9) * 1e6) });
   };
   if (!flood) {
-    add('clock', 'clock', 0.42, 0.55, 2.5);
-    add('court', 'court', 0.3, 1.3, 2);
+    add('clock', 'clock', 0.3, 0.55, 2.5);
+    add('court', 'court', 0.22, 1.3, 2);
     add('hall', 'hall', 0.12, 0.9, 0.6);
     add('tollhouse', 'tollhouse', 0.16, 0.7, 1);
-    add('watchtower', 'watchtower', 0.28, 0.3, 1.5);
+    add('watchtower', 'watchtower', 0.16, 0.3, 1.5);
     add('stacks', 'stacks', 0.2, 1.8, 1.5);
-    add('everbell', 'everbell', 0.32, 1, 3);
-    add('motherpane', 'motherpane', 0.5, 1.5, 3);
+    add('everbell', 'everbell', 0.24, 1, 3);
+    add('motherpane', 'motherpane', 0.36, 1.5, 3);
     add('saltmere', 'pump', 0.16, 0.4, 0.8);
   } else {
     add('everbell', 'shoal', 0.05, 1.2, 1.2);
@@ -461,7 +465,7 @@ function marksFor(act: number): Mark[] {
     add('clock', 'spireWreck', 0.1, 0.4, 1.4);
   }
   add('greatkiln', 'kiln', 0.12, 1.1, 3);
-  if (key >= 4) add('choir', 'choir', 0.42, 2.4, 5);
+  if (key >= 4) add('choir', 'choir', 0.32, 2.4, 5);
   add('still', 'still', 0.04, 1.4, 0.8);
   // The many: bell towers, standing stones, hamlet spires, brine chimneys, Vell's spires.
   for (let y = 0; y < WORLD_H; y++) {
@@ -565,7 +569,8 @@ const panos: Pano[] = [];
 
 /** Whether this cell's fights have a view at all: indoors they do not. */
 export function hasView(cell: Cell): boolean {
-  if (cell.landmark && INDOORS.includes(cell.landmark)) return false;
+  // Quire's halls stand open to the sky once the Flood has taken their roofs.
+  if (cell.landmark && INDOORS.includes(cell.landmark)) return cell.terrain === 'shallows' && (cell.landmark === 'stacks' || cell.landmark === 'lanternroom');
   return cell.terrain !== 'cathedral' && cell.terrain !== 'tower';
 }
 
@@ -575,7 +580,7 @@ export const facingFor = (v: Vista): number => v.facing ?? facingOf(v.cell, v.ac
 function build(v: Vista, hz: number): Pano {
   const facing = facingFor(v);
   const key = `${v.cell.x},${v.cell.y},${v.act},${v.light},${Math.round(v.outside.fog * 5)},${Math.round(v.outside.rain * 3)},${facing},${hz}`;
-  const N = COLS * hz;
+  const N = COLS * (hz + NEAR);
   const p: Pano = {
     key,
     horizon: hz,
@@ -595,7 +600,7 @@ function build(v: Vista, hz: number): Pano {
   };
   const act = v.act;
   const grid = terrainGrid(act);
-  const b = rad(FACINGS[facing]);
+  const b = rad(FACINGS[facing] + TURN);
   const fx = Math.sin(b);
   const fy = -Math.cos(b);
   // Stand a little back from the middle of the cell, so the cell itself is the ground underfoot.
@@ -634,7 +639,7 @@ function build(v: Vista, hz: number): Pano {
     const dx = Math.sin(b + a);
     const dy = -Math.cos(b + a);
     const ca = Math.cos(a);
-    let ymin = hz; // rows at and below hz belong to the ground underfoot
+    let ymin = hz + NEAR; // rows below this belong to the ground underfoot
     for (const d of steps) {
       const x = ex + dx * d;
       const y = ey + dy * d;
@@ -650,7 +655,8 @@ function build(v: Vista, hz: number): Pano {
         mats[i] = sf.mat;
         blocks[i] = sf.block;
         p.depth[i] = z;
-        edge[i] = r === top ? 1 : 0;
+        // A rim only where something stands up off the land, not on every row of flat ground.
+        edge[i] = r === top && (ymin - top >= 2 || sf.top - sf.ground > 0.005) ? 1 : 0;
       }
       if (sf.mat === M.Edge) {
         edgeMin = Math.min(edgeMin, c);
@@ -671,7 +677,7 @@ function build(v: Vista, hz: number): Pano {
   // into the haze. Water keeps the sky's colour all the way out, so rivers and the sea shine.
   const lit = v.act === 1 && v.cell.region === 'vell' ? 0.14 : 0.4;
   const sheen = waterSheen(v.light);
-  for (let r = 3; r < hz; r++) {
+  for (let r = 3; r < hz + NEAR; r++) {
     for (let c = 0; c < COLS; c++) {
       const i = r * COLS + c;
       const mat = mats[i] as M;
@@ -683,7 +689,7 @@ function build(v: Vista, hz: number): Pano {
       const glow = mat === M.Edge;
       const blk = blocks[i];
       let bg: number;
-      if (glow) bg = band <= 1 ? (bayerAt(c, r) < 0.3 ? INK.paper : INK.lilac) : band === 2 ? (bayerAt(c, r) < 0.12 ? INK.frost : INK.lilac) : v.light === 'day' ? INK.frost : INK.lilac;
+      if (glow) bg = band <= 1 ? (grainAt(c >> 2, r) < 0.3 ? INK.paper : INK.lilac) : band === 2 ? (grainAt(c >> 2, r) < 0.12 ? INK.frost : INK.lilac) : v.light === 'day' ? INK.frost : INK.lilac;
       else if (isWater) bg = mat === M.Ink ? INK.ink : mat === M.GlassWater ? (band < 2 ? body : sheen) : band === 0 ? body : sheen;
       else bg = band === 0 ? body : band === 1 ? midOf(mat, v.light, haze) : band === 2 ? haze.near : haze.far;
       p.bg[i] = bg;
@@ -720,7 +726,7 @@ function build(v: Vista, hz: number): Pano {
         }
       }
       // Lit windows in the dark: few in Vell the night its lamps went out, more elsewhere.
-      if (night && !rim && band <= 2 && (mat === M.Roof || mat === M.Stacks || mat === M.Board) && (c + (blk & 3)) % 3 === 0 && r % 2 === 0 && hsh(blk, r, 90 + c) < (mat === M.Stacks ? 0.5 : lit)) {
+      if (night && !rim && band <= 2 && (mat === M.Roof || mat === M.Stacks || mat === M.Board) && (c + (blk & 3)) % 3 === 0 && r % 2 === 0 && hsh(blk, r, 90 + c) < (mat === M.Stacks ? 0.25 : lit)) {
         p.g[i] = glyphIndex(band === 0 ? ':' : '.');
         p.fg[i] = INK.gold;
         if (band === 0) p.bg[i] = INK.brass;
@@ -736,7 +742,8 @@ function build(v: Vista, hz: number): Pano {
     const dx = m.x - ex;
     const dy = m.y - ey;
     const z = dx * fx + dy * fy;
-    if (z < 2.4 || z > Math.min(D_MAX, dView * (m.h > 0.2 ? 1.5 : 1.1))) continue;
+    // Nothing stands beyond where the land is drawn: no landmark floats in an empty sky.
+    if (z < 2.4 || z > Math.min(D_MAX, dView * 1.1)) continue;
     if (Math.floor(m.x) === v.cell.x && Math.floor(m.y) === v.cell.y) continue;
     const side = -dx * fy + dy * fx;
     const col = HALF + (HALF * (side / z)) / TAN_HALF;
@@ -764,7 +771,7 @@ function drawMark(p: Pano, v: Vista, m: Mark, cx: number, base: number, z: numbe
   const put: Put = (x, y, ch, fg, bg) => {
     x = Math.round(x);
     y = Math.round(y);
-    if (x < 0 || x >= COLS || y < 3 || y >= hz) return;
+    if (x < 0 || x >= COLS || y < 3 || y >= hz + NEAR) return;
     const i = y * COLS + x;
     if (p.depth[i] < z) return;
     p.depth[i] = z;
@@ -773,7 +780,7 @@ function drawMark(p: Pano, v: Vista, m: Mark, cx: number, base: number, z: numbe
     if (bg !== undefined) p.bg[i] = k >= 3 && !keep ? haze.far : k >= 2 && !keep ? haze.near : bg;
   };
   const glow: Put = (x, y, ch, fg, bg) => {
-    keep = true;
+    keep = k < 3 || night;
     put(x, y, ch, fg, bg);
     keep = false;
   };
@@ -879,7 +886,7 @@ function drawMark(p: Pano, v: Vista, m: Mark, cx: number, base: number, z: numbe
     }
     case 'stacks': {
       // The Stacks of Quire: a long hall under a glass roof, census pages pasted on its walls.
-      rect(cx - cols / 2, top + rows * 0.3, cols, rows * 0.7 + 1, night ? INK.panel : INK.bone);
+      rect(cx - cols / 2, top + rows * 0.3, cols, rows * 0.7 + 1, night ? INK.panel : INK.slate);
       for (let c = 0; c < cols; c++) {
         const k2 = (c % Math.max(3, cols / 4)) / Math.max(3, cols / 4);
         put(cx - cols / 2 + c, top + rows * 0.3 - Math.sin(k2 * Math.PI) * rows * 0.3, '_', INK.frost);
@@ -892,14 +899,21 @@ function drawMark(p: Pano, v: Vista, m: Mark, cx: number, base: number, z: numbe
       break;
     }
     case 'choir': {
-      // The Drowned Choir, risen: two towers out of the sea, the rose window burning.
+      // The Drowned Choir, risen: two towers out of the sea, the rose window burning between them.
+      const body = night ? INK.slate : INK.dust;
       const tw = Math.max(1, cols * 0.16);
-      rect(cx - cols / 2, top, tw, rows + 1, dark);
-      rect(cx + cols / 2 - tw, top, tw, rows + 1, dark);
-      rect(cx - cols / 2 + tw, top + rows * 0.4, cols - tw * 2, rows * 0.6 + 1, dark);
-      for (let c = 0; c < cols - tw * 2; c++) put(cx - cols / 2 + tw + c, top + rows * 0.4 - 1, '^', mid);
-      const rr = Math.max(1, rows * 0.15);
-      for (let r = -rr; r <= rr; r++) for (let c = -rr * 1.7; c <= rr * 1.7; c++) if ((c / 1.7) ** 2 + r * r <= rr * rr) glow(cx + c, top + rows * 0.62 + r, '*', INK.lilac, INK.plum);
+      rect(cx - cols / 2, top, tw, rows + 1, body);
+      rect(cx + cols / 2 - tw, top, tw, rows + 1, body);
+      rect(cx - cols / 2 + tw, top + rows * 0.4, cols - tw * 2, rows * 0.6 + 1, body);
+      for (let c = 0; c < cols - tw * 2; c++) put(cx - cols / 2 + tw + c, top + rows * 0.4 - 1, '^', INK.lilac);
+      put(cx - cols / 2 + tw / 2, top - 1, '^', INK.lilac);
+      put(cx + cols / 2 - tw / 2, top - 1, '^', INK.lilac);
+      for (let y = top; y <= base; y += 2) {
+        put(cx - cols / 2 + tw / 2, y, ':', INK.lilac, body);
+        put(cx + cols / 2 - tw / 2, y, ':', INK.lilac, body);
+      }
+      const rr = Math.max(1, rows * 0.16);
+      for (let r = -rr; r <= rr; r++) for (let c = -rr * 1.7; c <= rr * 1.7; c++) if ((c / 1.7) ** 2 + r * r <= rr * rr) glow(cx + c, top + rows * 0.66 + r, (Math.round(c) + Math.round(r)) % 2 ? '*' : 'o', INK.paper, (c / 1.7) ** 2 + r * r > rr * rr * 0.5 ? INK.plum : INK.lilac);
       break;
     }
     case 'still': {
@@ -977,19 +991,36 @@ export function viewFor(v: Vista, hz: number): Pano | null {
   return p;
 }
 
-/** Lay the view down, with its moving parts: glints, windows, smoke, fires, blades, blooms. */
-export function drawView(s: Screen, p: Pano, v: Vista, t: number): void {
-  const hz = p.hz;
-  const N = COLS * hz;
-  for (let i = COLS * 3; i < N; i++) {
+function blit(s: Screen, p: Pano, from: number, to: number): void {
+  for (let i = from; i < to; i++) {
     if (p.bg[i] === 255 && p.g[i] === 0) continue;
     if (p.bg[i] !== 255) s.bg[i] = p.bg[i];
     s.g[i] = p.g[i];
     s.fg[i] = p.fg[i];
   }
+}
+
+/** The land lying flat ahead, laid over the top rows of the ground, after the ground is drawn. */
+export function drawViewNear(s: Screen, p: Pano, v: Vista, t: number): void {
+  blit(s, p, COLS * p.hz, COLS * (p.hz + NEAR));
+  for (let k = 0; k < p.glints.length; k++) {
+    const i = p.glints[k];
+    if (i < COLS * p.hz) continue;
+    if (Math.sin(t * 1.3 + k * 2.7) > 0.7) {
+      s.g[i] = glyphIndex('~');
+      s.fg[i] = v.light === 'day' ? INK.frost : INK.teal;
+    }
+  }
+}
+
+/** Lay the view down, with its moving parts: glints, windows, smoke, fires, blades, blooms. */
+export function drawView(s: Screen, p: Pano, v: Vista, t: number): void {
+  const hz = p.hz;
+  blit(s, p, COLS * 3, COLS * hz);
   // Water catching the light.
   for (let k = 0; k < p.glints.length; k++) {
     const i = p.glints[k];
+    if (i >= COLS * hz) continue;
     if (Math.sin(t * 1.3 + k * 2.7) > 0.82) {
       s.g[i] = glyphIndex('~');
       s.fg[i] = v.light === 'day' ? INK.frost : v.cell.region === 'inksea' || p.bg[i] === INK.ink ? INK.slate : INK.teal;
@@ -1062,7 +1093,7 @@ export function drawView(s: Screen, p: Pano, v: Vista, t: number): void {
 
 /** Where the sun or moon stands, as a column on screen, or null if it is behind you. */
 export function skyColumn(v: Vista, azimuth: number): number | null {
-  let d = azimuth - FACINGS[facingFor(v)];
+  let d = azimuth - FACINGS[facingFor(v)] - TURN;
   while (d > 180) d -= 360;
   while (d < -180) d += 360;
   if (Math.abs(d) > 42) return null;
@@ -1071,7 +1102,7 @@ export function skyColumn(v: Vista, azimuth: number): number | null {
 
 /** How much of the warm end of the sky is in front of you at dawn or dusk, 0 to 1. */
 export function warmth(v: Vista, azimuth: number): number {
-  let d = Math.abs(azimuth - FACINGS[facingFor(v)]) % 360;
+  let d = Math.abs(azimuth - FACINGS[facingFor(v)] - TURN) % 360;
   if (d > 180) d = 360 - d;
   return Math.max(0, Math.cos(rad(d)) * 0.5 + 0.5);
 }

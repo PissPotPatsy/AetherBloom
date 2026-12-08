@@ -1,4 +1,4 @@
-import { COLS, INK, ROWS, Screen, bayerAt, toScript } from './render';
+import { COLS, INK, ROWS, Screen, bayerAt, grainAt, toScript } from './render';
 import { darker, hash3 } from './written';
 import { audio } from './audio';
 
@@ -187,12 +187,12 @@ class Weather {
     for (let y = Math.max(0, y0); y < Math.min(ROWS, y1); y++) {
       const low = 0.4 + 0.8 * ((y - y0) / Math.max(1, y1 - y0));
       for (let x = 0; x < COLS; x++) {
-        // Smooth drifting banks, printed as an ordered dither so it reads as haze, not blocks.
+        // Smooth drifting banks, printed as an even grain so it reads as haze, not blocks or stripes.
         const n = vnoise((x + drift) / 14, y / 5, 61) * 0.65 + vnoise((x + drift * 0.6) / 6, y / 3, 62) * 0.35;
         const d = Math.max(0, Math.min(1, (this.fog * low * 1.5 - n * 0.6) * 1.6));
         if (d <= 0.02) continue;
         const i = y * COLS + x;
-        const dot = bayerAt(x, y) < d;
+        const dot = grainAt(Math.floor((x + drift) / 3), y) < d;
         if (s.g[i] && d > 0.35) s.fg[i] = darker(s.fg[i], d > 0.7 ? 2 : 1);
         const bg = s.bg[i];
         if (bg === INK.ink || bg === 255) s.bg[i] = dot ? (d > 0.6 ? INK.slate : INK.panel) : bg === 255 ? INK.ink : bg;

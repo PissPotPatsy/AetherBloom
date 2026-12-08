@@ -192,8 +192,8 @@ const BUMPS: Array<[number, number, number, number]> = [
   [34, 6, 7, 0.12],
   [34.5, 6.5, 2, 0.1],
   [36.5, 30.5, 1.8, 0.5],
-  [26.5, 26.5, 2, 0.5],
-  [16.5, 19.5, 1.3, 0.75],
+  [26.5, 26.5, 2, 0.22],
+  [16.5, 19.5, 1.2, 0.12],
   [27.5, 8.5, 1.5, 0.12],
 ];
 
@@ -329,6 +329,12 @@ export function cellAt(x: number, y: number, act = 1): Cell {
       terrain = 'island';
       name = 'The Shoal';
       landmark = 'shoal';
+    } else if (place?.[0] === 'tollhouse') {
+      terrain = 'island';
+      name = 'The Tollhouse, on its stilts';
+    } else if (place?.[0] === 'brinehouses' || place?.[0] === 'saltmere') {
+      terrain = 'island';
+      name = 'Saltmere Island';
     } else if (place?.[0] === 'greatkiln' || place?.[0] === 'kilnhold') {
       terrain = 'island';
       name = 'The Kiln Island';

@@ -1,9 +1,9 @@
-import { COLS, INK, ROWS, Screen, bayerAt, toScript } from './render';
+import { COLS, INK, ROWS, Screen, bayerAt, grainAt, toScript } from './render';
 import { fine, paintMoon } from './fine';
 import { Cell, Region, Terrain } from './world';
 import { WeatherSet, weather } from './weather';
 import { darker, hash3, inscribe, light, written } from './written';
-import { Pano, drawView, hasView, skyColumn, viewFor, warmth } from './vista';
+import { Pano, drawView, drawViewNear, hasView, skyColumn, viewFor, warmth } from './vista';
 
 /**
  * Battle backgrounds, built from the cell the fight is in. Five layers, each chosen and laid out by
@@ -109,7 +109,7 @@ function drawSky(s: Screen, v: Vista, t: number, eye = HZ): void {
       for (let x = 0; x < COLS; x++) {
         const n = (Math.sin(x * 0.071 + t * 0.12 + cell.seed) * Math.sin(y * 0.83 + x * 0.019) + Math.sin(x * 0.023 - y * 0.31 + cell.seed * 0.7)) * 0.25 + 0.5;
         const k = cloud * (1 - (y - 3) / (HZ - 3)) * (0.6 + n * 0.5);
-        if (bayerAt(x, y) < k) s.bg[y * COLS + x] = k > 0.55 ? top : under;
+        if (grainAt(Math.floor((x + Math.floor(t * 1.5)) / 4), y) < k) s.bg[y * COLS + x] = k > 0.55 ? top : under;
       }
     }
   }
@@ -220,7 +220,12 @@ function drawProps(s: Screen, v: Vista, t: number): void {
       for (let i = 0; i < (ring ? 6 : 2); i++) {
         const x = 6 + i * 14 + Math.floor(h(seed, 20 + i) * 6);
         const hh = 5 + Math.floor(h(seed, 30 + i) * 5);
-        F(s, x, HZ + 1 - hh, 3, hh, INK.dust);
+        // A standing stone: a worn, rounded head, lichen, and a lean.
+        for (let r = 0; r < hh; r++) {
+          const y = HZ + 1 - hh + r;
+          const lean = Math.round(((hh - r) / hh) * (h(seed, 40 + i) - 0.5) * 2);
+          for (let c = 0; c < 3; c++) W(s, x + c + lean, y, r === 0 ? (c === 1 ? 'n' : ' ') : h(seed, i * 50 + r * 3 + c) > 0.8 ? ',' : ' ', r === 0 ? INK.bone : INK.sage, INK.dust);
+        }
         if (ring) inscribe(s, x, HZ - hh + 2, 3, 'ash', INK.slate, i);
       }
       break;
@@ -319,9 +324,15 @@ function drawProps(s: Screen, v: Vista, t: number): void {
       }
       break;
     case 'island':
-      for (let i = 0; i < 4; i++) {
-        const x = Math.floor(h(seed, 20 + i) * 90);
-        F(s, x, HZ - 2, 6 + Math.floor(h(seed, 30 + i) * 6), 3, INK.slate);
+      // Rocks at the water's edge: rounded, cracked, with a tuft or two of grass on top.
+      for (let i = 0; i < 3; i++) {
+        const x = 4 + i * 30 + Math.floor(h(seed, 20 + i) * 12);
+        const w = 7 + Math.floor(h(seed, 30 + i) * 7);
+        const hh = 2 + Math.floor(h(seed, 35 + i) * 3);
+        for (let c = 0; c < w; c++) {
+          const top = HZ + 1 - Math.round(Math.sqrt(Math.max(0, 1 - ((c - w / 2) / (w / 2)) ** 2)) * hh);
+          for (let y = top; y <= HZ + 1; y++) W(s, x + c, y, y === top ? (h(seed, c + i * 40) > 0.7 ? '"' : '_') : h(seed, c * 9 + y) > 0.85 ? '/' : ' ', y === top ? INK.sage : INK.panel, y === top ? INK.dust : INK.slate);
+        }
       }
       break;
   }
@@ -366,7 +377,7 @@ function water(s: Screen, v: Vista, t: number, y0: number, ink: number, glint: n
   for (let y = y0; y < ROWS; y++) {
     const k = y - y0;
     for (let x = 0; x < COLS; x++) {
-      s.bg[y * COLS + x] = bayerAt(x, y) < 0.04 + k * 0.012 ? ink : INK.ink;
+      s.bg[y * COLS + x] = grainAt(x, y) < 0.04 + k * 0.012 ? ink : INK.ink;
       if (k % 2 === 1 && Math.sin(x * 0.7 + y + t * (1.2 + k * 0.2) + v.cell.seed) > 0.86) W(s, x, y, '~', glint);
     }
   }
@@ -411,7 +422,7 @@ function drawGround(s: Screen, v: Vista, t: number): void {
         moor: [v.light === 'day' ? INK.teal : INK.panel, INK.sage, '",`'],
         stones: [INK.panel, INK.dust, '",.'],
         kiln: [INK.plum, INK.ember, '.,`'],
-        saltpan: [v.light === 'day' ? INK.paper : INK.dust, INK.bone, '-._'],
+        saltpan: [v.light === 'day' ? INK.bone : INK.dust, v.light === 'day' ? INK.dust : INK.bone, '-._'],
         brine: [INK.slate, INK.frost, '-.'],
         orchard: [INK.plum, INK.lilac, '*.\''],
         stacks: [INK.panel, INK.brass, '_='],
@@ -426,9 +437,10 @@ function drawGround(s: Screen, v: Vista, t: number): void {
       const [bg, fg, chs] = ground[tr] ?? [INK.panel, INK.slate, '.'];
       for (let y = HZ; y < ROWS; y++) {
         for (let x = 0; x < COLS; x++) {
-          s.bg[y * COLS + x] = bayerAt(x, y) < 0.15 + (y - HZ) * 0.02 ? fg === INK.sage ? INK.teal : INK.slate : bg;
+          // A light grain of a second ink, thickening a little toward the front: soil, not a checkerboard.
+          s.bg[y * COLS + x] = grainAt(x, y) < 0.05 + (y - HZ) * 0.012 ? (fg === INK.sage ? INK.teal : bg === INK.panel ? INK.ink : INK.slate) : bg;
           const k = h(seed, x * 64 + y);
-          if (k > 0.82) W(s, x, y, chs[Math.floor(k * 100) % chs.length], fg);
+          if (k > 0.9) W(s, x, y, chs[Math.floor(k * 100) % chs.length], fg);
           // Rain stands in puddles on hard ground and reflects the light.
           if (wet && (tr === 'street' || tr === 'road' || tr === 'saltpan') && k < 0.07) W(s, x, y, '~', INK.frost, INK.slate);
         }
@@ -547,6 +559,7 @@ export function drawVista(s: Screen, v: Vista, t: number): void {
   } else drawIndoors(s, v);
   if (written.on) writeVista(s, v, t, HZ, skyBg);
   drawGround(s, v, t);
+  if (p) drawViewNear(s, p, v, t);
   if (!drawSetPiece(s, v, t)) drawProps(s, v, t);
 }
 
@@ -575,6 +588,71 @@ function drawAir(s: Screen, v: Vista, t: number): void {
 
 // ------------------------------------------------------------------ the story's places, set by hand
 
+/**
+ * Drowned Vell, and the Reedways under the sea (Act III on): the tops of the houses Sera walked past,
+ * a lamp post or two still standing up out of the water, mooring posts, and nothing burning.
+ */
+function drownedStreets(s: Screen, v: Vista, t: number): void {
+  const seed = v.cell.seed;
+  const night = v.light === 'night' || v.light === 'dusk';
+  for (let i = 0; i < 5; i++) {
+    const x = 2 + i * 19 + Math.floor(h(seed, 20 + i) * 6);
+    const w = 10 + Math.floor(h(seed, 30 + i) * 6);
+    const rise = 2 + Math.floor(h(seed, 40 + i) * 4);
+    for (let r = 0; r < rise; r++) for (let c = r; c < w - r; c++) W(s, x + c, HZ + 1 - rise + r + 1, c === r ? '/' : c === w - r - 1 ? '\\' : ' ', INK.dust, night ? INK.panel : INK.slate);
+    if (h(seed, 50 + i) > 0.6) for (let y = HZ - 6 - rise; y < HZ + 1; y++) W(s, x + w / 2, y, y === HZ - 6 - rise ? '^' : '|', INK.dust, night ? INK.panel : INK.slate);
+  }
+  for (let i = 0; i < 2; i++) {
+    const x = 30 + i * 38 + Math.floor(h(seed, 60 + i) * 8);
+    for (let y = HZ - 8; y < HZ + 2; y++) W(s, x, y, '|', INK.brass);
+    W(s, x, HZ - 9, 'o', INK.slate);
+  }
+  for (let i = 0; i < 6; i++) W(s, 4 + Math.floor(h(seed, 70 + i) * 88), HZ + 1 + Math.floor(Math.sin(t * 0.8 + i) + 1), '~', INK.frost);
+}
+
+/**
+ * The Drowned Registry (Act III on): Quire under the sea. The glass roofs are broken arches with
+ * the sky through them, the census walls lean half under the water, and ledgers float in the
+ * canals with the ink running out of them; frost hangs where Ilm reads to a city that can't hear.
+ */
+function drownedRegistry(s: Screen, v: Vista, t: number): void {
+  const seed = v.cell.seed;
+  // What is left of the glass roofs: arches with whole panes gone.
+  for (let x = 0; x < COLS; x++) {
+    const k = (x % 26) / 25;
+    const y = 5 + Math.round((1 - Math.sin(k * Math.PI)) * 6);
+    if (h(seed, Math.floor(x / 4) + 7) < 0.35) continue;
+    W(s, x, y, x % 26 === 0 ? '|' : h(seed, x + 300) < 0.1 ? '/' : '_', INK.frost);
+    if (x % 26 === 0) for (let r = y + 1; r < HZ; r++) if (h(seed, r * 7 + x) > 0.3) W(s, x, r, '|', INK.frost);
+  }
+  // Census walls, leaning, sunk to their middles; the water line cuts across the names.
+  for (let i = 0; i < 3; i++) {
+    const x = 3 + i * 30 + Math.floor(h(seed, 20 + i) * 6);
+    const lean = (h(seed, 30 + i) - 0.5) * 0.4;
+    for (let r = 0; r < 14; r++) {
+      const y = HZ - 12 + r;
+      const off = Math.round((13 - r) * lean);
+      for (let c = 0; c < 18; c++) W(s, x + c + off, y, ' ', INK.dust, y >= HZ ? INK.slate : INK.bone);
+      if (y < HZ && r % 2 === 0) inscribe(s, x + 1 + off, y, 16, 'name born died entered ', y >= HZ - 2 ? INK.frost : INK.dust, y * 5 + i);
+    }
+  }
+  // Ledgers afloat, drifting, their ink running into the water behind them.
+  for (let i = 0; i < 9; i++) {
+    const x = Math.floor((h(seed, 50 + i) * 150 + t * (0.8 + h(seed, 60 + i))) % COLS);
+    const y = HZ + 1 + Math.floor(h(seed, 70 + i) * 5);
+    W(s, x, y, '=', INK.bone);
+    W(s, x + 1, y, '=', INK.bone);
+    for (let k = 1; k < 4; k++) W(s, x - k, y, '~', k === 1 ? INK.dust : INK.slate);
+  }
+  // Frost, hanging in the air over the canal.
+  for (let i = 0; i < 14; i++) {
+    const x = 20 + Math.floor(h(seed, 90 + i) * 70 + Math.sin(t * 0.4 + i) * 2);
+    const y = 12 + Math.floor(h(seed, 110 + i) * 14 + Math.cos(t * 0.3 + i));
+    W(s, x, y, i % 3 ? '.' : '*', INK.frost);
+  }
+  if (written.on) light.add(55, 20, 26, 0.35);
+}
+
 function box(s: Screen, x: number, y: number, w: number, hh: number, bg: number, edge?: number): void {
   for (let r = 0; r < hh; r++) {
     for (let c = 0; c < w; c++) {
@@ -600,6 +678,14 @@ function fireAt(s: Screen, x: number, y: number, w: number, t: number, big = 1):
 export function drawSetPiece(s: Screen, v: Vista, t: number): boolean {
   const lm = v.cell.landmark;
   const night = v.light === 'night' || v.light === 'dusk';
+  if (v.act >= 3 && (lm === 'quire' || lm === 'stacks' || lm === 'lanternroom')) {
+    drownedRegistry(s, v, t);
+    return true;
+  }
+  if (v.act >= 3 && (lm === 'steps' || lm === 'market' || lm === 'bridge' || lm === 'row' || lm === 'reedways')) {
+    drownedStreets(s, v, t);
+    return true;
+  }
   switch (lm) {
     case 'steps': {
       // The Ferry Steps: stone stairs running down into the river from the left, mooring posts, the
@@ -607,14 +693,14 @@ export function drawSetPiece(s: Screen, v: Vista, t: number): boolean {
       for (let k = 0; k < 10; k++) {
         const x = k * 7;
         const y = 12 + k * 2;
-        for (let r = y; r < HZ + 2; r++) for (let c = 0; c < 8; c++) W(s, x + c, r, r === y ? '=' : (r - y) % 2 ? ' ' : '_', r === y ? INK.bone : INK.slate, INK.dust);
+        for (let r = y; r < HZ + 2; r++) for (let c = 0; c < 8; c++) W(s, x + c, r, r === y ? '=' : (r - y) % 2 ? ' ' : '_', r === y ? (night ? INK.dust : INK.bone) : INK.slate, night ? INK.slate : INK.dust);
       }
       for (let i = 0; i < 4; i++) for (let y = HZ - 4; y < HZ + 3; y++) W(s, 72 + i * 6, y, '#', INK.brass);
       for (let i = 0; i < 3; i++) for (let y = 6 + i * 2; y < HZ + 2; y++) W(s, 40 + i * 17 + Math.round((y - 6) * 0.2), y, '/', INK.brass);
       const bx = 14;
       for (let c = 0; c < 26; c++) W(s, bx + c, HZ + 2, c === 0 ? '\\' : c === 25 ? '/' : '_', INK.brass, INK.plum);
       for (let c = 2; c < 24; c += 3) W(s, bx + c, HZ + 1, '=', INK.bone);
-      fireAt(s, bx + 3, HZ, 20, t, 3);
+      fireAt(s, bx + 4, HZ, 18, t, 2);
       return true;
     }
     case 'market': {
@@ -832,8 +918,8 @@ export function drawSetPiece(s: Screen, v: Vista, t: number): boolean {
       }
       for (let i = 0; i < 4; i++) {
         const x = 2 + i * 24;
-        box(s, x, 12, 20, HZ + 1 - 12, INK.bone);
-        for (let y = 13; y < HZ; y += 2) inscribe(s, x + 1, y, 18, 'name born died entered ', INK.dust, y * 5 + i);
+        box(s, x, 12, 20, HZ + 1 - 12, night ? INK.dust : INK.bone);
+        for (let y = 13; y < HZ; y += 2) inscribe(s, x + 1, y, 18, 'name born died entered ', night ? INK.slate : INK.dust, y * 5 + i);
       }
       return true;
     }

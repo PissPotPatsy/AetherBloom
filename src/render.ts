@@ -124,6 +124,16 @@ export function bayerAt(x: number, y: number): number {
   return BAYER[((y % 4) + 4) % 4][((x % 4) + 4) % 4] / 16;
 }
 
+/**
+ * A grain threshold for haze, fog and ground: an even scatter with no rows or columns in it. The
+ * ordered dither makes vertical combs on these tall cells; this reads as mist or soil instead.
+ */
+export function grainAt(x: number, y: number): number {
+  let h = (x * 374761393 + y * 668265263) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
 /** A 160x60 page of printed cells, rasterised to a 960x540 pixel buffer. */
 export class Screen {
   readonly g = new Uint16Array(COLS * ROWS);
