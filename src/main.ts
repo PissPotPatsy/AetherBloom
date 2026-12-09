@@ -102,6 +102,8 @@ function backToHall(won: boolean): boolean {
   return true;
 }
 const below = (): boolean => battle.encounter === 'under' || battle.encounter === 'guild';
+/** A fight started from a chapter's street, which goes back to the street when it ends. */
+const fromWalk = (): boolean => !rehearsing && (battle.encounter === 'wake' || battle.encounter === 'clock' || (battle.encounter === 'boss' && bossSetup.back === 'walk'));
 
 /** Go down into Under-Vell: dry in Act I, drowned in Act III. */
 function startUnder(state: UnderState): void {
@@ -815,6 +817,7 @@ function roomFor(to: Scene): Room {
     if (battleHall) return gallery?.hall.grand ? 'vast' : 'hall';
     if (battle.encounter === 'under' || battle.encounter === 'guild') return 'tunnel';
     if (battle.encounter === 'court') return 'cathedral';
+    if (battle.encounter === 'clock' || (battle.encounter === 'boss' && bossSetup.back === 'walk')) return 'hall';
     if (battle.encounter === 'road' || battle.encounter === 'boss') return 'open';
     return 'street';
   }
@@ -912,23 +915,35 @@ function startChapterOne(): void {
 }
 
 function courtOpen(): boolean {
-  return saved.has('oil') && saved.has('ferry') && saved.has('row');
+  return saved.has('oil') && saved.has('ferry') && saved.has('row') && saved.has('clock');
 }
 
-/** Act I runs in order: the Ferry Steps, Lampwrights' Row, the Oil Market, then the Court. */
+/** Chapter 5: the climb up the stopped Clock Tower, the Hour-Keeper at the top, and the view. */
+function startTower(): void {
+  const w = new Walk('tower');
+  w.onDone = () => {
+    saved.add('clock');
+    storyFlags.add('boss:hourkeeper');
+    journey.beaten.add('hourkeeper');
+    go('map');
+  };
+  nextWalk = w;
+  go('walk');
+}
+
+/** Act I runs in order: the Ferry Steps, Lampwrights' Row, the Oil Market, the Clock Tower, then the Court. */
 function districtState(id: EncounterId): MapNode['state'] {
   if (saved.has(id)) return 'lit';
   if (id === 'row' && !saved.has('ferry')) return 'locked';
   if (id === 'oil' && !saved.has('row')) return 'locked';
+  if (id === 'clock' && !saved.has('oil')) return 'locked';
   if (id === 'court' && !courtOpen()) return 'locked';
   return 'open';
 }
 
-/** The map's nodes: the four districts that can still be saved, and the Clock Tower, lost to the river. */
+/** The map's nodes: the districts of Vell that can still be saved, the Clock Tower among them. */
 function mapNodes(): MapNode[] {
-  const nodes: MapNode[] = DISTRICTS.map((d, i) => ({ name: d.name, x: d.x, y: d.y, state: districtState(d.id), selected: i === mapSel }));
-  nodes.push({ name: 'THE CLOCK TOWER', x: 88, y: 50, state: 'lost', selected: false });
-  return nodes;
+  return DISTRICTS.map((d, i) => ({ name: d.name, x: d.x, y: d.y, state: districtState(d.id), selected: i === mapSel }));
 }
 
 function plateText(): { kicker: string; title: string; body: string } {
@@ -1033,11 +1048,15 @@ function update(dt: number): void {
 
   if (scene === 'walk') walk.update(still || overlay ? 0 : dt, overlay ? { left: false, right: false } : held);
   if (scene === 'walk' && walk.fight && !tr && !walkFightOn) {
-    // Chapter 1: the Smoothfaces in the dark past the lantern.
+    // A chapter's fight, started from the street: the Smoothfaces past the lantern, the Sentries in the tower, the Hour-Keeper.
     walkFightOn = true;
     belowSetup.foes = walk.fight.foes;
     belowSetup.lead = walk.fight.lead;
-    encounter = 'wake';
+    if (walk.fight.boss) {
+      bossSetup.id = walk.fight.boss;
+      bossSetup.back = 'walk';
+      encounter = 'boss';
+    } else encounter = walk.mode === 'tower' ? 'clock' : 'wake';
     newBattle();
     go('battle');
   }
@@ -1228,7 +1247,9 @@ function handleKey(k: string): void {
           plateReveal = total;
           break;
         }
-        if (plate === 'district' || plate === 'court') {
+        if (plate === 'district' && plateId === 'clock') {
+          startTower();
+        } else if (plate === 'district' || plate === 'court') {
           encounter = plateId;
           newBattle();
           go('battle');
@@ -1262,7 +1283,7 @@ function handleKey(k: string): void {
         go('codex');
         break;
       }
-      if (battle.encounter === 'wake' && (k === 'cancel' || k === 'confirm')) {
+      if (fromWalk() && (k === 'cancel' || k === 'confirm')) {
         walkFightOn = false;
         walk.afterFight();
         keepWalk = true;
@@ -1322,13 +1343,13 @@ function handleKey(k: string): void {
         go('codex');
         break;
       }
-      if (battle.encounter === 'boss' && !rehearsing && (k === 'cancel' || (k === 'confirm' && optSel === 1))) {
+      if (battle.encounter === 'boss' && !rehearsing && bossSetup.back === 'road' && (k === 'cancel' || (k === 'confirm' && optSel === 1))) {
         journey.afterBoss(bossSetup.id, false);
         go('journey');
         break;
       }
-      if (battle.encounter === 'wake' && (k === 'cancel' || k === 'confirm')) {
-        // Chapter 1's fight has nowhere to retreat to: the lantern steadies, and they stand again.
+      if (fromWalk() && (k === 'cancel' || k === 'confirm')) {
+        // A chapter's fight has nowhere to retreat to: the lantern steadies, and they stand again.
         newBattle();
         go('battle');
         break;
@@ -3414,6 +3435,7 @@ function drawMap(): void {
   screen.text(157 - count.length, 1, count, lit === 3 ? INK.gold : INK.dust);
   screen.hline(0, 2, COLS, '-', INK.slate);
 
+  // Lampwrights' Row to the Oil Market, the market to the Ferry Steps, the Steps to the Clock Tower, the tower to the Court.
   drawVellMap(screen, t, mapNodes(), [
     [1, 2],
     [2, 0],
@@ -3437,7 +3459,9 @@ function drawMap(): void {
           ? 'DARK - the Ferry Steps first'
           : d.id === 'oil'
             ? "DARK - Lampwrights' Row first"
-            : 'DARK - light the three streets first'
+            : d.id === 'clock'
+              ? 'DARK - the Oil Market first'
+              : 'DARK - the bridges are held until the clock runs'
         : 'DARK';
   screen.paragraph(106, 14, 49, status, state === 'lit' ? INK.brass : INK.plum, 2);
   screen.text(106, 17, 'IN THE DARK', INK.gold);
@@ -3451,7 +3475,7 @@ function drawMap(): void {
     screen.paragraph(106, 14, 49, storyFlags.has('under:done') ? (storyFlags.has('under:let') ? 'LIT. Below it, the Keeper keeps the living lines.' : 'LIT. Below it, the dead lines are still fed.') : 'LIT. A stair behind the vats goes down. Something below is still pumping.', INK.brass, 2);
   }
   // The party talking between fights, each in their own voice.
-  const stage = saved.has('oil') ? 'oil' : saved.has('row') ? 'row' : saved.has('ferry') ? 'ferry' : 'start';
+  const stage = saved.has('clock') ? 'clock' : saved.has('oil') ? 'oil' : saved.has('row') ? 'row' : saved.has('ferry') ? 'ferry' : 'start';
   const talk = MAP_TALK[stage];
   const ln = talk[Math.floor(mapTalkT / 7) % talk.length];
   const age = mapTalkT % 7;
@@ -4147,7 +4171,8 @@ if (debugHook) {
     inv: () => inv,
     audio,
     storyFlags: () => storyFlags,
+    saved: () => saved,
     screen,
-    state: () => ({ scene, phase: battle.phase, outcome: battle.outcome, awaiting: battle.awaiting }),
+    state: () => ({ scene, phase: battle.phase, outcome: battle.outcome, awaiting: battle.awaiting, mapSel }),
   };
 }

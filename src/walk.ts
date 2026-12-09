@@ -14,6 +14,7 @@ const CLIMATE: Record<string, WeatherSet> = {
   market: { wind: 0.5, rain: 0, fog: 0.05 },
   steps: PRESETS.mist,
   court: { wind: 0, rain: 0, fog: 0 },
+  tower: { wind: 0.12, rain: 0, fog: 0.06 },
   run: { wind: -0.85, rain: 0.95, fog: 0.2, storm: true },
   dawn: { wind: 0.2, rain: 0.1, fog: 0.35 },
 };
@@ -68,7 +69,7 @@ const PORTRAIT_OF: Record<string, PortraitKey> = {
  * the houses. The prologue is the first use: the city at dusk, the Reading in the Court, and the run.
  */
 
-export type StreetId = 'row' | 'market' | 'steps' | 'court';
+export type StreetId = 'row' | 'market' | 'steps' | 'court' | 'tower';
 
 interface House {
   x: number;
@@ -207,7 +208,17 @@ const STREETS: Record<StreetId, Street> = {
     npcs: [{ id: 'ilm', name: 'AN OLD MAN', x: 142, hero: 'ilm' }],
     spots: [{ id: 'altar', x: 74, label: 'the altar' }],
   },
+  // Chapter 5: inside the Clock Tower, from the flooded gearworks up to the bell loft.
+  tower: { name: 'THE CLOCK TOWER', width: 330, houses: [], lamps: [], npcs: [], spots: [] },
 };
+
+/** The Clock Tower's three floors, by how far along the climb the company is. */
+const TOWER_FLOORS: Array<{ from: number; name: string }> = [
+  { from: 0, name: 'THE CLOCK TOWER \u00b7 THE GEARWORKS' },
+  { from: 110, name: 'THE CLOCK TOWER \u00b7 THE ESCAPEMENT' },
+  { from: 220, name: 'THE CLOCK TOWER \u00b7 THE BELL LOFT' },
+];
+const towerFloor = (x: number): number => (x >= 220 ? 2 : x >= 110 ? 1 : 0);
 
 type Step =
   | { kind: 'say'; who?: string; text: string; shot?: Shot }
@@ -289,9 +300,15 @@ export class Walk {
    * Chapter 1, The Last Lamp: waking in the Lamplighters' hall after the Reading, the Row under water to
    * the knee, nothing lit but the lantern. 'wake' plays it; 'prologue' is the walk to the Reading.
    */
-  mode: 'prologue' | 'wake' = 'prologue';
-  /** A fight the walk is asking for (the Smoothfaces in the dark past the light); main takes it from here. */
-  fight: { foes: string[]; lead: string } | null = null;
+  mode: 'prologue' | 'wake' | 'tower' = 'prologue';
+  /** A fight the walk is asking for (the Smoothfaces in the dark past the light); main takes it from here. A boss fight names its boss. */
+  fight: { foes: string[]; lead: string; boss?: string } | null = null;
+  /** Chapter 5's beats: 0 climbing, 1 the gearworks fought, 2 the escapement fought, 3 at the bell, 4 the Hour-Keeper beaten, 5 the view. */
+  private towerStage = 0;
+  /** Seconds since the view from the top opened (0 while it is shut). */
+  private viewT = 0;
+  /** Once the clock runs again, the wheels turn. */
+  private clockRuns = false;
   /** Chapter 1's beats: 0 walking to the dark, 1 fought, 2 met Dace on the bridge. */
   private wakeStage = 0;
 
@@ -308,10 +325,14 @@ export class Walk {
   private closeup = -1;
   private water = 46;
 
-  constructor(mode: 'prologue' | 'wake' = 'prologue') {
+  constructor(mode: 'prologue' | 'wake' | 'tower' = 'prologue') {
     this.mode = mode;
     if (mode === 'wake') {
       this.wakeUp();
+      return;
+    }
+    if (mode === 'tower') {
+      this.climbIn();
       return;
     }
     audio.music('dusk');
@@ -374,8 +395,113 @@ export class Walk {
     }
   }
 
+  // ------------------------------------------------------------------ Chapter 5: The Clock Tower
+
+  /**
+   * The Sentries on the bridges to the Court move only on the hour, and there has been no hour since the
+   * oldest lamp went out. The company climbs the stopped tower to start it again.
+   */
+  private climbIn(): void {
+    audio.music('map');
+    this.street = 'tower';
+    this.light = 'night';
+    this.x = 50;
+    this.facing = 1;
+    this.named = true;
+    this.lantern = true;
+    this.flags.add('aubel');
+    this.flags.add('dace');
+    this.join('bryn');
+    this.join('linnet');
+    this.join('odalys');
+    this.say(undefined, 'The Clock Tower. Its door is off its hinges and the river is in the bottom of it, among the gearworks. Above, very far up, the great bell hangs still.');
+    this.say('LINNET', 'The bridges to the Court are held by Sentries, and Sentries only move on the hour. There hasn\u2019t been an hour since the oldest lamp went out. (I asked the clock. It didn\u2019t answer.)', { left: 'sera', right: 'linnet' });
+    this.say('ODALYS', 'So we go up and make one.');
+    this.say('BRYN', 'Wet stairs. Lovely. Mind the wheels, they bite.', { left: 'sera', right: 'bryn' });
+  }
+
+  /** Chapter 5 as the climb goes. */
+  private towerBeats(): void {
+    if (this.busy || this.fadeDir !== 0 || this.fight) return;
+    if (this.towerStage === 0 && this.x > 66) {
+      this.towerStage = 0.5;
+      this.say(undefined, 'Two bells hang over the water between the wheels, each above its own shadow. As the light reaches them they turn.');
+      this.say('SERA', 'Watch them. They swing before they strike.');
+      this.act(() => {
+        this.fight = { foes: ['sentry', 'sentry'], lead: 'Two Hollow Sentries turn over the flooded gearworks. Watch the bells: they swing before they strike.' };
+      });
+    }
+    if (this.towerStage === 1 && this.x > 112) {
+      this.towerStage = 1.2;
+      this.say(undefined, 'Up the first stair, out of the water. Dry boards, and over them the escapement: a wheel as tall as a house, stopped between one tooth and the next.');
+      this.say('LINNET', 'Forty stairs. (I counted.) (There will be more.)', { left: 'sera', right: 'linnet' });
+    }
+    if (this.towerStage === 1.2 && this.x > 172) {
+      this.towerStage = 1.5;
+      this.say(undefined, 'A Sentry hangs in the stopped pendulum\u2019s shadow, and a moth comes off the wheel toward the names you carry.');
+      this.act(() => {
+        this.fight = { foes: ['sentry', 'lampmoth'], lead: 'A Sentry over the escapement, and a lamp-moth drawn to the names you hold.' };
+      });
+    }
+    if (this.towerStage === 2 && this.x > 224) {
+      this.towerStage = 2.5;
+      this.say(undefined, 'The bell loft. The louvres stand open on the night, and the great bell fills the middle of it. Something is welded to the bell, and a clock face is set in it, the hands stopped at nothing.');
+      this.say('BRYN', 'Something\u2019s welded to it.', { left: 'sera', right: 'bryn' });
+      this.say('SERA', 'It moves on the hour. Count the chimes.');
+      this.say('ODALYS', 'Every third one, guard. I can count to three.');
+    }
+    if (this.towerStage === 2.5 && this.x > 262) {
+      this.towerStage = 3;
+      this.act(() => {
+        this.fight = { foes: ['hourkeeper'], lead: 'Above the stopped gearworks, a Sentry hangs welded to the great bell. The hands on its face begin to move.', boss: 'hourkeeper' };
+      });
+    }
+  }
+
+  /** The view from the top, and the clock taking up the hour again. */
+  private theView(): void {
+    this.towerStage = 5;
+    this.say(undefined, 'The Hour-Keeper comes away from the bell in pieces. The loft is quiet. Through the louvres, the whole of Vell lies below.');
+    this.act(() => {
+      this.viewT = 0.0001;
+    });
+    this.wait(2.4);
+    this.say(undefined, 'From the top, Vell is almost all dark: a black city with a few lines of light in it, and the river through the middle like a crease in a page.');
+    this.say('SERA', 'Forty-one streets lit. Yesterday it was four hundred.');
+    this.say('LINNET', 'Forty-one. (I counted too.) (I wish I hadn\u2019t.)', { left: 'sera', right: 'linnet', exprL: 'sad' });
+    this.say(undefined, 'Far downriver there is a red glow along the edge of the sky.');
+    this.say('ODALYS', 'That\u2019s the Downs. The kilns. That\u2019s home.');
+    this.say(undefined, 'And on the roof of the Court of Names, small and very still, a veiled figure is watching them climb.');
+    this.say('BRYN', 'She\u2019s seen us.', { left: 'sera', right: 'bryn' });
+    this.say('SERA', 'Good.');
+    this.act(() => {
+      this.clockRuns = true;
+      audio.blow('bell', true);
+    });
+    this.say(undefined, 'Below them the great wheels take up the hour. The bell strikes one, and on the bridges to the Court the Sentries turn, and go back to their posts.');
+    this.act(() => {
+      this.done = true;
+      this.fadeDir = 1;
+      this.pending = () => this.onDone?.();
+    });
+  }
+
   /** Back from the fight in the dark. */
   afterFight(): void {
+    if (this.mode === 'tower') {
+      this.fight = null;
+      if (this.towerStage === 0.5) {
+        this.towerStage = 1;
+        this.say('BRYN', 'They fell in their own shadows. Tidy.', { left: 'sera', right: 'bryn' });
+      } else if (this.towerStage === 1.5) {
+        this.towerStage = 2;
+        this.say('LINNET', 'The moths went for the ledger. They knew which pages were full.', { left: 'sera', right: 'linnet' });
+      } else if (this.towerStage === 3) {
+        this.towerStage = 4;
+        this.theView();
+      }
+      return;
+    }
     this.fight = null;
     this.wakeStage = 1;
     this.say('LINNET', 'One of them was the baker. He used to leave the end of the loaf on the step for the ferry children. (I wrote that down. I don\u2019t know why.)', { left: 'sera', right: 'linnet' });
@@ -780,6 +906,8 @@ export class Walk {
     if (this.chat) this.chat.age += dt;
 
     if (this.mode === 'wake') this.wakeBeats();
+    if (this.mode === 'tower') this.towerBeats();
+    if (this.viewT > 0) this.viewT += dt;
     // Walking.
     const st = STREETS[this.street];
     const free = !this.queue.length && !this.fight && this.fadeDir === 0 && !this.fallen && (this.street !== 'court' || this.courtStage === 0);
@@ -790,7 +918,7 @@ export class Walk {
       if (this.stepT > 0.27) {
         this.stepT = 0;
         // The Court of Names is boarded; every other street is stone.
-        audio.surface = this.street === 'court' ? 'wood' : 'stone';
+        audio.surface = this.street === 'court' ? 'wood' : this.street === 'tower' ? (towerFloor(this.x) === 0 ? 'wet' : 'wood') : 'stone';
         audio.sfx('step');
       }
       this.facing = dir > 0 ? 1 : -1;
@@ -806,7 +934,8 @@ export class Walk {
       this.x = maxX;
       if (st.right && dir > 0 && this.mode === 'prologue') this.exit('right');
     }
-    if (this.mode === 'wake' && this.x < 4) this.x = 4;
+    if (this.mode !== 'prologue' && this.x < 4) this.x = 4;
+    if (this.mode === 'tower' && this.towerStage < 2.5 && this.x > 300) this.x = 300;
     if (this.street === 'court' && this.courtStage === 0) this.x = Math.max(14, Math.min(128, this.x));
 
     // Followers keep a few paces behind.
@@ -872,17 +1001,18 @@ export class Walk {
       cam = Math.round((st.width - COLS) * (1 - e) + cam * e);
     }
 
-    const W = written.on && this.street !== 'court';
+    const W = written.on && this.street !== 'court' && this.street !== 'tower';
     weather.climate(CLIMATE[this.street === 'court' ? 'court' : this.running ? 'run' : this.light === 'dawn' ? 'dawn' : this.street]);
     if (W) light.clear((this.running ? 0.12 : { dusk: 0.5, dawn: 0.66, day: 0.95, night: 0.12 }[this.light]) * (1 - weather.dimming));
     if (this.street === 'court') this.drawCourt(s, t);
+    else if (this.street === 'tower') this.drawTower(s, t, cam);
     else this.drawStreet(s, t, st, cam);
     if (this.street !== 'court') weather.drawFogBack(s, 12, FEET + 2, cam);
     if (W) sceneSnap.take(s);
 
     // People, back to front: the people of the street, the followers, then Sera.
     for (const n of st.npcs) {
-      if (this.street === 'court' || this.mode === 'wake') continue;
+      if (this.street === 'court' || this.mode !== 'prologue') continue;
       if ((n.id === 'linnet' || n.id === 'bryn') && this.flags.has(n.id)) continue;
       if (this.running && n.id !== 'dace') continue;
       if (n.id === 'aubel' && this.running) continue;
@@ -903,6 +1033,7 @@ export class Walk {
 
     if (this.running && this.street !== 'court') this.drawDark(s, cam, t);
     if (this.mode === 'wake') this.drawWake(s, cam, t);
+    if (this.mode === 'tower') this.drawTowerFront(s, cam, t);
     if (this.chat) {
       const f = this.followers.find((ff) => ff.key === this.chat!.key);
       if (f) {
@@ -949,6 +1080,227 @@ export class Walk {
           }
         }
       }
+    }
+  }
+
+  /** Chapter 5: the inside of the Clock Tower, side-on. The gearworks in the river, the escapement, the bell loft. */
+  private drawTower(s: Screen, t: number, cam: number): void {
+    const h = (a: number, b: number): number => {
+      const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+      return v - Math.floor(v);
+    };
+    const put = (x: number, y: number, ch: string, fg: number, bg?: number): void => {
+      if (x >= 0 && x < COLS && y >= 3 && y < 47) s.set(x, y, ch, fg, bg);
+    };
+    // Stone walls: courses of block, the mortar a shade lighter than the dark.
+    for (let y = 3; y < 47; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const wx = x + cam;
+        const course = Math.floor(y / 3);
+        const joint = y % 3 === 0 || (wx + course * 5) % 11 === 0;
+        if (joint) put(x, y, h(wx, y) > 0.5 ? '.' : '_', INK.panel);
+        else if (h(wx, y) > 0.985) put(x, y, ',', INK.panel);
+      }
+    }
+    // The floors above, seen from below: a beam every floor, posts between them.
+    for (let x = 0; x < COLS; x++) {
+      const wx = x + cam;
+      put(x, 6, '=', INK.slate);
+      if (wx % 55 < 2) for (let y = 7; y < FEET + 1; y++) put(x, y, wx % 55 === 0 ? '|' : '#', INK.slate);
+    }
+    // The stair that climbs the whole height of the tower, flight by flight in the back.
+    for (let wx = 0; wx < 330; wx++) {
+      const x = wx - cam;
+      const local = wx % 110;
+      const y = FEET - 2 - Math.round(local * 0.32);
+      if (local < 4 || y < 8) continue;
+      put(x, y, '/', INK.dust);
+      put(x + 1, y, '_', INK.panel);
+    }
+    const wheel = (cx: number, cy: number, r: number, a0: number, ink: number, teeth: number): void => {
+      const x0 = cx - cam;
+      if (x0 + r * 2 + 3 < 0 || x0 - r * 2 - 3 > COLS) return;
+      // Cells are about twice as tall as they are wide, so the wheel is drawn twice as wide.
+      for (let k = 0; k < 96; k++) {
+        const a = (k / 96) * Math.PI * 2;
+        put(Math.round(x0 + Math.cos(a) * r * 2), Math.round(cy + Math.sin(a) * r), 'o', ink);
+      }
+      for (let k = 0; k < teeth; k++) {
+        const a = a0 + (k / teeth) * Math.PI * 2;
+        put(Math.round(x0 + Math.cos(a) * (r + 1.2) * 2), Math.round(cy + Math.sin(a) * (r + 1.2)), '+', ink);
+      }
+      for (let k = 0; k < 4; k++) {
+        const a = a0 + (k / 4) * Math.PI;
+        const ch = Math.abs(Math.cos(a)) > 0.8 ? '-' : Math.abs(Math.sin(a)) > 0.8 ? '|' : Math.cos(a) * Math.sin(a) > 0 ? '\\' : '/';
+        for (let j = -r + 1; j < r; j++) put(Math.round(x0 + Math.cos(a) * j * 2), Math.round(cy + Math.sin(a) * j), ch, INK.slate);
+      }
+      put(x0, cy, 'O', INK.brass);
+    };
+    const turn = this.clockRuns ? t * 0.35 : 0.2;
+    // The gearworks: two wheels half sunk in the river.
+    wheel(34, 26, 10, turn, INK.dust, 16);
+    wheel(84, 31, 6, -turn * 1.6 + 0.3, INK.slate, 10);
+    // The escapement: its wheel, the anchor over it, and the long pendulum, stopped.
+    wheel(170, 20, 8, this.clockRuns ? Math.floor(t * 2) * 0.26 : 0.1, INK.dust, 15);
+    const ax = 170 - cam;
+    for (let k = -8; k <= 8; k++) put(ax + k, 9 + Math.round(Math.abs(k) * 0.35), k === 0 ? '^' : '-', INK.brass);
+    const swing = this.clockRuns ? Math.sin(t * 1.6) * 0.18 : 0;
+    const px = 140;
+    for (let y = 7; y < 36; y++) put(Math.round(px - cam + swing * (y - 7) * 2), y, '|', INK.slate);
+    const bx = Math.round(px - cam + swing * 29 * 2);
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -3; dx <= 3; dx++) if (dx * dx / 9 + dy * dy / 4 <= 1) put(bx + dx, 37 + dy, dy === 0 && dx === 0 ? 'O' : '#', INK.brass);
+    // The bell loft: louvres open on the night, slats across them.
+    for (const lx of [230, 306]) {
+      for (let y = 9; y < 32; y++) {
+        for (let dx = 0; dx < 18; dx++) {
+          const x = lx + dx - cam;
+          const sky = h(lx + dx, y) > 0.97 ? '.' : ' ';
+          put(x, y, (y + dx) % 4 === 0 ? '/' : sky, (y + dx) % 4 === 0 ? INK.slate : INK.dust, INK.panel);
+        }
+      }
+    }
+    // The great bell, and the clock face set into what is welded to it.
+    const cx = 284 - cam;
+    for (let y = 8; y < 36; y++) put(cx, y, y < 12 ? '|' : ' ', INK.slate);
+    for (let y = 12; y < 36; y++) {
+      const half = Math.round(3 + (y - 12) * 0.55 + (y > 31 ? (y - 31) * 1.6 : 0));
+      for (let dx = -half; dx <= half; dx++) {
+        const edge = Math.abs(dx) === half || y === 35;
+        put(cx + dx, y, edge ? (y === 35 ? '=' : '#') : bayerAt(cx + dx, y) < 0.35 ? ':' : ' ', edge ? INK.brass : INK.dust, edge ? undefined : INK.ink);
+      }
+    }
+    if (this.towerStage < 4) {
+      // The face: a ring, and two hands stopped at nothing.
+      for (let k = 0; k < 40; k++) {
+        const a = (k / 40) * Math.PI * 2;
+        put(Math.round(cx + Math.cos(a) * 8), Math.round(23 + Math.sin(a) * 4), 'o', INK.bone);
+      }
+      const hands = this.towerStage >= 3 ? t * 0.8 : -Math.PI / 2;
+      for (let j = 1; j < 4; j++) put(Math.round(cx + Math.cos(hands) * j * 2), Math.round(23 + Math.sin(hands) * j), '*', INK.gold);
+      for (let j = 1; j < 3; j++) put(Math.round(cx + j * 2 * Math.cos(-Math.PI / 2 + 0.9)), Math.round(23 + j * Math.sin(-Math.PI / 2 + 0.9)), '*', INK.gold);
+    }
+    // The floor: under water at the bottom, boards above it.
+    for (let x = 0; x < COLS; x++) {
+      const wx = x + cam;
+      if (towerFloor(wx) > 0) {
+        put(x, FEET + 1, '=', INK.dust);
+        put(x, FEET + 2, wx % 6 === 0 ? '|' : '-', INK.slate);
+      } else {
+        for (let y = FEET - 3; y <= FEET + 2; y++) {
+          const w = Math.sin(wx * 0.4 + t * 2 + y) > 0.3;
+          if (y === FEET - 3 && !w) continue;
+          put(x, y, w ? '~' : '-', y === FEET - 3 ? INK.frost : INK.slate, y === FEET - 3 ? undefined : INK.ink);
+        }
+      }
+    }
+  }
+
+  /** Over the tower's people: the Sentries waiting over their shadows, the lantern's circle, and the view. */
+  private drawTowerFront(s: Screen, cam: number, t: number): void {
+    // The bells that hang over the water and the wheel, before they are fought.
+    const waiting: Array<[number, number, number]> = [];
+    if (this.towerStage < 1) waiting.push([88, 0, 0], [104, 0, 1]);
+    if (this.towerStage >= 1 && this.towerStage < 2) waiting.push([196, 1, 0]);
+    for (const [wx, floor, k] of waiting) {
+      const x = wx - cam;
+      if (x < -20 || x > COLS) continue;
+      const bob = Math.round(Math.sin(t * 1.4 + k * 2) * 1.2);
+      drawFoe(s, 'sentry', x, FEET - 24 + bob - (floor ? 2 : 0), t, 'idle');
+      for (let dx = 2; dx < 12; dx++) s.set(x + dx, FEET - (floor ? 1 : 3), '_', INK.ink, INK.panel);
+    }
+    // The lantern's circle, wider than on the Row: the tower is narrow, and the light comes back off the stone.
+    if (this.viewT <= 0) {
+      const sx = this.x - cam + 7;
+      for (let y = 3; y < 47; y++) {
+        for (let x = 0; x < COLS; x++) {
+          const wx = x + cam;
+          // The night comes in through the louvres; the lantern isn't needed there.
+          if ((wx >= 230 && wx < 248) || (wx >= 306 && wx < 324)) if (y >= 9 && y < 32) continue;
+          const d = Math.hypot((x - sx) / 1.6, (y - (FEET - 10)) * 1.1);
+          const k = Math.max(0, Math.min(1, (d - 26) / 16));
+          if (k > 0 && bayerAt(x, y) < k) {
+            const i = y * COLS + x;
+            s.g[i] = 0;
+            s.bg[i] = INK.ink;
+          }
+        }
+      }
+    }
+    if (this.viewT > 0) this.drawView(s, t);
+  }
+
+  /** From the top of the Clock Tower: Vell nearly all dark, forty-one streets lit, the Downs red on the edge of the sky. */
+  private drawView(s: Screen, t: number): void {
+    const k = Math.min(1, this.viewT / 1.6);
+    const h = (a: number, b: number): number => {
+      const v = Math.sin(a * 91.7 + b * 47.3) * 24634.6345;
+      return v - Math.floor(v);
+    };
+    const riverAt = (y: number): number => 132 - (y - 19) * 3.4 + Math.sin(y * 0.45) * 5;
+    for (let y = 3; y < 47; y++) {
+      for (let x = 0; x < COLS; x++) {
+        if (bayerAt(x, y) >= k) continue;
+        let ch = ' ';
+        let fg: number = INK.panel;
+        let bg: number = INK.ink;
+        if (y < 19) {
+          // The sky, with a few stars, and the Downs burning red along its edge far downriver.
+          if (h(x, y) > 0.985) {
+            ch = '.';
+            fg = INK.dust;
+          }
+          const glow = x > 104 ? Math.max(0, 1 - Math.hypot((x - 138) / 30, (y - 19) / 7)) : 0;
+          if (glow > 0 && bayerAt(x + 3, y) < glow) {
+            bg = glow > 0.55 ? INK.ember : INK.plum;
+            ch = y === 18 && h(x, 3) > 0.7 ? '^' : ch;
+            fg = INK.rose;
+          } else if (y > 15 && bayerAt(x, y) < (y - 15) / 8) bg = INK.panel;
+        } else {
+          const rx = riverAt(y);
+          const half = 1 + (y - 19) * 0.22;
+          if (Math.abs(x - rx) <= half) {
+            ch = (x + y + Math.floor(t * 2)) % 5 === 0 ? '~' : '-';
+            fg = INK.slate;
+            bg = INK.panel;
+          } else {
+            // Roofs: the dark city, blocks of houses going on and on.
+            const block = h(Math.floor(x / 4), Math.floor(y / 2));
+            ch = block > 0.55 ? (y % 2 ? '#' : '^') : block > 0.3 ? ':' : ' ';
+            fg = INK.panel;
+          }
+        }
+        const i = y * COLS + x;
+        s.g[i] = 0;
+        s.set(x, y, ch, fg, bg);
+      }
+    }
+    if (k < 1) return;
+    // The forty-one streets still lit: short lines of light, most of them near the three the company saved.
+    let n = 0;
+    for (let j = 0; n < 41 && j < 400; j++) {
+      const y = 20 + Math.floor(h(j, 1) * 26);
+      const x = Math.floor(h(j, 2) * 150) + 4;
+      if (Math.abs(x - riverAt(y)) < 4 + (y - 19) * 0.25) continue;
+      const len = 2 + Math.floor(h(j, 3) * (3 + (y - 19) * 0.3));
+      const ink = n < 3 ? INK.gold : INK.brass;
+      for (let d = 0; d < len; d++) if (x + d < COLS) s.set(x + d, y, '-', ink, INK.ink);
+      n++;
+    }
+    // The Court of Names, and on its roof a veiled figure watching.
+    const cx = 44;
+    for (let y = 16; y < 25; y++) {
+      const half = y < 19 ? 1 + (y - 16) : 7;
+      for (let dx = -half; dx <= half; dx++) s.set(cx + dx, y, y === 16 ? '^' : '#', INK.slate, INK.ink);
+    }
+    s.set(cx, 21, 'o', INK.lilac, INK.ink);
+    if (Math.sin(t * 0.9) > -0.6) {
+      s.set(cx + 3, 17, '^', INK.lilac, INK.ink);
+      s.set(cx + 3, 18, '|', INK.lilac, INK.ink);
+    }
+    // The louvre's frame around the view.
+    for (let y = 3; y < 47; y++) {
+      s.set(0, y, '#', INK.slate, INK.ink);
+      s.set(COLS - 1, y, '#', INK.slate, INK.ink);
     }
   }
 
@@ -1610,8 +1962,9 @@ export class Walk {
     s.fill(0, 0, COLS, 3, INK.panel);
     s.text(2, 1, 'NAME', INK.dust);
     s.text(8, 1, this.named ? 'SERA VELL' : '\u2014', this.named ? INK.gold : INK.bone);
-    s.text(Math.floor((COLS - st.name.length) / 2), 1, st.name, INK.bone);
-    const right = this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
+    const title = this.street === 'tower' ? TOWER_FLOORS[towerFloor(this.x)].name.replace('THE CLOCK TOWER \u00b7 ', '') : st.name;
+    s.text(Math.floor((COLS - title.length) / 2), 1, title, INK.bone);
+    const right = this.mode === 'tower' ? 'CHAPTER 5 \u00b7 THE CLOCK TOWER' : this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
     s.text(157 - right.length, 1, right, this.running ? INK.ember : INK.dust);
     s.hline(0, 2, COLS, '-', INK.slate);
   }
@@ -1656,6 +2009,7 @@ export class Walk {
   }
 
   private hint(): string {
+    if (this.mode === 'tower') return this.towerStage < 1 ? 'The gearworks are flooded. Keep to the light, and climb.' : this.towerStage < 2 ? 'The stair goes on up past the escapement.' : this.towerStage < 4 ? 'The great bell is at the top. Count its chimes.' : 'The view from the top.';
     if (this.mode === 'wake') return this.wakeStage < 1 ? 'The Row is under water and dark. Keep to the light, and walk.' : this.wakeStage < 2 ? 'The bridge is at the far end of the Row.' : 'The end of the Row looks out across the water.';
     if (!this.flags.has('aubel')) return 'Mother Aubel is in her workshop on the Row.';
     if (!this.flags.has('dace')) return 'Dace is waiting at the Ferry Steps with the altar lamps, past the Oil Market.';

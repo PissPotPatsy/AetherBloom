@@ -1,5 +1,5 @@
 import type { Element, EncounterId, HeroKey, Skill } from './data';
-import { Action, Battle, Unit, bossSetup, partyLevel, roadSetup } from './game';
+import { Action, Battle, Unit, belowSetup, bossSetup, partyLevel, roadSetup } from './game';
 import { ACT_LEVEL, TIER_LEVEL } from './levels';
 import { KIN } from './kin';
 import { BOSSES, BOSS_ORDER } from './bosses';
@@ -207,7 +207,23 @@ export function benchBosses(runs = 16, only?: string[]): SimResult[] {
 
 /** The story's own fights of Act I, as written. */
 export function benchStory(runs = 16): SimResult[] {
-  // The levels a company would have by each: the first fight of the game, then a few fights on.
-  const at: Record<string, number> = { ferry: 1, row: 2, oil: 3, court: 4 };
-  return (['ferry', 'row', 'oil', 'court'] as EncounterId[]).map((enc) => bench(enc, enc, () => undefined, at[enc], runs));
+  // The levels a company has as each begins, counted from the experience of the fights before it
+  // (Chapter 1's pair, the Steps, the Row, the Wick-mother, the two on the climb).
+  const at: Record<string, number> = { ferry: 2, row: 2, oil: 3, court: 5 };
+  const street = (foes: string[]): (() => void) => () => {
+    belowSetup.foes = foes;
+  };
+  return [
+    // Chapter 1: two Smoothfaces, the three who woke.
+    bench('wake', 'wake', street(['smoothface', 'smoothface']), 1, runs),
+    ...(['ferry', 'row', 'oil'] as EncounterId[]).map((enc) => bench(enc, enc, () => undefined, at[enc], runs)),
+    // Chapter 5: the climb, then the Hour-Keeper at the bell.
+    bench('clock:gears', 'clock', street(['sentry', 'sentry']), 5, runs),
+    bench('clock:escapement', 'clock', street(['sentry', 'lampmoth']), 5, runs),
+    bench('clock:hourkeeper', 'boss', () => {
+      bossSetup.id = 'hourkeeper';
+      bossSetup.back = 'walk';
+    }, 5, runs),
+    bench('court', 'court', () => undefined, at.court, runs),
+  ];
 }

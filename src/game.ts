@@ -135,7 +135,7 @@ export const belowSetup: { foes: string[]; lead: string } = { foes: ['echo', 'wi
 
 /** Who a fight on the road is against, and where: set by the journey before the fight starts. */
 /** Which boss a boss fight is against, where it came from, and the party's strength for a rehearsal. */
-export const bossSetup: { id: string; back: 'road' | 'codex' | 'map' } = { id: 'hourkeeper', back: 'road' };
+export const bossSetup: { id: string; back: 'road' | 'codex' | 'map' | 'walk' } = { id: 'hourkeeper', back: 'road' };
 
 /** A level every hero fights at instead of their own (a codex rehearsal, the balance bench); 0 for their own. */
 export const partyLevel = { at: 0 };
@@ -428,7 +428,7 @@ export class Battle {
       const spots = lineUp(roadSetup.foes);
       this.foes = roadSetup.foes.map((id, i) => makeUnit(FOES[id], 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
       this.pushLog(roadSetup.lead, 'lilac');
-    } else if (encounter === 'under' || encounter === 'guild' || encounter === 'wake') {
+    } else if (encounter === 'under' || encounter === 'guild' || encounter === 'wake' || encounter === 'clock') {
       const spots: Array<[number, number]> = belowSetup.foes.length === 2 ? [[24, 19], [56, 17]] : [[16, 19], [40, 16], [64, 19]];
       this.foes = belowSetup.foes.map((id, i) => makeUnit(FOES[id], 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
       this.pushLog(belowSetup.lead, 'lilac');

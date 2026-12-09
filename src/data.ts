@@ -445,7 +445,7 @@ export const PROLOGUE: Array<{ kicker: string; title: string; body: string }> = 
   },
 ];
 
-export type EncounterId = 'oil' | 'ferry' | 'row' | 'court' | 'under' | 'guild' | 'road' | 'boss' | 'wake';
+export type EncounterId = 'oil' | 'ferry' | 'row' | 'clock' | 'court' | 'under' | 'guild' | 'road' | 'boss' | 'wake';
 
 /** Act I: the districts of Vell the party can still save, in the order the map lists them. */
 export const DISTRICTS: Array<{
@@ -491,6 +491,17 @@ export const DISTRICTS: Array<{
     foes: 'Wick-men',
     x: 26,
     y: 40,
+  },
+  {
+    id: 'clock',
+    name: 'THE CLOCK TOWER',
+    kicker: 'THE STOPPED HOUR OVER THE RIVER',
+    title: 'There has been no hour since the oldest lamp went out.',
+    body: 'Hollow Sentries hold the bridges to the Court, and they move only on the hour. The clock stopped when the oldest lamp went out, and nobody has climbed the tower since. Its gearworks are in the river now. At the top the great bell hangs still, and something is welded to it.',
+    saved: 'The clock runs again. On the bridges to the Court, the Sentries have gone back to their posts.',
+    foes: 'Hollow Sentries, Lamp-moths, the Hour-Keeper',
+    x: 88,
+    y: 50,
   },
   {
     id: 'court',

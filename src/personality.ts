@@ -188,7 +188,13 @@ export function bark(key: string, kind: BarkKind): string | null {
  * Talk on the map of Vell between fights, by how far the night has gone: who is with Sera says what
  * they would say. Each entry is [speaker, line].
  */
-export const MAP_TALK: Record<'start' | 'ferry' | 'row' | 'oil', Array<[string, string]>> = {
+export const MAP_TALK: Record<'start' | 'ferry' | 'row' | 'oil' | 'clock', Array<[string, string]>> = {
+  clock: [
+    ['sera', 'Forty-one. I keep counting them, and it keeps being forty-one.'],
+    ['odalys', 'She was on the roof. Watching. She wanted us to see her.'],
+    ['linnet', 'The bridges are open. The Sentries are back at their posts. (Like nothing happened.) (Something happened.)'],
+    ['bryn', 'I liked the clock better stopped. At least then it wasn\u2019t counting.'],
+  ],
   row: [
     ['bryn', 'He didn\u2019t even look up. Six houses, and he didn\u2019t look up once.'],
     ['linnet', 'He read them off the shades. Every letter. I checked. (I checked twice.)'],

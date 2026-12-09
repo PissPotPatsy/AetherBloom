@@ -31,7 +31,7 @@ Not built: the chapters of Acts II, III and IV as story (their places, foes and 
 - [x] Ends: fire on the Ferry Steps, to the map.
 - [x] Nobody to talk to on the empty Row in Chapter 1.
 - [x] Test: `test_chapter1.py` (in the extra suite).
-- [ ] Bench the Chapter 1 fight at level 1 (two Smoothfaces, three heroes): must win at least 60%.
+- [x] Benched at level 1 (two Smoothfaces, three heroes): won about 9 in 10.
 - [ ] The Lantern meter on the walk header, so "introduced as plainly as HP" is true on the street too, not only in battle.
 
 ### Chapter 2: The Ferry Steps (1:10 to 1:55)
@@ -55,18 +55,17 @@ Not built: the chapters of Acts II, III and IV as story (their places, foes and 
 - [~] **The Lampwright's Knife** as the fight's reward: the ledger already uses the Knife to keep names in lamps. Make the hand-over a beat: a plate line and an item in the inventory, so the player knows where it came from.
 - [ ] The Book of Returned Names opens here (see side stories).
 
-### Chapter 5: The Clock Tower (3:25 to 3:55) — next
-- [ ] **Why go up.** The Court is locked until the clock runs: Hollow Sentries guard the bridges to the Court and move only on the hour; the clock stopped when the oldest lamp went out. On the map, the Clock Tower stops being "lost" and opens after the Oil Market; the Court opens after the tower. Order: Ferry Steps → Row → Oil Market → Clock Tower → Court.
-  - Build: `'clock'` as an EncounterId and a DISTRICTS entry at the tower's map spot; `districtState` gates; the map's path pairs gain Oil Market → Clock Tower → Court; the plate text for the tower (kicker, title, body, saved).
-- [ ] **The climb**, a street in a new mode (`Walk('tower')`): the inside of the tower, side-on, night, flooded gearworks at the bottom (water rows, wet footsteps), great wheels and stopped escapements turning in the background as the party passes (drawn from shapes, not letters), stairs up between landings.
-  - Sentries that hover over their own shadows: two fights on the way up (a Sentry pair, then a Sentry with a moth swarm), each starting from the street like Chapter 1's.
-  - The tell system explained: the bell swings before it strikes. The guide's tell card already exists; this is where it should first fire if it hasn't.
-  - The party's lines on the way (Linnet counting stairs, Bryn on the wet, Odalys on bells).
-- [ ] **Boss: the Hour-Keeper** at the top, moved off the road and into the tower (the road still keeps a rematch spot if wanted). Its attacks come on the chimes; every third is the hour. Bench at Act I level (story level 4 to 5): win at least 60%.
-- [ ] **The view**, a plate/cutscene at the top, at night: Vell almost all dark, a few lines of light; Sera counts aloud, "Forty-one streets lit. Yesterday it was four hundred." Far downriver a red glow (the Ember Downs) and, on the Court roof, a veiled figure watching them climb.
-- [ ] The clock restarts: the Sentries return to their posts; the Court opens on the map.
-- [ ] Test `test_tower.py`: the map gate, the climb, both fights, the boss, the view, the Court opening; errors [], bad [].
-- [ ] Update `play_act1c`/`play_act1w` to route through the tower; bench story level for `clock`.
+### Chapter 5: The Clock Tower (3:25 to 3:55)
+- [x] **Why go up.** The Court stays dark until the clock runs (Sentries on the bridges move only on the hour). On the map the tower opens after the Oil Market and the Court after the tower: Ferry Steps, Row, Oil Market, Clock Tower, Court. The map's path runs Steps to tower to Court.
+- [x] **The climb**, a street inside the tower (`Walk('tower')`), at night by lantern: the gearworks (the river in the bottom, two wheels half sunk, wet footsteps), the escapement (dry boards, the escapement wheel and anchor, the pendulum hanging still), the bell loft (louvres open on the night, the great bell). The stair climbs the whole height in the back; the header names the floor.
+- [x] Sentries hovering over their own shadows, seen waiting before they're fought: two Sentries over the gearworks, then a Sentry and a lamp-moth over the escapement. The party's lines on the way.
+- [x] **Boss: the Hour-Keeper** at the bell, from the climb (a boss fight that returns to the street; a loss tries again in the tower). Beating it here also clears it from the road.
+- [x] **The view**: Vell almost all dark, forty-one short lines of light, the river through it, the Ember Downs red on the edge of the sky, a veiled figure on the Court's roof. "Forty-one streets lit. Yesterday it was four hundred."
+- [x] The clock restarts: the wheels turn, the bell strikes one, the Sentries go back to their posts, the Court opens.
+- [x] Test `test_tower.py` (extra suite); `play_act1c`/`play_act1w` start the clock before the Court.
+- [x] Benched at the level a player really has at the bell (5, counted from the fights before it): the climb's fights won every time, the Hour-Keeper about 9 in 10 by the plain player. The story bench now counts every Act I level from the fights before it (Steps 2, Row 2, Market 3, tower 5, Court 5).
+- [ ] The view drawn in fine print (it's cells now): rooftops with depth, the lit streets placed where the saved streets really are on the map.
+- [ ] The hint that the clock matters (a line from someone on the Court's locked node, or Linnet on the map after the Oil Market).
 
 ### Chapter 6: The Drowned Court (3:55 to 4:25)
 - [x] The Warden and Sentries, then Vespera the Veil; the glimpse ("Not tonight."); the turn animation.
@@ -102,7 +101,7 @@ Not built: the chapters of Acts II, III and IV as story (their places, foes and 
 Build each when the first chapter that needs it is built, not before.
 
 ### 2.1 Story scenes
-- [ ] **A scripted-street runner.** Chapter 1 hard-codes beats in `Walk` (`wakeBeats`, `wakeStage`). Turn that into data: a list of beats with a trigger (x past, fight won, line done), lines, a fight, and a stage change, so each chapter's streets are a table, not code. First user: the Clock Tower climb.
+- [ ] **A scripted-street runner.** Chapters 1 and 5 hard-code their beats in `Walk` (`wakeBeats`, `towerBeats`). Turn them into data: a list of beats with a trigger (x past, fight won, line done), lines, a fight, and a stage change, so each chapter's streets are a table, not code. Do it before Chapter 7's dawn street.
 - [ ] **Cutscenes from anywhere** (the plate, the map, a hall), not only from walks.
 - [ ] **Portraits** for everyone who speaks in a cutscene. Missing: Odalys, Ilm, Pell, Nan Tolly, Hesper Vane, Tamsin Quill, Hesk Fenn, Cinder, Isk Marrow, Grandfather Salt, Bryn's sister, Wren, Ysolde, Ottilie Quaire, Tollen, Vespera unveiled (Act IV), the Keeper of the Still. Each needs a look, its expressions (calm, smile, sad, shock, sing, blank) and a voice in `personality.ts`.
 - [ ] **The story-flag registry.** Every choice the endings remember, written down in one place (`src/story.ts`), saved, shown in a debug hook: `wick` (Maud), `lines` (Under-Vell), `offer_odalys`, `offer_ilm`, `offer_tollen`, `offer_sera`, `salt` (Grandfather Salt), `grove` (the Glass Orchard), `ilm_name` (read into the lantern), the held and let-go counts, which memories were given to Ilm, Cinder's name, the seedlings carried.
@@ -148,6 +147,17 @@ Build each when the first chapter that needs it is built, not before.
 - [x] The ledger: held, kept in a lamp, given back, let go; the weight of names past five held.
 - [ ] Doors set to a name, wick-men settled by name, Waystones and drains in every explorable place of Acts II to IV.
 - [ ] The endings count what was held and let go.
+
+### 2.8 How it should feel (docs/CRAFT.md)
+The craft guide's rules, as work. Every beat in this roadmap also passes the beat test in CRAFT.md before it ships.
+- [ ] **Quiet moments.** A script step that hides the walk's header, hints and tips, and can stop the music for one beat (`hush`), and a held silence before the key line. First used in Chapter 7's dawn.
+- [ ] **Offers wake by doing, not by menu.** A timed prompt: while the voice speaks, Z wakes the sleeper; a light drains as she speaks; if it runs out, they answer. First used in Chapter 7.
+- [ ] **Names end fights quietly.** No victory music when a fight ends with a name: the foe's line, then the hymn's first phrase on one instrument, and the name given back on the results page.
+- [ ] **The hymn as the one melody.** Write the hymn as a melody (from the Reading's voice line), then rebuild the tracks from it: Backwards as the hymn reversed (computed from the same notes), Vespera's theme, Sera's (its first line), Ilm's (a cantor line under it), each place's quote of it in its own instrument. The prologue's Reading stops before the last line; the full hymn is played only at the end of the Bloom; Hold loops it short of the end; Release has a lullaby instead.
+- [ ] **Trim the wick** as the gesture of the game: the prologue's prompt (built), Tobin's lamp (built as a line; make it the same prompt), Chapter 7's oldest flame, the Bloom's last prompt.
+- [ ] **Waystone nights.** After each chapter's last fight, a short night scene at a Waystone with one companion doing something ordinary. Keep a log of which nights the player saw (Chapter 17 offers them as memories of Ilm; the Bloom recalls them). From Chapter 8 on, one per chapter; Act I gets one at the Clock Tower's foot after Chapter 5 and one on the water in Chapter 7.
+- [ ] **The held-back colour.** A sixteenth ink, a living green, unused anywhere until the aetherblooms.
+- [ ] **The player's credits.** The ledger keeps the order names were read; every ending's credits list them with what became of each.
 
 ---
 
@@ -357,7 +367,7 @@ Hooks kept for later, nothing decided: **the Sea's Edge** and **the Unmade Sea**
 ## 9. Balance
 
 - [ ] Bench every new story fight at the level a real player has by then: Act I 1 to 5, Act II up to 20, Act III up to 40, Act IV up to 60. Add each to `bench.py`'s story set.
-- [ ] Chapter 1's Smoothfaces (level 1); the Clock Tower climb and the Hour-Keeper (level 4 to 5).
+- [x] Chapter 1's Smoothfaces (level 1); the Clock Tower climb and the Hour-Keeper (level 5).
 - [ ] The Kept's tier (see Old Lethe).
 - [ ] Re-bench and refit after Wren, Tollen and Vespera join.
 - [ ] Check the level curve against the chapter times: will a player who doesn't grind reach about 20 by Ch 14, 40 by Ch 20 and 60 by Ch 24? If not, move the curve, not the bosses.
@@ -386,8 +396,8 @@ Hooks kept for later, nothing decided: **the Sea's Edge** and **the Unmade Sea**
 
 ## 12. The order of work
 
-1. Ship Chapter 1.
-2. Chapter 5 (the Clock Tower), with the scripted-street runner.
+1. ~~Ship Chapter 1~~ done.
+2. ~~Chapter 5 (the Clock Tower)~~ done.
 3. Chapter 7 (Leaving Vell) and the offer system.
 4. Act I polish: Pell's cutscene in Chapter 2, the Echoes, the Knife, the Court's offers as a cutscene, the Row lighting, Odalys's and Pell's portraits. **Act I is then complete.**
 5. Story-flag registry, save v2, chapter select.
