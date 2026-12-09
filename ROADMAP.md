@@ -36,11 +36,11 @@ Not built: the chapters of Acts II, III and IV as story (their places, foes and 
 
 ### Chapter 2: The Ferry Steps (1:10 to 1:55)
 - [x] Odalys at the pyre barge; Hollow Sentries on the steps; Switch her in; she joins once the steps are lit.
-- [ ] **The Echoes come** (story says borrowed voices drift down the steps; the fight is Sentries now). Add one Echo to the second wave, and Odalys's line that ember holds a name in place and umbral feeds what's coming (a battle bark plus a guide card, "ember and umbral").
-- [ ] **Old Pell**, as a cutscene after the fight instead of one sentence on the plate: Pell poles out of the dark; his fare is a name; Sera has only one; Odalys pulls back her sleeve and a stranger's name surfaces on her arm like a bruise; she gives it; it fades off her arm. "That one wasn't yours." "None of them are." "Somebody has to stand downwind of you."
-  - Build: portraits for **Odalys** and **Pell** (neither has one; `src/portraits.ts` has Sera, Aubel, Dace, Bryn, Linnet, Maud, Vespera, the baker). Pell has no face anyone remembers: a hood and a pole.
-  - Pell's ferry drawn on the Ferry Steps set (the boat with no name on its bow).
-- [ ] Ends: Pell sets them down at Lampwrights' Row and says someone there is still reading (one line on the plate before the map).
+- [x] **The Echoes come**: an Echo comes down the steps with the bells (in place of the wick-man), and once Odalys is in the light her guide card, EMBER, UMBRAL AND LIGHT, says what her fire does.
+- [x] **Old Pell**, as a scene after the fight (`Walk('fare')`, night on the Steps), instead of one sentence on the plate: Pell poles out of the dark; his fare is a name; Sera has only one; Odalys pulls back her sleeve and a stranger's name surfaces on her arm like a bruise; she gives it; it fades off her arm. "That one wasn't yours." "None of them are." "Somebody has to stand downwind of you."
+  - Built: portraits for **Odalys** (her wrapped arm with a name coming up through it, the red scarf) and **Pell** (a hood dark all the way in, two small lights, the pole).
+  - Built: Pell's ferry comes in on the water while they talk.
+- [x] Ends: Pell says someone on Lampwrights' Row is still reading; he can hear him from the water. Test `test_fare.py`.
 
 ### Chapter 3: Lampwrights' Row (1:55 to 2:40)
 - [x] Ilm reading houses up out of the water; the ward fight he can't act in; houses rise on the backdrop each round he stands.
@@ -52,7 +52,7 @@ Not built: the chapters of Acts II, III and IV as story (their places, foes and 
 ### Chapter 4: The Oil Market (2:40 to 3:25)
 - [x] Wick-men; the Wick-mother healing them; radiant makes Sera's lamp gutter; Name after three rounds; "Aubel."
 - [~] "Oh. There it is. It suits you." Check the line plays as a cutscene with Aubel's portrait when she goes (not only a battle bark).
-- [~] **The Lampwright's Knife** as the fight's reward: the ledger already uses the Knife to keep names in lamps. Make the hand-over a beat: a plate line and an item in the inventory, so the player knows where it came from.
+- [x] **The Lampwright's Knife** as the fight's reward: its own page after the Oil Market ("Her knife, in the ash."), the close-up of the knife on the shade, the flag `knife`.
 - [ ] The Book of Returned Names opens here (see side stories).
 
 ### Chapter 5: The Clock Tower (3:25 to 3:55)
@@ -152,7 +152,7 @@ Build each when the first chapter that needs it is built, not before.
 The craft guide's rules, as work. Every beat in this roadmap also passes the beat test in CRAFT.md before it ships.
 - [x] **Quiet moments.** The walk's `quiet` flag hides the header and hints and stops idle talk; the music stops for the beat; a held `wait` before the key line. Built for Chapter 7's dawn and Sera's hand. (Tips still to hide.)
 - [x] **Offers wake by doing, not by menu.** A timed prompt: while the voice speaks, Z wakes the sleeper; a light drains as she speaks; if it runs out, they answer. Built for Chapter 7 (the walk's `wake` step).
-- [ ] **Names end fights quietly.** No victory music when a fight ends with a name: the foe's line, then the hymn's first phrase on one instrument, and the name given back on the results page.
+- [x] **Names end fights quietly.** No victory music and no victory bark when the last foe goes by name: the hymn's first phrase on one bell (`given`), and the page reads GIVEN BACK with the names (Aubel, Hesk Fenn, Ottilie Quaire for the bosses that go by another name).
 - [ ] **The hymn as the one melody.** Write the hymn as a melody (from the Reading's voice line), then rebuild the tracks from it: Backwards as the hymn reversed (computed from the same notes), Vespera's theme, Sera's (its first line), Ilm's (a cantor line under it), each place's quote of it in its own instrument. The prologue's Reading stops before the last line; the full hymn is played only at the end of the Bloom; Hold loops it short of the end; Release has a lullaby instead.
 - [ ] **Trim the wick** as the gesture of the game: the prologue's prompt (built), Tobin's lamp (built as a line; make it the same prompt), Chapter 7's oldest flame, the Bloom's last prompt.
 - [ ] **Waystone nights.** After each chapter's last fight, a short night scene at a Waystone with one companion doing something ordinary. Keep a log of which nights the player saw (Chapter 17 offers them as memories of Ilm; the Bloom recalls them). From Chapter 8 on, one per chapter; Act I gets one at the Clock Tower's foot after Chapter 5 and one on the water in Chapter 7.
@@ -399,7 +399,7 @@ Hooks kept for later, nothing decided: **the Sea's Edge** and **the Unmade Sea**
 1. ~~Ship Chapter 1~~ done.
 2. ~~Chapter 5 (the Clock Tower)~~ done.
 3. ~~Chapter 7 (Leaving Vell) and the offer system~~ done.
-4. Act I polish: Pell's cutscene in Chapter 2, the Echoes, the Knife, the Court's offers as a cutscene, the Row lighting, Odalys's and Pell's portraits. **Act I is then complete.**
+4. Act I polish: ~~Pell's scene in Chapter 2, the Echoes, the Knife, Odalys's and Pell's portraits, quiet name endings~~ done; still: the Court's offers as a cutscene, the Row lighting on the map, Maud's moment and Aubel's line as cutscenes, the Act I Waystone nights. **Act I is then complete.**
 5. Story-flag registry, save v2, chapter select.
 6. Act II in order, Chapters 8 to 14, bringing in Wren (Ch 11) and Tollen (Ch 13), the day cycle (Ch 8), the timed theft (Ch 9), the split (Ch 12) and the Flood (Ch 14).
 7. The Quiet and the sea, then Act III (Chapters 15 to 20, any order), with the side stories that open there.

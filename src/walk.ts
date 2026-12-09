@@ -62,6 +62,8 @@ const PORTRAIT_OF: Record<string, PortraitKey> = {
   'A BARGEWOMAN': 'bryn',
   'MAUD FERROW': 'maud',
   'THE BAKER': 'baker',
+  ODALYS: 'odalys',
+  PELL: 'pell',
 };
 
 /**
@@ -304,13 +306,15 @@ export class Walk {
    * Chapter 1, The Last Lamp: waking in the Lamplighters' hall after the Reading, the Row under water to
    * the knee, nothing lit but the lantern. 'wake' plays it; 'prologue' is the walk to the Reading.
    */
-  mode: 'prologue' | 'wake' | 'tower' | 'leave' = 'prologue';
+  mode: 'prologue' | 'wake' | 'tower' | 'leave' | 'fare' = 'prologue';
   /** Chapter 7: 0 at the Court's doors, 1 Ilm, 2 the cost, 3 the Lamplighters, 4 the ferry, 5 on the water. */
   private leaveStage = 0;
   /** A quiet beat: no header, no hints. */
   private quiet = false;
   /** Chapter 7's night on the water (0 while on the Steps). */
   private nightT = 0;
+  /** Chapter 2: where Pell's ferry is, coming in out of the dark (-30 before it is seen). */
+  private pellX = -30;
   /** Odalys answered the voice and left. */
   private odalysGone = false;
   /** A fight the walk is asking for (the Smoothfaces in the dark past the light); main takes it from here. A boss fight names its boss. */
@@ -337,7 +341,7 @@ export class Walk {
   private closeup = -1;
   private water = 46;
 
-  constructor(mode: 'prologue' | 'wake' | 'tower' | 'leave' = 'prologue') {
+  constructor(mode: 'prologue' | 'wake' | 'tower' | 'leave' | 'fare' = 'prologue') {
     this.mode = mode;
     if (mode === 'wake') {
       this.wakeUp();
@@ -349,6 +353,10 @@ export class Walk {
     }
     if (mode === 'leave') {
       this.leaving();
+      return;
+    }
+    if (mode === 'fare') {
+      this.fare();
       return;
     }
     audio.music('dusk');
@@ -500,6 +508,74 @@ export class Walk {
       this.fadeDir = 1;
       this.pending = () => this.onDone?.();
     });
+  }
+
+  // ------------------------------------------------------------------ Chapter 2: the fare
+
+  /** After the Steps are lit: Pell's ferry, a name for a fare, and Odalys paying it off her own arm. */
+  private fare(): void {
+    this.street = 'steps';
+    this.light = 'night';
+    this.x = 156;
+    this.facing = -1;
+    this.named = true;
+    this.lantern = true;
+    this.flags.add('aubel');
+    this.flags.add('dace');
+    this.join('bryn');
+    this.join('linnet');
+    audio.music(null);
+    this.say(undefined, 'The bells lie quiet on the steps. Behind them the pyre barge is still burning, and the woman who lit it is lashing the last of the drowned to it.');
+    this.say('ODALYS', 'You’re still here. Stand downwind, then.', { left: 'sera', right: 'odalys' });
+    this.say(undefined, 'The river is over the lower steps now. There is no way on but the water.');
+    this.act(() => {
+      this.pellX = 60;
+    });
+    this.wait(2.4);
+    this.say(undefined, 'Out of the dark a ferry comes, poled by someone in a hood. There is no name on its bow.');
+    this.say('PELL', 'Across? The fare is a name.', { left: 'sera', right: 'pell' });
+    this.say('SERA', 'I’ve only got one. I’ve had it since last night.', { left: 'sera', exprL: 'sad', right: 'pell' });
+    this.act(() => {
+      this.quiet = true;
+    });
+    this.wait(1.6);
+    this.say(undefined, 'Odalys pulls back her sleeve. On the blank skin of her arm a name is coming up, like a bruise: someone she never met.', { left: 'odalys', exprL: 'sad', right: 'pell' });
+    this.say('ODALYS', 'Take this one.', { left: 'odalys', exprL: 'sad', right: 'pell' });
+    this.say(undefined, 'Pell reads it off her arm, under his breath. It fades as he reads, and is gone.', { left: 'odalys', right: 'pell' });
+    this.wait(1.4);
+    this.say('PELL', 'That one wasn’t yours.', { left: 'odalys', right: 'pell' });
+    this.say('ODALYS', 'None of them are.', { left: 'odalys', exprL: 'sad', right: 'pell' });
+    this.act(() => {
+      this.quiet = false;
+      this.join('odalys');
+    });
+    this.say(undefined, 'She steps onto the ferry without being asked.');
+    this.say('ODALYS', 'Somebody has to stand downwind of you.', { left: 'sera', right: 'odalys' });
+    this.say('PELL', 'Lampwrights’ Row. Someone there is still reading. I can hear him from the water.', { left: 'sera', right: 'pell' });
+    this.act(() => {
+      this.done = true;
+      this.fadeDir = 1;
+      this.pending = () => this.onDone?.();
+    });
+  }
+
+  /** Chapter 2's people on the Steps: Odalys at her pyre, and Pell coming in on the water. */
+  private drawFare(s: Screen, cam: number, t: number): void {
+    if (!this.flags.has('odalys')) {
+      const ox = 142 - cam;
+      if (ox > -16 && ox < COLS) drawHero(s, 'odalys', ox, FEET - 18, t, 'idle', 0, { flip: true });
+    }
+    // The pyre on the barge, still burning.
+    for (let i = 0; i < 14; i++) {
+      const fx = 100 + ((i * 7) % 24) - cam;
+      const fy = FEET - 8 - Math.floor(((t * 3 + i * 0.37) % 1) * 6);
+      if (fx >= 0 && fx < COLS) s.set(fx, fy, i % 3 ? '^' : '\'', i % 2 ? INK.ember : INK.gold);
+    }
+    if (this.pellX > -30) {
+      const px = Math.round(this.pellX) - cam;
+      for (let x = -4; x < 18; x++) if (px + x >= 0 && px + x < COLS) s.set(px + x, FEET + 1, x === -4 ? '\\' : x === 17 ? '/' : '_', INK.dust, INK.ink);
+      drawFolk(s, px + 4, FEET - FOLK_H, t, { coat: INK.panel, trim: INK.slate, head: 'hood', prop: 'pole' }, false, 'PELL');
+    }
   }
 
   // ------------------------------------------------------------------ Chapter 7: Leaving Vell
@@ -1168,6 +1244,7 @@ export class Walk {
     if (this.mode === 'wake') this.wakeBeats();
     if (this.mode === 'tower') this.towerBeats();
     if (this.mode === 'leave') this.leaveBeats();
+    if (this.mode === 'fare' && this.pellX > -30 && this.pellX < 122) this.pellX = Math.min(122, this.pellX + dt * 26);
     if (this.nightT > 0) this.nightT += dt;
     if (this.viewT > 0) this.viewT += dt;
     // Walking.
@@ -1288,6 +1365,7 @@ export class Walk {
       }
     }
     if (this.mode === 'leave' && this.nightT <= 0) this.drawLeave(s, cam, t);
+    if (this.mode === 'fare') this.drawFare(s, cam, t);
     if (!(this.street === 'court' && this.courtStage > 0)) {
       for (const f of this.followers) this.drawWalker(s, f.key, f.w.x - cam, f.w.facing, t, true);
     }
@@ -2228,7 +2306,7 @@ export class Walk {
     s.text(8, 1, this.named ? 'SERA VELL' : '\u2014', this.named ? INK.gold : INK.bone);
     const title = this.nightT > 0 ? 'THE LETHE-VELL' : this.street === 'tower' ? TOWER_FLOORS[towerFloor(this.x)].name.replace('THE CLOCK TOWER \u00b7 ', '') : st.name;
     s.text(Math.floor((COLS - title.length) / 2), 1, title, INK.bone);
-    const right = this.quiet ? '' : this.mode === 'leave' ? 'CHAPTER 7 \u00b7 LEAVING VELL' : this.mode === 'tower' ? 'CHAPTER 5 \u00b7 THE CLOCK TOWER' : this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
+    const right = this.quiet ? '' : this.mode === 'fare' ? 'CHAPTER 2 \u00b7 THE FERRY STEPS' : this.mode === 'leave' ? 'CHAPTER 7 \u00b7 LEAVING VELL' : this.mode === 'tower' ? 'CHAPTER 5 \u00b7 THE CLOCK TOWER' : this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
     s.text(157 - right.length, 1, right, this.running ? INK.ember : INK.dust);
     s.hline(0, 2, COLS, '-', INK.slate);
   }

@@ -59,6 +59,16 @@ export const LESSONS: Lesson[] = [
     ],
   },
   {
+    id: 'ember',
+    order: 3.5,
+    title: 'EMBER, UMBRAL AND LIGHT',
+    lines: [
+      'Odalys burns names to keep them. Her fire is EMBER: it holds a name in place, so it hurts',
+      'what has come loose from one. UMBRAL is the dark the Choir is made of: it feeds them, and',
+      'they heal in it. RADIANT light wounds them. The words under each skill say which it is.',
+    ],
+  },
+  {
     id: 'defend',
     order: 4,
     title: 'DEFEND',

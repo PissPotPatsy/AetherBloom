@@ -26,6 +26,7 @@ import { Fx, SwingKind, TravelStyle } from './fx';
 import { Walk } from './walk';
 import { Gallery } from './gallery';
 import { bookAt, drawReadingBook } from './book';
+import { drawInsert } from './portraits';
 import { Explore, UnderState } from './explore';
 import { NAMES, ledgerSnapshot, restoreLedger } from './ledger';
 import { DARK_BORN as DARK_SET, GOALS, GOAL_COST, GOAL_LABEL, Goal, LANTERN_X, hazardFor, pairName, teamDesc } from './tactics';
@@ -211,7 +212,7 @@ let tr: { to: Scene; t: number; swapped: boolean } | null = null;
 const saved = new Set<EncounterId>();
 let mapSel = 0;
 let encounter: EncounterId = 'ferry';
-type PlateKind = 'district' | 'court' | 'actEnd' | 'rowEnd';
+type PlateKind = 'district' | 'court' | 'actEnd' | 'rowEnd' | 'oilEnd';
 let plate: PlateKind = 'district';
 let plateId: EncounterId = 'oil';
 let nextPlate: { kind: PlateKind; id: EncounterId } | null = null;
@@ -723,7 +724,7 @@ function sceneMusic(to: Scene): TrackId | null | undefined {
   if (to === 'explore') return 'map';
   if (to === 'gallery') return 'map';
   if (to === 'journey') return 'map';
-  if (to === 'results') return 'victory';
+  if (to === 'results') return battle.endedByName ? 'given' : 'victory';
   if (to === 'defeat') return 'defeat';
   return undefined;
 }
@@ -920,6 +921,32 @@ function courtOpen(): boolean {
   return saved.has('oil') && saved.has('ferry') && saved.has('row') && saved.has('clock');
 }
 
+/** What follows a street's fight, by either key: the story's next beat, or the map. */
+function afterStreetWin(): void {
+  if (battle.encounter === 'court') {
+    // Chapter 7: down the Steps at dawn, Ilm at the water, and the first offer on the river.
+    startLeaving();
+  } else if (battle.encounter === 'ferry') {
+    // Chapter 2's end: Pell's ferry, the fare, and Odalys paying it off her arm.
+    startFare();
+  } else if (battle.encounter === 'row') {
+    if (storyFlags.has('wick')) storyFlags.add('maud:read');
+    openPlate('rowEnd', 'row');
+  } else if (battle.encounter === 'oil') {
+    // Aubel's knife, left in the ash: the way streets are saved from here on.
+    storyFlags.add('knife');
+    openPlate('oilEnd', 'oil');
+  } else go('map');
+}
+
+/** Chapter 2's end, after the Steps are lit: Pell's ferry and the fare. */
+function startFare(): void {
+  const w = new Walk('fare');
+  w.onDone = () => go('map');
+  nextWalk = w;
+  go('walk');
+}
+
 /** Chapter 7, Leaving Vell: the first dawn, Ilm joins, the Lamplighters, Pell's boat, and Vespera's first offer. */
 function startLeaving(): void {
   const w = new Walk('leave');
@@ -966,6 +993,10 @@ function plateText(): { kicker: string; title: string; body: string } {
   if (plate === 'actEnd') {
     if (!storyFlags.has('offer_odalys')) return ACT_ONE_END;
     return { ...ACT_ONE_END, title: 'Four go down the river.', body: 'Pell\'s ferry goes on down the river with four of them in it. Odalys\'s wrappings are folded on the bench where she slept. Sera keeps them. "She paid her own fare," Pell says, and poles on.' };
+  }
+  if (plate === 'oilEnd') {
+    const d = DISTRICTS.find((x) => x.id === 'oil')!;
+    return { kicker: 'THE OIL MARKET', title: 'Her knife, in the ash.', body: d.saved };
   }
   if (plate === 'rowEnd') {
     const d = DISTRICTS.find((x) => x.id === 'row')!;
@@ -1272,13 +1303,13 @@ function handleKey(k: string): void {
           encounter = plateId;
           newBattle();
           go('battle');
-        } else if (plate === 'rowEnd') {
+        } else if (plate === 'rowEnd' || plate === 'oilEnd') {
           go('map');
         } else {
           go('title');
         }
       }
-      if (k === 'cancel' && (plate === 'district' || plate === 'court' || plate === 'rowEnd')) go('map');
+      if (k === 'cancel' && (plate === 'district' || plate === 'court' || plate === 'rowEnd' || plate === 'oilEnd')) go('map');
       break;
     case 'codex':
       if (k === 'cancel') go(codexPrev);
@@ -1329,7 +1360,7 @@ function handleKey(k: string): void {
           break;
         }
         saved.add(battle.encounter);
-        go('map');
+        afterStreetWin();
         break;
       }
       if (k === 'confirm') {
@@ -1345,13 +1376,7 @@ function handleKey(k: string): void {
           break;
         }
         saved.add(battle.encounter);
-        if (battle.encounter === 'court') {
-          // Chapter 7: down the Steps at dawn, Ilm at the water, and the first offer on the river.
-          startLeaving();
-        } else if (battle.encounter === 'row') {
-          if (storyFlags.has('wick')) storyFlags.add('maud:read');
-          openPlate('rowEnd', 'row');
-        } else go('map');
+        afterStreetWin();
       }
       break;
     case 'defeat':
@@ -2968,15 +2993,20 @@ function drawResults(win: boolean): void {
   drawBackdrop(screen, t * 0.4);
   screen.fill(0, 0, 160, 60, INK.ink);
   screen.window(24, 8, 112, 44);
-  screen.text(30, 10, win ? 'THE PAGE TURNS' : 'THE PAGE CLOSES', INK.brass);
+  screen.text(30, 10, win ? (battle.endedByName ? 'GIVEN BACK' : 'THE PAGE TURNS') : 'THE PAGE CLOSES', INK.brass);
   screen.hline(30, 12, 100, '-', INK.dust);
   const court = battle.encounter === 'court';
   const district = DISTRICTS.find((d) => d.id === battle.encounter);
 
   if (win) {
     const road = battle.encounter === 'road';
-    screen.tracked(30, 16, road ? 'THE ROAD GOES ON' : court ? 'THE LANTERN STILL LIT' : below() ? 'THE LANTERN STILL LIT' : 'THE STREET STAYS LIT', INK.gold, 1);
-    screen.text(30, 19, road ? `${battle.place.charAt(0)}${battle.place.slice(1).toLowerCase()} is quiet again.` : court ? 'Vespera is quiet. The water lets go of Vell.' : below() ? 'The tunnel is quiet again, apart from the valves.' : `${district?.name ?? 'The street'} holds its light.`, INK.ink);
+    if (battle.endedByName && battle.givenBack.length) {
+      // No fanfare: the name, and the quiet after it.
+      const names = battle.givenBack.slice(-3).join(', ').toUpperCase();
+      screen.tracked(30, 16, names.length > 48 ? names.slice(0, 48) : names, INK.gold, 1);
+      screen.text(30, 19, 'They remembered, and went.', INK.ink);
+    } else screen.tracked(30, 16, road ? 'THE ROAD GOES ON' : court ? 'THE LANTERN STILL LIT' : below() ? 'THE LANTERN STILL LIT' : 'THE STREET STAYS LIT', INK.gold, 1);
+    if (!battle.endedByName) screen.text(30, 19, road ? `${battle.place.charAt(0)}${battle.place.slice(1).toLowerCase()} is quiet again.` : court ? 'Vespera is quiet. The water lets go of Vell.' : below() ? 'The tunnel is quiet again, apart from the valves.' : `${district?.name ?? 'The street'} holds its light.`, INK.ink);
     screen.hline(30, 22, 100, '-', INK.slate);
     const rows: Array<[string, string]> = [
       ['TURNS', String(battle.turnsTaken)],
@@ -3010,7 +3040,8 @@ function drawResults(win: boolean): void {
             ? battle.released
               ? 'Some of what you met out here was someone once, and went home with their name.'
               : 'Whatever it was, it was someone once. The road does not say who.'
-            : district?.saved ?? '';
+            : (district?.saved ?? '').split('. ')[0].replace(/\.?$/, '.');
+    // One line only: the rest of the street's page follows the fight, where there is one.
     screen.paragraph(30, 33, 100, line, INK.slate, 1);
     drawGrowth(30, 35);
   } else {
@@ -3073,7 +3104,8 @@ function commitWin(): void {
   const standing = battle.party.filter((p) => p.hp > 0);
   const who = standing[Math.floor(Math.random() * standing.length)];
   const text = who ? bark(who.def.id, 'victory') : null;
-  victoryLine = who && text ? { who: who.def.short, text } : null;
+  // A fight ended with a name gets no cheer from anyone.
+  victoryLine = who && text && !battle.endedByName ? { who: who.def.short, text } : null;
   for (const st of battle.items) inv.items[st.item.id] = st.count;
   inv.marks += REWARD[battle.encounter] ?? 0;
   // What the company learned from it. A rehearsal is only a rehearsal: it teaches nothing.
@@ -3598,6 +3630,10 @@ function drawPlate(): void {
     const art = foeArt('wickman');
     drawFoe(screen, 'wickman', 103 + Math.floor((40 - art.w) / 2), 14 + Math.floor((28 - art.h) / 2), t * 0.7, 'idle');
     caption = 'A WICK-MAN';
+  } else if (plate === 'oilEnd') {
+    // Her knife, left where she went out.
+    drawInsert(screen, 104, 15, 38, 26, t, 'shade');
+    caption = "THE LAMPWRIGHT'S KNIFE";
   } else if (plate === 'court') {
     drawFoe(screen, 'vespera1', 112, 15, t * 0.6, 'idle');
     caption = 'VESPERA';
@@ -3618,7 +3654,7 @@ function drawPlate(): void {
     screen.text(18, 42, 'Z  FACE THE BELLS     X  MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   } else if (plate === 'district') {
     screen.text(18, 42, 'Z  ENTER THE STREET     X  MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
-  } else if (plate === 'rowEnd') {
+  } else if (plate === 'rowEnd' || plate === 'oilEnd') {
     screen.text(18, 42, 'Z  BACK TO THE MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   } else {
     screen.text(18, 42, 'TO BE CONTINUED DOWNRIVER', INK.brass);
@@ -3709,6 +3745,7 @@ function lessonsDue(): void {
       teach('fight');
       if (battle.waiting().length && encounter === 'ferry') teach('switch');
       if (encounter === 'ferry' && battle.round >= 2) teach('defend');
+      if (encounter === 'ferry' && battle.party.some((u) => u.def.id === 'odalys')) teach('ember');
       if (battle.ward) teach('reader');
       if (encounter === 'oil' || foes.some((f) => !battle.lit(f))) teach('lantern');
       if (battle.party.some((u) => u.unmade > 0)) teach('unmade');
@@ -4190,7 +4227,7 @@ if (debugHook) {
     audio,
     storyFlags: () => storyFlags,
     saved: () => saved,
-    chapter: (n: number) => (n === 5 ? startTower() : n === 7 ? startLeaving() : startChapterOne()),
+    chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : startChapterOne()),
     screen,
     state: () => ({ scene, phase: battle.phase, outcome: battle.outcome, awaiting: battle.awaiting, mapSel }),
   };

@@ -23,7 +23,7 @@ interface Track {
   loop: boolean;
 }
 
-export type TrackId = 'title' | 'dusk' | 'reading' | 'backwards' | 'run' | 'map' | 'battle' | 'boss' | 'victory' | 'defeat';
+export type TrackId = 'title' | 'dusk' | 'reading' | 'backwards' | 'run' | 'map' | 'battle' | 'boss' | 'victory' | 'defeat' | 'given';
 
 const TRACKS: Record<TrackId, Track> = {
   // A music box turning over a lamp: D minor, three in a bar.
@@ -196,6 +196,13 @@ const TRACKS: Record<TrackId, Track> = {
       { inst: 'snare', gain: 0.24, pattern: '. . . . x . . . ' },
       { inst: 'hat', gain: 0.06, pattern: '. x . x . x . x' },
     ],
+  },
+  // A fight ended with a name: no fanfare. The hymn's first phrase, once, on a single bell, slow.
+  given: {
+    bpm: 50,
+    steps: 1,
+    loop: false,
+    parts: [{ inst: 'bell', gain: 0.22, pattern: 'A4 - D5 - | D5 - C5 Bb4 | A4 - - - | - - - -' }],
   },
   // A street holds its light: relief, not triumph.
   victory: {

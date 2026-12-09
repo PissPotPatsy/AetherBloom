@@ -332,6 +332,10 @@ export class Battle {
   burned = new Set<string>();
   /** Foes let go by name rather than beaten, and blows turned aside. */
   released = 0;
+  /** The fight ended with a name, not a blow: the last foe standing was given back. */
+  endedByName = false;
+  /** Who was given back by name in this fight, in order. */
+  givenBack: string[] = [];
   parries = 0;
   /** A blow that cannot miss in the dark (the lantern held right up to it). */
   private sure = false;
@@ -377,7 +381,7 @@ export class Battle {
       },
       unmake: (t) => this.unmake(t),
       kill: (u) => this.kill(u),
-      release: (u) => this.release(u),
+      release: (u, as) => this.release(u, as),
       spawn: (id, x, y) => {
         const def = FOES[id];
         if (!def) return null;
@@ -444,10 +448,11 @@ export class Battle {
     } else if (encounter === 'ferry') {
       this.foes = [
         makeUnit(FOES.sentry, 'foes', 'sentryA', 17, 21),
-        makeUnit(FOES.wickman, 'foes', 'wickA', 40, 17),
+        // An Echo: a borrowed voice drifting down the steps toward the barge, for the names it is burning.
+        makeUnit(FOES.echo, 'foes', 'echoA', 40, 17),
         makeUnit(FOES.sentry, 'foes', 'sentryB', 62, 21),
       ];
-      this.pushLog('The bells come down the steps, tolling for no one.', 'lilac');
+      this.pushLog('The bells come down the steps, tolling for no one, and a borrowed voice drifts after them toward the barge.', 'lilac');
       if (this.reserve.some((u) => u.def.id === 'odalys')) this.pushLog('Odalys stands by her pyre. Switch, and she steps in.', 'ember');
     } else {
       this.foes = [
@@ -578,13 +583,15 @@ export class Battle {
     return partner !== actor && partner.side === 'party' && partner.hp > 0 && this.party.includes(partner) && actor.mp >= cost && partner.mp >= cost && !hasStatus(actor, 'silence') && !hasStatus(partner, 'silence');
   }
 
-  private release(f: Unit): void {
+  private release(f: Unit, as?: string): void {
     // Every name given back fills the Lantern a little.
     lightBy(3);
     f.hp = 0;
     f.pose = 'fallen';
     f.statuses = [];
     this.released += 1;
+    this.givenBack.push(as ?? (f.nameId ? NAMES[f.nameId].name : f.def.name));
+    this.endedByName = this.foes.every((x) => x.hp <= 0);
     this.emit({ kind: 'release', unit: f, element: 'radiant' });
   }
 

@@ -487,7 +487,7 @@ export const DISTRICTS: Array<{
     kicker: 'WHERE THE POOR KEPT THEIR LAMPS',
     title: 'The wicks still burn.',
     body: 'Lamplighters tended the lamps of the poor here. When the names went out, some of them kept burning anyway, with nothing left to light. They walk between the vats now, wax running, looking for a name to hold.',
-    saved: 'The Oil Market stays lit. Linnet writes down three names before the water can take them.',
+    saved: 'The Oil Market stays lit. Where Aubel went out, in the ash and the cooling wax, lies her knife: the Lampwright\'s Knife, that leaves nothing behind when it cuts. Sera takes it. With it she can cut a name into a dead lamp and light it again, and that is how a street is kept from here on. Linnet writes down three names before the water can take them.',
     foes: 'Wick-men',
     x: 26,
     y: 40,

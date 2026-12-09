@@ -7,7 +7,7 @@ import { Fine, fine } from './fine';
  * expression with the scene. Inserts are close-ups of things: a shade being cut, a lamp in two hands.
  */
 
-export type PortraitKey = 'sera' | 'aubel' | 'dace' | 'bryn' | 'linnet' | 'maud' | 'vespera' | 'baker';
+export type PortraitKey = 'sera' | 'aubel' | 'dace' | 'bryn' | 'linnet' | 'maud' | 'vespera' | 'baker' | 'odalys' | 'pell';
 export type Expr = 'calm' | 'smile' | 'sad' | 'shock' | 'sing' | 'blank';
 
 interface Look {
@@ -35,6 +35,8 @@ const LOOKS: Record<PortraitKey, Look> = {
   maud: { skin: INK.bone, shade: INK.dust, coat: INK.slate, coatLit: INK.lilac, coatDark: INK.panel, hair: INK.lilac, hairDark: INK.slate, eye: INK.slate, head: 'shawl', age: 2 },
   baker: { skin: INK.bone, shade: INK.rose, coat: INK.plum, coatLit: INK.rose, coatDark: INK.slate, hair: INK.paper, hairDark: INK.bone, eye: INK.slate, head: 'cap', age: 1, collar: INK.bone },
   vespera: { skin: INK.bone, shade: INK.dust, coat: INK.plum, coatLit: INK.lilac, coatDark: INK.panel, hair: INK.plum, hairDark: INK.panel, eye: INK.ink, head: 'veil' },
+  odalys: { skin: INK.bone, shade: INK.dust, coat: INK.plum, coatLit: INK.rose, coatDark: INK.panel, hair: INK.plum, hairDark: INK.panel, eye: INK.ember, head: 'bun', collar: INK.ember },
+  pell: { skin: INK.ink, shade: INK.ink, coat: INK.panel, coatLit: INK.slate, coatDark: INK.ink, hair: INK.panel, hairDark: INK.ink, eye: INK.gold, head: 'hood', age: 2 },
 };
 
 const NAMES: Record<PortraitKey, string> = {
@@ -46,6 +48,8 @@ const NAMES: Record<PortraitKey, string> = {
   maud: 'MAUD FERROW',
   vespera: 'VESPERA',
   baker: 'THE BAKER',
+  odalys: 'ODALYS FENN',
+  pell: 'PELL',
 };
 
 function hash(x: number, y: number): number {
@@ -117,6 +121,13 @@ export function paintBust(f: Fine, cx: number, top: number, t: number, key: Port
     f.rect(cx + 18, top + 108, 4, 4, INK.frost);
     f.plot(cx + 19, top + 109, INK.ink);
   }
+  if (key === 'odalys') {
+    // Her left arm and shoulder wrapped in linen, a stranger's name coming up through it like a bruise.
+    for (let y = top + 92; y < top + 128; y += 4) f.line(cx - 32, y, cx - 14, y - 3, INK.bone);
+    for (let i = 0; i < 7; i++) f.plot(cx - 28 + i * 2, top + 108 + (i % 2), INK.plum);
+    // The red scarf at her throat.
+    f.poly([[cx - 10, top + 82], [cx + 10, top + 82], [cx + 6, top + 92], [cx - 6, top + 92]], INK.ember);
+  }
 
 
   // Hair or headwear behind the head.
@@ -144,6 +155,32 @@ export function paintBust(f: Fine, cx: number, top: number, t: number, key: Port
   }
 
   // The face: skin, a shadow side, a rim of light on the lit edge.
+  if (key === 'pell') {
+    // A Ferryman has no face anyone remembers: the hood is dark all the way in, and two small lights in it.
+    const hood = (x: number): number => (x < hx - rx - 2 ? L.coatLit : L.coat);
+    f.poly(
+      [
+        [hx - rx - 6, hy - 4],
+        [hx - rx - 4, hy - 20],
+        [hx, hy - ry - 9],
+        [hx + rx + 4, hy - 20],
+        [hx + rx + 6, hy - 4],
+        [hx + rx + 8, hy + 30],
+        [hx - rx - 8, hy + 30],
+      ],
+      hood,
+    );
+    f.ellipse(hx, hy + 2, rx - 2, ry - 3, INK.ink);
+    const blinkP = (t * 0.23) % 1 < 0.03;
+    if (!blinkP) {
+      f.rect(hx - 6, hy - 1, 2, 1, INK.gold);
+      f.rect(hx + 4, hy - 1, 2, 1, INK.gold);
+    }
+    // The pole across his shoulder.
+    f.line(cx + 26, top + 20, cx + 34, top + 128, INK.brass);
+    f.outline(INK.ink);
+    return;
+  }
   if (L.head === 'veil') {
     // Vespera: no face, only a bone mask in the veil's opening, smooth as a lamp shade.
     f.ellipse(hx, hy, rx - 3, ry - 3, INK.ink);

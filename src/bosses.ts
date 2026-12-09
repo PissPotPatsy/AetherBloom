@@ -22,7 +22,8 @@ export interface BossApi {
   heal(target: Unit, amount: number): void;
   unmake(t: Unit): void;
   kill(u: Unit): void;
-  release(u: Unit): void;
+  /** Let a foe go, given back by name; `as` is the name it goes by, if not its own. */
+  release(u: Unit, as?: string): void;
   spawn(id: string, x: number, y: number): Unit | null;
   learn(id: string): void;
   end(text: string): void;
@@ -639,7 +640,7 @@ export const BOSSES: Record<string, BossDef> = {
       if (id !== 'aubel') return false;
       api.log('"Aubel." The face comes back. It looks at Sera’s lamp, and reads it.', 'gold');
       api.log('"Oh. There it is. It suits you." She goes out gently, into ash and cooling wax.', 'gold');
-      api.release(me);
+      api.release(me, 'Aubel');
       for (const w of api.b.foes) if (w.def.id === 'wickman' && w.hp > 0) api.release(w);
       return true;
     },
@@ -800,7 +801,7 @@ export const BOSSES: Record<string, BossDef> = {
       }
       api.log(`${by.def.id === 'linnet' ? 'Linnet' : by.def.short} reads it to her: "Benedek."`, 'gold');
       api.log('"Benedek. Oh. Of course. Benedek." Her ink runs out into the canal, and she goes, at peace.', 'gold');
-      api.release(me);
+      api.release(me, 'Ottilie Quaire');
       return true;
     },
     meter: (me) => (me.hp <= me.def.stats.hp * 0.5 ? 'SAY HIS NAME' : ''),
@@ -883,7 +884,7 @@ export const BOSSES: Record<string, BossDef> = {
     named(api, me, id, by) {
       if (id !== 'hesk' || !st(me).asked) return false;
       api.log(by.def.id === 'odalys' ? 'Odalys burns her sister’s name into a stone, because she asked. It is the first holding chosen rather than grabbed.' : `${by.def.short} burns Hesk’s name into a stone, because she asked. It is the first holding chosen rather than grabbed.`, 'gold');
-      api.release(me);
+      api.release(me, 'Hesk Fenn');
       return true;
     },
     meter: (me) => (st(me).asked ? 'SHE IS ASKING' : ''),
