@@ -83,6 +83,8 @@ export interface FxEvent {
   fx?: string;
   /** A plain weapon attack, not a skill. */
   swing?: boolean;
+  /** Who struck the blow (for its sound). */
+  by?: Unit;
 }
 
 export interface ItemStack {
@@ -1380,7 +1382,7 @@ export class Battle {
     if (actor.side === 'party') this.damageDealt += before - target.hp;
     target.hurt = 0.5;
     target.flash = 0.08;
-    this.emit({ kind: 'hit', target, element, amount, crit });
+    this.emit({ kind: 'hit', target, element, amount, crit, by: actor });
     const tag = crit ? ' CRIT' : affinity > 1 ? ' weak' : affinity < 1 ? ' resist' : '';
     this.pushLog(paid ? `${target.def.short} takes ${amount}${tag}, and pays ${paid} in words.` : `${target.def.short} takes ${amount}${tag}.`, paid ? 'lilac' : affinity > 1 ? 'gold' : 'ink');
     if (target.hp > 0 && target.thorns > 0 && physical && actor.hp > 0 && actor.side !== target.side) {

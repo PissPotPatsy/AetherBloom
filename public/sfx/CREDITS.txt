@@ -7,4 +7,9 @@ Book Flip Sounds, by Voltiment555. CC0. Page turns for Ilm's book.
 Different steps on wood, stone, leaves, gravel and mud, by TinyWorlds. CC0. Footsteps on wood and wet ground.
   https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud
 
+Impact Sounds, by Kenney (www.kenney.nl). CC0. Blows by what they land on (flesh, stone, metal, wood, glass, bells, brass, the soft and wet), parries and wards, footsteps on concrete and wood.
+  https://kenney.nl/assets/impact-sounds
+Interface Sounds, by Kenney (www.kenney.nl). CC0. Menu cursor, confirm, back and refusal; the scratch of Linnet's pen.
+  https://kenney.nl/assets/interface-sounds
+
 Each take was trimmed, faded, mixed to mono and loudness-normalised by scripts/tools/sfx_import.py.

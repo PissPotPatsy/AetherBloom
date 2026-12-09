@@ -250,7 +250,14 @@ export type Sfx =
   | 'equip'
   | 'door'
   | 'doorShut'
-  | 'draw';
+  | 'draw'
+  | 'parry'
+  | 'ward';
+
+/** What a blow lands on: each has its own recorded body (a punch, a pick on stone, a plate, a bell...). */
+export type Material = 'flesh' | 'soft' | 'stone' | 'metal' | 'wood' | 'glass' | 'bell' | 'tin';
+/** What a blow is struck with, layered over what it lands on, for the heroes whose weapons have a sound. */
+export type Weapon = 'blade' | 'hook' | 'pen';
 
 /** What the company is walking on: footsteps are recorded per surface. */
 export type Surface = 'stone' | 'wood' | 'wet';
@@ -273,12 +280,33 @@ const TAKE_GAIN: Partial<Record<string, number>> = {
   door: 0.3,
   doorShut: 0.3,
   draw: 0.3,
-  hit: 0.42,
-  crit: 0.5,
+  hit_flesh: 0.32,
+  hit_soft: 0.38,
+  hit_stone: 0.34,
+  hit_metal: 0.36,
+  hit_wood: 0.42,
+  hit_glass: 0.34,
+  hit_bell: 0.26,
+  hit_tin: 0.36,
+  crit_flesh: 0.5,
+  crit_soft: 0.5,
+  crit_stone: 0.52,
+  crit_metal: 0.58,
+  crit_wood: 0.56,
+  crit_glass: 0.54,
+  blade: 0.3,
+  hook: 0.26,
+  pen: 0.24,
+  parry: 0.42,
+  ward: 0.3,
+  move: 0.1,
+  confirm: 0.08,
+  back: 0.1,
+  deny: 0.1,
   stoneDoor: 0.5,
 };
 /** How much of each recorded sound goes into the room's echo (quiet foley stays mostly dry). */
-const TAKE_VERB: Partial<Record<string, number>> = { step_stone: 0.5, step_wood: 0.3, step_wet: 0.35, cloth: 0.25, pageTurn: 0.35, equip: 0.2, coins: 0.3 };
+const TAKE_VERB: Partial<Record<string, number>> = { move: 0, confirm: 0.05, back: 0.05, deny: 0.05, step_stone: 0.5, step_wood: 0.3, step_wet: 0.35, cloth: 0.25, pageTurn: 0.35, equip: 0.2, coins: 0.3 };
 
 /**
  * The acoustics of where the company is: how long a sound hangs in the air, how bright the echo is, how
@@ -451,8 +479,13 @@ class AudioEngine {
 
   /** Play a recorded take of this sound, if there is one: a random take, pitch nudged a little. */
   private take(name: Sfx, rate = 1): boolean {
-    const key = name === 'step' ? (this.takes.has(`step_${this.surface}`) ? `step_${this.surface}` : 'step_stone') : name;
-    const bufs = this.takes.get(key) ?? (name === 'crit' ? this.takes.get('hit') : undefined);
+    const key = name === 'step' ? (this.takes.has(`step_${this.surface}`) ? `step_${this.surface}` : 'step_stone') : name === 'parry' ? 'crit_metal' : name;
+    return this.takeKey(key, rate);
+  }
+
+  /** Play one recorded take by its manifest key, at a rate and a share of its usual level. */
+  private takeKey(key: string, rate = 1, scale = 1): boolean {
+    const bufs = this.takes.get(key);
     const ctx = this.ctx;
     if (!bufs?.length || !ctx) return false;
     const src = ctx.createBufferSource();
@@ -464,7 +497,7 @@ class AudioEngine {
     src.buffer = bufs[i];
     src.playbackRate.value = rate * (0.95 + Math.random() * 0.1);
     const g = ctx.createGain();
-    g.gain.value = (TAKE_GAIN[key] ?? TAKE_GAIN[name] ?? 0.35) * (0.85 + Math.random() * 0.15);
+    g.gain.value = scale * (TAKE_GAIN[key] ?? 0.35) * (0.85 + Math.random() * 0.15);
     src.connect(g);
     g.connect(this.sfxBus);
     const send = ctx.createGain();
@@ -472,6 +505,39 @@ class AudioEngine {
     g.connect(send).connect(this.verbSend);
     src.start();
     return true;
+  }
+
+  /**
+   * A blow: what it lands on (a punch for flesh, a pick for stone, a plate for metal, a bell ringing), what
+   * it was struck with where the weapon has a sound of its own, and a drawn thump under both for weight. A
+   * critical is the heavy version, lower. `light` is for a spell's blow, whose own sound leads.
+   */
+  blow(mat: Material, crit = false, weapon: Weapon | null = null, light = false): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    if (now - (this.lastSfx.get('hit') ?? -1) < 0.03) return;
+    this.lastSfx.set('hit', now);
+    const scale = light ? 0.55 : 1;
+    const heavy = crit && this.takes.has(`crit_${mat}`);
+    const took =
+      this.takeKey(heavy ? `crit_${mat}` : `hit_${mat}`, crit && !heavy ? 0.82 : 1, scale) ||
+      this.takeKey(crit ? 'crit_flesh' : 'hit_flesh', 1, scale);
+    if (weapon) this.takeKey(weapon, crit ? 0.9 : 1, scale);
+    const t = now + 0.005;
+    const thump = (f: number, len: number, peak: number, to: number): void => {
+      const g = ctx.createGain();
+      g.connect(this.sfxBus);
+      this.env(g, t, peak * scale, 0.004, len * 0.3, len * 0.7);
+      const o = this.osc('sine', f, t, t + len + 0.05, g);
+      o.frequency.exponentialRampToValueAtTime(to, t + len);
+    };
+    if (took) {
+      thump(crit ? 140 : 120, crit ? 0.16 : 0.12, crit ? 0.2 : 0.14, crit ? 45 : 50);
+      return;
+    }
+    // Nothing recorded: the drawn blow, as it always was.
+    this.sfx(crit ? 'crit' : 'hit');
   }
 
   /**
@@ -766,9 +832,14 @@ class AudioEngine {
     const MAGIC: Sfx[] = ['ember', 'frost', 'storm', 'radiant', 'umbral', 'heal', 'buff', 'name', 'save'];
     // Blows keep a drawn body under the recorded blade, so they land with weight; a critical is the same
     // blade, lower and harder.
-    const WEIGHTED: Sfx[] = ['hit', 'crit'];
-    const took = this.take(name, name === 'crit' ? 0.82 : 1);
-    if (took && !MAGIC.includes(name) && !WEIGHTED.includes(name)) return;
+    // A plain 'hit' or 'crit' (the sound test, a thorn's sting) is a blow on flesh.
+    if ((name === 'hit' || name === 'crit') && this.takes.has('hit_flesh')) {
+      this.lastSfx.delete('hit');
+      this.blow('flesh', name === 'crit');
+      return;
+    }
+    const took = this.take(name);
+    if (took && !MAGIC.includes(name)) return;
     const t = now + 0.005;
     const out = this.sfxBus;
     const tone = (type: OscillatorType, f: number, at: number, len: number, peak: number, slideTo?: number, verb = false): void => {
@@ -811,12 +882,19 @@ class AudioEngine {
         hiss(t, 0.05, 0.05, 'lowpass', 900);
         break;
       case 'hit':
-        if (!took) hiss(t, 0.12, 0.22, 'lowpass', 2400, 300);
-        tone('sine', 120, t, 0.12, took ? 0.18 : 0.25, 50);
+        hiss(t, 0.12, 0.22, 'lowpass', 2400, 300);
+        tone('sine', 120, t, 0.12, 0.25, 50);
+        break;
+      case 'parry':
+        tone('triangle', 1320, t, 0.4, 0.08, undefined, true);
+        tone('triangle', 1980, t, 0.3, 0.05, undefined, true);
+        break;
+      case 'ward':
+        tone('triangle', 900, t, 0.12, 0.05, 700, true);
         break;
       case 'crit':
-        if (!took) hiss(t, 0.16, 0.28, 'lowpass', 3500, 300);
-        tone('sine', 140, t, 0.16, took ? 0.24 : 0.3, 45);
+        hiss(t, 0.16, 0.28, 'lowpass', 3500, 300);
+        tone('sine', 140, t, 0.16, 0.3, 45);
         tone('triangle', 1760, t + 0.02, 0.3, 0.08, undefined, true);
         break;
       case 'coins':

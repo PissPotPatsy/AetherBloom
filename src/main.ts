@@ -36,7 +36,7 @@ import { BarkKind, MAP_TALK, NARRATOR, PERSONAS, bark } from './personality';
 import { ACT_ONE_STOCK, TAMSIN_STOCK, GEAR, REWARD, canWear, diff, equipPiece, equippedDef, gear, inv, lightBy, owns, setInventory, traitText, unwear } from './shop';
 import type { HeroKey as Hero } from './data';
 import { ITEMS as ALL_ITEMS } from './data';
-import { Room, Surface, audio, TrackId } from './audio';
+import { Material, Room, Surface, TrackId, Weapon, audio } from './audio';
 import { SLOTS, SaveData, WalkSnap, latestSlot, readSlot, slotLabel, writeSlot } from './save';
 import type { FolkStyle, PoseBlend } from './fine';
 import { COLS, INK, PALETTE_HEX, ROWS, Screen, bayerAt, toScript } from './render';
@@ -1708,18 +1708,44 @@ function bounds(u: Unit): { x: number; y: number; w: number; h: number } {
   return { x: u.x, y: u.y, w: a.w, h: a.h };
 }
 
+/**
+ * What each foe is made of, for the sound of a blow landing on it. Anything not listed is flesh. Golems
+ * and the Kept are stone; glass things ring as glass; the bell-folk ring; ink, water, smoke and ghosts
+ * take a blow softly.
+ */
+const MATERIAL: Record<string, Material> = {
+  kept: 'stone', everkept: 'stone', kilngolem: 'stone', overfedkiln: 'stone', saltcrab: 'stone', reefgrafted: 'stone',
+  grafted: 'glass', overgraft: 'glass', prismmoth: 'glass', shardling: 'glass', glassfox: 'glass', weightgolem: 'glass',
+  hourkeeper: 'metal', concordance: 'metal', valvewight: 'metal', sentry: 'metal', warden: 'metal',
+  bellhound: 'bell', clapperhound: 'bell', bellshard: 'bell', belfrybat: 'bell', sentrychoir: 'bell',
+  shelfgolem: 'wood', indexcrawler: 'wood',
+  tagswarm: 'tin',
+  inkscribe: 'soft', censorling: 'soft', censor: 'soft', register: 'soft', unwritten: 'soft', letterkin: 'soft', marginghost: 'soft',
+  lineleech: 'soft', reedwraith: 'soft', mudmourner: 'soft', drowned: 'soft', brined: 'soft', saltwight: 'soft', weireel: 'soft',
+  brineeel: 'soft', hedgeecho: 'soft', ferryghost: 'soft', heronthing: 'soft', nameburnt: 'soft', gutterlost: 'soft',
+  shadecutter: 'soft', smoothface: 'soft', smokewife: 'soft', lampmoth: 'soft', voices: 'soft', wickmother: 'soft',
+  leviathan: 'soft', brood: 'soft', echo: 'soft', wickman: 'soft', vespera1: 'soft', vespera2: 'soft',
+};
+/** The heroes whose weapons make a sound of their own as they land. */
+const WEAPON_SOUND: Partial<Record<string, Weapon>> = { sera: 'blade', bryn: 'hook', linnet: 'pen' };
+
 function battleSound(ev: FxEvent): void {
   const el = ev.element ?? 'none';
   if (ev.kind === 'impact' && (el === 'ember' || el === 'frost' || el === 'storm' || el === 'radiant' || el === 'umbral')) audio.sfx(el);
-  else if (ev.kind === 'hit') audio.sfx(ev.crit ? 'crit' : 'hit');
+  else if (ev.kind === 'hit') {
+    const target = ev.target ?? ev.unit;
+    const mat = target && target.side !== 'party' ? MATERIAL[target.def.id] ?? MATERIAL[target.def.sprite] ?? 'flesh' : 'flesh';
+    const by = ev.by && ev.by.side === 'party' && el === 'none' ? WEAPON_SOUND[ev.by.def.id] ?? null : null;
+    audio.blow(mat, !!ev.crit, by, el !== 'none');
+  }
   else if (ev.kind === 'heal') audio.sfx('heal');
   else if (ev.kind === 'buff') audio.sfx('buff');
   else if (ev.kind === 'death') audio.sfx('death');
   else if (ev.kind === 'spawn') audio.sfx(ev.unit?.side === 'party' ? 'switch' : 'umbral');
   else if (ev.kind === 'dissolve' || ev.kind === 'telegraph') audio.sfx('umbral');
-  else if (ev.kind === 'resist') audio.sfx('deny');
+  else if (ev.kind === 'resist') audio.sfx('ward');
   else if (ev.kind === 'tell') audio.sfx('move');
-  else if (ev.kind === 'parry') audio.sfx('crit');
+  else if (ev.kind === 'parry') audio.sfx('parry');
   else if (ev.kind === 'release') audio.sfx('name');
   else if (ev.kind === 'together') audio.sfx('radiant');
 }
@@ -3329,7 +3355,7 @@ function drawCodex(): void {
  * Rooms are listed first: choosing one makes every sound after it echo the way it would there.
  */
 const SOUND_TEST: Array<
-  { kind: 'room'; id: Room; label: string } | { kind: 'sfx'; id: Parameters<typeof audio.sfx>[0]; label: string } | { kind: 'cast'; label: string } | { kind: 'step'; id: Surface; label: string }
+  { kind: 'room'; id: Room; label: string } | { kind: 'sfx'; id: Parameters<typeof audio.sfx>[0]; label: string } | { kind: 'cast'; label: string } | { kind: 'step'; id: Surface; label: string } | { kind: 'blow'; id: Material; weapon?: Weapon; label: string }
 > = [
   { kind: 'room', id: 'open', label: 'ROOM  the open road' },
   { kind: 'room', id: 'street', label: 'ROOM  a street in Vell' },
@@ -3341,7 +3367,17 @@ const SOUND_TEST: Array<
   { kind: 'step', id: 'stone', label: 'STEPS on stone' },
   { kind: 'step', id: 'wood', label: 'STEPS on boards' },
   { kind: 'step', id: 'wet', label: 'STEPS in the wet drains' },
-  ...(['cloth', 'lantern', 'pageTurn', 'bookOpen', 'bookClose', 'stoneDoor', 'door', 'doorShut', 'coins', 'equip', 'draw', 'hit', 'crit', 'death', 'heal', 'buff', 'ember', 'frost', 'storm', 'radiant', 'umbral', 'name', 'lampOut', 'switch', 'save', 'move', 'confirm', 'back', 'deny', 'text'] as const).map((id) => ({ kind: 'sfx' as const, id, label: `SOUND ${id}` })),
+  { kind: 'blow', id: 'flesh', weapon: 'blade', label: 'BLOW  Sera’s blade' },
+  { kind: 'blow', id: 'flesh', weapon: 'hook', label: 'BLOW  Bryn’s hook' },
+  { kind: 'blow', id: 'flesh', weapon: 'pen', label: 'BLOW  Linnet’s pen' },
+  { kind: 'blow', id: 'soft', label: 'BLOW  on ink, water, smoke' },
+  { kind: 'blow', id: 'stone', label: 'BLOW  on stone (golems, the Kept)' },
+  { kind: 'blow', id: 'metal', label: 'BLOW  on metal (sentries)' },
+  { kind: 'blow', id: 'wood', label: 'BLOW  on wood (the shelves)' },
+  { kind: 'blow', id: 'glass', label: 'BLOW  on glass (the Orchard)' },
+  { kind: 'blow', id: 'bell', label: 'BLOW  on a bell' },
+  { kind: 'blow', id: 'tin', label: 'BLOW  on brass tags' },
+  ...(['cloth', 'lantern', 'pageTurn', 'bookOpen', 'bookClose', 'stoneDoor', 'door', 'doorShut', 'coins', 'equip', 'draw', 'hit', 'crit', 'parry', 'ward', 'death', 'heal', 'buff', 'ember', 'frost', 'storm', 'radiant', 'umbral', 'name', 'lampOut', 'switch', 'save', 'move', 'confirm', 'back', 'deny', 'text'] as const).map((id) => ({ kind: 'sfx' as const, id, label: `SOUND ${id}` })),
 ];
 
 function playSoundTest(i: number): void {
@@ -3357,6 +3393,10 @@ function playSoundTest(i: number): void {
     for (let k = 0; k < 5; k++) at(0.44 + (1 - Math.sqrt(1 - (k + 0.5) / 5)) * (ILM_BOOK - 0.62), 'pageTurn');
     at(ILM_BOOK, 'storm');
     at(ILM_BOOK + 0.95, 'bookClose');
+  } else if (e.kind === 'blow') {
+    // A blow, then the same blow as a critical.
+    audio.blow(e.id, false, e.weapon ?? null);
+    window.setTimeout(() => audio.blow(e.id, true, e.weapon ?? null), 650);
   } else if (e.kind === 'step') {
     // Six steps at walking pace on that ground.
     for (let k = 0; k < 6; k++)
@@ -3375,9 +3415,10 @@ function drawSoundTest(): void {
     const y = 14 + j * 2;
     const on = i === codexIdx;
     if (on) screen.fill(8, y - 1, 60, 2, INK.ink);
-    screen.text(10, y, e.label, on ? INK.paper : e.kind === 'room' ? INK.teal : e.kind === 'step' || e.kind === 'cast' ? INK.brass : INK.slate);
-    if (e.kind === 'sfx' || e.kind === 'step') {
-      const has = e.kind === 'step' ? rec.has(`step_${e.id}`) : rec.has(e.id) || (e.id === 'crit' && rec.has('hit'));
+    screen.text(10, y, e.label, on ? INK.paper : e.kind === 'room' ? INK.teal : e.kind === 'step' || e.kind === 'cast' || e.kind === 'blow' ? INK.brass : INK.slate);
+    if (e.kind === 'sfx' || e.kind === 'step' || e.kind === 'blow') {
+      const has =
+        e.kind === 'step' ? rec.has(`step_${e.id}`) : e.kind === 'blow' ? rec.has(`hit_${e.id}`) : rec.has(e.id) || ((e.id === 'hit' || e.id === 'crit') && rec.has('hit_flesh')) || (e.id === 'parry' && rec.has('crit_metal'));
       screen.text(52, y, has ? 'recorded' : 'drawn', has ? INK.gold : INK.dust);
     }
   });
@@ -3391,6 +3432,10 @@ function drawSoundTest(): void {
     '"recorded" sounds come from recordings shipped with the',
     'game; "drawn" ones are made by the game itself. Magic is',
     'always drawn, layered over anything recorded.',
+    '',
+    'A blow sounds like what it lands on: a golem like',
+    'stone, a sentry like metal, the Orchard like glass.',
+    'BLOW plays one, then the same as a critical.',
     '',
     'Footsteps change with the ground underfoot: stone in',
     'the streets and the halls, boards in the Court of Names,',
@@ -3640,6 +3685,7 @@ if (debugHook) {
       audio.sfx(id);
     },
     soundTest: (i: number) => playSoundTest(i),
+    blow: (m: Material, crit = false, w: Weapon | null = null) => audio.blow(m, crit, w),
     soundTestLabels: () => SOUND_TEST.map((e) => e.label),
     fight: (enc: EncounterId) => {
       encounter = enc;
