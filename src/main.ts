@@ -134,42 +134,18 @@ let teamBanner: { text: string; at: number } | null = null;
 let parryNote: { text: string; at: number; ink: number } | null = null;
 /**
  * Weight. On contact the fight holds for a few hundredths of a second (longer for a critical, a great
- * spell or a death), the one struck flashes white, and the battle map shakes under everyone.
+ * spell or a death), the one struck is knocked back a cell or two and flashes white, and the field shakes.
  */
 let hitStop = 0;
 const kicks = new Map<string, { dx: number; at: number; flashUntil: number }>();
 /** How heavy the spell being cast is, while its blows land (2 on many or costly, 3 for Ilm's great ones). */
 let castPower = { power: 1, until: 0 };
 function strike(u: Unit, dir: number, power: number): void {
-  // The figure holds its ground and flashes; it is the field under it that takes the shock.
-  void dir;
-  kicks.set(u.uid, { dx: 0, at: t, flashUntil: performance.now() + 60 + power * 25 });
+  // Big bosses barely move; everyone else is driven back with the blow.
+  const big = (BOSSES[u.def.id]?.w ?? 0) >= 26;
+  const dx = dir * (big ? 1 : power >= 2 ? 2 : 1);
+  kicks.set(u.uid, { dx, at: t, flashUntil: performance.now() + 60 + power * 25 });
   hitStop = Math.max(hitStop, power === 1 ? 0.075 : power === 2 ? 0.1 : 0.14);
-}
-/** Shift the battlefield's rows (the map under the fight) by (dx, dy) cells; what is uncovered goes dark. */
-function shiftField(dx: number, dy: number): void {
-  if (!dx && !dy) return;
-  const y0 = 3;
-  const y1 = 38;
-  const g = screen.g.slice(y0 * COLS, y1 * COLS);
-  const fg = screen.fg.slice(y0 * COLS, y1 * COLS);
-  const bg = screen.bg.slice(y0 * COLS, y1 * COLS);
-  for (let y = y0; y < y1; y++) {
-    for (let x = 0; x < COLS; x++) {
-      const sx = x - dx;
-      const sy = y - dy;
-      const i = y * COLS + x;
-      if (sx < 0 || sx >= COLS || sy < y0 || sy >= y1) {
-        screen.g[i] = 0;
-        screen.bg[i] = INK.ink;
-        continue;
-      }
-      const j = (sy - y0) * COLS + sx;
-      screen.g[i] = g[j];
-      screen.fg[i] = fg[j];
-      screen.bg[i] = bg[j];
-    }
-  }
 }
 /** How far a struck unit is pushed this frame: all the way at once, then easing home. */
 function kickOf(u: Unit): number {
@@ -2565,10 +2541,8 @@ function drawBattle(): void {
     }
   }
 
-  // The shake moves the map, not the people on it: the field is shifted under them before they are drawn.
-  shiftField(...fx.shakeOffset());
-  const ox = 0;
-  const oy = 0;
+  // The shake moves the people on the field, as the blows land on them.
+  const [ox, oy] = fx.shakeOffset();
 
   for (const f of battle.foes) {
     const died = deathAt.get(f.uid);

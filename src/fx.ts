@@ -136,7 +136,7 @@ export class Fx {
       this.flash = Math.max(this.flash, 0.12);
       this.flashInk = ink;
     }
-    this.quake(p === 3 ? 3 : 2, 0.1 + p * 0.07, dir);
+    this.quake(p === 1 ? 1 : p === 2 ? 2 : 3, 0.1 + p * 0.06, dir);
   }
 
 
