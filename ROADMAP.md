@@ -72,18 +72,18 @@ Not built: the chapters of Acts II, III and IV as story (their places, foes and 
 - [~] The four offers-that-aren't ("You were named an hour before the end…" and the rest) are on the plate. Make them a cutscene: Vespera's portrait facing each hero's in turn (needs Odalys's portrait).
 - [ ] **Victory**: Lampwrights' Row remembers its name. Its lamps come on all at once, Aubel's workshop among them, as an animated beat on the map (the Row's line lighting end to end), not only text. Vespera walks out across the water, downriver.
 
-### Chapter 7: Leaving Vell (4:25 to 4:40) — next
-- [ ] Replace the END OF ACT I plate with the chapter, a street at **dawn** on the Ferry Steps (the game's first dawn after four and a half hours of night):
-  - **Ilm comes down to the water.** "You brought me a street." He closes his book on the Row; he joins (the `ilm` flag moves here from the Court).
-  - **The cost.** Sera sees the steps through her left hand (her sprite's hand drawn translucent). Ilm works it out from his book: the last name Vell made; the drowning city is all that holds her.
-  - **The Lamplighters who are left**, eleven of them, Nan Tolly among them, ask her to stay. Sera does the arithmetic out loud: one lamp can't hold a city, and the Choir is going downriver.
-  - **Pell's ferry** takes them out. Behind them the lit Row is a single line of light on a black page (a closing plate).
-- [ ] **The first offer, by night, on the water** (the next night, per Time of day). The offer system, first use:
-  - Vespera's voice to Odalys alone; the party asleep in the boat; the player chooses **wake her** or **let her sleep**.
-  - Wake her: she stays. Let her sleep: she answers, she goes; she leaves the roster; the flag `offer_odalys` is set (she is found later in the Still; Hesk burns herself unasked in Chapter 16; in Bloom the strangers' names on her arm stay kept).
-  - The choice is recorded in the save.
-- [ ] END OF ACT I card after the offer.
-- [ ] Test `test_leaving.py`: Ilm joins, both offer branches, the roster after each, the save.
+### Chapter 7: Leaving Vell (4:25 to 4:40)
+- [x] The END OF ACT I plate is now a chapter: after the Court, a street at **dawn** on the Ferry Steps (the game's first), walked down from the Court's doors to the water. Opens on a quiet beat (no header, no music): the Row's lamps coming on across the water, Vespera walking out downriver, "Then it gets light."
+- [x] **Ilm** sits on a step with his book shut: "You brought me a street." He joins on the Steps (the `ilm` flag moves here from the Court).
+- [x] **The cost**, as a quiet beat: Sera sees the steps through her left hand; Ilm says what holds her.
+- [x] **The eleven Lamplighters**, Nan Tolly among them; Sera's arithmetic; the hall's oldest flame, and the prompt from the prologue: *Trim the wick* (flag `oldest`).
+- [x] **Pell's ferry**: the Vell theme plays as they leave; the lit Row a single line of light behind them, then gone.
+- [x] **The first offer** on the night river, the offer system's first use (`wake` steps in the walk): the voice speaks; Z wakes Odalys while a light drains; if it runs out she answers, leaves the company (`offer_odalys`, out of every fight from then on) and her wrappings are left folded on the bench.
+- [x] The act's last card changes if she went ("Four go down the river").
+- [x] Test `test_leaving.py` plays both ways; `play_act1c`/`play_act1w` skip to the card.
+- [ ] Sera's hand drawn see-through (the sprite's left hand, from this chapter on, fading further as streets are lost).
+- [ ] Odalys's absence felt everywhere: the shop, the codex and the party talk should not list her; she is found in the Still (Chapter 21).
+- [ ] The Waystone night for Act I (see 2.8).
 
 ### Side chapter: Under-Vell, The Long Feed
 - [x] Built and playable, with the ledger, the Letting, Hesper and both choices.
@@ -110,7 +110,7 @@ Build each when the first chapter that needs it is built, not before.
 
 ### 2.2 The offers (Acts I to IV)
 - [ ] One night scene shape for all four: the party asleep, Vespera's voice to one of them, the choice to wake them before they answer. Night is required.
-- [ ] Ch 7 Odalys, Ch 14 Ilm, Ch 20 Tollen, Ch 21 Sera (Sera's own: accepting goes straight to the Release ending).
+- [x] Ch 7 Odalys (built). - [ ] Ch 14 Ilm, Ch 20 Tollen, Ch 21 Sera (Sera's own: accepting goes straight to the Release ending).
 - [ ] Whoever goes leaves the roster and is found in the Still, whole, kind and a stranger.
 - [ ] Every consequence listed under the chapters and endings wired to the flag.
 
@@ -150,8 +150,8 @@ Build each when the first chapter that needs it is built, not before.
 
 ### 2.8 How it should feel (docs/CRAFT.md)
 The craft guide's rules, as work. Every beat in this roadmap also passes the beat test in CRAFT.md before it ships.
-- [ ] **Quiet moments.** A script step that hides the walk's header, hints and tips, and can stop the music for one beat (`hush`), and a held silence before the key line. First used in Chapter 7's dawn.
-- [ ] **Offers wake by doing, not by menu.** A timed prompt: while the voice speaks, Z wakes the sleeper; a light drains as she speaks; if it runs out, they answer. First used in Chapter 7.
+- [x] **Quiet moments.** The walk's `quiet` flag hides the header and hints and stops idle talk; the music stops for the beat; a held `wait` before the key line. Built for Chapter 7's dawn and Sera's hand. (Tips still to hide.)
+- [x] **Offers wake by doing, not by menu.** A timed prompt: while the voice speaks, Z wakes the sleeper; a light drains as she speaks; if it runs out, they answer. Built for Chapter 7 (the walk's `wake` step).
 - [ ] **Names end fights quietly.** No victory music when a fight ends with a name: the foe's line, then the hymn's first phrase on one instrument, and the name given back on the results page.
 - [ ] **The hymn as the one melody.** Write the hymn as a melody (from the Reading's voice line), then rebuild the tracks from it: Backwards as the hymn reversed (computed from the same notes), Vespera's theme, Sera's (its first line), Ilm's (a cantor line under it), each place's quote of it in its own instrument. The prologue's Reading stops before the last line; the full hymn is played only at the end of the Bloom; Hold loops it short of the end; Release has a lullaby instead.
 - [ ] **Trim the wick** as the gesture of the game: the prologue's prompt (built), Tobin's lamp (built as a line; make it the same prompt), Chapter 7's oldest flame, the Bloom's last prompt.
@@ -398,7 +398,7 @@ Hooks kept for later, nothing decided: **the Sea's Edge** and **the Unmade Sea**
 
 1. ~~Ship Chapter 1~~ done.
 2. ~~Chapter 5 (the Clock Tower)~~ done.
-3. Chapter 7 (Leaving Vell) and the offer system.
+3. ~~Chapter 7 (Leaving Vell) and the offer system~~ done.
 4. Act I polish: Pell's cutscene in Chapter 2, the Echoes, the Knife, the Court's offers as a cutscene, the Row lighting, Odalys's and Pell's portraits. **Act I is then complete.**
 5. Story-flag registry, save v2, chapter select.
 6. Act II in order, Chapters 8 to 14, bringing in Wren (Ch 11) and Tollen (Ch 13), the day cycle (Ch 8), the timed theft (Ch 9), the split (Ch 12) and the Flood (Ch 14).

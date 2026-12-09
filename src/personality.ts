@@ -170,6 +170,7 @@ export const SPEAKER: Record<string, string> = {
   'HESPER VANE': 'hesper',
   'CORIN ASH': 'corin',
   'A VOICE': 'hesper',
+  'A VOICE ON THE WATER': 'vespera',
 };
 
 export function personaOf(who?: string): Persona | undefined {

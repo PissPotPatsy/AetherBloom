@@ -684,7 +684,9 @@ let rehearseLevel = 0;
 /** Who fights: the four of Act I, and Ilm once he has joined them at the water (or in a rehearsal of a later act). */
 function rosterNow(): Hero[] {
   if (rehearsing) return rehearseLevel >= 20 ? COMPANY_ROSTER : ACT_ONE_ROSTER;
-  return storyFlags.has('ilm') ? COMPANY_ROSTER : ACT_ONE_ROSTER;
+  const roster = storyFlags.has('ilm') ? COMPANY_ROSTER : ACT_ONE_ROSTER;
+  // Whoever took Vespera's offer is gone from the company.
+  return storyFlags.has('offer_odalys') ? roster.filter((k) => k !== 'odalys') : roster;
 }
 
 function newBattle(): void {
@@ -918,6 +920,20 @@ function courtOpen(): boolean {
   return saved.has('oil') && saved.has('ferry') && saved.has('row') && saved.has('clock');
 }
 
+/** Chapter 7, Leaving Vell: the first dawn, Ilm joins, the Lamplighters, Pell's boat, and Vespera's first offer. */
+function startLeaving(): void {
+  const w = new Walk('leave');
+  w.onDone = () => {
+    storyFlags.add('ilm');
+    if (w.flags.has('oldest')) storyFlags.add('oldest');
+    // Let her sleep, and she answers the voice: she leaves the company, to be found again in the Still.
+    if (w.flags.has('offerGone')) storyFlags.add('offer_odalys');
+    openPlate('actEnd', 'court');
+  };
+  nextWalk = w;
+  go('walk');
+}
+
 /** Chapter 5: the climb up the stopped Clock Tower, the Hour-Keeper at the top, and the view. */
 function startTower(): void {
   const w = new Walk('tower');
@@ -947,7 +963,10 @@ function mapNodes(): MapNode[] {
 }
 
 function plateText(): { kicker: string; title: string; body: string } {
-  if (plate === 'actEnd') return ACT_ONE_END;
+  if (plate === 'actEnd') {
+    if (!storyFlags.has('offer_odalys')) return ACT_ONE_END;
+    return { ...ACT_ONE_END, title: 'Four go down the river.', body: 'Pell\'s ferry goes on down the river with four of them in it. Odalys\'s wrappings are folded on the bench where she slept. Sera keeps them. "She paid her own fare," Pell says, and poles on.' };
+  }
   if (plate === 'rowEnd') {
     const d = DISTRICTS.find((x) => x.id === 'row')!;
     // Maud's wick, from the prologue: trimmed, her lamp still holds a glow, and he reads her husband's name from it.
@@ -1327,9 +1346,8 @@ function handleKey(k: string): void {
         }
         saved.add(battle.encounter);
         if (battle.encounter === 'court') {
-          // Ilm joins them at the water.
-          storyFlags.add('ilm');
-          openPlate('actEnd', 'court');
+          // Chapter 7: down the Steps at dawn, Ilm at the water, and the first offer on the river.
+          startLeaving();
         } else if (battle.encounter === 'row') {
           if (storyFlags.has('wick')) storyFlags.add('maud:read');
           openPlate('rowEnd', 'row');
@@ -4172,6 +4190,7 @@ if (debugHook) {
     audio,
     storyFlags: () => storyFlags,
     saved: () => saved,
+    chapter: (n: number) => (n === 5 ? startTower() : n === 7 ? startLeaving() : startChapterOne()),
     screen,
     state: () => ({ scene, phase: battle.phase, outcome: battle.outcome, awaiting: battle.awaiting, mapSel }),
   };

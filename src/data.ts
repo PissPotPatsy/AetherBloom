@@ -519,8 +519,8 @@ export const DISTRICTS: Array<{
 /** The last page of Act I, after the Court. */
 export const ACT_ONE_END = {
   kicker: 'END OF ACT I',
-  title: 'One street remembers its name.',
-  body: "The Court folds back into its page, and Lampwrights' Row remembers its name. The old man who was reading it out of the water closes his book and comes down to the boat: Ilm joins the party. At dawn Sera can see the steps through her hand. \"You were the last name Vell ever made,\" Ilm says. \"And Vell is all that holds you.\"",
+  title: 'One lamp, going downriver.',
+  body: "Pell's ferry goes on down the river with five of them in it. Behind them Vell is dark but for one street, and the city is all that holds Sera. Ahead of them, somewhere, the Choir is singing backwards.",
 };
 
 export const CODEX_HEROES: Array<{ key: HeroKey; title: string; text: string; quote: string }> = [
