@@ -36,7 +36,7 @@ import { BarkKind, MAP_TALK, NARRATOR, PERSONAS, bark } from './personality';
 import { ACT_ONE_STOCK, TAMSIN_STOCK, GEAR, REWARD, canWear, diff, equipPiece, equippedDef, gear, inv, lightBy, owns, setInventory, traitText, unwear } from './shop';
 import type { HeroKey as Hero } from './data';
 import { ITEMS as ALL_ITEMS } from './data';
-import { audio, TrackId } from './audio';
+import { Room, audio, TrackId } from './audio';
 import { SLOTS, SaveData, WalkSnap, latestSlot, readSlot, slotLabel, writeSlot } from './save';
 import type { FolkStyle, PoseBlend } from './fine';
 import { COLS, INK, PALETTE_HEX, ROWS, Screen, bayerAt, toScript } from './render';
@@ -737,8 +737,25 @@ function placeBattle(): void {
   battle.setGround(hazardFor(cell.terrain, cell.landmark, wx, world.act));
 }
 
+/** How the place the company is in sounds. */
+function roomFor(to: Scene): Room {
+  if (to === 'gallery') return gallery?.hall.grand ? 'vast' : 'hall';
+  if (to === 'explore') return 'tunnel';
+  if (to === 'journey') return 'open';
+  if (to === 'walk' || to === 'map' || to === 'shop') return 'street';
+  if (to === 'battle') {
+    if (battleHall) return gallery?.hall.grand ? 'vast' : 'hall';
+    if (battle.encounter === 'under' || battle.encounter === 'guild') return 'tunnel';
+    if (battle.encounter === 'court') return 'cathedral';
+    if (battle.encounter === 'road' || battle.encounter === 'boss') return 'open';
+    return 'street';
+  }
+  return 'street';
+}
+
 function applyScene(to: Scene): void {
   scene = to;
+  audio.setRoom(roomFor(to));
   document.body.classList.toggle('inbattle', to === 'battle');
   if (to === 'battle') {
     placeBattle();
@@ -1111,16 +1128,17 @@ function handleKey(k: string): void {
     case 'codex':
       if (k === 'cancel') go(codexPrev);
       if (k === 'left') {
-        codexTab = (codexTab + 3) % 4;
+        codexTab = (codexTab + 4) % 5;
         codexIdx = Math.min(codexIdx, tabLength() - 1);
       }
       if (k === 'right') {
-        codexTab = (codexTab + 1) % 4;
+        codexTab = (codexTab + 1) % 5;
         codexIdx = Math.min(codexIdx, tabLength() - 1);
       }
       if (k === 'up') codexIdx = Math.max(0, codexIdx - 1);
       if (k === 'down') codexIdx = Math.min(tabLength() - 1, codexIdx + 1);
       if (k === 'confirm' && codexTab === 3) rehearse(BOSS_ORDER[codexIdx].id);
+      if (k === 'confirm' && codexTab === 4) playSoundTest(codexIdx);
       break;
     case 'results':
       if (k === 'up' || k === 'down') optSel = (optSel + 1) % 2;
@@ -1379,7 +1397,7 @@ function drawOverlay(): void {
 }
 
 function tabLength(): number {
-  return codexTab === 0 ? CODEX_HEROES.length : codexTab === 1 ? CREATURE_IDS.length : codexTab === 3 ? BOSS_ORDER.length : 1;
+  return codexTab === 0 ? CODEX_HEROES.length : codexTab === 1 ? CREATURE_IDS.length : codexTab === 3 ? BOSS_ORDER.length : codexTab === 4 ? SOUND_TEST.length : 1;
 }
 
 function handleBattleKey(k: string): void {
@@ -1874,7 +1892,17 @@ function handleFx(ev: FxEvent): void {
     let page = 0;
     for (const ch of ev.spell ?? '') page += ch.charCodeAt(0);
     bookCast = { uid: ev.unit.uid, t0: t, spell: ev.spell ?? '', page, big: bigSpell(ev.unit, ev.spell ?? ''), ink: ELEMENT_INK[sk?.element ?? 'none'] === INK.dust ? INK.lilac : ELEMENT_INK[sk?.element ?? 'none'] };
-    audio.sfx('text');
+    // The book's own sounds, in time with it: it opens, the pages go (fast, then slower), and after the
+    // spell it shuts.
+    const turns = 3 + (page % 4);
+    const at = (sec: number, sfx: Parameters<typeof audio.sfx>[0]): number => window.setTimeout(() => audio.sfx(sfx), sec * 1000);
+    at(0.12, 'cloth');
+    at(0.32, 'bookOpen');
+    for (let k = 0; k < turns; k++) {
+      const f = 1 - Math.sqrt(1 - (k + 0.5) / turns);
+      at(0.44 + f * (ILM_BOOK - 0.18 - 0.44), 'pageTurn');
+    }
+    at(ILM_BOOK + 0.95, 'bookClose');
     return;
   }
   if (ev.kind === 'cast' && ev.unit && ev.unit.def.id === 'ilm' && ev.unit.side === 'party' && ev.spell && !ev.swing) {
@@ -3260,7 +3288,7 @@ function drawCodex(): void {
   screen.window(5, 3, 150, 53);
   screen.text(8, 5, 'APPENDIX · AETHERBLOOM', INK.brass);
   screen.hline(8, 7, 144, '-', INK.dust);
-  const tabs = ['PARTY', 'BESTIARY', 'PLATES', 'BOSSES'];
+  const tabs = ['PARTY', 'BESTIARY', 'PLATES', 'BOSSES', 'SOUND'];
   let tx = 10;
   tabs.forEach((tab, i) => {
     const active = i === codexTab;
@@ -3274,9 +3302,66 @@ function drawCodex(): void {
   if (codexTab === 0) drawCodexParty();
   else if (codexTab === 1) drawCodexBestiary();
   else if (codexTab === 3) drawCodexBosses();
+  else if (codexTab === 4) drawSoundTest();
   else drawCodexPlates();
 
-  if (codexTab !== 2) screen.text(8, 52, codexTab === 3 ? 'ARROWS  select      Z  rehearse the fight      LEFT / RIGHT  tabs      X  close' : 'ARROWS  select      LEFT / RIGHT  plates      X  close', INK.dust);
+  if (codexTab !== 2) screen.text(8, 52, codexTab === 3 ? 'ARROWS  select      Z  rehearse the fight      LEFT / RIGHT  tabs      X  close' : codexTab === 4 ? 'ARROWS  select      Z  play it      LEFT / RIGHT  tabs      X  close' : 'ARROWS  select      LEFT / RIGHT  plates      X  close', INK.dust);
+}
+
+/**
+ * The sound test: every sound the game makes, and every room it can sound in, to listen to one by one.
+ * Rooms are listed first: choosing one makes every sound after it echo the way it would there.
+ */
+const SOUND_TEST: Array<{ kind: 'room'; id: Room; label: string } | { kind: 'sfx'; id: Parameters<typeof audio.sfx>[0]; label: string } | { kind: 'cast'; label: string }> = [
+  { kind: 'room', id: 'open', label: 'ROOM  the open road' },
+  { kind: 'room', id: 'street', label: 'ROOM  a street in Vell' },
+  { kind: 'room', id: 'tunnel', label: 'ROOM  the tunnels under Vell' },
+  { kind: 'room', id: 'hall', label: 'ROOM  a carved gallery' },
+  { kind: 'room', id: 'cathedral', label: 'ROOM  the drowned court' },
+  { kind: 'room', id: 'vast', label: 'ROOM  the Sounding Hall' },
+  { kind: 'cast', label: 'ILM   the book, a whole cast' },
+  ...(['step', 'cloth', 'lantern', 'pageTurn', 'bookOpen', 'bookClose', 'stoneDoor', 'hit', 'crit', 'death', 'heal', 'buff', 'ember', 'frost', 'storm', 'radiant', 'umbral', 'name', 'lampOut', 'switch', 'save', 'move', 'confirm', 'back', 'deny', 'text'] as const).map((id) => ({ kind: 'sfx' as const, id, label: `SOUND ${id}` })),
+];
+
+function playSoundTest(i: number): void {
+  const e = SOUND_TEST[i];
+  audio.unlock();
+  if (e.kind === 'room') {
+    audio.setRoom(e.id);
+    toast(`Sounds now echo as they would in ${e.label.slice(6)}.`);
+  } else if (e.kind === 'cast') {
+    const at = (sec: number, sfx: Parameters<typeof audio.sfx>[0]): number => window.setTimeout(() => audio.sfx(sfx), sec * 1000);
+    at(0.12, 'cloth');
+    at(0.32, 'bookOpen');
+    for (let k = 0; k < 5; k++) at(0.44 + (1 - Math.sqrt(1 - (k + 0.5) / 5)) * (ILM_BOOK - 0.62), 'pageTurn');
+    at(ILM_BOOK, 'storm');
+    at(ILM_BOOK + 0.95, 'bookClose');
+  } else audio.sfx(e.id);
+}
+
+function drawSoundTest(): void {
+  const rec = new Set(audio.recorded());
+  const first = Math.max(0, Math.min(SOUND_TEST.length - 18, codexIdx - 9));
+  SOUND_TEST.slice(first, first + 18).forEach((e, j) => {
+    const i = first + j;
+    const y = 14 + j * 2;
+    const on = i === codexIdx;
+    if (on) screen.fill(8, y - 1, 60, 2, INK.ink);
+    screen.text(10, y, e.label, on ? INK.paper : e.kind === 'room' ? INK.teal : INK.slate);
+    if (e.kind === 'sfx') screen.text(52, y, rec.has(e.id) ? 'recorded' : 'drawn', rec.has(e.id) ? INK.gold : INK.dust);
+  });
+  const lines = [
+    'Every sound in the game, to listen to one at a time.',
+    '',
+    'Pick a room first: the same sound hangs in the air for',
+    'a breath on the road and for seconds in the Sounding',
+    'Hall. Then play any sound after it.',
+    '',
+    '"recorded" sounds come from recordings shipped with the',
+    'game; "drawn" ones are made by the game itself. Magic is',
+    'always drawn, layered over anything recorded.',
+  ];
+  lines.forEach((l, i) => screen.text(78, 14 + i * 2, l, INK.slate));
 }
 
 /** The sixteen bosses, in story order: who, where, how they fight; Z rehearses any of them. */
@@ -3511,6 +3596,8 @@ if (debugHook) {
       applyScene(to);
     },
     battle: () => battle,
+    /** Which sounds have recorded takes loaded. */
+    recorded: () => audio.recorded(),
     fight: (enc: EncounterId) => {
       encounter = enc;
       newBattle();

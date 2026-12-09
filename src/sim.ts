@@ -1,4 +1,4 @@
-import type { Element, EncounterId, Skill } from './data';
+import type { Element, EncounterId, HeroKey, Skill } from './data';
 import { Action, Battle, Unit, bossSetup, partyLevel, roadSetup } from './game';
 import { ACT_LEVEL, TIER_LEVEL } from './levels';
 import { KIN } from './kin';
@@ -119,8 +119,14 @@ function play(b: Battle): Battle {
   return b;
 }
 
+/**
+ * After the water at the end of Act I, Ilm fights too: the bench plays later fights with him in the
+ * front three (Sera, Bryn, Ilm; Linnet and Odalys waiting), the way a player who has him uses him.
+ */
+export const WITH_ILM: HeroKey[] = ['sera', 'bryn', 'ilm', 'linnet', 'odalys'];
+
 /** Many fights against one line-up at one strength. */
-export function bench(label: string, encounter: EncounterId, setup: () => void, level: number, runs = 24): SimResult {
+export function bench(label: string, encounter: EncounterId, setup: () => void, level: number, runs = 24, roster?: HeroKey[]): SimResult {
   const keep = JSON.stringify(inv);
   const ledger = ledgerSnapshot();
   let wins = 0;
@@ -132,7 +138,7 @@ export function bench(label: string, encounter: EncounterId, setup: () => void, 
   for (let i = 0; i < runs; i++) {
     setup();
     partyLevel.at = level;
-    const b = new Battle(0x5eed + i * 7919, encounter);
+    const b = new Battle(0x5eed + i * 7919, encounter, roster);
     partyLevel.at = 0;
     try {
       play(b);
@@ -140,7 +146,8 @@ export function bench(label: string, encounter: EncounterId, setup: () => void, 
       crash ??= `${(e as Error).message} @ ${((e as Error).stack ?? '').split('\n').slice(1, 4).map((l) => l.trim()).join(' < ')} [round ${b.round}, log: ${b.log.slice(-3).map((l) => l.text).join(' / ')}]`;
     }
     rounds += b.round;
-    const heroes = [...b.party, ...b.reserve];
+    // Only who stood in the fight counts: a hero waiting in reserve the whole time is not health kept.
+    const heroes = [...b.party, ...b.reserve].filter((u) => b.fought.has(u.def.id));
     if (b.outcome === 'win') {
       wins++;
       left += heroes.reduce((s, u) => s + Math.max(0, u.hp), 0) / heroes.reduce((s, u) => s + u.def.stats.hp, 0);
@@ -171,6 +178,7 @@ export function benchCreatures(runs = 24, only?: string[]): SimResult[] {
         },
         TIER_LEVEL[k.tier],
         runs,
+        k.tier >= 2 ? WITH_ILM : undefined,
       ),
     );
 }
@@ -187,6 +195,7 @@ export function benchBosses(runs = 16, only?: string[]): SimResult[] {
       },
       ACT_LEVEL[d.act],
       runs,
+      d.act >= 2 ? WITH_ILM : undefined,
     ),
   );
 }

@@ -665,7 +665,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   hesk: {
     id: 'hesk', name: 'Hesk Fenn', short: 'HESK', role: 'The Kiln-mother, Odalys’s sister', actNo: 2, place: 'greatkiln', where: 'The Great Kiln',
-    lead: 'Hesk Fenn stands at the Kiln’s mouth with the lantern in her hand. "Let me keep her, Odalys. Ash doesn’t forget."', w: 26, h: 25, stats: [1998, 46, 26, 46, 28, 24], aff: { frost: 1.5, ember: 0 }, death: 'collapse',
+    lead: 'Hesk Fenn stands at the Kiln’s mouth with the lantern in her hand. "Let me keep her, Odalys. Ash doesn’t forget."', w: 26, h: 25, stats: [1998, 58, 26, 58, 28, 24], aff: { frost: 1.5, ember: 0 }, death: 'collapse',
     tell: 'She raises the brand before she feeds the Kiln; she draws back before she strikes.',
     note: 'She feeds the lantern to the Kiln: each time, the oil drains and the flame drops. Odalys hits her twice as hard: her sister is the one person she won’t guard against. When she is low, she steps back into the smoke.',
     paint: (f, u) => paintHesk(f, u),
@@ -718,7 +718,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   concordance: {
     id: 'concordance', name: 'The Concordance', short: 'CONCORDANCE', role: 'Ottilie’s machine, to ring every name at once', actNo: 2, place: 'everbell', where: 'The Ever-Bell',
-    lead: 'Under the Ever-Bell, Ottilie’s machine of brass and ink raises its hammers. "No one will ever be forgotten again."', w: 34, h: 25, stats: [1306, 33, 34, 36, 30, 16], aff: { storm: 1.6, frost: 1.2, ember: 0.7 }, death: 'shatter',
+    lead: 'Under the Ever-Bell, Ottilie’s machine of brass and ink raises its hammers. "No one will ever be forgotten again."', w: 34, h: 25, stats: [1306, 41, 34, 45, 30, 16], aff: { storm: 1.6, frost: 1.2, ember: 0.7 }, death: 'shatter',
     adds: ['inkscribe', 'inkscribe'],
     tell: 'The gauge climbs a tone every turn. At five, it rings every name at once.',
     note: 'It gathers tones toward ringing everything: the more names the party holds, the harder that lands. Every guard in the party dampens it a tone; storm jars a tone loose. It cannot be fully stopped, only made to ring less.',
@@ -753,7 +753,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   overfedkiln: {
     id: 'overfedkiln', name: 'The Overfed Kiln', short: 'OVERFED KILN', role: 'A fire fed so many names it grew a shape', actNo: 3, place: 'greatkiln', where: 'The Kiln Island',
-    lead: 'The Great Kiln stands up out of its own fire. It shouts the last name it ate.', w: 36, h: 25, stats: [2508, 74, 30, 55, 26, 14], aff: { frost: 1.8, storm: 1.2, ember: -1 }, death: 'collapse',
+    lead: 'The Great Kiln stands up out of its own fire. It shouts the last name it ate.', w: 36, h: 25, stats: [2508, 83, 30, 62, 26, 14], aff: { frost: 1.8, storm: 1.2, ember: -1 }, death: 'collapse',
     tell: 'Its kiln-door mouth opens wide before it swallows.',
     note: 'It swallows: a party member loses a piece of their name and it heals. Every third of it you knock off crumbles away, and what is left is faster. Fire feeds it; frost cracks it.',
     paint: paintOverfedKiln,
@@ -807,7 +807,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   overgraft: {
     id: 'overgraft', name: 'The Overgraft', short: 'OVERGRAFT', role: 'Every root in the orchard, knotted into one animal', actNo: 3, place: 'motherpane', where: 'The Glass Reef',
-    lead: 'The roots of the orchard have knotted into one animal. It reaches for you the way a gardener reaches for a cutting.', w: 40, h: 25, stats: [2466, 29, 30, 25, 26, 18], aff: { storm: 1.8, ember: 0.6 }, death: 'shatter',
+    lead: 'The roots of the orchard have knotted into one animal. It reaches for you the way a gardener reaches for a cutting.', w: 40, h: 25, stats: [3270, 32, 30, 28, 26, 18], aff: { storm: 1.8, ember: 0.6 }, death: 'shatter',
     tell: 'Its head pulls back, and the roots tighten.',
     note: 'It grafts one of the party in: they are held, and drained to feed it, until someone breaks the graft with storm or Together. Shardlings grow off it.',
     paint: paintOvergraft,
@@ -842,7 +842,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   sentrychoir: {
     id: 'sentrychoir', name: 'The Sentry Choir', short: 'SENTRY CHOIR', role: 'Every Sentry in the sea, ringing over each other', actNo: 3, place: 'everbell', where: 'The Bell Shards',
-    lead: 'Drawn to the broken bell, every Sentry in the sea has come. They begin to ring, one after another, in canon.', w: 18, h: 14, stats: [1194, 50, 28, 0, 22, 18], aff: { storm: 1.6, umbral: 0.55 }, death: 'shatter',
+    lead: 'Drawn to the broken bell, every Sentry in the sea has come. They begin to ring, one after another, in canon.', w: 18, h: 14, stats: [1194, 56, 28, 0, 22, 18], aff: { storm: 1.6, umbral: 0.55 }, death: 'shatter',
     adds: ['sentrychoir', 'sentrychoir'],
     tell: 'Each bell swings back in turn. When all three are still standing at the end of a round, they ring together.',
     note: 'Three bells in canon. While all three stand, every round ends with them ringing together across the whole party. Break one and the canon breaks.',
@@ -944,7 +944,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   leviathan: {
     id: 'leviathan', name: 'The Leviathan', short: 'LEVIATHAN', role: 'A serpent of every unmade name', actNo: 4, place: 'inksea', where: 'The Ink Sea',
-    lead: 'Out of the black water, under the red eclipse, a serpent rises written all over in names. Some of them you know.', w: 44, h: 25, stats: [2880, 84, 36, 84, 34, 20], aff: { radiant: 1.4 }, death: 'unravel',
+    lead: 'Out of the black water, under the red eclipse, a serpent rises written all over in names. Some of them you know.', w: 44, h: 25, stats: [2880, 105, 36, 105, 34, 20], aff: { radiant: 1.4 }, death: 'unravel',
     tell: 'It rears its head back before it bites; it opens its mouth of half-words before it speaks.',
     note: 'Its armour is names: while it wears them, blows do a third. Read a name you know off it (Name, to it) and that piece peels away with a blaze of light. Among them: Dace Rook, Aubel, Ellis Ferrow, and Vespera’s family.',
     paint: paintLeviathan,
@@ -986,7 +986,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   everkept: {
     id: 'everkept', name: 'The Everkept', short: 'EVERKEPT', role: 'The weight itself', actNo: 4, place: 'edge', where: 'The Sea’s Edge',
-    lead: 'Out of the aether rises the weight itself: every lamp, ash-stone, glass tree, bell, register page and salted body the world would not put down, fused into one shape that wants nothing ever to end.', w: 42, h: 25, stats: [3168, 77, 34, 77, 34, 18], aff: {}, death: 'unravel',
+    lead: 'Out of the aether rises the weight itself: every lamp, ash-stone, glass tree, bell, register page and salted body the world would not put down, fused into one shape that wants nothing ever to end.', w: 42, h: 25, stats: [3970, 85, 34, 85, 34, 18], aff: {}, death: 'unravel',
     tell: 'The layer that is speaking lights up before it acts.',
     note: 'Its phases are the regions in reverse: ink, bells, glass, salt, ash, lamps. Each is weak to whoever learned that place’s lesson: ink to Linnet, salt to Bryn, ash to Odalys, lamps to Sera, and bells and glass to storm, since Tollen and Wren are not here. In its last phase it speaks in every loving voice.',
     paint: paintEverkept,

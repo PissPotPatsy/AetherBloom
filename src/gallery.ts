@@ -733,6 +733,7 @@ export class Gallery {
   private reveal = 0;
   private choiceSel = 0;
   private moving = false;
+  private stepT = 0;
   /** How long she has stood still: she lifts the lantern to the writing. */
   private still = 0;
   private follow: number[];
@@ -900,12 +901,21 @@ export class Gallery {
         },
       });
       this.queue.push({ kind: 'pause', s: 1.6 });
-      this.queue.push({ kind: 'do', fn: () => (this.reading = this.t) });
+      this.queue.push({
+        kind: 'do',
+        fn: () => {
+          this.reading = this.t;
+          audio.sfx('bookOpen');
+          for (let k = 0; k < 5; k++) window.setTimeout(() => audio.sfx('pageTurn'), 450 + k * 140 + k * k * 18);
+        },
+      });
       for (const l of d.opened.slice(0, 2)) this.say(l.who, l.text);
       this.queue.push({ kind: 'do', fn: () => {
         this.flags.add(`${this.hall.id}:door:${d.id}`);
         this.reading = -1;
         audio.sfx('name');
+        audio.sfx('stoneDoor');
+        window.setTimeout(() => audio.sfx('bookClose'), 300);
       } });
       for (const l of d.opened.slice(2)) this.say(l.who, l.text);
       this.queue.push({ kind: 'do', fn: () => (this.stand = null) });
@@ -983,6 +993,12 @@ export class Gallery {
     if (dir) {
       this.facing = dir;
       this.x = Math.max(2, Math.min(this.wall(), this.x + dir * SPEED * dt));
+      // Footsteps on old stone, in time with the walk.
+      this.stepT -= dt;
+      if (this.stepT <= 0) {
+        this.stepT = 0.34;
+        audio.sfx('step');
+      }
     }
     // The others follow a step behind each, the way she is going (or stand where a scene puts them).
     this.follow = this.follow.map((fx, k) => {

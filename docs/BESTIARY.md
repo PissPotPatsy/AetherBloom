@@ -425,7 +425,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 18 | 315 | 31 | 13 | 8 | WEAK storm ×1.6, frost ×1.3 · IMMUNE ember |
+| 18 | 409 | 31 | 13 | 8 | WEAK storm ×1.6, frost ×1.3 · IMMUNE ember |
 
 **What it is.** A stack of fired-clay name tablets from the Kiln, walking. Each tablet is someone’s name. Every hit cracks one off.
 
@@ -467,7 +467,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 18 | 164 | 11 | 13 | 34 | WEAK storm ×1.6, frost ×1.3 |
+| 18 | 251 | 11 | 13 | 34 | WEAK storm ×1.6, frost ×1.3 |
 
 **What it is.** Black birds with coals for eyes that steal lit things: wicks, lanterns, embers, Sera’s light.
 
@@ -535,7 +535,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 18 | 197 | 16 | 16 | 24 | WEAK storm ×1.8 |
+| 18 | 254 | 16 | 16 | 24 | WEAK storm ×1.8 |
 
 **What it is.** An eel that lives in the brine tanks with the elders, coiling behind the glass. It guards them, and spits brine.
 
@@ -556,7 +556,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 18 | 223 | 33 | 18 | 12 | WEAK storm ×1.8 · RESISTS ember ×0.7 |
+| 18 | 290 | 33 | 18 | 12 | WEAK storm ×1.8 · RESISTS ember ×0.7 |
 
 **What it is.** A crab whose shell is grown from salt crystal and the names pressed into it. When threatened it brings both claws up and seals itself in.
 
@@ -577,7 +577,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 38 | 361 | 28 | 23 | 16 | WEAK storm ×1.8 · RESISTS ember ×0.55 |
+| 38 | 479 | 28 | 23 | 16 | WEAK storm ×1.8 · RESISTS ember ×0.55 |
 
 **What it is.** Gardeners of the Glass Orchard half turned to glass, with branches growing out of their arms. The branches ring when struck and bleed light.
 
@@ -663,7 +663,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 38 | 416 | 38 | 20 | 8 | WEAK ember ×1.8, storm ×1.2 |
+| 38 | 540 | 38 | 20 | 8 | WEAK ember ×1.8, storm ×1.2 |
 
 **What it is.** A bookcase of the Registry, walking, slamming its shelves. When it falls open it swallows whatever is near.
 
@@ -749,7 +749,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 38 | 286 | 13 | 31 | 26 | WEAK ember ×1.6, radiant ×1.3 |
+| 38 | 466 | 13 | 31 | 26 | WEAK ember ×1.6, radiant ×1.3 |
 
 **What it is.** A note someone scribbled in a book’s margin, still arguing with the page. It underlines things twice.
 
@@ -814,7 +814,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 38 | 389 | 13 | 18 | 36 | WEAK radiant ×1.6, storm ×1.3 |
+| 38 | 508 | 13 | 18 | 36 | WEAK radiant ×1.6, storm ×1.3 |
 
 **What it is.** Bats that hang still in the belfries and shriek on the hour, every hour, whether a bell rings or not.
 
@@ -835,7 +835,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 38 | 368 | 41 | 28 | 12 | WEAK storm ×1.8, radiant ×1.2 |
+| 38 | 479 | 41 | 28 | 12 | WEAK storm ×1.8, radiant ×1.2 |
 
 **What it is.** A shape grown out of weight-glass, heavy and slow. Everything near it leans in, and everything it touches slows down.
 
@@ -944,7 +944,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 57 | 606 | 32 | 32 | 12 | WEAK radiant ×1.6, storm ×1.4 · RESISTS ember ×0.4 |
+| 57 | 789 | 32 | 32 | 12 | WEAK radiant ×1.6, storm ×1.4 · RESISTS ember ×0.4 |
 
 **What it is.** The Smoothfaces and the Brined under the sea after the Flood, walking slowly toward the lights they remember. Bubbles rise from where the mouth was.
 
@@ -988,7 +988,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 57 | 447 | 38 | 27 | 22 | WEAK storm ×1.8 · RESISTS umbral ×0.55 |
+| 57 | 560 | 38 | 27 | 22 | WEAK storm ×1.8 · RESISTS umbral ×0.55 |
 
 **What it is.** A broken piece of a bell, still ringing, drifting through the water toward sound.
 
@@ -1009,7 +1009,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 57 | 394 | 38 | 32 | 14 | WEAK storm ×1.8 · RESISTS ember ×0.55 |
+| 57 | 513 | 38 | 32 | 14 | WEAK storm ×1.8 · RESISTS ember ×0.55 |
 
 **What it is.** The Orchard’s gardeners after the Flood, glass gone to coral. The coral opens like a hand, and gives off spores.
 
@@ -1053,7 +1053,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 57 | 249 | 27 | 30 | 32 | WEAK radiant ×1.6 · RESISTS umbral ×0.55 |
+| 57 | 345 | 27 | 30 | 32 | WEAK radiant ×1.6 · RESISTS umbral ×0.55 |
 
 **What it is.** Small serpents of unsung names, the Leviathan’s young, with mouths full of words. Where there is one there are more.
 
@@ -1307,7 +1307,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 42 | 2466 | 30 | 26 | 18 | WEAK storm ×1.8 · RESISTS ember ×0.6 |
+| 42 | 3270 | 30 | 26 | 18 | WEAK storm ×1.8 · RESISTS ember ×0.6 |
 
 **What it is.** Every root of the Glass Orchard knotted into one animal on the Glass Reef. It reaches for you the way a gardener reaches for a cutting.
 
@@ -1460,7 +1460,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 62 | 3168 | 34 | 34 | 18 | NO FIXED WEAKNESS |
+| 62 | 3970 | 34 | 34 | 18 | NO FIXED WEAKNESS |
 
 **What it is.** The weight itself, at the Sea’s Edge: every lamp, ash-stone, glass tree, bell, register page and salted body the world would not put down, fused into one shape that wants nothing ever to end.
 
