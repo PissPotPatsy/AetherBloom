@@ -23,7 +23,33 @@ interface Track {
   loop: boolean;
 }
 
-export type TrackId = 'title' | 'dusk' | 'reading' | 'backwards' | 'run' | 'map' | 'battle' | 'boss' | 'victory' | 'defeat' | 'given';
+export type TrackId = 'title' | 'dusk' | 'reading' | 'backwards' | 'run' | 'map' | 'battle' | 'boss' | 'victory' | 'defeat' | 'given' | 'hymn';
+
+/**
+ * The hymn of the Reading: the game's one melody (docs/CRAFT.md). Three lines, one bar a beat:
+ *   lamp by lamp we read you home / the river keeps what we let go / say the name and it stays lit.
+ * The second line ends on the leading note, unresolved. Only the third resolves it, and the third is
+ * heard once in the whole game, at the end of the Bloom. Everything else quotes the first two.
+ */
+const HYMN = [
+  'A4 - D5 - | D5 - C5 Bb4 | A4 - - - | G4 - E4 - |',
+  'F4 - A4 - | Bb4 - D5 - | C5 - Bb4 A4 | C#5 - - - |',
+  'D5 - F5 E5 | D5 - C5 Bb4 | A4 - G4 E4 | D4 - - - |',
+];
+
+/** A line of the hymn run backwards, the way Vespera sang the Reading: the same notes, last to first. */
+function backwardsOf(pattern: string, stretch = 1): string {
+  const toks = pattern.split(/\s+/).filter((t) => t && t !== '|');
+  const events: Array<[string, number]> = [];
+  for (const t of toks) {
+    if (t === '-' && events.length) events[events.length - 1][1] += 1;
+    else events.push([t, 1]);
+  }
+  return events
+    .reverse()
+    .map(([n, len]) => [n, ...Array(len * stretch - 1).fill('-')].join(' '))
+    .join(' ');
+}
 
 const TRACKS: Record<TrackId, Track> = {
   // A music box turning over a lamp: D minor, three in a bar.
@@ -35,14 +61,15 @@ const TRACKS: Record<TrackId, Track> = {
       {
         inst: 'bell',
         gain: 0.34,
+        // The hymn's first two lines on the music box, three in a bar. It stops on the leading note and turns over.
         pattern:
-          'D5 . F5 . A5 . | G5 . F5 . E5 . | D5 . E5 . F5 . | A4 - - - - . | Bb4 . D5 . F5 . | E5 . D5 . C5 . | D5 - - - A4 . | D4 - - - - .',
+          'A4 - - - D5 - | D5 - C5 - Bb4 - | A4 - - - - - | G4 - - - E4 - | F4 - - - A4 - | Bb4 - - - D5 - | C5 - Bb4 - A4 - | C#5 - - - - .',
       },
       {
         inst: 'pad',
         gain: 0.12,
         pattern:
-          'D3+F3+A3 - - - - - | C3+E3+G3 - - - - - | Bb2+D3+F3 - - - - - | A2+C#3+E3 - - - - - | G2+Bb2+D3 - - - - - | C3+E3+G3 - - - - - | D3+F3+A3 - - - - - | D3+F3+A3 - - - - -',
+          'D3+F3+A3 - - - - - | Bb2+D3+F3 - - - - - | F3+A3+C4 - - - - - | C3+E3+G3 - - - - - | D3+F3+A3 - - - - - | G2+Bb2+D3 - - - - - | F3+A3+C4 - - - - - | A2+C#3+E3 - - - - -',
       },
     ],
   },
@@ -87,7 +114,9 @@ const TRACKS: Record<TrackId, Track> = {
         pattern:
           'D3+F3+A3+D4 - - - | Bb2+F3+Bb3+D4 - - - | F3+A3+C4+F4 - - - | E3+G3+C4+G4 - - - | D3+F3+A3+D4 - - - | G3+Bb3+D4+G4 - - - | A2+E3+A3+C#4 - - - | D3+F3+A3+D4 - - -',
       },
-      { inst: 'voice', gain: 0.15, pattern: 'A4 - D5 - | D5 - C5 Bb4 | A4 - - - | G4 - E4 - | F4 - A4 - | Bb4 - D5 - | C#5 - - - | D5 - - -' },
+      // The hymn's first two lines. The last line never comes: the voice stops on the leading note, and the
+      // Choir begins the year again.
+      { inst: 'voice', gain: 0.15, pattern: HYMN[0] + ' ' + HYMN[1] },
     ],
   },
   // The Reading, backwards: the chords slide down a semitone at a time over a low pulse.
@@ -98,7 +127,8 @@ const TRACKS: Record<TrackId, Track> = {
     parts: [
       { inst: 'choir', gain: 0.1, pattern: 'D4+F4+A4 - - - - - - - | C#4+F4+A4 - - - - - - - | C4+E4+A4 - - - - - - - | B3+D4+G#4 - - - - - - -' },
       { inst: 'bass', gain: 0.24, pattern: 'D2 . D2 . D2 . D2 . | D2 . D2 . D2 . D2 . | D2 . D2 . D2 . D2 . | D2 . D2 . D2 . D2 .' },
-      { inst: 'bell', gain: 0.22, pattern: 'A5 . . . G5 . . . | F5 . . . E5 . . . | D5 . . . C#5 . . . | . . . . . . . .' },
+      // The hymn, last note to first, an octave up: the Reading run backwards.
+      { inst: 'bell', gain: 0.2, pattern: backwardsOf(HYMN[0] + ' ' + HYMN[1], 2).replace(/([A-G][#b]?)(\d)/g, (_m, n: string, o: string) => n + (Number(o) + 1)) },
     ],
   },
   // The run: a heartbeat and the Choir falling away underneath it. Urgent, not bright.
@@ -195,6 +225,22 @@ const TRACKS: Record<TrackId, Track> = {
       { inst: 'kick', gain: 0.55, pattern: 'x . . . x . . . | x . . . x . . x' },
       { inst: 'snare', gain: 0.24, pattern: '. . . . x . . . ' },
       { inst: 'hat', gain: 0.06, pattern: '. x . x . x . x' },
+    ],
+  },
+  // The whole hymn, the one time it is heard: the end of the Bloom. The last line resolves.
+  hymn: {
+    bpm: 54,
+    steps: 1,
+    loop: false,
+    parts: [
+      {
+        inst: 'choir',
+        gain: 0.1,
+        pattern:
+          'D3+F3+A3+D4 - - - | Bb2+F3+Bb3+D4 - - - | F3+A3+C4+F4 - - - | C3+G3+C4+E4 - - - | D3+F3+A3+D4 - - - | G3+Bb3+D4+G4 - - - | F3+A3+C4+F4 - - - | A2+E3+A3+C#4 - - - | ' +
+          'Bb2+F3+Bb3+D4 - - - | G2+D3+G3+Bb3 - - - | A2+E3+A3+C#4 - - - | D3+A3+D4+F4 - - -',
+      },
+      { inst: 'voice', gain: 0.16, pattern: HYMN.join(' ') },
     ],
   },
   // A fight ended with a name: no fanfare. The hymn's first phrase, once, on a single bell, slow.
