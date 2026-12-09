@@ -709,6 +709,8 @@ export class Walk {
       this.stepT += dt;
       if (this.stepT > 0.27) {
         this.stepT = 0;
+        // The Court of Names is boarded; every other street is stone.
+        audio.surface = this.street === 'court' ? 'wood' : 'stone';
         audio.sfx('step');
       }
       this.facing = dir > 0 ? 1 : -1;

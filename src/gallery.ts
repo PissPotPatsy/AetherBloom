@@ -989,7 +989,10 @@ export class Gallery {
     }
     const dir = this.busy || this.leaving || this.next ? 0 : held.left ? -1 : held.right ? 1 : 0;
     this.moving = dir !== 0;
+    const wasStill = this.still;
     this.still = this.moving ? 0 : this.still + dt;
+    // The lantern's handle as she lifts it to the wall.
+    if (wasStill < 0.25 && this.still >= 0.25 && !this.busy) audio.sfx('lantern');
     if (dir) {
       this.facing = dir;
       this.x = Math.max(2, Math.min(this.wall(), this.x + dir * SPEED * dt));

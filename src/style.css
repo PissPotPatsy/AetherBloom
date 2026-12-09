@@ -268,10 +268,28 @@ body.touch.portrait #pad .keys { left: 50%; transform: translateX(-50%); bottom:
 body.touch.landscape #pad .dpad { width: 120px; height: 120px; grid-template: 40px 40px 40px / 40px 40px 40px; left: calc(4px + env(safe-area-inset-left)); bottom: 6px; }
 body.touch.landscape #pad .ab { width: 112px; height: 104px; right: calc(4px + env(safe-area-inset-right)); bottom: 8px; }
 body.touch.landscape #pad .ab button { width: 52px; height: 52px; font-size: 17px; }
-body.touch.landscape #pad .keys { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; width: 100px; right: calc(6px + env(safe-area-inset-right)); top: 8px; gap: 4px; }
-body.touch.landscape #pad .keys button { width: 28px; height: 24px; font-size: 11px; }
-body.touch.landscape #pad button { background: rgba(15, 21, 38, 0.3); opacity: 0.75; }
+body.touch.landscape #pad .keys { flex-direction: row; flex-wrap: wrap; justify-content: center; width: 108px; right: calc(6px + env(safe-area-inset-right)); top: 10px; gap: 5px; }
+body.touch.landscape #pad .keys button { width: 32px; height: 28px; font-size: 11px; }
+body.touch.landscape #pad button { background: rgba(15, 21, 38, 0.6); opacity: 0.85; }
 body.touch.landscape #pad button.on { opacity: 1; }
 
 /* In battle the page itself is touched: no pad at all. */
 body.touch.inbattle #pad { display: none; }
+
+/* Upright: one quiet line under the page about turning the phone. */
+#turnhint {
+  display: none;
+  position: fixed;
+  left: 0;
+  right: 0;
+  text-align: center;
+  color: #6f7a95;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  pointer-events: none;
+}
+body.touch.portrait #turnhint { display: block; }
+
+/* On a phone, messages appear at the top, clear of the controls and of the page's own words. */
+body.touch #toast { bottom: auto; top: calc(8px + env(safe-area-inset-top)); transform: translate(-50%, -8px); }
+body.touch #toast.show { transform: translate(-50%, 0); }

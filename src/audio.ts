@@ -245,7 +245,40 @@ export type Sfx =
   | 'bookClose'
   | 'cloth'
   | 'stoneDoor'
-  | 'lantern';
+  | 'lantern'
+  | 'coins'
+  | 'equip'
+  | 'door'
+  | 'doorShut'
+  | 'draw';
+
+/** What the company is walking on: footsteps are recorded per surface. */
+export type Surface = 'stone' | 'wood' | 'wet';
+
+/**
+ * How loud each recorded sound sits in the mix. Every take is loudness-normalised on import, so this is the
+ * whole of the balance: footsteps and cloth under everything, page turns close and intimate, blows forward.
+ */
+const TAKE_GAIN: Partial<Record<string, number>> = {
+  step_stone: 0.09,
+  step_wood: 0.1,
+  step_wet: 0.12,
+  cloth: 0.18,
+  pageTurn: 0.3,
+  bookOpen: 0.36,
+  bookClose: 0.34,
+  lantern: 0.24,
+  equip: 0.3,
+  coins: 0.32,
+  door: 0.3,
+  doorShut: 0.3,
+  draw: 0.3,
+  hit: 0.42,
+  crit: 0.5,
+  stoneDoor: 0.5,
+};
+/** How much of each recorded sound goes into the room's echo (quiet foley stays mostly dry). */
+const TAKE_VERB: Partial<Record<string, number>> = { step_stone: 0.5, step_wood: 0.3, step_wet: 0.35, cloth: 0.25, pageTurn: 0.35, equip: 0.2, coins: 0.3 };
 
 /**
  * The acoustics of where the company is: how long a sound hangs in the air, how bright the echo is, how
@@ -263,7 +296,7 @@ const ROOMS: Record<Room, { len: number; decay: number; pre: number; dark: numbe
 };
 
 /** Recorded sounds: each id has a few takes, and one is picked at random, its pitch nudged, every time. */
-type SampleSet = Partial<Record<Sfx, string[]>>;
+type SampleSet = Record<string, string[]>;
 
 const NOTE: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
@@ -292,16 +325,30 @@ class AudioEngine {
   private timer: number | undefined;
   private wanted: TrackId | null = null;
   private lastSfx = new Map<Sfx, number>();
+  private lastTake = new Map<string, number>();
   /** Recorded takes, by sound, once loaded. */
-  private takes = new Map<Sfx, AudioBuffer[]>();
+  private takes = new Map<string, AudioBuffer[]>();
   private room: Room = 'street';
+  /** The ground underfoot, set by whatever scene is walking. */
+  surface: Surface = 'stone';
   muted = false;
+
+  /** The sounds the game ships recordings of, known before any are decoded (for the sound test). */
+  private listed: string[] = [];
 
   constructor() {
     try {
       this.muted = localStorage.getItem(SETTINGS_KEY) === 'muted';
     } catch {
       this.muted = false;
+    }
+    try {
+      void fetch(new URL('sfx/manifest.json', document.baseURI))
+        .then((r) => (r.ok ? r.json() : {}))
+        .then((m: SampleSet) => (this.listed = Object.keys(m)))
+        .catch(() => undefined);
+    } catch {
+      /* no manifest: every sound is drawn */
     }
   }
 
@@ -394,7 +441,7 @@ class AudioEngine {
               /* a take that will not load is skipped */
             }
           }
-          if (bufs.length) this.takes.set(id as Sfx, bufs);
+          if (bufs.length) this.takes.set(id, bufs);
         }),
       );
     } catch {
@@ -403,27 +450,67 @@ class AudioEngine {
   }
 
   /** Play a recorded take of this sound, if there is one: a random take, pitch nudged a little. */
-  private take(name: Sfx, gain = 1, verb = 0.6): boolean {
-    const bufs = this.takes.get(name);
+  private take(name: Sfx, rate = 1): boolean {
+    const key = name === 'step' ? (this.takes.has(`step_${this.surface}`) ? `step_${this.surface}` : 'step_stone') : name;
+    const bufs = this.takes.get(key) ?? (name === 'crit' ? this.takes.get('hit') : undefined);
     const ctx = this.ctx;
     if (!bufs?.length || !ctx) return false;
     const src = ctx.createBufferSource();
-    src.buffer = bufs[Math.floor(Math.random() * bufs.length)];
-    src.playbackRate.value = 0.95 + Math.random() * 0.1;
+    // Never the same take twice running: a repeat is what gives a recording away.
+    const last = this.lastTake.get(key) ?? -1;
+    let i = Math.floor(Math.random() * bufs.length);
+    if (bufs.length > 1 && i === last) i = (i + 1) % bufs.length;
+    this.lastTake.set(key, i);
+    src.buffer = bufs[i];
+    src.playbackRate.value = rate * (0.95 + Math.random() * 0.1);
     const g = ctx.createGain();
-    g.gain.value = gain * (0.85 + Math.random() * 0.15);
+    g.gain.value = (TAKE_GAIN[key] ?? TAKE_GAIN[name] ?? 0.35) * (0.85 + Math.random() * 0.15);
     src.connect(g);
     g.connect(this.sfxBus);
     const send = ctx.createGain();
-    send.gain.value = verb;
+    send.gain.value = TAKE_VERB[key] ?? 0.6;
     g.connect(send).connect(this.verbSend);
     src.start();
     return true;
   }
 
+  /**
+   * For tests and the mix check: a tap on the final output. `level(ms)` reports the loudest peak and the
+   * average loudness (RMS) of what plays in the next ms; `stream` carries the output so it can be recorded.
+   */
+  tap(): { level: (ms: number) => Promise<{ peak: number; rms: number }>; stream: MediaStream } | null {
+    const ctx = this.ctx;
+    if (!ctx) return null;
+    const an = ctx.createAnalyser();
+    an.fftSize = 2048;
+    const dest = ctx.createMediaStreamDestination();
+    this.master.connect(an);
+    this.master.connect(dest);
+    const buf = new Float32Array(an.fftSize);
+    const level = (ms: number): Promise<{ peak: number; rms: number }> =>
+      new Promise((done) => {
+        let peak = 0;
+        let sum = 0;
+        let n = 0;
+        const end = performance.now() + ms;
+        const tick = (): void => {
+          an.getFloatTimeDomainData(buf);
+          for (const v of buf) {
+            peak = Math.max(peak, Math.abs(v));
+            sum += v * v;
+            n++;
+          }
+          if (performance.now() < end) window.setTimeout(tick, 20);
+          else done({ peak, rms: Math.sqrt(sum / Math.max(1, n)) });
+        };
+        tick();
+      });
+    return { level, stream: dest.stream };
+  }
+
   /** Which sounds have a recording loaded (for the sound test). */
   recorded(): string[] {
-    return [...this.takes.keys()];
+    return [...new Set([...this.takes.keys(), ...this.listed])].sort();
   }
 
   toggleMute(): boolean {
@@ -677,7 +764,11 @@ class AudioEngine {
     // A recording, where there is one; the synthesized sound is the fallback (and the magic stays drawn by
     // hand, layered on top of any recorded body).
     const MAGIC: Sfx[] = ['ember', 'frost', 'storm', 'radiant', 'umbral', 'heal', 'buff', 'name', 'save'];
-    if (this.take(name) && !MAGIC.includes(name)) return;
+    // Blows keep a drawn body under the recorded blade, so they land with weight; a critical is the same
+    // blade, lower and harder.
+    const WEIGHTED: Sfx[] = ['hit', 'crit'];
+    const took = this.take(name, name === 'crit' ? 0.82 : 1);
+    if (took && !MAGIC.includes(name) && !WEIGHTED.includes(name)) return;
     const t = now + 0.005;
     const out = this.sfxBus;
     const tone = (type: OscillatorType, f: number, at: number, len: number, peak: number, slideTo?: number, verb = false): void => {
@@ -720,19 +811,36 @@ class AudioEngine {
         hiss(t, 0.05, 0.05, 'lowpass', 900);
         break;
       case 'hit':
-        hiss(t, 0.12, 0.22, 'lowpass', 2400, 300);
-        tone('sine', 120, t, 0.12, 0.25, 50);
+        if (!took) hiss(t, 0.12, 0.22, 'lowpass', 2400, 300);
+        tone('sine', 120, t, 0.12, took ? 0.18 : 0.25, 50);
         break;
       case 'crit':
-        hiss(t, 0.16, 0.28, 'lowpass', 3500, 300);
-        tone('sine', 140, t, 0.16, 0.3, 45);
+        if (!took) hiss(t, 0.16, 0.28, 'lowpass', 3500, 300);
+        tone('sine', 140, t, 0.16, took ? 0.24 : 0.3, 45);
         tone('triangle', 1760, t + 0.02, 0.3, 0.08, undefined, true);
+        break;
+      case 'coins':
+        [0, 0.05, 0.09, 0.16].forEach((d, i) => tone('triangle', 2600 + i * 310, t + d, 0.06, 0.03));
+        break;
+      case 'equip':
+        hiss(t, 0.18, 0.06, 'bandpass', 900, 500);
+        break;
+      case 'door':
+        hiss(t, 0.5, 0.05, 'bandpass', 300, 180);
+        tone('triangle', 190, t + 0.05, 0.35, 0.03, 150);
+        break;
+      case 'doorShut':
+        hiss(t, 0.12, 0.1, 'lowpass', 600);
+        tone('sine', 90, t, 0.15, 0.15, 50);
+        break;
+      case 'draw':
+        hiss(t, 0.3, 0.05, 'highpass', 2500, 6000);
         break;
       case 'heal':
         [0, 4, 7, 12].forEach((s, i) => tone('sine', 523 * Math.pow(2, s / 12), t + i * 0.06, 0.4, 0.07, undefined, true));
         break;
       case 'buff':
-        tone('triangle', 660, t, 0.25, 0.06, 990, true);
+        tone('triangle', 660, t, 0.25, 0.09, 990, true);
         break;
       case 'ember':
         hiss(t, 0.45, 0.3, 'bandpass', 600, 2500);
@@ -753,10 +861,11 @@ class AudioEngine {
         tone('sawtooth', 226, t, 0.6, 0.08, 72, true);
         break;
       case 'death':
-        hiss(t, 0.6, 0.12, 'lowpass', 1200, 100);
+        hiss(t, 0.6, 0.2, 'lowpass', 1200, 100);
+        tone('sine', 180, t, 0.5, 0.08, 60, true);
         break;
       case 'switch':
-        hiss(t, 0.2, 0.08, 'bandpass', 400, 3000);
+        hiss(t, 0.2, 0.2, 'bandpass', 400, 3000);
         break;
       case 'name':
         // The naming: a lamp chord that rings on.
@@ -786,9 +895,16 @@ class AudioEngine {
         hiss(t, 0.18, 0.05, 'bandpass', 900, 2200);
         break;
       case 'stoneDoor':
-        hiss(t, 1.6, 0.16, 'lowpass', 300, 120);
-        tone('sawtooth', 48, t, 1.5, 0.05, 40, true);
-        tone('sine', 70, t + 1.5, 0.3, 0.2, 40, true);
+        // A wheel of stone rolling in its groove: a low bed, grit catching unevenly along the way, and the
+        // weight of it settling at the end.
+        hiss(t, 1.6, 0.3, 'lowpass', 320, 110);
+        tone('sawtooth', 48, t, 1.5, 0.07, 40, true);
+        for (let k = 0; k < 14; k++) {
+          const at = t + 0.05 + Math.random() * 1.4;
+          hiss(at, 0.05 + Math.random() * 0.08, 0.05 + Math.random() * 0.07, 'bandpass', 500 + Math.random() * 500);
+        }
+        tone('sine', 70, t + 1.5, 0.35, 0.32, 38, true);
+        hiss(t + 1.5, 0.18, 0.22, 'lowpass', 500, 120);
         break;
       case 'lantern':
         tone('triangle', 2400, t, 0.08, 0.03, undefined, true);

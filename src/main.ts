@@ -36,7 +36,7 @@ import { BarkKind, MAP_TALK, NARRATOR, PERSONAS, bark } from './personality';
 import { ACT_ONE_STOCK, TAMSIN_STOCK, GEAR, REWARD, canWear, diff, equipPiece, equippedDef, gear, inv, lightBy, owns, setInventory, traitText, unwear } from './shop';
 import type { HeroKey as Hero } from './data';
 import { ITEMS as ALL_ITEMS } from './data';
-import { Room, audio, TrackId } from './audio';
+import { Room, Surface, audio, TrackId } from './audio';
 import { SLOTS, SaveData, WalkSnap, latestSlot, readSlot, slotLabel, writeSlot } from './save';
 import type { FolkStyle, PoseBlend } from './fine';
 import { COLS, INK, PALETTE_HEX, ROWS, Screen, bayerAt, toScript } from './render';
@@ -225,26 +225,27 @@ const padEl = document.getElementById('pad');
 function isTouch(): boolean {
   return document.body.classList.contains('touch');
 }
-let turnHinted = false;
 function setTouch(on: boolean): void {
   document.body.classList.toggle('touch', on);
   touchMenu.on = on;
   setOrientation();
   fitSoon();
 }
-/** Upright, the page is small: say once that sideways is better. */
-function hintTurn(): void {
-  if (turnHinted || !isTouch() || window.innerHeight <= window.innerWidth) return;
-  turnHinted = true;
-  toast('Turn your phone sideways for a bigger page.');
-}
+/** Upright, the page is small: a quiet line under it says sideways is better (shown by CSS when upright). */
+const turnHint = document.createElement('div');
+turnHint.id = 'turnhint';
+turnHint.textContent = 'Turn your phone sideways for a bigger page.';
+document.body.appendChild(turnHint);
+/** Room kept for the controls: either side of the page when sideways, below it when upright. */
+const LANDSCAPE_GUTTER = 124;
+const PORTRAIT_PAD = 250;
+
 function setOrientation(): void {
   const portrait = window.innerHeight > window.innerWidth;
   document.body.classList.toggle('portrait', portrait);
   document.body.classList.toggle('landscape', !portrait);
 }
 if (window.matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('touch')) setTouch(true);
-window.setTimeout(hintTurn, 1500);
 window.addEventListener('touchstart', () => !isTouch() && setTouch(true), { passive: true, once: true });
 window.addEventListener('orientationchange', () => {
   setOrientation();
@@ -422,16 +423,21 @@ window.addEventListener('keydown', (e) => {
 function fit(): void {
   if (oneToOne) return;
   if (isTouch()) {
-    // A phone: the page as large as the screen allows. Portrait leaves the lower part of the screen to
-    // the controls; sideways the page fills the screen and the pad floats faintly over its edges (and
-    // goes away in battle, where the page itself is touched).
+    // A phone. Sideways, the page sits between the controls (the pad lives in the margins either side,
+    // never over the words) and fills the whole screen in battle, where the page itself is touched.
+    // Upright, the page is centred in the room above the controls, with a word underneath about turning.
     setOrientation();
     const portrait = window.innerHeight > window.innerWidth;
-    const w = portrait ? window.innerWidth : Math.min(window.innerWidth, (window.innerHeight * 960) / 540);
+    const fighting = document.body.classList.contains('inbattle');
+    const gutter = portrait || fighting ? 0 : LANDSCAPE_GUTTER;
+    const w = portrait ? window.innerWidth : Math.min(window.innerWidth - gutter * 2, (window.innerHeight * 960) / 540);
     const h = (w * 540) / 960;
+    const room = window.innerHeight - (portrait && !fighting ? PORTRAIT_PAD : 0);
+    const top = Math.max(portrait ? 12 : 0, Math.round((room - h) / 2));
     canvas.style.width = `${Math.round(w)}px`;
     canvas.style.height = `${Math.round(h)}px`;
-    canvas.style.marginTop = portrait ? '24px' : `${Math.max(0, Math.round((window.innerHeight - h) / 2))}px`;
+    canvas.style.marginTop = `${top}px`;
+    turnHint.style.top = `${Math.round(top + h + 14)}px`;
     return;
   }
   const pad = 16;
@@ -756,7 +762,11 @@ function roomFor(to: Scene): Room {
 function applyScene(to: Scene): void {
   scene = to;
   audio.setRoom(roomFor(to));
+  audio.surface = to === 'explore' ? 'wet' : 'stone';
+  // The company draws as the fight opens (a beat in, once the screen has turned).
+  if (to === 'battle') window.setTimeout(() => audio.sfx('draw'), 260);
   document.body.classList.toggle('inbattle', to === 'battle');
+  if (isTouch()) fitSoon();
   if (to === 'battle') {
     placeBattle();
     if (pendingStage) {
@@ -1509,7 +1519,10 @@ function handleBattleKey(k: string): void {
       sel = 7;
       return;
     }
-    if (k === 'confirm') submit({ kind: 'lantern', op: (['up', 'down', 'feed'] as const)[sel] });
+    if (k === 'confirm') {
+      audio.sfx('lantern');
+      submit({ kind: 'lantern', op: (['up', 'down', 'feed'] as const)[sel] });
+    }
     return;
   }
 
@@ -2796,6 +2809,8 @@ function openShop(keeper: 'nan' | 'tamsin' = 'nan', back: Scene = 'map'): void {
   shopSel = 0;
   shopPick = null;
   shopLine = keeper === 'nan' ? 'Marks, love. Not names. I only take the one kind.' : 'Tamsin Quill. I sell what people bring me, and people bring me all sorts. Mind the jars.';
+  // Nan keeps a shop with a door; Tamsin sells off the back of a cart.
+  if (keeper === 'nan') audio.sfx('door');
   go('shop');
 }
 
@@ -2899,6 +2914,7 @@ function shopKey(k: string): void {
   if (k === 'up') shopSel = (shopSel + rows.length - 1) % rows.length;
   if (k === 'down') shopSel = (shopSel + 1) % rows.length;
   if (k === 'cancel') {
+    if (shopKeeper === 'nan') audio.sfx('doorShut');
     go(shopBack);
     return;
   }
@@ -2939,7 +2955,7 @@ function shopKey(k: string): void {
       if (!wear.length) unwear(h);
       else equipPiece(h, wear[0]);
     }
-    audio.sfx('buff');
+    audio.sfx('equip');
     return;
   }
   if (!row.ok || row.price === undefined) {
@@ -2948,7 +2964,7 @@ function shopKey(k: string): void {
     return;
   }
   inv.marks -= row.price;
-  audio.sfx('save');
+  audio.sfx('coins');
   if (shopTab === 0) {
     inv.items[row.id] = (inv.items[row.id] ?? 0) + 1;
     shopLine = ['Mind how you go.', "That's the last of the good batch.", 'Keep it dry.'][Math.floor(t * 7) % 3];
@@ -3312,7 +3328,9 @@ function drawCodex(): void {
  * The sound test: every sound the game makes, and every room it can sound in, to listen to one by one.
  * Rooms are listed first: choosing one makes every sound after it echo the way it would there.
  */
-const SOUND_TEST: Array<{ kind: 'room'; id: Room; label: string } | { kind: 'sfx'; id: Parameters<typeof audio.sfx>[0]; label: string } | { kind: 'cast'; label: string }> = [
+const SOUND_TEST: Array<
+  { kind: 'room'; id: Room; label: string } | { kind: 'sfx'; id: Parameters<typeof audio.sfx>[0]; label: string } | { kind: 'cast'; label: string } | { kind: 'step'; id: Surface; label: string }
+> = [
   { kind: 'room', id: 'open', label: 'ROOM  the open road' },
   { kind: 'room', id: 'street', label: 'ROOM  a street in Vell' },
   { kind: 'room', id: 'tunnel', label: 'ROOM  the tunnels under Vell' },
@@ -3320,7 +3338,10 @@ const SOUND_TEST: Array<{ kind: 'room'; id: Room; label: string } | { kind: 'sfx
   { kind: 'room', id: 'cathedral', label: 'ROOM  the drowned court' },
   { kind: 'room', id: 'vast', label: 'ROOM  the Sounding Hall' },
   { kind: 'cast', label: 'ILM   the book, a whole cast' },
-  ...(['step', 'cloth', 'lantern', 'pageTurn', 'bookOpen', 'bookClose', 'stoneDoor', 'hit', 'crit', 'death', 'heal', 'buff', 'ember', 'frost', 'storm', 'radiant', 'umbral', 'name', 'lampOut', 'switch', 'save', 'move', 'confirm', 'back', 'deny', 'text'] as const).map((id) => ({ kind: 'sfx' as const, id, label: `SOUND ${id}` })),
+  { kind: 'step', id: 'stone', label: 'STEPS on stone' },
+  { kind: 'step', id: 'wood', label: 'STEPS on boards' },
+  { kind: 'step', id: 'wet', label: 'STEPS in the wet drains' },
+  ...(['cloth', 'lantern', 'pageTurn', 'bookOpen', 'bookClose', 'stoneDoor', 'door', 'doorShut', 'coins', 'equip', 'draw', 'hit', 'crit', 'death', 'heal', 'buff', 'ember', 'frost', 'storm', 'radiant', 'umbral', 'name', 'lampOut', 'switch', 'save', 'move', 'confirm', 'back', 'deny', 'text'] as const).map((id) => ({ kind: 'sfx' as const, id, label: `SOUND ${id}` })),
 ];
 
 function playSoundTest(i: number): void {
@@ -3336,6 +3357,13 @@ function playSoundTest(i: number): void {
     for (let k = 0; k < 5; k++) at(0.44 + (1 - Math.sqrt(1 - (k + 0.5) / 5)) * (ILM_BOOK - 0.62), 'pageTurn');
     at(ILM_BOOK, 'storm');
     at(ILM_BOOK + 0.95, 'bookClose');
+  } else if (e.kind === 'step') {
+    // Six steps at walking pace on that ground.
+    for (let k = 0; k < 6; k++)
+      window.setTimeout(() => {
+        audio.surface = e.id;
+        audio.sfx('step');
+      }, k * 340);
   } else audio.sfx(e.id);
 }
 
@@ -3347,8 +3375,11 @@ function drawSoundTest(): void {
     const y = 14 + j * 2;
     const on = i === codexIdx;
     if (on) screen.fill(8, y - 1, 60, 2, INK.ink);
-    screen.text(10, y, e.label, on ? INK.paper : e.kind === 'room' ? INK.teal : INK.slate);
-    if (e.kind === 'sfx') screen.text(52, y, rec.has(e.id) ? 'recorded' : 'drawn', rec.has(e.id) ? INK.gold : INK.dust);
+    screen.text(10, y, e.label, on ? INK.paper : e.kind === 'room' ? INK.teal : e.kind === 'step' || e.kind === 'cast' ? INK.brass : INK.slate);
+    if (e.kind === 'sfx' || e.kind === 'step') {
+      const has = e.kind === 'step' ? rec.has(`step_${e.id}`) : rec.has(e.id) || (e.id === 'crit' && rec.has('hit'));
+      screen.text(52, y, has ? 'recorded' : 'drawn', has ? INK.gold : INK.dust);
+    }
   });
   const lines = [
     'Every sound in the game, to listen to one at a time.',
@@ -3360,6 +3391,10 @@ function drawSoundTest(): void {
     '"recorded" sounds come from recordings shipped with the',
     'game; "drawn" ones are made by the game itself. Magic is',
     'always drawn, layered over anything recorded.',
+    '',
+    'Footsteps change with the ground underfoot: stone in',
+    'the streets and the halls, boards in the Court of Names,',
+    'grit and water in the drains under Vell.',
   ];
   lines.forEach((l, i) => screen.text(78, 14 + i * 2, l, INK.slate));
 }
@@ -3598,6 +3633,14 @@ if (debugHook) {
     battle: () => battle,
     /** Which sounds have recorded takes loaded. */
     recorded: () => audio.recorded(),
+    audioTap: () => audio.tap(),
+    music: (id: TrackId | null) => audio.music(id),
+    sfx: (id: Parameters<typeof audio.sfx>[0], surface?: Surface) => {
+      if (surface) audio.surface = surface;
+      audio.sfx(id);
+    },
+    soundTest: (i: number) => playSoundTest(i),
+    soundTestLabels: () => SOUND_TEST.map((e) => e.label),
     fight: (enc: EncounterId) => {
       encounter = enc;
       newBattle();

@@ -1,0 +1,10 @@
+Recorded sound effects in Aetherbloom. All are CC0 (public domain); credit is given with thanks, not because it is required.
+
+RPG Audio, by Kenney (www.kenney.nl). CC0. Books, cloth, footsteps on stone, doors, coins, leather, blades, metal.
+  https://kenney.nl/assets/rpg-audio
+Book Flip Sounds, by Voltiment555. CC0. Page turns for Ilm's book.
+  https://opengameart.org/content/book-flip-sounds
+Different steps on wood, stone, leaves, gravel and mud, by TinyWorlds. CC0. Footsteps on wood and wet ground.
+  https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud
+
+Each take was trimmed, faded, mixed to mono and loudness-normalised by scripts/tools/sfx_import.py.

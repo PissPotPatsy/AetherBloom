@@ -1,0 +1,89 @@
+{
+ "bookClose": [
+  "bookClose_1.ogg",
+  "bookClose_2.ogg",
+  "bookClose_3.ogg",
+  "bookClose_4.ogg"
+ ],
+ "bookOpen": [
+  "bookOpen_1.ogg"
+ ],
+ "cloth": [
+  "cloth_1.ogg",
+  "cloth_2.ogg",
+  "cloth_3.ogg",
+  "cloth_4.ogg"
+ ],
+ "coins": [
+  "coins_1.ogg",
+  "coins_2.ogg"
+ ],
+ "door": [
+  "door_1.ogg",
+  "door_2.ogg"
+ ],
+ "doorShut": [
+  "doorShut_1.ogg",
+  "doorShut_2.ogg",
+  "doorShut_3.ogg",
+  "doorShut_4.ogg"
+ ],
+ "draw": [
+  "draw_1.ogg",
+  "draw_2.ogg",
+  "draw_3.ogg"
+ ],
+ "equip": [
+  "equip_1.ogg",
+  "equip_2.ogg",
+  "equip_3.ogg",
+  "equip_4.ogg",
+  "equip_5.ogg",
+  "equip_6.ogg",
+  "equip_7.ogg"
+ ],
+ "hit": [
+  "hit_1.ogg",
+  "hit_2.ogg",
+  "hit_3.ogg"
+ ],
+ "lantern": [
+  "lantern_1.ogg",
+  "lantern_2.ogg"
+ ],
+ "pageTurn": [
+  "pageTurn_1.ogg",
+  "pageTurn_2.ogg",
+  "pageTurn_3.ogg",
+  "pageTurn_4.ogg",
+  "pageTurn_5.ogg",
+  "pageTurn_6.ogg",
+  "pageTurn_7.ogg",
+  "pageTurn_8.ogg",
+  "pageTurn_9.ogg",
+  "pageTurn_10.ogg",
+  "pageTurn_11.ogg",
+  "pageTurn_12.ogg"
+ ],
+ "step_stone": [
+  "step_stone_1.ogg",
+  "step_stone_2.ogg",
+  "step_stone_3.ogg",
+  "step_stone_4.ogg",
+  "step_stone_5.ogg",
+  "step_stone_6.ogg",
+  "step_stone_7.ogg",
+  "step_stone_8.ogg",
+  "step_stone_9.ogg",
+  "step_stone_10.ogg"
+ ],
+ "step_wet": [
+  "step_wet_1.ogg",
+  "step_wet_2.ogg"
+ ],
+ "step_wood": [
+  "step_wood_1.ogg",
+  "step_wood_2.ogg",
+  "step_wood_3.ogg"
+ ]
+}
