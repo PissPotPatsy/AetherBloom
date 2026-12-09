@@ -15,7 +15,7 @@ export function courtOffers(withOdalys: boolean): SceneSpec {
     x: 46,
     party: withOdalys ? ['bryn', 'linnet', 'odalys'] : ['bryn', 'linnet'],
     title: 'CHAPTER 6 · THE DROWNED COURT',
-    music: 'reading',
+    music: 'vespera',
     drowned: true,
     lines: [
       { quiet: true },
@@ -35,6 +35,35 @@ export function courtOffers(withOdalys: boolean): SceneSpec {
   };
 }
 
+/** Chapter 8: inside the Tollhouse. Feeling: unease, gently. The Ferrymen gave up their names, and nobody made them. */
+export function tollhouseHall(withOdalys: boolean): SceneSpec {
+  return {
+    street: 'tollhouse',
+    light: 'night',
+    x: 46,
+    party: withOdalys ? ['bryn', 'linnet', 'ilm', 'odalys'] : ['bryn', 'linnet', 'ilm'],
+    title: 'CHAPTER 8 · THE TOLLHOUSE',
+    music: null,
+    figures: [{ kind: 'folk', x: 112, style: { coat: INK.panel, trim: INK.slate, head: 'hood', prop: 'pole' }, name: '', flip: true }],
+    lines: [
+      { quiet: true },
+      { text: 'The Ferrymen’s hall is papered from the floor to the rafters with every name ever paid as a fare. In no order. Pinned over each other, a hundred deep.' },
+      { wait: 1.4 },
+      { text: 'Linnet starts to read one, out of habit, and stops. They aren’t kept to be read. They’re kept so nobody has to.' },
+      { who: 'LINNET', text: 'There’s no index. There isn’t even an order.', shot: { left: 'linnet', exprL: 'sad', right: 'pell' } },
+      { who: 'PELL', text: 'Order is for finding. Nobody comes here to find.', shot: { left: 'linnet', right: 'pell' } },
+      { wait: 1.2 },
+      { text: 'Ilm walks the length of the hall slowly, reading the walls the way he reads a street. At the end he turns round.' },
+      { who: 'ILM', text: 'Every name on this river is on these walls. Not one of yours. Not one Ferryman, in all of it.', shot: { left: 'ilm', right: 'pell' } },
+      { wait: 2 },
+      { who: 'PELL', text: 'We’ve been asked.', shot: { left: 'ilm', right: 'pell' } },
+      { wait: 1.6 },
+      { quiet: false },
+      { text: 'He doesn’t say who asked. Nobody in the company asks him.' },
+    ],
+  };
+}
+
 /** Chapter 3's end, if Sera trimmed the widow's wick in the prologue. Feeling: tenderness. */
 export function maudAtHerWindow(): SceneSpec {
   return {
@@ -44,7 +73,7 @@ export function maudAtHerWindow(): SceneSpec {
     facing: 1,
     party: ['bryn', 'linnet', 'odalys'],
     title: "CHAPTER 3 · LAMPWRIGHTS' ROW",
-    music: null,
+    music: 'ilm',
     figures: [{ kind: 'hero', key: 'ilm', x: 178 }],
     lines: [
       { quiet: true },
@@ -96,7 +125,7 @@ export function nightWithLinnet(): SceneSpec {
     facing: 1,
     party: ['linnet'],
     title: 'A NIGHT AT THE WAYSTONE',
-    music: 'title',
+    music: 'sera',
     figures: [
       { kind: 'fire', x: 168 },
       { kind: 'sleeper', x: 176, ink: INK.brass },

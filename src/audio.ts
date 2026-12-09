@@ -23,7 +23,7 @@ interface Track {
   loop: boolean;
 }
 
-export type TrackId = 'title' | 'dusk' | 'reading' | 'backwards' | 'run' | 'map' | 'battle' | 'boss' | 'victory' | 'defeat' | 'given' | 'hymn';
+export type TrackId = 'title' | 'dusk' | 'reading' | 'backwards' | 'run' | 'map' | 'battle' | 'boss' | 'victory' | 'defeat' | 'given' | 'hymn' | 'vespera' | 'sera' | 'ilm' | 'reedways';
 
 /**
  * The hymn of the Reading: the game's one melody (docs/CRAFT.md). Three lines, one bar a beat:
@@ -241,6 +241,72 @@ const TRACKS: Record<TrackId, Track> = {
           'Bb2+F3+Bb3+D4 - - - | G2+D3+G3+Bb3 - - - | A2+E3+A3+C#4 - - - | D3+A3+D4+F4 - - -',
       },
       { inst: 'voice', gain: 0.16, pattern: HYMN.join(' ') },
+    ],
+  },
+  // Vespera: the hymn reversed, one voice, very slow, over a low drone. What the Choir sang the night Vell fell,
+  // and what her voice carries every time she speaks to someone who is tired.
+  vespera: {
+    bpm: 46,
+    steps: 1,
+    loop: true,
+    parts: [
+      { inst: 'pad', gain: 0.1, pattern: 'D2+A2 - - - - - - - | D2+A2 - - - - - - - | Bb1+F2 - - - - - - - | A1+E2 - - - - - - -' },
+      { inst: 'voice', gain: 0.13, pattern: backwardsOf(HYMN[0] + ' ' + HYMN[1]) },
+      { inst: 'choir', gain: 0.035, pattern: 'A4+D5 - - - - - - - | . . . . . . . . | F4+Bb4 - - - - - - - | . . . . . . . . | E4+A4 - - - - - - - | . . . . . . . . | C#5+E5 - - - - - - - | . . . . . . . .' },
+    ],
+  },
+  // Sera: the hymn's first line on a flute, and an answer of her own that will not come home either.
+  sera: {
+    bpm: 62,
+    steps: 2,
+    loop: true,
+    parts: [
+      {
+        inst: 'flute',
+        gain: 0.2,
+        pattern:
+          'A4 - - - D5 - - - | D5 - - - C5 - Bb4 - | A4 - - - - - - - | G4 - - - E4 - - - | F4 - - - G4 - A4 - | Bb4 - - - A4 - G4 - | F4 - E4 - D4 - E4 - | A3 - - - - - - .',
+      },
+      {
+        inst: 'pluck',
+        gain: 0.12,
+        pattern:
+          'D3 . A3 . F4 . A3 . | Bb2 . F3 . D4 . F3 . | F3 . C4 . A4 . C4 . | C3 . G3 . E4 . G3 . | D3 . A3 . F4 . A3 . | G2 . D3 . Bb3 . D3 . | Bb2 . F3 . D4 . F3 . | A2 . E3 . C#4 . E3 .',
+      },
+      { inst: 'pad', gain: 0.07, pattern: 'D3+F3+A3 - - - - - - - | Bb2+D3+F3 - - - - - - - | F3+A3+C4 - - - - - - - | C3+E3+G3 - - - - - - - | D3+F3+A3 - - - - - - - | G2+Bb2+D3 - - - - - - - | Bb2+D3+F3 - - - - - - - | A2+C#3+E3 - - - - - - -' },
+    ],
+  },
+  // Ilm: a cantor's line, low, under the hymn on a far bell. He was a cantor of the Choir; he deserted it.
+  ilm: {
+    bpm: 52,
+    steps: 1,
+    loop: true,
+    parts: [
+      { inst: 'bell', gain: 0.1, pattern: HYMN[0] + ' ' + HYMN[1] },
+      { inst: 'choir', gain: 0.11, pattern: 'D3 - - - | F3 - - - | F3 - - - | C3 - - - | D3 - - - | G3 - - - | F3 - E3 - | E3 - - - |' },
+      { inst: 'pad', gain: 0.06, pattern: 'D2+A2 - - - | Bb1+F2 - - - | F2+C3 - - - | C2+G2 - - - | D2+A2 - - - | G1+D2 - - - | F2+C3 - - - | A1+E2 - - - |' },
+    ],
+  },
+  // The Reedways by day: the hymn's first lines turned to the major, on a flute over a plucked reel.
+  // A kind place, the first after Vell. It still ends on the fifth, not home.
+  reedways: {
+    bpm: 76,
+    steps: 2,
+    loop: true,
+    parts: [
+      {
+        inst: 'flute',
+        gain: 0.16,
+        pattern:
+          'A4 - - D5 - - | D5 - C#5 - B4 - | A4 - - - - - | G4 - - E4 - - | F#4 - - A4 - - | B4 - - D5 - - | C#5 - B4 - A4 - | A4 - - - - . | . . . . . . | . . . . . . | . . . . . . | . . . . . .',
+      },
+      {
+        inst: 'pluck',
+        gain: 0.11,
+        pattern:
+          'D3 A3 D4 A3 F#4 A3 | G2 D3 G3 D3 B3 D3 | D3 A3 D4 A3 F#4 A3 | A2 E3 A3 E3 C#4 E3 | D3 A3 D4 A3 F#4 A3 | G2 D3 G3 D3 B3 D3 | A2 E3 A3 E3 C#4 E3 | A2 E3 A3 E3 C#4 E3 | D3 A3 D4 A3 F#4 A3 | G2 D3 G3 D3 B3 D3 | D3 A3 D4 A3 F#4 A3 | A2 E3 A3 E3 C#4 E3',
+      },
+      { inst: 'bass', gain: 0.1, pattern: 'D2 - - - - - | G1 - - - - - | D2 - - - - - | A1 - - - - - | D2 - - - - - | G1 - - - - - | A1 - - - - - | A1 - - - - - | D2 - - - - - | G1 - - - - - | D2 - - - - - | A1 - - - - -' },
     ],
   },
   // A fight ended with a name: no fanfare. The hymn's first phrase, once, on a single bell, slow.

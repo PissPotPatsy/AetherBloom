@@ -27,7 +27,7 @@ import { Walk } from './walk';
 import { Gallery } from './gallery';
 import { bookAt, drawReadingBook } from './book';
 import { drawInsert } from './portraits';
-import { aubelGoesOut, courtOffers, maudAtHerWindow, nightWithLinnet } from './scenes';
+import { aubelGoesOut, tollhouseHall, courtOffers, maudAtHerWindow, nightWithLinnet } from './scenes';
 import type { SceneSpec } from './walk';
 import { Explore, UnderState } from './explore';
 import { NAMES, ledgerSnapshot, restoreLedger } from './ledger';
@@ -975,6 +975,22 @@ function startLeaving(): void {
   go('walk');
 }
 
+/** Chapter 8, the Reedways: the first kind place after Vell. Tamsin Quill, the Tollhouse, Linnet's letter, and Hesk. */
+function startReedways(): void {
+  const w = Walk.reedways(!storyFlags.has('offer_odalys'));
+  w.onDone = () => {
+    storyFlags.add('ch8');
+    for (const f of ['letter', 'tamsin', 'hesk', 'eel', 'rumour:veils', 'rumour:downs', 'rumour:quire']) if (w.flags.has(f)) storyFlags.add(f);
+    // The river map opens here: the road starts at the Reedways landing.
+    journey.x = PLACES.reedways.x;
+    journey.y = PLACES.reedways.y;
+    journey.seen.add('reedways');
+    go('journey');
+  };
+  nextWalk = w;
+  go('walk');
+}
+
 /** Chapter 5: the climb up the stopped Clock Tower, the Hour-Keeper at the top, and the view. */
 function startTower(): void {
   const w = new Walk('tower');
@@ -1115,6 +1131,22 @@ function update(dt: number): void {
   }
 
   if (scene === 'walk') walk.update(still || overlay ? 0 : dt, overlay ? { left: false, right: false } : held);
+  if (scene === 'walk' && walk.request && !tr) {
+    // Chapter 8 asks for things the walk can't draw itself: Tamsin's stall, and the inside of the Tollhouse.
+    const req = walk.request;
+    walk.request = null;
+    if (req === 'shop') {
+      keepWalk = true;
+      openShop('tamsin', 'walk');
+    } else {
+      const back = walk;
+      playScene(tollhouseHall(!storyFlags.has('offer_odalys')), () => {
+        back.afterTollhouse();
+        nextWalk = back;
+        go('walk');
+      });
+    }
+  }
   if (scene === 'walk' && walk.fight && !tr && !walkFightOn) {
     // A chapter's fight, started from the street: the Smoothfaces past the lantern, the Sentries in the tower, the Hour-Keeper.
     walkFightOn = true;
@@ -1331,7 +1363,8 @@ function handleKey(k: string): void {
         } else if (plate === 'rowEnd' || plate === 'oilEnd') {
           go('map');
         } else {
-          go('title');
+          // Act I ends on the river; Act II begins where Pell ties up.
+          startReedways();
         }
       }
       if (k === 'cancel' && (plate === 'district' || plate === 'court' || plate === 'rowEnd' || plate === 'oilEnd')) go('map');
@@ -4252,8 +4285,8 @@ if (debugHook) {
     audio,
     storyFlags: () => storyFlags,
     saved: () => saved,
-    scene: (id: string) => playScene(({ court: () => courtOffers(true), maud: maudAtHerWindow, aubel: aubelGoesOut, night: nightWithLinnet } as Record<string, () => SceneSpec>)[id](), () => go('map')),
-    chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : startChapterOne()),
+    scene: (id: string) => playScene(({ court: () => courtOffers(true), maud: maudAtHerWindow, aubel: aubelGoesOut, night: nightWithLinnet, tollhouse: () => tollhouseHall(true) } as Record<string, () => SceneSpec>)[id](), () => go('map')),
+    chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : n === 8 ? startReedways() : startChapterOne()),
     screen,
     state: () => ({ scene, phase: battle.phase, outcome: battle.outcome, awaiting: battle.awaiting, mapSel }),
   };

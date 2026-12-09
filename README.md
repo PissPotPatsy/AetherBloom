@@ -86,6 +86,10 @@ After Chapter 1 the act runs in order, and each street the party saves stays lit
 
 ![Leaving Vell: dawn on the Steps, Ilm and the cost, the eleven, the voice on the water, her empty place, the act's last page](docs/media/leaving-vell.png)
 
+**Act II begins: the Reedways.** Pell ties up in the middle of the morning, and it's the first full day of the game. Nobody lit the sun. The Reedways is a town on stilts, rebuilt a little higher every spring, and nobody there expects anything to last. Children fish off the walkways, someone is frying eel, and the music is the hymn's opening turned into a major key, its first warm sound since Vell. You walk the boardwalk and talk to whoever's there. A net-mender pulled up a warm grey veil. A kiln-trader says the Ashbinders are gathering on the Downs. A woman from Copper Lane has heard the Registrar of Quire will take Vell's people in. Tamsin Quill sells scraps of names from stoppered jars ("I'm where things are put down"), and from here on she is the shop. At the Ferrymen's post, Linnet writes her report standing up: Vell is gone, and its last name is alive and carrying a lamp. The Tollhouse is papered to the rafters with every fare ever paid, in no order and never read aloud; Ilm notices that not one of them is a Ferryman's. Pell: "We've been asked." At nightfall three kiln-boats tie up, and a woman in ash-grey tries to buy the lantern. If Odalys is with you, she knows her sister. If Odalys answered the voice on the water, the woman finds only the wrappings Sera kept. Then the river map opens from the Reedways landing.
+
+![The Reedways: arriving by day, Tamsin Quill, Linnet's letter, the Tollhouse, the kiln-boats at night, the woman in ash-grey both ways, Tamsin's shop](docs/media/the-reedways.png)
+
 ![The map of Vell: the Ferry Steps and the Oil Market lit, the Court of Names open](docs/media/act1-map.png)
 
 ![Lampwrights' Row: Ilm reading the houses up out of the water (rounds sped up)](docs/media/lampwrights-row.gif)

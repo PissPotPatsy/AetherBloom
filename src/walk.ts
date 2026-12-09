@@ -16,6 +16,8 @@ const CLIMATE: Record<string, WeatherSet> = {
   steps: PRESETS.mist,
   court: { wind: 0, rain: 0, fog: 0 },
   tower: { wind: 0.12, rain: 0, fog: 0.06 },
+  reedways: { wind: 0.3, rain: 0, fog: 0.03 },
+  tollhouse: { wind: 0, rain: 0, fog: 0.05 },
   run: { wind: -0.85, rain: 0.95, fog: 0.2, storm: true },
   dawn: { wind: 0.2, rain: 0.1, fog: 0.35 },
 };
@@ -67,6 +69,9 @@ const PORTRAIT_OF: Record<string, PortraitKey> = {
   PELL: 'pell',
   ILM: 'ilm',
   VESPERA: 'vespera',
+  'TAMSIN QUILL': 'tamsin',
+  'A WOMAN IN ASH-GREY': 'ashgrey',
+  HESK: 'hesk',
 };
 
 /**
@@ -74,7 +79,7 @@ const PORTRAIT_OF: Record<string, PortraitKey> = {
  * the houses. The prologue is the first use: the city at dusk, the Reading in the Court, and the run.
  */
 
-export type StreetId = 'row' | 'market' | 'steps' | 'court' | 'tower';
+export type StreetId = 'row' | 'market' | 'steps' | 'court' | 'tower' | 'reedways' | 'tollhouse';
 
 interface House {
   x: number;
@@ -215,6 +220,28 @@ const STREETS: Record<StreetId, Street> = {
   },
   // Chapter 5: inside the Clock Tower, from the flooded gearworks up to the bell loft.
   tower: { name: 'THE CLOCK TOWER', width: 330, houses: [], lamps: [], npcs: [], spots: [] },
+  // Chapter 8: the Ferrymen's hall, papered floor to rafters with fares.
+  tollhouse: { name: 'THE TOLLHOUSE', width: 160, houses: [], lamps: [], npcs: [], spots: [] },
+  // Chapter 8: a town on stilts where the Ferrymen moor. Boardwalks over the river, from Pell's mooring to the far landing.
+  reedways: {
+    name: 'THE REEDWAYS',
+    width: 340,
+    houses: [],
+    lamps: [],
+    npcs: [
+      { id: 'fisher', name: 'a child fishing', x: 58, style: { coat: INK.teal, trim: INK.sage, head: 'bare', hair: INK.ember, prop: 'pole' } },
+      { id: 'cook', name: 'the eel-cook', x: 92, style: { coat: INK.brass, trim: INK.gold, head: 'shawl', hair: INK.bone, apron: INK.bone, prop: 'none' } },
+      { id: 'tamsin', name: 'Tamsin Quill', x: 116, style: { coat: INK.plum, trim: INK.gold, head: 'shawl', hair: INK.ember, apron: INK.lilac, prop: 'none' } },
+      { id: 'veils', name: 'a net-mender', x: 146, style: { coat: INK.sage, trim: INK.teal, head: 'cap', hair: INK.dust, prop: 'none' } },
+      { id: 'downs', name: 'a kiln-trader', x: 196, style: { coat: INK.dust, trim: INK.ember, head: 'hood', prop: 'none' } },
+      { id: 'quire', name: 'a woman from Vell', x: 236, style: { coat: INK.plum, trim: INK.lilac, head: 'bun', hair: INK.bone, prop: 'lamps' } },
+      { id: 'ferryman', name: 'a Ferryman', x: 284, style: { coat: INK.panel, trim: INK.slate, head: 'hood', prop: 'pole' } },
+    ],
+    spots: [
+      { id: 'post', x: 172, label: "the Ferrymen's post" },
+      { id: 'tollhouse', x: 262, label: 'the Tollhouse' },
+    ],
+  },
 };
 
 /** The Clock Tower's three floors, by how far along the climb the company is. */
@@ -339,7 +366,7 @@ export class Walk {
    * Chapter 1, The Last Lamp: waking in the Lamplighters' hall after the Reading, the Row under water to
    * the knee, nothing lit but the lantern. 'wake' plays it; 'prologue' is the walk to the Reading.
    */
-  mode: 'prologue' | 'wake' | 'tower' | 'leave' | 'fare' | 'scene' = 'prologue';
+  mode: 'prologue' | 'wake' | 'tower' | 'leave' | 'fare' | 'scene' | 'reed' = 'prologue';
   /** Chapter 7: 0 at the Court's doors, 1 Ilm, 2 the cost, 3 the Lamplighters, 4 the ferry, 5 on the water. */
   private leaveStage = 0;
   /** A quiet beat: no header, no hints. */
@@ -348,6 +375,9 @@ export class Walk {
   private nightT = 0;
   /** Chapter 2: where Pell's ferry is, coming in out of the dark (-30 before it is seen). */
   private pellX = -30;
+  /** Chapter 8: what the walk asks main for (Tamsin's stall, the Tollhouse), and how far the chapter has got. */
+  request: 'shop' | 'tollhouse' | null = null;
+  private reedStage = 0;
   /** A cutscene's people, and its header. */
   private figures: Figure[] = [];
   private sceneTitle = '';
@@ -378,7 +408,7 @@ export class Walk {
   private closeup = -1;
   private water = 46;
 
-  constructor(mode: 'prologue' | 'wake' | 'tower' | 'leave' | 'fare' | 'scene' = 'prologue') {
+  constructor(mode: 'prologue' | 'wake' | 'tower' | 'leave' | 'fare' | 'scene' | 'reed' = 'prologue') {
     this.mode = mode;
     if (mode === 'wake') {
       this.wakeUp();
@@ -398,6 +428,8 @@ export class Walk {
     }
     // A cutscene is filled in by Walk.scene, not here.
     if (mode === 'scene') return;
+    // Chapter 8 is set up by Walk.reedways, which knows who is still in the company.
+    if (mode === 'reed') return;
     audio.music('dusk');
     this.intro = 0.0001;
     this.wait(5.2);
@@ -530,6 +562,7 @@ export class Walk {
     });
     this.wait(2.4);
     this.say(undefined, 'From the top, Vell is almost all dark: a black city with a few lines of light in it, and the river through the middle like a crease in a page.');
+    this.act(() => audio.music('sera'));
     this.say('SERA', 'Forty-one streets lit. Yesterday it was four hundred.');
     this.say('LINNET', 'Forty-one. (I counted too.) (I wish I hadn\u2019t.)', { left: 'sera', right: 'linnet', exprL: 'sad' });
     this.say(undefined, 'Far downriver there is a red glow along the edge of the sky.');
@@ -547,6 +580,402 @@ export class Walk {
       this.fadeDir = 1;
       this.pending = () => this.onDone?.();
     });
+  }
+
+  // ------------------------------------------------------------------ Chapter 8: The Reedways
+
+  /** Who answered Vespera on the river and left, if anyone: Chapter 8 is written around the gap. */
+  private odalysAway = false;
+
+  /** The first full day of the game, on a town of boardwalks where the Ferrymen moor. */
+  static reedways(withOdalys: boolean): Walk {
+    const w = new Walk('reed');
+    w.street = 'reedways';
+    w.light = 'day';
+    w.x = 22;
+    w.facing = 1;
+    w.named = true;
+    w.lantern = true;
+    w.flags.add('aubel');
+    w.flags.add('dace');
+    w.odalysAway = !withOdalys;
+    w.join('bryn');
+    w.join('linnet');
+    w.join('ilm');
+    if (withOdalys) w.join('odalys');
+    audio.music('reedways');
+    w.quiet = true;
+    w.say(undefined, 'Pell ties up at the Reedways in the middle of the morning, and nobody in the boat says anything for a while.');
+    w.wait(1.4);
+    w.say(undefined, 'The sun is on the water. Nobody lit it. There are children fishing off the walkways, and somewhere someone is frying eel.');
+    w.wait(1.6);
+    w.say('BRYN', 'Look at it. Daylight. I’d forgotten it came without anyone holding it up.', { left: 'sera', right: 'bryn', exprR: 'smile' });
+    w.say('ILM', 'Towns built to drown. They put the houses back up every spring, a little higher. Nobody here expects anything to last, and they’re kind about it.', { left: 'sera', right: 'ilm' });
+    w.act(() => {
+      w.quiet = false;
+    });
+    return w;
+  }
+
+  /** Talking on the boardwalks, and the three stops: Tamsin's boat, the post, the Tollhouse. */
+  private reedTalk(id: string): void {
+    switch (id) {
+      case 'fisher':
+        this.say('A CHILD FISHING', 'You came down from Vell? Is it true it’s all dark? My gran says the lamps were so many you could read by them at midnight.');
+        this.say('SERA', 'You could.', { left: 'sera', exprL: 'sad' });
+        this.say('A CHILD FISHING', 'I’ve caught two. You can have the little one.');
+        break;
+      case 'cook':
+        this.say('THE EEL-COOK', 'Hot eel, love, on a stick. You look like you’ve been walking in the dark a week.');
+        this.say('BRYN', 'Four nights. Give her two sticks.', { left: 'bryn', right: undefined });
+        this.act(() => this.flags.add('eel'));
+        break;
+      case 'veils':
+        this.say('A NET-MENDER', 'Veils on the water, three mornings running. Grey, like a widow’s, drifting downriver with nobody in them. My nets came up with one.');
+        this.say('A NET-MENDER', 'It was warm.');
+        this.act(() => this.flags.add('rumour:veils'));
+        break;
+      case 'downs':
+        this.say('A KILN-TRADER', 'Ashbinders are gathering on the Downs. Every kiln-boat on the river’s going up to them. Something’s got them burning everybody who’ll stand still for it.');
+        this.act(() => this.flags.add('rumour:downs'));
+        break;
+      case 'quire':
+        this.say('A WOMAN FROM VELL', 'You’re from Vell? So am I. Copper Lane. There’s word the Registrar of Quire will take any of us in. Sanctuary, she’s calling it. She’ll write our names down properly, so they can’t be lost again.');
+        this.say('LINNET', 'She would.', { left: 'linnet', right: undefined, exprL: 'sad' });
+        this.act(() => this.flags.add('rumour:quire'));
+        break;
+      case 'ferryman':
+        this.say('A FERRYMAN', 'The Tollhouse is open to anyone. Go in if you like. We don’t read them.');
+        break;
+      case 'tamsin':
+        if (!this.flags.has('tamsin')) {
+          this.say(undefined, 'A narrow boat with an awning, its benches crowded with stoppered jars. Something faint is moving in each of them, like breath on glass.');
+          this.say('TAMSIN QUILL', 'Tamsin Quill. Names, mostly. Bits of them. A grandmother’s lullaby name, lightly used. Takes the edge off a bad night.', { left: 'sera', right: 'tamsin', exprR: 'smile' });
+          this.say('LINNET', 'Those are people.', { left: 'linnet', right: 'tamsin', exprL: 'sad' });
+          this.say('TAMSIN QUILL', 'They were. Now they’re what people brought me so they could stop carrying them. I don’t steal, love. I’m where things are put down.', { left: 'linnet', right: 'tamsin' });
+          this.say('TAMSIN QUILL', 'I’ll be wherever you’re going. Don’t ask how. It spoils it.', { left: 'sera', right: 'tamsin', exprR: 'smile' });
+          this.act(() => this.flags.add('tamsin'));
+        }
+        this.act(() => {
+          this.request = 'shop';
+        });
+        break;
+      case 'post':
+        if (this.flags.has('letter')) {
+          this.say(undefined, 'The Ferrymen’s post: a box on a pole, and a bell to ring for the boat. Linnet’s letter has gone.');
+          break;
+        }
+        this.say(undefined, 'The Ferrymen’s post: a box on a pole over the water, and a bell to ring for the boat.');
+        this.say('LINNET', 'I have to send a report. It’s my post. A clerk of the Registry reports, whatever happens.', { left: 'sera', right: 'linnet' });
+        this.say(undefined, 'She writes it standing up, the ledger for a desk. Vell is gone. Its last name is alive, and carrying a lamp.', { left: 'sera', right: 'linnet' });
+        this.say('LINNET', 'There. She’ll know we’re alive. (She’ll be glad.) (She was always kind to me.)', { left: 'sera', right: 'linnet', exprR: 'smile' });
+        this.act(() => {
+          this.flags.add('letter');
+          audio.sfx('pageTurn');
+        });
+        break;
+      case 'tollhouse':
+        this.act(() => {
+          this.request = 'tollhouse';
+        });
+        break;
+    }
+  }
+
+  /** Back from the Tollhouse. */
+  afterTollhouse(): void {
+    this.flags.add('tollhouse');
+  }
+
+  /** The end of the day: once the letter is sent and the Tollhouse seen, the far landing brings the kiln-boats. */
+  private reedBeats(): void {
+    if (this.busy || this.fadeDir !== 0 || this.request) return;
+    if (this.reedStage === 0 && this.flags.has('letter') && this.flags.has('tollhouse')) this.reedStage = 1;
+    if (this.reedStage === 1 && this.x + 7 > 296) {
+      this.reedStage = 2;
+      this.act(() => {
+        this.fadeDir = 1;
+        this.pending = () => {
+          this.light = 'night';
+          this.quiet = true;
+          audio.music(null);
+          // The company at the far landing, facing the kiln-boats; Pell beside them, the woman in ash-grey coming off the first boat.
+          this.x = 254;
+          this.facing = 1;
+          this.followers.forEach((f, i) => {
+            f.w.x = this.x - 14 * (i + 1);
+            f.w.facing = 1;
+          });
+          this.figures = [
+            { kind: 'folk', x: 278, style: { coat: INK.panel, trim: INK.slate, head: 'hood', prop: 'pole' }, name: '', flip: true },
+            { kind: 'folk', x: 296, style: { coat: INK.dust, trim: INK.ember, head: 'bun', hair: INK.dust, apron: INK.slate, prop: 'none' }, name: '', flip: true },
+          ];
+        };
+      });
+      this.wait(1.2);
+      this.say(undefined, 'By nightfall the windows along the walkways are lit, and three kiln-boats come up the channel with their stacks still glowing, and tie up at the far landing.');
+      this.wait(1.6);
+      this.say(undefined, 'A woman in ash-grey steps off the first. She goes straight to Pell, and points at the lamp in Sera’s hands.');
+      this.say('A WOMAN IN ASH-GREY', 'That one. What do you want for it?', { left: 'pell', right: 'ashgrey' });
+      this.say('PELL', 'I don’t sell names.', { left: 'pell', right: 'ashgrey' });
+      if (this.odalysAway) {
+        this.say(undefined, 'Then she sees the wrappings Sera has kept, folded over the lantern’s handle.');
+        this.wait(1.6);
+        this.say('A WOMAN IN ASH-GREY', 'Those are my sister’s. Where is she?', { left: 'sera', right: 'ashgrey', exprR: 'shock' });
+        this.say('SERA', 'She went with the voice on the water. She was tired.', { left: 'sera', exprL: 'sad', right: 'ashgrey' });
+        this.say('A WOMAN IN ASH-GREY', 'Then you’ve brought me nothing.', { left: 'sera', right: 'ashgrey', exprR: 'sad' });
+      } else {
+        this.say(undefined, 'Then she sees Odalys.');
+        this.wait(1.8);
+        this.say('A WOMAN IN ASH-GREY', 'Little sister. You’ve brought me Vell.', { left: 'odalys', exprL: 'shock', right: 'ashgrey', exprR: 'smile' });
+        this.say('ODALYS', 'Hesk.', { left: 'odalys', exprL: 'sad', right: 'hesk' });
+      }
+      this.act(() => {
+        this.flags.add('hesk');
+        this.done = true;
+        this.fadeDir = 1;
+        this.pending = () => this.onDone?.();
+      });
+    }
+  }
+
+  /** The Tollhouse inside: every fare ever paid, pinned to the walls in no order. None of it is meant to be read. */
+  private drawTollhouse(s: Screen, t: number, cam: number): void {
+    const h = (a: number, b: number): number => {
+      const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
+      return v - Math.floor(v);
+    };
+    // Slips pinned in rows on dark plank, every one a fare. Lit by one lamp in the middle: near it they're bone,
+    // further off dust, then slate; the far corners are dark.
+    const lampX = 80 - cam;
+    for (let y = 3; y < 47; y++) for (let x = 0; x < COLS; x++) s.set(x, y, (x + cam) % 7 === 0 ? '|' : ' ', INK.panel, INK.ink);
+    for (let row = 0; row < 21; row++) {
+      const y = 4 + row * 2;
+      let wx = cam - 6 - Math.floor(hash(row, 2) * 6);
+      while (wx < cam + COLS) {
+        const w = 3 + Math.floor(hash(wx, row) * 4);
+        const x0 = wx - cam;
+        if (hash(wx, row + 50) > 0.12) {
+          const d = Math.hypot((x0 + w / 2 - lampX) / 2.2, (y - 19) * 1.2) / 44 + hash(wx, row + 9) * 0.25;
+          const tone = d < 0.45 ? 0 : d < 0.8 ? 1 : d < 1.15 ? 2 : 3;
+          if (tone < 3) {
+            const bg = [INK.bone, INK.dust, INK.slate][tone];
+            const fg = [INK.dust, INK.slate, INK.panel][tone];
+            for (let d2 = 0; d2 < w; d2++) {
+              const x = x0 + d2;
+              if (x < 0 || x >= COLS) continue;
+              s.set(x, y, d2 > 0 && d2 < w - 1 && hash(x + cam, y) > 0.3 ? '~' : ' ', fg, bg);
+            }
+          }
+        }
+        wx += w + 1 + Math.floor(hash(wx, row + 7) * 2);
+      }
+    }
+    // Rafters, with names pinned up into them too.
+    for (const ry of [6, 14]) for (let x = 0; x < COLS; x++) s.set(x, ry, (x + cam) % 9 === 0 ? '+' : '=', INK.dust, INK.panel);
+    // One lamp on a chain in the middle of the hall, the only warm thing in it.
+    const lx = 80 - cam;
+    for (let y = 7; y < 18; y++) if (lx >= 0 && lx < COLS) s.set(lx, y, '|', INK.dust, INK.ink);
+    const flick = Math.sin(t * 5) > 0.2;
+    for (let d = -2; d <= 2; d++) if (lx + d >= 0 && lx + d < COLS) s.set(lx + d, 18, d === 0 ? '#' : '-', flick ? INK.gold : INK.ember, INK.ink);
+    // The floor: boards, and the river showing between them.
+    for (let x = 0; x < COLS; x++) {
+      const wx = x + cam;
+      s.set(x, FEET + 1, wx % 6 === 0 ? '+' : '=', INK.dust, INK.panel);
+      for (let y = FEET + 2; y < 47; y++) s.set(x, y, (wx + y) % 11 === 0 ? '~' : ' ', INK.slate, INK.ink);
+    }
+  }
+
+  /** The Reedways, side-on: a far bank of reeds and huts, the river, a row of houses on stilts, and the boardwalk underfoot. */
+  private drawReedways(s: Screen, t: number, cam: number): void {
+    const night = this.light === 'night';
+    const put = (x: number, y: number, ch: string, fg: number, bg?: number): void => {
+      if (x >= 0 && x < COLS && y >= 3 && y < 47) s.set(x, y, ch, fg, bg);
+    };
+    const bgAt = (x: number, y: number, bg: number): void => {
+      if (x >= 0 && x < COLS && y >= 3 && y < 47) s.bg[y * COLS + x] = bg;
+    };
+    // The sky: clear by day, with a pale sun; by night, ink with stars over the far bank.
+    for (let y = 3; y < 21; y++) {
+      for (let x = 0; x < COLS; x++) {
+        // Solid bands with a single broken row between them: a checker at this size reads as noise.
+        const day = y < 15 ? INK.frost : INK.bone;
+        const dark = y < 12 ? INK.ink : y < 17 ? INK.panel : INK.slate;
+        s.set(x, y, ' ', INK.ink, night ? dark : day);
+      }
+    }
+    if (night) {
+      // A moon, low, so there's light enough to see the town by.
+      const mx = 30 - Math.floor(cam * 0.05);
+      for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) bgAt(mx + c, 6 + r, INK.bone);
+      for (let i = 0; i < 46; i++) {
+        const x = Math.floor(hash(i, 3) * 420 - cam * 0.05) % COLS;
+        const y = 4 + Math.floor(hash(i, 9) * 12);
+        if (x >= 0 && Math.sin(t * 0.9 + i) > -0.4) put(x, y, hash(i, 5) > 0.8 ? '+' : '.', hash(i, 5) > 0.8 ? INK.bone : INK.dust);
+      }
+    } else {
+      const sx = 128 - Math.floor(cam * 0.05);
+      for (let r = -2; r <= 2; r++) for (let c = -4; c <= 4; c++) {
+        const d = (c / 4) ** 2 + (r / 2) ** 2;
+        if (d <= 1) bgAt(sx + c, 7 + r, d > 0.55 ? INK.paper : INK.paper);
+      }
+      // Long thin clouds, drifting.
+      for (let i = 0; i < 6; i++) {
+        const len = 14 + Math.floor(hash(i, 21) * 22);
+        const cx = Math.floor(((hash(i, 22) * 260 + t * 1.2 - cam * 0.12) % 260 + 260) % 260) - 50;
+        const cy = 5 + Math.floor(hash(i, 23) * 8);
+        for (let d = 0; d < len; d++) bgAt(cx + d, cy, INK.paper);
+        for (let d = 3; d < len - 4; d++) bgAt(cx + d, cy - 1, INK.paper);
+      }
+    }
+    // The far bank: low huts on stilts and a line of reeds, slower than the boardwalk.
+    const far = Math.floor(cam * 0.3);
+    for (let x = 0; x < COLS; x++) {
+      const wx = x + far;
+      put(x, 20, hash(wx, 31) > 0.5 ? '|' : '/', night ? INK.slate : INK.teal, night ? INK.panel : INK.sage);
+      put(x, 19, hash(wx, 32) > 0.6 ? (hash(wx, 33) > 0.5 ? '|' : "'") : ' ', night ? INK.slate : INK.teal, hash(Math.floor(wx / 4), 34) > 0.4 ? (night ? INK.panel : INK.sage) : night ? INK.slate : INK.bone);
+    }
+    // A few huts on the far bank, small with distance, standing on their own stilts in the reeds.
+    for (let i = 0; i < 8; i++) {
+      const hx = i * 47 + Math.floor(hash(i, 34) * 18) - far;
+      const w = 3 + Math.floor(hash(i, 35) * 3);
+      for (let d = 0; d < w; d++) {
+        put(hx + d, 16, ' ', INK.ink, night ? INK.panel : INK.dust);
+        put(hx + d, 17, d === 1 && night && hash(i, 36) > 0.4 ? ' ' : ' ', INK.ink, d === 1 && night && hash(i, 36) > 0.4 ? INK.gold : night ? INK.panel : INK.dust);
+        put(hx + d, 18, d === 0 || d === w - 1 ? '|' : ' ', night ? INK.panel : INK.dust, night ? INK.slate : INK.bone);
+      }
+      for (let d = -1; d <= w; d++) put(hx + d, 15, d === -1 ? '/' : d === w ? '\\' : '_', night ? INK.panel : INK.dust, night ? INK.slate : INK.bone);
+    }
+    // The river, catching the light.
+    const sunX = 128 - Math.floor(cam * 0.05);
+    for (let y = 21; y < FEET - 2; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const wx = x + cam;
+        const bg = night ? (y < 28 ? INK.slate : INK.panel) : y < 28 ? INK.teal : INK.slate;
+        const ripple = (wx * 3 + y * 7 + Math.floor(t * 1.4)) % 23 === 0;
+        const sunlit = !night && y < 25 && Math.abs(x - sunX) < 4 && (x + y + Math.floor(t * 3)) % 4 === 0;
+        put(x, y, sunlit ? '=' : ripple ? '~' : ' ', sunlit ? INK.paper : night ? INK.dust : INK.frost, bg);
+      }
+    }
+    // Reeds standing in the water between the houses.
+    for (let x = 0; x < COLS; x++) {
+      const wx = x + cam;
+      if (hash(Math.floor(wx / 3), 41) < 0.72) continue;
+      const tall = 2 + Math.floor(hash(wx, 42) * 4);
+      for (let y = FEET - 2 - tall; y < FEET - 2; y++) put(x, y, hash(wx, y) > 0.5 ? '|' : '/', night ? INK.slate : INK.sage);
+    }
+    // Houses on stilts, built to drown and built again each spring a little higher.
+    const houses: Array<[number, number, number]> = [
+      [4, 20, 12], [40, 18, 10], [76, 22, 13], [140, 16, 10], [186, 20, 12], [218, 16, 9],
+    ];
+    for (const [hx0, w, hgt] of houses) {
+      const hx = hx0 - cam;
+      if (hx + w < -2 || hx > COLS + 2) continue;
+      this.drawStilts(s, hx, w, hgt, night, t, put);
+    }
+    // The Tollhouse: the biggest house on the river, its walls outside pinned with fares too.
+    const th = 246 - cam;
+    if (th > -40 && th < COLS + 2) {
+      this.drawStilts(s, th, 34, 17, night, t, put);
+      const sign = 'TOLLHOUSE';
+      for (let i = 0; i < 13; i++) put(th + 11 + i, FEET - 21, i >= 2 && i < 11 ? sign[i - 2] : ' ', INK.gold, INK.panel);
+      for (let i = 0; i < 22; i++) {
+        const fx = th + 2 + Math.floor(hash(i, 51) * 30);
+        const fy = FEET - 18 + Math.floor(hash(i, 52) * 9);
+        if (Math.abs(fx - (th + 17)) < 3 && fy > FEET - 15) continue;
+        put(fx, fy, '-', night ? INK.dust : INK.slate, night ? INK.slate : INK.bone);
+      }
+    }
+    // Tamsin's boat, moored behind the walk: a striped awning over a bench of stoppered jars, each breathing.
+    const tb = 106 - cam;
+    if (tb > -30 && tb < COLS) {
+      for (let x = 0; x < 28; x++) {
+        put(tb + x, FEET - 3, x === 0 ? '\\' : x === 27 ? '/' : '_', INK.bone, INK.plum);
+        put(tb + x, FEET - 12, x % 4 < 2 ? '=' : '-', INK.bone, x % 4 < 2 ? INK.plum : INK.lilac);
+        if (x > 0 && x < 27) put(tb + x, FEET - 11, x % 2 ? 'v' : ' ', INK.plum, INK.ink);
+      }
+      for (const px of [1, 26]) for (let y = FEET - 10; y < FEET - 3; y++) put(tb + px, y, '|', INK.bone, INK.ink);
+      for (let k = 0; k < 10; k++) {
+        const jx = tb + 3 + k * 2 + (k >= 5 ? 2 : 0);
+        const breath = Math.sin(t * 1.4 + k * 0.9) > 0;
+        put(jx, FEET - 5, '_', INK.brass, INK.ink);
+        put(jx, FEET - 4, breath ? 'o' : '.', [INK.lilac, INK.rose, INK.gold, INK.frost, INK.sage][k % 5], INK.ink);
+      }
+    }
+    // The Ferrymen's post on the boardwalk: a red box on a pole, and a bell to ring for the boat.
+    const px = 170 - cam;
+    for (let y = FEET - 10; y <= FEET; y++) put(px + 2, y, '|', INK.bone, INK.ink);
+    for (let d = 0; d < 5; d++) for (let r = 0; r < 3; r++) put(px + d, FEET - 13 + r, r === 1 && d > 0 && d < 4 ? '=' : ' ', INK.ink, INK.ember);
+    put(px + 5, FEET - 12, '-', INK.bone);
+    put(px + 6, FEET - 11, Math.sin(t * 2) > 0.6 ? 'o' : 'O', INK.gold);
+    // Lamps on posts along the walk, lit at night.
+    if (night) {
+      for (let i = 0; i < 12; i++) {
+        const lx = i * 30 + 24 - cam;
+        if (lx < -1 || lx > COLS) continue;
+        for (let y = FEET - 7; y <= FEET - 2; y++) put(lx, y, '|', INK.dust, INK.ink);
+        put(lx, FEET - 8, 'o', Math.sin(t * 4 + i) > -0.5 ? INK.gold : INK.ember, INK.ink);
+      }
+    }
+    // The kiln-boats at the far landing, once they've come: stacks still glowing, smoke going up.
+    if (night && this.reedStage >= 2) {
+      for (let b = 0; b < 3; b++) {
+        const bx = 288 + b * 18 - cam;
+        // Low black hulls with a dust rail; a fat brick stack amidships, its mouth still red.
+        for (let x = 0; x < 16; x++) {
+          put(bx + x, FEET - 3, x === 0 ? '\\' : x === 15 ? '/' : '_', INK.dust, INK.ink);
+          put(bx + x, FEET - 4, '=', INK.dust, INK.panel);
+        }
+        for (let y = FEET - 13; y < FEET - 4; y++) for (let d = 0; d < 3; d++) put(bx + 6 + d, y, d === 1 && y % 2 ? '=' : ' ', INK.slate, d === 0 ? INK.dust : INK.slate);
+        const glow = Math.sin(t * 4 + b * 1.3);
+        for (let d = -1; d < 4; d++) put(bx + 6 + d, FEET - 14, d < 0 || d > 2 ? ' ' : '^', glow > 0 ? INK.gold : INK.ember, d < 0 || d > 2 ? INK.plum : glow > 0.4 ? INK.ember : INK.rose);
+        for (let k = 0; k < 6; k++) {
+          const rise = (t * 1.6 + k * 1.3 + b) % 9;
+          put(bx + 7 + Math.round(Math.sin(t * 0.7 + k) * (rise / 3)), FEET - 15 - Math.floor(rise), rise > 5 ? '.' : 'o', rise > 5 ? INK.slate : INK.dust);
+        }
+        if ((Math.floor(t * 6) + b * 3) % 4 === 0) put(bx + 6 + ((b + Math.floor(t * 3)) % 3), FEET - 16 - (Math.floor(t * 5) % 3), '*', INK.ember);
+      }
+    }
+    // The boardwalk underfoot: planks with their seams, a dark front edge, posts going down into the water.
+    for (let x = 0; x < COLS; x++) {
+      const wx = x + cam;
+      put(x, FEET - 2, wx % 9 === 0 ? '|' : '_', night ? INK.panel : INK.dust, night ? INK.slate : INK.bone);
+      put(x, FEET - 1, wx % 9 === 4 ? '|' : ' ', night ? INK.panel : INK.dust, night ? INK.dust : INK.brass);
+      put(x, FEET, wx % 9 === 0 ? '|' : ' ', night ? INK.panel : INK.dust, night ? INK.dust : INK.brass);
+      put(x, FEET + 1, '_', night ? INK.ink : INK.panel, night ? INK.panel : INK.dust);
+      put(x, FEET + 2, wx % 12 === 0 ? '|' : (wx + Math.floor(t * 2)) % 13 === 0 ? '~' : ' ', wx % 12 === 0 ? INK.dust : INK.slate, INK.ink);
+    }
+  }
+
+  /** One house on stilts: posts into the water, a plank floor, board walls, a reed roof, two windows and a door. */
+  private drawStilts(s: Screen, hx: number, w: number, hgt: number, night: boolean, t: number, put: (x: number, y: number, ch: string, fg: number, bg?: number) => void): void {
+    const floor = FEET - 7;
+    const top = floor - hgt;
+    const wall = night ? INK.slate : INK.brass;
+    const seam = night ? INK.panel : INK.dust;
+    for (const px of [hx + 1, hx + Math.floor(w / 2), hx + w - 2]) for (let y = floor + 1; y < FEET - 2; y++) put(px, y, '|', INK.ink, night ? INK.slate : INK.dust);
+    for (let x = -1; x <= w; x++) put(hx + x, floor, '_', night ? INK.slate : INK.dust, night ? INK.ink : INK.panel);
+    for (let y = top; y < floor; y++) for (let x = 0; x < w; x++) put(hx + x, y, x % 4 === 3 ? '|' : ' ', seam, wall);
+    // Reed thatch, three rows deep.
+    for (let r = 0; r < 3; r++) {
+      for (let x = -2 + r; x <= w + 1 - r; x++) {
+        const edge = x === -2 + r ? '/' : x === w + 1 - r ? '\\' : (x + r) % 2 ? '/' : '|';
+        put(hx + x, top - 1 - (2 - r), edge, night ? INK.panel : INK.teal, night ? INK.dust : INK.sage);
+      }
+    }
+    // Windows: dark by day; at night, lit, the way they were in Vell.
+    const flick = Math.sin(t * 3 + hx) > -0.7;
+    for (const wx of [hx + 2, hx + w - 5]) {
+      // At night each lit window lays a broken gold line on the water under the house.
+      if (night) for (let y = floor + 1; y < FEET - 2; y++) if ((y + Math.floor(t * 2)) % 2 === 0) put(wx + 1 + Math.round(Math.sin(t * 2 + y) * 0.6), y, '-', flick ? INK.gold : INK.ember);
+      for (let d = 0; d < 3; d++) for (let r = 0; r < 2; r++) put(wx + d, top + 2 + r, d === 1 ? '|' : ' ', night ? INK.ember : INK.dust, night ? (flick ? INK.gold : INK.ember) : INK.ink);
+    }
+    // The door, and a ladder down to the boardwalk.
+    const dx = hx + Math.floor(w / 2) - 1;
+    for (let y = floor - 5; y < floor; y++) for (let d = 0; d < 3; d++) put(dx + d, y, ' ', INK.ink, night ? INK.ink : INK.panel);
+    for (let y = floor + 1; y < FEET - 2; y++) put(dx + 1, y, 'H', night ? INK.dust : INK.bone, night ? INK.ink : INK.slate);
+    // Washing on a line by day.
+    if (!night && w >= 18) for (let d = 0; d < 5; d++) put(hx + w + 1 + d, top + 3, d % 2 ? ' ' : ' ', INK.bone, d % 2 ? INK.rose : INK.paper);
   }
 
   // ------------------------------------------------------------------ cutscenes
@@ -731,6 +1160,7 @@ export class Walk {
     if (this.busy || this.fadeDir !== 0) return;
     if (this.leaveStage === 0 && this.x < 252) {
       this.leaveStage = 1;
+      this.act(() => audio.music('ilm'));
       this.say(undefined, 'An old man is sitting on the steps with his book shut on his knee.');
       this.say('ILM', 'You brought me a street.');
       this.say('ILM', 'It stands by itself. I listened to it all night, and it didn’t need me once.');
@@ -741,6 +1171,7 @@ export class Walk {
       this.leaveStage = 2;
       this.act(() => {
         this.quiet = true;
+        audio.music(null);
       });
       this.say(undefined, 'Sera lifts her left hand against the grey light. She can see the steps through it.');
       this.wait(2.2);
@@ -800,6 +1231,7 @@ export class Walk {
       });
       this.say(undefined, 'Night again, on the water. The others are asleep in the bottom of the boat. Pell poles and says nothing.');
       this.wait(2.6);
+      this.act(() => audio.music('vespera'));
       this.say(undefined, 'A voice comes over the water, very soft. It is speaking to Odalys.');
       this.queue.push({
         kind: 'wake',
@@ -814,6 +1246,7 @@ export class Walk {
 
   /** The first offer, answered: woken in time, or not. */
   private offerAnswered(woke: boolean): void {
+    audio.music(null);
     if (woke) {
       this.queue.unshift(
         { kind: 'say', text: 'Sera says her name.' },
@@ -1007,7 +1440,7 @@ export class Walk {
 
   private nearest(): { id: string; label: string; x: number } | null {
     // Chapter 1: the Row is empty; nobody is left on it to talk to.
-    if (this.mode !== 'prologue') return null;
+    if (this.mode !== 'prologue' && this.mode !== 'reed') return null;
     const st = STREETS[this.street];
     const cx = this.x + 7;
     let best: { id: string; label: string; x: number } | null = null;
@@ -1034,6 +1467,10 @@ export class Walk {
   }
 
   private talk(id: string): void {
+    if (this.mode === 'reed') {
+      this.reedTalk(id);
+      return;
+    }
     const me = this.me();
     const faces: Record<string, PortraitKey> = { aubel: 'aubel', baker: 'baker', maud: 'maud', linnet: 'linnet', bryn: 'bryn', dace: 'dace' };
     this.convo = this.running ? null : faces[id] ?? null;
@@ -1364,6 +1801,7 @@ export class Walk {
     if (this.mode === 'wake') this.wakeBeats();
     if (this.mode === 'tower') this.towerBeats();
     if (this.mode === 'leave') this.leaveBeats();
+    if (this.mode === 'reed') this.reedBeats();
     if (this.mode === 'fare' && this.pellX > -30 && this.pellX < 122) this.pellX = Math.min(122, this.pellX + dt * 26);
     if (this.nightT > 0) this.nightT += dt;
     if (this.viewT > 0) this.viewT += dt;
@@ -1377,7 +1815,7 @@ export class Walk {
       if (this.stepT > 0.27) {
         this.stepT = 0;
         // The Court of Names is boarded; every other street is stone.
-        audio.surface = this.street === 'court' ? 'wood' : this.street === 'tower' ? (towerFloor(this.x) === 0 ? 'wet' : 'wood') : 'stone';
+        audio.surface = this.street === 'court' || this.street === 'reedways' ? 'wood' : this.street === 'tower' ? (towerFloor(this.x) === 0 ? 'wet' : 'wood') : 'stone';
         audio.sfx('step');
       }
       this.facing = dir > 0 ? 1 : -1;
@@ -1465,13 +1903,15 @@ export class Walk {
     if (W) light.clear((this.running ? 0.12 : { dusk: 0.5, dawn: 0.66, day: 0.95, night: 0.12 }[this.light]) * (1 - weather.dimming));
     if (this.street === 'court') this.drawCourt(s, t);
     else if (this.street === 'tower') this.drawTower(s, t, cam);
+    else if (this.street === 'reedways') this.drawReedways(s, t, cam);
+    else if (this.street === 'tollhouse') this.drawTollhouse(s, t, cam);
     else this.drawStreet(s, t, st, cam);
     if (this.street !== 'court') weather.drawFogBack(s, 12, FEET + 2, cam);
     if (W) sceneSnap.take(s);
 
     // People, back to front: the people of the street, the followers, then Sera.
     for (const n of st.npcs) {
-      if (this.street === 'court' || this.mode !== 'prologue') continue;
+      if (this.street === 'court' || (this.mode !== 'prologue' && this.mode !== 'reed')) continue;
       if ((n.id === 'linnet' || n.id === 'bryn') && this.flags.has(n.id)) continue;
       if (this.running && n.id !== 'dace') continue;
       if (n.id === 'aubel' && this.running) continue;
@@ -1486,7 +1926,7 @@ export class Walk {
     }
     if (this.mode === 'leave' && this.nightT <= 0) this.drawLeave(s, cam, t);
     if (this.mode === 'fare') this.drawFare(s, cam, t);
-    if (this.mode === 'scene') this.drawFigures(s, cam, t);
+    if (this.mode === 'scene' || this.mode === 'reed') this.drawFigures(s, cam, t);
     if (!(this.street === 'court' && this.courtStage > 0)) {
       for (const f of this.followers) this.drawWalker(s, f.key, f.w.x - cam, f.w.facing, t, true);
     }
@@ -2429,7 +2869,7 @@ export class Walk {
     s.text(8, 1, this.named ? 'SERA VELL' : '\u2014', this.named ? INK.gold : INK.bone);
     const title = this.nightT > 0 ? 'THE LETHE-VELL' : this.street === 'tower' ? TOWER_FLOORS[towerFloor(this.x)].name.replace('THE CLOCK TOWER \u00b7 ', '') : st.name;
     s.text(Math.floor((COLS - title.length) / 2), 1, title, INK.bone);
-    const right = this.quiet ? '' : this.mode === 'scene' ? this.sceneTitle : this.mode === 'fare' ? 'CHAPTER 2 \u00b7 THE FERRY STEPS' : this.mode === 'leave' ? 'CHAPTER 7 \u00b7 LEAVING VELL' : this.mode === 'tower' ? 'CHAPTER 5 \u00b7 THE CLOCK TOWER' : this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
+    const right = this.quiet ? '' : this.mode === 'reed' ? 'CHAPTER 8 \u00b7 THE REEDWAYS' : this.mode === 'scene' ? this.sceneTitle : this.mode === 'fare' ? 'CHAPTER 2 \u00b7 THE FERRY STEPS' : this.mode === 'leave' ? 'CHAPTER 7 \u00b7 LEAVING VELL' : this.mode === 'tower' ? 'CHAPTER 5 \u00b7 THE CLOCK TOWER' : this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
     s.text(157 - right.length, 1, right, this.running ? INK.ember : INK.dust);
     s.hline(0, 2, COLS, '-', INK.slate);
   }
@@ -2484,12 +2924,13 @@ export class Walk {
     if (this.running) s.text(5, 50, 'RUN.  The hall is at the far end of the Row.', Math.sin(t * 6) > -0.2 ? INK.ember : INK.plum);
     else if (this.street === 'court') s.text(5, 50, 'The whole city is here. Take your place at the altar when you are ready.', INK.slate);
     else s.text(5, 50, this.hint(), INK.slate);
-    if (n) s.text(5, 54, `Z  ${n.id === 'altar' ? 'take your place at the altar' : ['hall', 'bakerLamp', 'ferry', 'court', 'ilm'].includes(n.id) ? `look at ${n.label}` : `talk to ${n.label}`}`, INK.ink);
+    if (n) s.text(5, 54, `Z  ${n.id === 'altar' ? 'take your place at the altar' : n.id === 'tollhouse' ? 'go into the Tollhouse' : ['hall', 'bakerLamp', 'ferry', 'court', 'ilm', 'post'].includes(n.id) ? `look at ${n.label}` : `talk to ${n.label}`}`, INK.ink);
     s.text(120, 56, 'ARROWS  walk', INK.dust);
   }
 
   private hint(): string {
     if (this.quiet) return '';
+    if (this.mode === 'reed') return this.reedStage < 1 ? 'Look round. Tamsin Quill, the Tollhouse, the Ferrymen\u2019s post.' : this.reedStage < 2 ? 'The far landing, when you\u2019re ready.' : '';
     if (this.mode === 'leave') return this.leaveStage < 4 ? 'The ferry is at the bottom of the Steps.' : '';
     if (this.mode === 'tower') return this.towerStage < 1 ? 'The gearworks are flooded. Keep to the light, and climb.' : this.towerStage < 2 ? 'The stair goes on up past the escapement.' : this.towerStage < 4 ? 'The great bell is at the top. Count its chimes.' : 'The view from the top.';
     if (this.mode === 'wake') return this.wakeStage < 1 ? 'The Row is under water and dark. Keep to the light, and walk.' : this.wakeStage < 2 ? 'The bridge is at the far end of the Row.' : 'The end of the Row looks out across the water.';
