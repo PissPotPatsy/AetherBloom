@@ -188,7 +188,14 @@ export function bark(key: string, kind: BarkKind): string | null {
  * Talk on the map of Vell between fights, by how far the night has gone: who is with Sera says what
  * they would say. Each entry is [speaker, line].
  */
-export const MAP_TALK: Record<'start' | 'ferry' | 'oil', Array<[string, string]>> = {
+export const MAP_TALK: Record<'start' | 'ferry' | 'row' | 'oil', Array<[string, string]>> = {
+  row: [
+    ['bryn', 'He didn\u2019t even look up. Six houses, and he didn\u2019t look up once.'],
+    ['linnet', 'He read them off the shades. Every letter. I checked. (I checked twice.)'],
+    ['odalys', 'He knew that lamp. The widow\u2019s. He said he was there.'],
+    ['sera', 'He said bring him a street that stands by itself. Then that\u2019s what we do.'],
+    ['bryn', 'Wax on the cobbles, all the way to the market. Somebody walked there leaking.'],
+  ],
   start: [
     ['sera', 'There\u2019s a fire on the Ferry Steps. Someone\u2019s still out there.'],
     ['bryn', 'Then we go and say hello. Carefully.'],
@@ -201,6 +208,7 @@ export const MAP_TALK: Record<'start' | 'ferry' | 'oil', Array<[string, string]>
     ['linnet', 'Odalys, could you not stand quite so close to the ledger.'],
     ['odalys', 'No.'],
     ['sera', 'One street lit. I\u2019ll count the rest later.'],
+    ['linnet', 'Someone is reading on Lampwrights\u2019 Row. Out loud. I can hear it from here.'],
   ],
   oil: [
     ['sera', 'The Court. That\u2019s where she is.'],

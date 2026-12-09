@@ -113,6 +113,14 @@ const SLOTS: Array<[number, number]> = [
 ];
 
 /** Act I's company: Sera with the two visitors, and Odalys from the Ferry Steps on. */
+/** Lampwrights' Row: the houses Ilm must read up before the street stands, and how often foes go for him. */
+export const ROW_HOUSES = 6;
+const ROW_PULL = 0.25;
+/** The reading half-shields him: blows that reach Ilm on the Row land at this share (after his guard). */
+const ROW_WARD = 0.5;
+/** The houses on the Row, as he reads them off their shades. */
+const ROW_HOUSES_READ = ['the Pell house', 'Wicker and Daughters', 'the widow Ashe', 'the Corrigans', 'old Quill the glazier', 'the house with the blue door'];
+
 /** How long Vespera takes to turn, Veil to Choir. */
 export const TURN_TIME = 6;
 
@@ -284,6 +292,10 @@ export class Battle {
   log: LogLine[] = [];
   turn = 0;
   round = 1;
+  /** Lampwrights' Row: Ilm, reading the houses up out of the water. He does not act; the party keeps him standing. */
+  ward: Unit | null = null;
+  /** How many of the Row's houses he has read up so far. */
+  houses = 0;
   private acted = new Set<string>();
   phase: 1 | 2 | 3 = 1;
   /** Seconds left of the Court's last moment, when the Veil parts and the masks show beneath it. */
@@ -418,6 +430,15 @@ export class Battle {
       const spots: Array<[number, number]> = belowSetup.foes.length === 2 ? [[24, 19], [56, 17]] : [[16, 19], [40, 16], [64, 19]];
       this.foes = belowSetup.foes.map((id, i) => makeUnit(FOES[id], 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
       this.pushLog(belowSetup.lead, 'lilac');
+    } else if (encounter === 'row') {
+      // Lampwrights' Row: Smoothfaces come down the street toward the sound of an old man reading.
+      this.foes = [makeUnit(FOES.smoothface, 'foes', 'smoothA', 8, 18), makeUnit(FOES.smoothface, 'foes', 'smoothB', 32, 17)];
+      const ilm = makeUnit(equippedDef('ilm'), 'party', 'ilm', 76, 14);
+      // The reading wards him: blows on him land as if he were guarding.
+      ilm.guard = true;
+      ilm.pose = 'cast';
+      this.ward = ilm;
+      this.pushLog('Ilm reads. The Row comes up out of the water, a house at a time. Keep him standing.', 'lilac');
     } else if (encounter === 'ferry') {
       this.foes = [
         makeUnit(FOES.sentry, 'foes', 'sentryA', 17, 21),
@@ -596,6 +617,7 @@ export class Battle {
       rounded.add(d.id);
       d.round(this.api, f);
     }
+    if (this.ward && this.ward.hp > 0) this.readHouse();
     const living = [...this.living('party'), ...this.living('foes')];
     if (this.hazard === 'tide' && this.round % 3 === 0) {
       this.pushLog('The tide surges up the steps.', 'frost');
@@ -736,7 +758,7 @@ export class Battle {
       actor.pose = 'idle';
     } else {
       this.awaiting = false;
-      this.perform(actor, this.aiAction(actor));
+      this.perform(actor, this.towardWard(this.aiAction(actor)));
     }
   }
 
@@ -1366,6 +1388,7 @@ export class Battle {
       this.pushLog(`${target.def.short} braces in time.`, 'gold');
     }
     if (target.guard) amount *= 0.5;
+    if (target === this.ward) amount *= ROW_WARD;
     if (hasStatus(target, 'ward')) amount *= 0.75;
     const crit = this.rng() < Math.min(0.35, target.def.stats.lck / 400 + actor.def.stats.lck / 800 + (actor.traits?.crit ?? 0));
     if (crit) amount *= 1.65;
@@ -1473,6 +1496,51 @@ export class Battle {
 
   private pick(list: Unit[]): Unit {
     return list[Math.floor(this.rng() * list.length)] ?? list[0];
+  }
+
+  /** A round of reading on the Row: another house up out of the water, and more of them drawn to it. */
+  private readHouse(): void {
+    const w = this.ward!;
+    const name = ROW_HOUSES_READ[this.houses % ROW_HOUSES_READ.length];
+    this.houses += 1;
+    w.pose = 'cast';
+    this.emit({ kind: 'buff', target: w, element: 'radiant' });
+    this.pushLog(`Ilm reads ${name}. The house rises out of the water. (${this.houses}/${ROW_HOUSES})`, 'gold');
+    if (this.houses >= ROW_HOUSES) {
+      this.pushLog('The Row stands while he reads it. What is left of them goes back into the dark.', 'gold');
+      for (const f of this.foes) if (f.hp > 0) this.release(f);
+      return;
+    }
+    // A fresh one comes every other round; the street is never empty while he reads.
+    if (this.round % 2 === 0) this.reinforce(2);
+  }
+
+  /** Bring the Smoothfaces on the Row back up to `n`, from the dark at the far end of the street. */
+  private reinforce(n: number): void {
+    const spots: Array<[number, number]> = [[8, 18], [32, 17], [56, 18]];
+    let came = 0;
+    for (const [x, y] of spots) {
+      if (this.living('foes').length >= n) break;
+      if (this.foes.some((f) => f.hp > 0 && Math.abs(f.x - x) < 10)) continue;
+      const u = makeUnit(FOES.smoothface, 'foes', `smooth${Math.floor(this.rng() * 99999)}`, x, y);
+      this.foes.push(u);
+      this.christen(u);
+      this.emit({ kind: 'spawn', unit: u, element: 'umbral' });
+      came += 1;
+    }
+    if (came) this.pushLog(came > 1 ? 'More of them come down the Row toward the reading.' : 'Another comes down the Row toward the reading.', 'lilac');
+  }
+
+  /** On the Row, foes are drawn to the reading: some blows meant for the party go for Ilm instead. */
+  private towardWard(a: Action): Action {
+    const w = this.ward;
+    if (!w || w.hp <= 0) return a;
+    if (a.kind === 'attack' && this.rng() < ROW_PULL) return { ...a, target: w };
+    if (a.kind === 'skill' && a.targets.length && a.targets.every((u) => u.side === 'party')) {
+      if (a.targets.length > 1) return { ...a, targets: [...a.targets, w] };
+      if (this.rng() < ROW_PULL) return { ...a, targets: [w] };
+    }
+    return a;
   }
 
   private aiAction(actor: Unit): Action {
@@ -1726,6 +1794,12 @@ export class Battle {
       this.pushLog('The lantern gutters. The page begins to turn.', 'dust');
       return;
     }
+    if (this.ward && this.ward.hp <= 0) {
+      this.outcome = 'lose';
+      this.pushLog('Ilm falls, and stops reading. The houses go back under the water, one after another.', 'dust');
+      return;
+    }
+    if (this.ward && this.houses < ROW_HOUSES && !this.living('foes').length) this.reinforce(2);
 
     if (this.encounter !== 'court') {
       if (!this.living('foes').length) {

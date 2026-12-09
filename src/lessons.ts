@@ -69,6 +69,16 @@ export const LESSONS: Lesson[] = [
     ],
   },
   {
+    id: 'reader',
+    order: 4.5,
+    title: 'KEEP HIM READING',
+    lines: [
+      'Ilm cannot fight while he reads. Every round he stays standing, another house on the Row comes up out of the water.',
+      'They are drawn to him, and some of their blows go for him. Heal him like anyone in the party: items and healing can be aimed at him.',
+      'If he falls, the Row goes back under. Six houses, and the street stands.',
+    ],
+  },
+  {
     id: 'lantern',
     order: 5,
     title: 'THE LANTERN',

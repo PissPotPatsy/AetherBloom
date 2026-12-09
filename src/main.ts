@@ -21,7 +21,7 @@ import {
   Skill,
   Item,
 } from './data';
-import { ACT_ONE_ROSTER, Action, Battle, COMPANY_ROSTER, FxEvent, ILM_BOOK, Pose, TURN_TIME, Unit, belowSetup, bossSetup, hasStatus, lostSkill, roadSetup, partyLevel } from './game';
+import { ACT_ONE_ROSTER, Action, Battle, COMPANY_ROSTER, FxEvent, ILM_BOOK, Pose, ROW_HOUSES, TURN_TIME, Unit, belowSetup, bossSetup, hasStatus, lostSkill, roadSetup, partyLevel } from './game';
 import { Fx, SwingKind, TravelStyle } from './fx';
 import { Walk } from './walk';
 import { Gallery } from './gallery';
@@ -205,7 +205,7 @@ let tr: { to: Scene; t: number; swapped: boolean } | null = null;
 const saved = new Set<EncounterId>();
 let mapSel = 0;
 let encounter: EncounterId = 'ferry';
-type PlateKind = 'district' | 'court' | 'actEnd';
+type PlateKind = 'district' | 'court' | 'actEnd' | 'rowEnd';
 let plate: PlateKind = 'district';
 let plateId: EncounterId = 'oil';
 let nextPlate: { kind: PlateKind; id: EncounterId } | null = null;
@@ -888,27 +888,35 @@ function openPlate(kind: PlateKind, id: EncounterId): void {
 }
 
 function courtOpen(): boolean {
-  return saved.has('oil') && saved.has('ferry');
+  return saved.has('oil') && saved.has('ferry') && saved.has('row');
 }
 
-/** Act I runs in order: the Ferry Steps, then the Oil Market, then the Court. */
+/** Act I runs in order: the Ferry Steps, Lampwrights' Row, the Oil Market, then the Court. */
 function districtState(id: EncounterId): MapNode['state'] {
   if (saved.has(id)) return 'lit';
-  if (id === 'oil' && !saved.has('ferry')) return 'locked';
+  if (id === 'row' && !saved.has('ferry')) return 'locked';
+  if (id === 'oil' && !saved.has('row')) return 'locked';
   if (id === 'court' && !courtOpen()) return 'locked';
   return 'open';
 }
 
-/** The map's nodes: the three districts that can still be saved, and two already lost to the river. */
+/** The map's nodes: the four districts that can still be saved, and the Clock Tower, lost to the river. */
 function mapNodes(): MapNode[] {
   const nodes: MapNode[] = DISTRICTS.map((d, i) => ({ name: d.name, x: d.x, y: d.y, state: districtState(d.id), selected: i === mapSel }));
-  nodes.push({ name: "LAMPWRIGHTS' ROW", x: 16, y: 11, state: 'lost', selected: false });
   nodes.push({ name: 'THE CLOCK TOWER', x: 88, y: 50, state: 'lost', selected: false });
   return nodes;
 }
 
 function plateText(): { kicker: string; title: string; body: string } {
   if (plate === 'actEnd') return ACT_ONE_END;
+  if (plate === 'rowEnd') {
+    const d = DISTRICTS.find((x) => x.id === 'row')!;
+    // Maud's wick, from the prologue: trimmed, her lamp still holds a glow, and he reads her husband's name from it.
+    const maud = storyFlags.has('wick')
+      ? ' At the widow\'s house the lamp in the window still holds a glow: someone trimmed its wick. Ilm reads the name off it, TOMAS FERROW, and in the window Maud\'s smooth face fills back in for one breath. "Thank you. I\'d forgotten what he looked like. I\'d forgotten that I\'d forgotten." Ilm knows the lamp. "I was there," he says. "I heard her take the breath." He won\'t say more.'
+      : ' At the widow\'s house the lamp in the window is cold. Ilm passes it without reading.';
+    return { kicker: "LAMPWRIGHTS' ROW", title: 'The Row stands while he reads it.', body: d.saved.replace(' Aubel', maud + ' Aubel') };
+  }
   const d = DISTRICTS.find((x) => x.id === plateId)!;
   return { kicker: d.kicker, title: d.title, body: d.body };
 }
@@ -1193,11 +1201,13 @@ function handleKey(k: string): void {
           encounter = plateId;
           newBattle();
           go('battle');
+        } else if (plate === 'rowEnd') {
+          go('map');
         } else {
           go('title');
         }
       }
-      if (k === 'cancel' && (plate === 'district' || plate === 'court')) go('map');
+      if (k === 'cancel' && (plate === 'district' || plate === 'court' || plate === 'rowEnd')) go('map');
       break;
     case 'codex':
       if (k === 'cancel') go(codexPrev);
@@ -1261,8 +1271,10 @@ function handleKey(k: string): void {
           // Ilm joins them at the water.
           storyFlags.add('ilm');
           openPlate('actEnd', 'court');
-        }
-        else go('map');
+        } else if (battle.encounter === 'row') {
+          if (storyFlags.has('wick')) storyFlags.add('maud:read');
+          openPlate('rowEnd', 'row');
+        } else go('map');
       }
       break;
     case 'defeat':
@@ -1984,6 +1996,74 @@ function ilmPalms(u: Unit): number {
  * one the spell is on, which lights in the spell's colour and gives up a letter; while the spell goes it
  * hangs open, and after, it closes and settles back into his hands.
  */
+/** When each of the Row's houses began to rise (so it comes up over a second, not all at once). */
+const houseRose: number[] = [];
+function drawRowHouses(): void {
+  const water = 31;
+  const xs = [1, 11, 21, 31, 41, 51];
+  while (houseRose.length < battle.houses) houseRose.push(t);
+  if (houseRose.length > battle.houses) houseRose.length = battle.houses;
+  xs.forEach((x0, i) => {
+    const w = 9;
+    const full = 12 + ((i * 5) % 4);
+    const k = i < houseRose.length ? Math.min(1, (t - houseRose[i]) / 1.1) : 0;
+    const e = 1 - (1 - k) ** 3;
+    const h = Math.round(2 + (full - 2) * e);
+    const top = water - h;
+    // The roof, then the walls, then the windows: lit once the house is read.
+    for (let c = 0; c < w; c++) {
+      const d = Math.abs(c - (w - 1) / 2);
+      const ry = top - Math.max(0, 2 - Math.round(d / 2));
+      const read = i < houseRose.length;
+      screen.set(x0 + c, ry, c < (w - 1) / 2 ? '/' : c > (w - 1) / 2 ? '\\' : '^', read ? INK.bone : INK.panel, read ? INK.plum : undefined);
+      for (let y = ry + 1; y < water; y++) screen.set(x0 + c, y, ' ', INK.ink, read ? INK.slate : INK.ink);
+    }
+    if (i < houseRose.length && h > 4) {
+      for (let y = top + 2; y < water - 1; y += 3) {
+        for (const c of [2, 6]) screen.set(x0 + c, y, '#', Math.sin(t * 2 + i + c) > -0.7 ? INK.gold : INK.brass, INK.ink);
+      }
+      if (h > 7) screen.set(x0 + 4, water - 1, '|', INK.brass, INK.ink);
+    }
+    // Water at its foot, still running off a house that has just come up.
+    for (let c = -1; c <= w; c++) screen.set(x0 + c, water, (c + Math.floor(t * 4)) % 3 ? '~' : '-', k > 0 && k < 1 ? INK.frost : INK.slate);
+  });
+}
+
+/**
+ * Lampwrights' Row: Ilm in the middle of the street, reading. His book floats open toward him and its pages
+ * keep turning; over his head, how many houses he has read up; under him, how much of him is left.
+ */
+function drawWard(u: Unit, ox: number, oy: number): void {
+  const a = spriteFor(u);
+  const died = deathAt.get(u.uid);
+  const falling = u.hp <= 0 && died !== undefined && t - died < 0.8;
+  if (u.hp <= 0 && !falling) return;
+  const kx = kickOf(u);
+  drawStruck(u, u.x + ox + kx, u.y + oy, a.w, a.h, () =>
+    drawHero(screen, 'ilm', u.x + ox + kx, u.y + oy, t, falling ? 'idle' : 'idle', 0, {
+      blend: blendFor(u),
+      dying: falling ? (t - died!) / 0.8 : 0,
+      hurt: u.hurt > 0.2 && u.hp > 0,
+      palms: -1,
+    }),
+  );
+  if (u.hp <= 0) return;
+  // The book, open toward him, its pages going over steadily as he reads down the street.
+  const cycle = 2.4;
+  const e = 0.5 + ((t % cycle) / cycle) * 0.6;
+  const st = bookAt(e, 2.0, 2, INK.gold, toScript('aeilnorstuvhm'[battle.houses % 13]));
+  const bx = u.x + ox + kx - 7;
+  const by = u.y + oy + 3 + (Math.sin(t * 3) > 0.6 ? 1 : 0);
+  drawReadingBook(screen, bx, by, st, 1);
+  if (Math.random() < 0.15) fx.mote(bx + 4, by - 1, (Math.random() - 0.5) * 6, -5 - Math.random() * 4, 0.7, toScript('aeilnorstuvhm'[Math.floor(Math.random() * 13)]), INK.gold, 0);
+  const label = `READING ${battle.houses}/${ROW_HOUSES}`;
+  screen.text(u.x + Math.floor(a.w / 2) - Math.floor(label.length / 2), u.y - 3, label, INK.gold);
+  const ratio = u.hp / u.def.stats.hp;
+  const bx0 = u.x + Math.max(0, Math.floor((a.w - 16) / 2));
+  screen.bar(bx0, u.y + a.h, 9, ratio, ratio < 0.3 ? INK.ember : INK.sage, INK.dust);
+  screen.text(bx0 + 10, u.y + a.h, `${u.hp}/${u.def.stats.hp}`, ratio < 0.3 ? INK.ember : INK.bone);
+}
+
 function drawBook(u: Unit): void {
   if (!bookCast || bookCast.uid !== u.uid) return;
   const e = t - bookCast.t0;
@@ -2541,6 +2621,9 @@ function drawBattle(): void {
     }
   }
 
+  // Lampwrights' Row: the houses he has read stand up out of the water at the back of the street, lit.
+  if (battle.ward) drawRowHouses();
+
   // The shake moves the people on the field, as the blows land on them.
   const [ox, oy] = fx.shakeOffset();
 
@@ -2614,6 +2697,7 @@ function drawBattle(): void {
     );
     if (p.def.id === 'ilm') drawBook(p);
   }
+  if (battle.ward) drawWard(battle.ward, ox, oy);
   drawAuras();
   if (battle.awaiting && battle.active?.side === 'party' && !startSaid) {
     startSaid = true;
@@ -2719,8 +2803,10 @@ function drawBattle(): void {
 
 function targetList(): Unit[] {
   if (targetSide === 'foes') return battle.living('foes');
-  if (pendingItem?.id === 'tonic') return battle.party;
-  return battle.living('party');
+  // On the Row, Ilm can be healed like anyone in the party.
+  const ward = battle.ward && battle.ward.hp > 0 ? [battle.ward] : [];
+  if (pendingItem?.id === 'tonic') return [...battle.party, ...ward];
+  return [...battle.living('party'), ...ward];
 }
 
 function hudState(): HudState {
@@ -3279,16 +3365,16 @@ function drawMap(): void {
   screen.fill(0, 0, COLS, ROWS, INK.ink);
   screen.text(2, 1, 'ACT I', INK.gold);
   screen.text(9, 1, 'THE LANTERN CITY', INK.bone);
-  const lit = (['oil', 'ferry'] as EncounterId[]).filter((id) => saved.has(id)).length;
-  const count = `STREETS LIT ${lit}/2`;
-  screen.text(157 - count.length, 1, count, lit === 2 ? INK.gold : INK.dust);
+  const lit = (['ferry', 'row', 'oil'] as EncounterId[]).filter((id) => saved.has(id)).length;
+  const count = `STREETS LIT ${lit}/3`;
+  screen.text(157 - count.length, 1, count, lit === 3 ? INK.gold : INK.dust);
   screen.hline(0, 2, COLS, '-', INK.slate);
 
   drawVellMap(screen, t, mapNodes(), [
-    [3, 1],
-    [1, 0],
-    [0, 2],
-    [2, 4],
+    [1, 2],
+    [2, 0],
+    [0, 3],
+    [3, 4],
   ]);
 
   const d = DISTRICTS[mapSel];
@@ -3298,7 +3384,17 @@ function drawMap(): void {
   screen.tracked(106, 10, d.kicker, INK.brass, 0);
   screen.hline(105, 12, 50, '-', INK.slate);
   const status =
-    state === 'lit' ? 'LIT' : state === 'locked' ? (d.id === 'oil' ? 'DARK - the Ferry Steps first' : 'DARK - light the Ferry Steps and the Oil Market first') : 'DARK';
+    state === 'lit'
+      ? d.id === 'row'
+        ? 'LIT, while Ilm reads it.'
+        : 'LIT'
+      : state === 'locked'
+        ? d.id === 'row'
+          ? 'DARK - the Ferry Steps first'
+          : d.id === 'oil'
+            ? "DARK - Lampwrights' Row first"
+            : 'DARK - light the three streets first'
+        : 'DARK';
   screen.paragraph(106, 14, 49, status, state === 'lit' ? INK.brass : INK.plum, 2);
   screen.text(106, 17, 'IN THE DARK', INK.gold);
   screen.paragraph(106, 19, 49, d.foes, INK.slate, 2);
@@ -3311,7 +3407,7 @@ function drawMap(): void {
     screen.paragraph(106, 14, 49, storyFlags.has('under:done') ? (storyFlags.has('under:let') ? 'LIT. Below it, the Keeper keeps the living lines.' : 'LIT. Below it, the dead lines are still fed.') : 'LIT. A stair behind the vats goes down. Something below is still pumping.', INK.brass, 2);
   }
   // The party talking between fights, each in their own voice.
-  const stage = saved.has('oil') ? 'oil' : saved.has('ferry') ? 'ferry' : 'start';
+  const stage = saved.has('oil') ? 'oil' : saved.has('row') ? 'row' : saved.has('ferry') ? 'ferry' : 'start';
   const talk = MAP_TALK[stage];
   const ln = talk[Math.floor(mapTalkT / 7) % talk.length];
   const age = mapTalkT % 7;
@@ -3404,6 +3500,14 @@ function drawPlate(): void {
     const art = heroArt('odalys');
     drawHero(screen, 'odalys', 103 + Math.floor((40 - art.w) / 2) - 2, 14 + Math.floor((28 - art.h) / 2), t * 0.7, 'cast');
     caption = 'ODALYS FENN';
+  } else if ((plate === 'district' && plateId === 'row') || plate === 'rowEnd') {
+    // The old man on the Row, reading, his book open toward him.
+    const art = heroArt('ilm');
+    const hx = 103 + Math.floor((40 - art.w) / 2) + 4;
+    const hy = 14 + Math.floor((28 - art.h) / 2);
+    drawHero(screen, 'ilm', hx, hy, t * 0.7, 'idle', 0, { palms: -1 });
+    drawReadingBook(screen, hx - 7, hy + 3, bookAt(0.5 + ((t % 2.4) / 2.4) * 0.6, 2.0, 2, INK.gold, toScript('r')), 1);
+    caption = plate === 'rowEnd' ? 'ILM, READING THE ROW' : 'AN OLD MAN, READING';
   } else if (plate === 'district') {
     const art = foeArt('wickman');
     drawFoe(screen, 'wickman', 103 + Math.floor((40 - art.w) / 2), 14 + Math.floor((28 - art.h) / 2), t * 0.7, 'idle');
@@ -3428,6 +3532,8 @@ function drawPlate(): void {
     screen.text(18, 42, 'Z  FACE THE BELLS     X  MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   } else if (plate === 'district') {
     screen.text(18, 42, 'Z  ENTER THE STREET     X  MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
+  } else if (plate === 'rowEnd') {
+    screen.text(18, 42, 'Z  BACK TO THE MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   } else {
     screen.text(18, 42, 'TO BE CONTINUED DOWNRIVER', INK.brass);
     screen.text(52, 42, 'Z  TITLE', INK.dust);
@@ -3517,6 +3623,7 @@ function lessonsDue(): void {
       teach('fight');
       if (battle.waiting().length && encounter === 'ferry') teach('switch');
       if (encounter === 'ferry' && battle.round >= 2) teach('defend');
+      if (battle.ward) teach('reader');
       if (encounter === 'oil' || foes.some((f) => !battle.lit(f))) teach('lantern');
       if (battle.party.some((u) => u.unmade > 0)) teach('unmade');
       else if (battle.party.some((u) => u.hp > 0 && u.statuses.length)) teach('status');

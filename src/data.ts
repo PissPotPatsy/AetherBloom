@@ -445,7 +445,7 @@ export const PROLOGUE: Array<{ kicker: string; title: string; body: string }> = 
   },
 ];
 
-export type EncounterId = 'oil' | 'ferry' | 'court' | 'under' | 'guild' | 'road' | 'boss';
+export type EncounterId = 'oil' | 'ferry' | 'row' | 'court' | 'under' | 'guild' | 'road' | 'boss';
 
 /** Act I: the districts of Vell the party can still save, in the order the map lists them. */
 export const DISTRICTS: Array<{
@@ -469,6 +469,17 @@ export const DISTRICTS: Array<{
     foes: 'Hollow Sentries, a Wick-man',
     x: 58,
     y: 30,
+  },
+  {
+    id: 'row',
+    name: "LAMPWRIGHTS' ROW",
+    kicker: 'WHERE THE LAMPS WERE MADE',
+    title: 'An old man is reading the houses.',
+    body: 'An old man drifts down the Row an inch above the water, reading names off the broken shades. Every house he reads rises out of the river; when he stops, one slumps back. He doesn\'t look up. "Keep the light on the page, child. I\'m old, and the letters are small." Down the Row, smooth faces are turning toward the sound of him reading.',
+    saved: 'Six houses stand on Lampwrights\' Row while he reads them. He will not come: "The Row stands only while I read it. Bring me back a street that can stand by itself, child, and I\'ll walk with you." Aubel\'s workshop is empty. A trail of wax drops runs toward the Oil Market.',
+    foes: 'Smoothfaces, drawn to the reading',
+    x: 16,
+    y: 11,
   },
   {
     id: 'oil',

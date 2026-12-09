@@ -71,7 +71,8 @@ function nameToSay(b: Battle, foes: Unit[]): Action | null {
 
 /** What a plain, sensible player does with this hero's turn: it takes the game's hints about names. */
 function plainTurn(b: Battle, actor: Unit): Action {
-  const party = b.living('party');
+  // On the Row, Ilm reading in the middle of the street is someone to keep alive like the rest.
+  const party = b.ward && b.ward.hp > 0 ? [...b.living('party'), b.ward] : b.living('party');
   const foes = b.living('foes');
   const named = nameToSay(b, foes);
   if (named) return named;
@@ -82,7 +83,7 @@ function plainTurn(b: Battle, actor: Unit): Action {
   // A healing skill for anyone under half.
   const hurt = party.filter((u) => u.hp < u.def.stats.hp * 0.5).sort((x, y) => x.hp / x.def.stats.hp - y.hp / y.def.stats.hp)[0];
   const heal = actor.def.skills.find((sk) => sk.kind === 'heal' && b.canUseSkill(actor, sk));
-  if (hurt && heal) return { kind: 'skill', skill: heal, targets: heal.target === 'allies' ? party : [hurt] };
+  if (hurt && heal) return { kind: 'skill', skill: heal, targets: heal.target === 'allies' ? b.living('party') : [hurt] };
   // Otherwise the hardest blow it has, at whatever it hurts most (finishing anything it can).
   let best: Action = { kind: 'attack', target: foes[0] };
   let bestScore = -Infinity;
@@ -207,6 +208,6 @@ export function benchBosses(runs = 16, only?: string[]): SimResult[] {
 /** The story's own fights of Act I, as written. */
 export function benchStory(runs = 16): SimResult[] {
   // The levels a company would have by each: the first fight of the game, then a few fights on.
-  const at: Record<string, number> = { ferry: 1, oil: 2, court: 4 };
-  return (['ferry', 'oil', 'court'] as EncounterId[]).map((enc) => bench(enc, enc, () => undefined, at[enc], runs));
+  const at: Record<string, number> = { ferry: 1, row: 2, oil: 3, court: 4 };
+  return (['ferry', 'row', 'oil', 'court'] as EncounterId[]).map((enc) => bench(enc, enc, () => undefined, at[enc], runs));
 }

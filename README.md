@@ -67,10 +67,13 @@ In the Court of Names the Choir files in, Vespera sings, and Aubel lights the ne
 The act runs in order, and each street the party saves stays lit on the map:
 
 1. **The Ferry Steps.** Odalys is burning the dead as Hollow Sentries come down the steps. She stands by her pyre until you **Switch** her in, and joins the party once the steps are lit.
-2. **The Oil Market.** Wick-men: Lamplighters whose names went out and who kept burning anyway. Fire does nothing to them; light does. Their *Gutter* unmakes whoever it touches.
-3. **The Court of Names.** Vespera speaks to each of them by what they carry, but asks for nothing yet. The bells begin: two Hollow Sentries and the Choir Warden, then **Vespera, the Veil**. When the Veil is almost down she stops singing, the veil parts for a breath on the three masks beneath, and she walks out downriver: *"Not tonight."* Lampwrights' Row remembers its name, and Ilm joins as the party leaves Vell.
+2. **Lampwrights' Row.** An old man drifts down the Row an inch above the water, reading names off the broken shades, and every house he reads rises out of the river. Ilm stands in the middle of the street with his book open toward him and does not fight: the party keeps him standing while the Smoothfaces come down the Row toward the sound of him reading, some of their blows going for him. Every round he stands, another house comes up behind them with its windows lit; six, and the street stands. If he falls, the houses go back under. If you trimmed Maud Ferrow's wick in the prologue, her lamp still holds a glow, and he reads her husband's name from it. He won't come with you yet: "Bring me back a street that can stand by itself, child, and I'll walk with you."
+3. **The Oil Market.** Wick-men: Lamplighters whose names went out and who kept burning anyway. Fire does nothing to them; light does. Their *Gutter* unmakes whoever it touches.
+4. **The Court of Names.** Vespera speaks to each of them by what they carry, but asks for nothing yet. The bells begin: two Hollow Sentries and the Choir Warden, then **Vespera, the Veil**. When the Veil is almost down she stops singing, the veil parts for a breath on the three masks beneath, and she walks out downriver: *"Not tonight."* Lampwrights' Row remembers its name, and Ilm joins as the party leaves Vell.
 
 ![The map of Vell: the Ferry Steps and the Oil Market lit, the Court of Names open](docs/media/act1-map.png)
+
+![Lampwrights' Row: Ilm reading the houses up out of the water (rounds sped up)](docs/media/lampwrights-row.gif)
 
 ![The Court's last beat: the Veil parts on the masks beneath, and Vespera leaves](docs/media/court-glimpse.gif)
 

@@ -1477,6 +1477,9 @@ export function drawVellMap(s: Screen, t: number, nodes: MapNode[], paths: Array
       s.set(n.x, n.y - 1, n.state === 'lit' ? '*' : n.state === 'lost' ? 'x' : 'o', ink, INK.ink);
       s.set(n.x, n.y, '|', INK.brass, INK.ink);
     }
+  }
+  // Names after every lamp is down, so no lamp's fine print lands on another district's name.
+  for (const n of nodes) {
     const label = n.name;
     const lx = Math.max(2, Math.min(100 - label.length, n.x - Math.floor(label.length / 2)));
     s.fill(lx - 1, n.y + 2, label.length + 2, 1, INK.ink);
