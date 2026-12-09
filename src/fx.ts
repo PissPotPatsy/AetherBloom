@@ -1,7 +1,7 @@
 import { INK, Screen, toScript } from './render';
 
 /** How a spell crosses the field from whoever cast it to whoever it is for. */
-export type TravelStyle = 'bolt' | 'orb' | 'lob' | 'chain' | 'scatter' | 'wave' | 'script' | 'strikeout' | 'sky' | 'rise' | 'ring' | 'none';
+export type TravelStyle = 'bolt' | 'orb' | 'lob' | 'chain' | 'scatter' | 'wave' | 'script' | 'strikeout' | 'sky' | 'rise' | 'ring' | 'shock' | 'none';
 
 /** What each weapon looks like when it swings. */
 export type SwingKind = 'blade' | 'hook' | 'pen' | 'brand' | 'book' | 'bell' | 'censer' | 'wick' | 'veil' | 'echo';
@@ -61,6 +61,11 @@ export class Fx {
   flash = 0;
   flashInk: number = INK.bone;
   shake = 0;
+  /** How hard the field is shaking (cells at the peak), and how long this shake was set for. */
+  shakeAmp = 1;
+  shakeMax = 0.12;
+  /** The way the last blow was going (-1 left, 1 right): the shake starts with a kick that way. */
+  shakeDir = 0;
 
   clear(): void {
     this.projectiles = [];
@@ -69,7 +74,69 @@ export class Fx {
     this.floaters = [];
     this.flash = 0;
     this.shake = 0;
+    this.shakeAmp = 1;
   }
+
+  /** Shake the field: `amp` cells at the peak, for `dur` seconds, kicked first toward `dir`. */
+  quake(amp: number, dur: number, dir = 0): void {
+    if (amp >= this.shakeAmp * (this.shake / Math.max(0.01, this.shakeMax)) || this.shake <= 0) {
+      this.shakeAmp = amp;
+      this.shakeMax = dur;
+      this.shake = dur;
+      this.shakeDir = dir;
+    }
+  }
+
+  /** Where the field is pushed this frame by the shake: a kick the blow's way first, then dying tremor. */
+  shakeOffset(): [number, number] {
+    if (this.shake <= 0) return [0, 0];
+    const k = this.shake / Math.max(0.01, this.shakeMax);
+    const amp = this.shakeAmp * k;
+    if (k > 0.82 && this.shakeDir) return [Math.round(this.shakeDir * amp), 0];
+    return [Math.round((Math.random() * 2 - 1) * amp), Math.round((Math.random() * 2 - 1) * amp * 0.5)];
+  }
+
+  /**
+   * A blow landing, with its weight: `power` 1 (a blow), 2 (a heavy blow, a critical, a spell on many) or
+   * 3 (a great spell, a boss's worst). A star at the point of contact, sparks thrown the way the blow
+   * was going (`dir`), and from power 2 a shockwave along the ground at `feet` with dust kicked up.
+   */
+  impact(x: number, y: number, ink: number, power: number, dir: number, feet: number): void {
+    const p = Math.max(1, Math.min(3, power));
+    const lit = INK.paper;
+    // The star: a hard bright cross for a breath.
+    const arm = 1 + p;
+    const life = 0.07 + p * 0.03;
+    this.beam(x - arm, y, x + arm, y, ink, '-', life);
+    this.beam(x, y - Math.ceil(arm * 0.55), x, y + Math.ceil(arm * 0.55), ink, '|', life);
+    if (p >= 2) {
+      this.beam(x - arm + 1, y - 1, x + arm - 1, y + 1, ink, '\\', life * 0.8);
+      this.beam(x - arm + 1, y + 1, x + arm - 1, y - 1, ink, '/', life * 0.8);
+    }
+    this.beam(x, y, x, y, lit, '*', life + 0.03);
+    // Sparks, thrown on with the blow.
+    const n = 6 + p * 6;
+    const chs = ['-', '=', "'", '*', '`', ','];
+    for (let i = 0; i < n; i++) {
+      const a = (dir || (Math.random() < 0.5 ? -1 : 1)) > 0 ? (Math.random() - 0.5) * 1.6 : Math.PI + (Math.random() - 0.5) * 1.6;
+      const v = (16 + p * 8) * (0.5 + Math.random() * 0.8);
+      this.spawn(x, y, Math.cos(a) * v, Math.sin(a) * v * 0.6 - 3, 0.18 + Math.random() * 0.22 + p * 0.05, chs[i % chs.length], i % 4 === 0 ? lit : ink, 22);
+    }
+    if (p >= 2) {
+      // The ground answers: a wave out along it both ways, and dust thrown up.
+      this.travel('shock', x, feet, x, feet, ink, '', 0, 0.22 + p * 0.06);
+      for (let i = 0; i < 6 + p * 5; i++) {
+        const side = i % 2 ? 1 : -1;
+        this.spawn(x + side * Math.random() * 4, feet, side * (4 + Math.random() * 10), -4 - Math.random() * 6, 0.4 + Math.random() * 0.4, i % 3 ? '.' : ',', INK.dust, 16);
+      }
+    }
+    if (p >= 3) {
+      this.flash = Math.max(this.flash, 0.12);
+      this.flashInk = ink;
+    }
+    this.quake(p === 1 ? 1 : p === 2 ? 2 : 3, 0.1 + p * 0.06, dir);
+  }
+
 
   private spawn(
     x: number,
@@ -262,11 +329,12 @@ export class Fx {
     }
   }
 
-  hit(x: number, y: number, amount: number, elementInk: number, crit: boolean): void {
-    this.burst(x, y, elementInk, crit ? 18 : 10, crit ? 16 : 10, 8);
-    this.float(x, y - 4, `${amount}`, crit ? INK.gold : INK.bone);
-    if (crit) this.float(x + 2, y - 6, '!', INK.gold);
-    this.shake = Math.max(this.shake, crit ? 0.18 : 0.12);
+  hit(x: number, y: number, amount: number, elementInk: number, crit: boolean, power = 1, dir = 0, feet = y + 6): void {
+    this.burst(x, y, elementInk, crit ? 16 : 8, crit ? 14 : 9, 8);
+    this.impact(x, y, elementInk === INK.dust ? INK.bone : elementInk, crit ? Math.max(2, power) : power, dir, feet);
+    // The number comes up hard, and a critical says so.
+    this.float(x, y - 4, crit ? `${amount}!` : `${amount}`, crit ? INK.gold : INK.paper);
+    if (crit) this.float(x, y - 7, 'CRITICAL', INK.ember);
   }
 
   heal(x: number, y: number, amount: number): void {
@@ -423,20 +491,28 @@ export class Fx {
     const dir = Math.sign(p.x2 - p.x1) || 1;
     switch (p.style) {
       case 'bolt': {
-        // A lance of light: the whole line drawn at once, brightest at its head.
+        // A lance of light: the whole line drawn at once, thick and white at its head.
         for (let i = 0; i <= 24; i++) {
           const k = (i / 24) * e;
           const [x, y] = at(k);
           s.set(x, y, i > 21 ? '*' : '=', i > 18 ? INK.paper : p.ink);
+          if (i > 14) {
+            s.set(x, y - 1, '-', p.ink);
+            s.set(x, y + 1, '-', p.ink);
+          }
         }
+        const [hx, hy] = at(e);
+        s.set(hx + dir, hy, '>', INK.paper);
         break;
       }
       case 'orb': {
         const [x, y] = at(e, 2);
-        s.set(x, y, '@', p.ink);
-        for (let k = 1; k < 5; k++) {
-          const [tx, ty] = at(Math.max(0, e - k * 0.04), 2);
-          s.set(tx, ty, k < 2 ? 'o' : '.', p.ink);
+        // A ball of it, with a ring of its own light, and a tail.
+        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) s.set(x + dx, y + dy, 'o', p.ink);
+        s.set(x, y, '@', INK.paper);
+        for (let k = 1; k < 7; k++) {
+          const [tx, ty] = at(Math.max(0, e - k * 0.035), 2);
+          s.set(tx, ty, k < 3 ? 'o' : '.', p.ink);
         }
         break;
       }
@@ -489,10 +565,24 @@ export class Fx {
         break;
       }
       case 'sky': {
-        // Called down from above: a column falling onto the target.
+        // Called down from above: a jagged bolt that flickers as it falls, white at its heart, with the
+        // element's light either side of it, and the sky lit where it broke.
         const top = 3;
         const yy = Math.round(top + (p.y2 - top) * e);
-        for (let y = top; y <= yy; y++) s.set(Math.round(p.x2 + Math.sin(y) * 0.6) + ox, y + oy, y === yy ? '*' : '|', y === yy ? INK.paper : p.ink);
+        let x = Math.round(p.x2);
+        const seed = Math.floor(p.age * 30);
+        for (let y = top; y <= yy; y++) {
+          const step = ((y * 7 + seed * 13) % 5) - 2;
+          const nx = Math.round(p.x2 + Math.max(-2, Math.min(2, step)));
+          const ch = nx > x ? '\\' : nx < x ? '/' : '|';
+          x = nx;
+          s.set(x + ox, y + oy, y === yy ? '*' : ch, y === yy || y % 3 === 0 ? INK.paper : p.ink);
+          if (y % 2 === 0) {
+            s.set(x - 1 + ox, y + oy, ':', p.ink);
+            s.set(x + 1 + ox, y + oy, ':', p.ink);
+          }
+        }
+        if (e > 0.9) for (let k = -3; k <= 3; k++) s.set(Math.round(p.x2) + k + ox, top + oy, k % 2 ? '~' : '=', p.ink);
         break;
       }
       case 'rise': {
@@ -504,6 +594,18 @@ export class Fx {
           for (let dx = -w; dx <= w; dx++) s.set(Math.round(p.x2) + dx + ox, y + oy, y === yy ? '*' : dx === 0 ? '|' : '^', y === yy ? INK.paper : p.ink);
         }
         for (let dx = -4; dx <= 4; dx++) s.set(Math.round(p.x2) + dx + ox, bottom + oy, Math.abs(dx) % 2 ? '_' : '.', p.ink);
+        break;
+      }
+      case 'shock': {
+        // A wave out along the ground both ways from where it landed, thinning as it goes.
+        const r = Math.round(1 + u * 16);
+        const fade = 1 - u;
+        for (let k = -r; k <= r; k++) {
+          if (Math.abs(k) < r - 4) continue;
+          if (fade < 0.4 && (k & 1)) continue;
+          s.set(Math.round(p.x1) + k + ox, Math.round(p.y1) + oy, Math.abs(k) === r ? '~' : '=', Math.abs(k) >= r - 1 ? INK.paper : p.ink);
+        }
+        if (u < 0.5) for (let k = -2; k <= 2; k++) s.set(Math.round(p.x1) + k + ox, Math.round(p.y1) - 1 + oy, '^', p.ink);
         break;
       }
       case 'ring': {

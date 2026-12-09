@@ -40,7 +40,7 @@ import { ITEMS as ALL_ITEMS } from './data';
 import { Material, Room, Surface, TrackId, Weapon, audio } from './audio';
 import { SLOTS, SaveData, WalkSnap, latestSlot, readSlot, slotLabel, writeSlot } from './save';
 import type { FolkStyle, PoseBlend } from './fine';
-import { COLS, INK, PALETTE_HEX, ROWS, Screen, bayerAt, toScript } from './render';
+import { COLS, INK, NO_BG, PALETTE_HEX, ROWS, Screen, bayerAt, toScript } from './render';
 import {
   HudState,
   MenuKind,
@@ -132,6 +132,63 @@ let pendingName: string | null = null;
 /** A pair's name across the field while they act, and how the last guard went. */
 let teamBanner: { text: string; at: number } | null = null;
 let parryNote: { text: string; at: number; ink: number } | null = null;
+/**
+ * Weight. On contact the fight holds for a few hundredths of a second (longer for a critical, a great
+ * spell or a death), the one struck is knocked back a cell or two and flashes white, and the field shakes.
+ */
+let hitStop = 0;
+const kicks = new Map<string, { dx: number; at: number; flashUntil: number }>();
+/** How heavy the spell being cast is, while its blows land (2 on many or costly, 3 for Ilm's great ones). */
+let castPower = { power: 1, until: 0 };
+function strike(u: Unit, dir: number, power: number): void {
+  // Big bosses barely move; everyone else is driven back with the blow.
+  const big = (BOSSES[u.def.id]?.w ?? 0) >= 26;
+  const dx = dir * (big ? 1 : power >= 2 ? 2 : 1);
+  kicks.set(u.uid, { dx, at: t, flashUntil: performance.now() + 50 + power * 25 });
+  hitStop = Math.max(hitStop, power === 1 ? 0.055 : power === 2 ? 0.09 : 0.13);
+}
+/** How far a struck unit is pushed this frame: all the way at once, then easing home. */
+function kickOf(u: Unit): number {
+  const k = kicks.get(u.uid);
+  if (!k) return 0;
+  const e = t - k.at;
+  if (e > 0.3) {
+    kicks.delete(u.uid);
+    return 0;
+  }
+  return Math.round(k.dx * (e < 0.05 ? 1 : 1 - (e - 0.05) / 0.25));
+}
+/** Draw a unit, and if it was just struck, print every cell it drew in white. */
+function drawStruck(u: Unit, x: number, y: number, w: number, h: number, draw: () => void): void {
+  const k = kicks.get(u.uid);
+  if (!k || performance.now() > k.flashUntil) {
+    draw();
+    return;
+  }
+  const x0 = Math.max(0, x - 2);
+  const y0 = Math.max(0, y - 2);
+  const x1 = Math.min(COLS, x + w + 2);
+  const y1 = Math.min(ROWS, y + h + 2);
+  const before: number[] = [];
+  for (let r = y0; r < y1; r++) for (let c = x0; c < x1; c++) {
+    const i = r * COLS + c;
+    before.push(screen.g[i], screen.fg[i], screen.bg[i]);
+  }
+  draw();
+  let n = 0;
+  for (let r = y0; r < y1; r++) for (let c = x0; c < x1; c++) {
+    const i = r * COLS + c;
+    const changed = screen.g[i] !== before[n] || screen.fg[i] !== before[n + 1] || screen.bg[i] !== before[n + 2];
+    if (changed) {
+      // The figure's strokes go white; a cell it filled solid goes bone. Shadow it laid down stays dark,
+      // so the flash keeps the figure's own outline.
+      const dark = screen.bg[i] === INK.ink || screen.bg[i] === INK.panel || screen.bg[i] === NO_BG;
+      if (screen.g[i]) screen.fg[i] = INK.paper;
+      if (screen.bg[i] !== before[n + 2] && !dark) screen.bg[i] = INK.bone;
+    }
+    n += 3;
+  }
+}
 let wasAwaiting = false;
 let outcomeT = 0;
 
@@ -879,6 +936,11 @@ function prologueLines(): { title: string[]; body: string[]; total: number } {
 // ------------------------------------------------------------------ update
 
 function update(dt: number): void {
+  // A blow landing holds the fight still for a moment (input still counts: a guard can be pressed).
+  if (hitStop > 0) {
+    hitStop = Math.max(0, hitStop - dt);
+    if (scene === 'battle') dt = 0;
+  }
   if (!still) t += dt;
   if (tr) {
     tr.t += dt;
@@ -1975,6 +2037,7 @@ function handleFx(ev: FxEvent): void {
     battleSound(ev);
     sayBark(ev.unit, 'skill', 0.45);
     const big = bigSpell(ev.unit, ev.spell);
+    castPower = { power: big ? 3 : 2, until: t + 2.2 };
     const origin = ILM_ORIGIN[ev.spell] ?? ILM_ORIGIN[ev.fx ?? ''] ?? 'hand';
     const handX = ub.x - 1;
     const handY = ub.y + (big ? 8 : 7);
@@ -2015,11 +2078,13 @@ function handleFx(ev: FxEvent): void {
     }
     sayBark(ev.unit, ev.swing ? 'attack' : 'skill', ev.swing ? 0.3 : 0.45);
     if (ev.swing) {
+      castPower = { power: 1, until: 0 };
       const kind = SWING[ev.unit.def.id] ?? 'blade';
       fx.swing(kind, dir < 0 ? ub.x - 1 : ub.x + ub.w + 1, uy, dir, weaponAura(ev.unit));
       return;
     }
     if (ev.fx) {
+      castPower = { power: ev.spell && bigSpell(ev.unit, ev.spell) ? 2 : 1, until: t + 1.6 };
       fx.channel(ux, uy - 2, ink === INK.dust ? INK.lilac : ink, CHANNEL_MARK[ev.element ?? 'none'] ?? '.');
       const style = TRAVEL[ev.fx];
       if (style && ev.target) {
@@ -2054,6 +2119,9 @@ function handleFx(ev: FxEvent): void {
       break;
     case 'impact':
       if (ev.fx || ev.spell) fx.cast(ev.fx ?? ev.spell ?? '', cx, cy, ink);
+      // A spell arriving blooms where it lands before its blow is counted.
+      fx.burst(cx, cy, ink === INK.dust ? INK.lilac : ink, 10 + castPower.power * 6, 10 + castPower.power * 5, 2);
+      if (t < castPower.until && castPower.power >= 2) fx.ring(cx, cy, ink === INK.dust ? INK.lilac : ink, 3, 14 + castPower.power * 4, '*');
       break;
     case 'hit':
       if (target.side === 'party' && target.hp > 0) {
@@ -2062,9 +2130,18 @@ function handleFx(ev: FxEvent): void {
           sayBark(target, 'low', 1, true);
         } else if (ev.crit || (ev.amount ?? 0) > target.def.stats.hp * 0.2) sayBark(target, 'hurt', 0.6);
       }
-      fx.hit(cx, cy, ev.amount ?? 0, ink, !!ev.crit);
-      fx.flash = Math.max(fx.flash, 0.06);
-      fx.flashInk = ink;
+      {
+        // The blow's weight: what cast it, whether it was a critical, and how much of them it took.
+        const share = (ev.amount ?? 0) / Math.max(1, target.def.stats.hp);
+        let power = t < castPower.until ? castPower.power : 1;
+        if (ev.crit || share > 0.25) power = Math.max(2, power);
+        if (ev.by && BOSSES[ev.by.def.id] && share > 0.2) power = Math.max(3, power);
+        const dir = target.side === 'party' ? 1 : -1;
+        fx.hit(cx, cy, ev.amount ?? 0, ink, !!ev.crit, power, dir, b.y + b.h - 1);
+        strike(target, dir, power);
+        fx.flash = Math.max(fx.flash, power >= 2 ? 0.09 : 0.05);
+        fx.flashInk = ink === INK.dust ? INK.bone : ink;
+      }
       break;
     case 'heal':
       if (target.side === 'party') sayBark(target, 'healed', 0.25);
@@ -2076,6 +2153,9 @@ function handleFx(ev: FxEvent): void {
     case 'death':
       deathAt.set(target.uid, t);
       deathMarks(target, b);
+      // A death lands hardest of all: the longest hold, and the ground shakes with it.
+      hitStop = Math.max(hitStop, target.side === 'party' ? 0.14 : 0.11);
+      fx.quake(BOSSES[target.def.id] ? 3 : 2, 0.28, target.side === 'party' ? 1 : -1);
       if (target.side === 'party') {
         sayBark(target, 'fall', 1, true);
         // Someone else answers it a moment later.
@@ -2446,8 +2526,7 @@ function drawBattle(): void {
     sceneSnap.take(screen);
   }
 
-  const ox = fx.shake > 0 ? Math.round((Math.random() - 0.5) * 2) : 0;
-  const oy = fx.shake > 0 ? Math.round((Math.random() - 0.5) * 1) : 0;
+  const [ox, oy] = fx.shakeOffset();
 
   // The lantern's reach: past it the field goes to dark, in a dither, and what stands there is a shape.
   if (battle.revealed <= 0) {
@@ -2489,7 +2568,9 @@ function drawBattle(): void {
       // The whole turn, Veil to Choir.
       drawVesperaTurn(screen, f.x + ox, f.y + oy, t, 1 - battle.turning / TURN_TIME);
     } else {
-      drawFoe(screen, f.def.sprite as string, f.x + ox, f.y + oy, t, f.pose, f.hurt > 0, 0, bossState(f), f.hp / f.def.stats.hp);
+      const fa = spriteFor(f);
+      const kx = kickOf(f);
+      drawStruck(f, f.x + ox + kx, f.y + oy, fa.w, fa.h, () => drawFoe(screen, f.def.sprite as string, f.x + ox + kx, f.y + oy, t, f.pose, f.hurt > 0, 0, bossState(f), f.hp / f.def.stats.hp));
     }
     const a = spriteFor(f);
     // A foe past the lantern's reach is a shape in the dark; a boss always stands in its own light.
@@ -2520,12 +2601,16 @@ function drawBattle(): void {
   for (const p of battle.party) {
     const died = deathAt.get(p.uid);
     const falling = p.hp <= 0 && died !== undefined && t - died < 0.8;
-    drawHero(screen, p.def.sprite as HeroKey, p.x + ox, p.y + oy, t, falling ? 'idle' : p.pose, p.unmade, {
-      blend: blendFor(p),
-      dying: falling ? (t - died) / 0.8 : 0,
-      hurt: p.hurt > 0.2 && p.hp > 0,
-      palms: p.def.id === 'ilm' ? ilmPalms(p) : 0,
-    });
+    const pa = spriteFor(p);
+    const kx = kickOf(p);
+    drawStruck(p, p.x + ox + kx, p.y + oy, pa.w, pa.h, () =>
+      drawHero(screen, p.def.sprite as HeroKey, p.x + ox + kx, p.y + oy, t, falling ? 'idle' : p.pose, p.unmade, {
+        blend: blendFor(p),
+        dying: falling ? (t - died) / 0.8 : 0,
+        hurt: p.hurt > 0.2 && p.hp > 0,
+        palms: p.def.id === 'ilm' ? ilmPalms(p) : 0,
+      }),
+    );
     if (p.def.id === 'ilm') drawBook(p);
   }
   drawAuras();
