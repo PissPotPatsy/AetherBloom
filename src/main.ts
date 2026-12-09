@@ -7,6 +7,7 @@ import { BOSS_IDS, CREATURE_IDS, Entry, bestiaryEntry } from './lore';
 import { benchBosses, benchCreatures, benchStory } from './sim';
 import { ACT_LEVEL, Growth, LEARN, LEVEL_CAP, TOMES, award, xpToNext } from './levels';
 import { GLYPHS } from './font';
+import { LESSONS, lesson, tips } from './lessons';
 import {
   ACT_ONE_END,
   CODEX_HEROES,
@@ -111,7 +112,7 @@ function startUnder(state: UnderState): void {
 let restoreWalk: WalkSnap | null = null;
 let titleSel = 0;
 /** The pause menu and the save slots, drawn over whatever scene is up. */
-type Overlay = { kind: 'pause'; sel: number } | { kind: 'slots'; mode: 'save' | 'load'; sel: number; back: 'pause' | 'title' } | null;
+type Overlay = { kind: 'pause'; sel: number } | { kind: 'slots'; mode: 'save' | 'load'; sel: number; back: 'pause' | 'title' } | { kind: 'lesson'; id: string; extra?: string; at: number } | null;
 let overlay: Overlay = null;
 /** Movement keys held down, for walking. */
 const held = { left: false, right: false, up: false, down: false };
@@ -1012,8 +1013,9 @@ function update(dt: number): void {
   }
 
   if (scene === 'battle' || scene === 'results' || scene === 'defeat') {
-    battle.update(still ? 0 : dt);
+    battle.update(still || overlay ? 0 : dt);
   }
+  lessonsDue();
   fx.update(still ? 0 : dt);
   weather.update(still ? 0 : dt);
   if (scene === 'map') mapTalkT += still ? 0 : dt;
@@ -1138,11 +1140,11 @@ function handleKey(k: string): void {
     case 'codex':
       if (k === 'cancel') go(codexPrev);
       if (k === 'left') {
-        codexTab = (codexTab + 4) % 5;
+        codexTab = (codexTab + CODEX_TABS.length - 1) % CODEX_TABS.length;
         codexIdx = Math.min(codexIdx, tabLength() - 1);
       }
       if (k === 'right') {
-        codexTab = (codexTab + 1) % 5;
+        codexTab = (codexTab + 1) % CODEX_TABS.length;
         codexIdx = Math.min(codexIdx, tabLength() - 1);
       }
       if (k === 'up') codexIdx = Math.max(0, codexIdx - 1);
@@ -1278,12 +1280,22 @@ function pauseOptions(): Array<{ label: string; ok: boolean }> {
     { label: 'SAVE', ok: canSave },
     { label: 'LOAD', ok: true },
     { label: audio.muted ? 'SOUND: OFF' : 'SOUND: ON', ok: true },
+    { label: 'HOW TO PLAY', ok: true },
+    { label: tips.on ? 'TIPS: ON' : 'TIPS: OFF', ok: true },
     { label: 'TITLE', ok: true },
   ];
 }
 
 function overlayKey(k: string): void {
   if (!overlay) return;
+  if (overlay.kind === 'lesson') {
+    // A moment's grace, so a key already on its way (a guard, a confirm) does not close it unread.
+    if ((k === 'confirm' || k === 'cancel') && t - overlay.at > 0.35) {
+      tips.done(overlay.id);
+      overlay = null;
+    }
+    return;
+  }
   if (overlay.kind === 'pause') {
     const opts = pauseOptions();
     if (k === 'up') overlay.sel = (overlay.sel + opts.length - 1) % opts.length;
@@ -1310,6 +1322,12 @@ function overlayKey(k: string): void {
     else if (pick.label === 'SAVE') overlay = { kind: 'slots', mode: 'save', sel: Math.max(0, latestSlot()), back: 'pause' };
     else if (pick.label === 'LOAD') overlay = { kind: 'slots', mode: 'load', sel: Math.max(0, latestSlot()), back: 'pause' };
     else if (pick.label.startsWith('SOUND')) audio.toggleMute();
+    else if (pick.label === 'HOW TO PLAY') {
+      overlay = null;
+      openCodex();
+      codexTab = GUIDE_TAB;
+      codexIdx = 0;
+    } else if (pick.label.startsWith('TIPS')) toast(tips.toggle() ? 'Tips will show the first time each thing comes up.' : 'No more tips. The guide is in the codex (C).');
     else {
       overlay = null;
       go('title');
@@ -1370,23 +1388,28 @@ function loadSlot(slot: number): void {
 
 function drawOverlay(): void {
   if (!overlay) return;
+  if (overlay.kind === 'lesson') {
+    drawLesson(overlay);
+    return;
+  }
   // Dim the page beneath to a dark print of itself.
   for (let i = 0; i < COLS * ROWS; i++) {
     screen.bg[i] = INK.ink;
     screen.fg[i] = INK.panel;
   }
   if (overlay.kind === 'pause') {
-    screen.window(58, 15, 44, 24, 'PAUSED');
+    screen.window(58, 11, 44, 32, 'PAUSED');
+    const pauseSel = overlay.sel;
     pauseOptions().forEach((o, i) => {
-      const y = 19 + i * 3;
-      const on = i === overlay!.sel;
+      const y = 15 + i * 3;
+      const on = i === pauseSel;
       if (on) {
         screen.fill(61, y - 1, 38, 2, INK.ink);
         screen.set(60, y, Math.sin(t * 7) > -0.4 ? '>' : ' ', INK.gold);
       }
       screen.text(63, y, o.label, !o.ok ? INK.dust : on ? INK.paper : INK.slate);
     });
-    screen.text(61, 35, 'Z  choose     X  back', INK.dust);
+    screen.text(61, 40, 'Z  choose     X  back', INK.dust);
     return;
   }
   const title = overlay.mode === 'save' ? 'SAVE' : 'LOAD';
@@ -1407,7 +1430,7 @@ function drawOverlay(): void {
 }
 
 function tabLength(): number {
-  return codexTab === 0 ? CODEX_HEROES.length : codexTab === 1 ? CREATURE_IDS.length : codexTab === 3 ? BOSS_ORDER.length : codexTab === 4 ? SOUND_TEST.length : 1;
+  return codexTab === 0 ? CODEX_HEROES.length : codexTab === 1 ? CREATURE_IDS.length : codexTab === 3 ? BOSS_ORDER.length : codexTab === 4 ? SOUND_TEST.length : codexTab === GUIDE_TAB ? LESSONS.length : 1;
 }
 
 function handleBattleKey(k: string): void {
@@ -3330,9 +3353,8 @@ function drawCodex(): void {
   screen.window(5, 3, 150, 53);
   screen.text(8, 5, 'APPENDIX · AETHERBLOOM', INK.brass);
   screen.hline(8, 7, 144, '-', INK.dust);
-  const tabs = ['PARTY', 'BESTIARY', 'PLATES', 'BOSSES', 'SOUND'];
   let tx = 10;
-  tabs.forEach((tab, i) => {
+  CODEX_TABS.forEach((tab, i) => {
     const active = i === codexTab;
     screen.text(tx, 9, tab, active ? INK.ink : INK.dust);
     if (active) screen.hline(tx, 10, tab.length, '-', INK.gold);
@@ -3345,9 +3367,113 @@ function drawCodex(): void {
   else if (codexTab === 1) drawCodexBestiary();
   else if (codexTab === 3) drawCodexBosses();
   else if (codexTab === 4) drawSoundTest();
+  else if (codexTab === GUIDE_TAB) drawGuide();
   else drawCodexPlates();
 
-  if (codexTab !== 2) screen.text(8, 52, codexTab === 3 ? 'ARROWS  select      Z  rehearse the fight      LEFT / RIGHT  tabs      X  close' : codexTab === 4 ? 'ARROWS  select      Z  play it      LEFT / RIGHT  tabs      X  close' : 'ARROWS  select      LEFT / RIGHT  plates      X  close', INK.dust);
+  if (codexTab !== 2) screen.text(8, 52, codexTab === 3 ? 'ARROWS  select      Z  rehearse the fight      LEFT / RIGHT  tabs      X  close' : codexTab === 4 ? 'ARROWS  select      Z  play it      LEFT / RIGHT  tabs      X  close' : codexTab === GUIDE_TAB ? 'ARROWS  select      LEFT / RIGHT  tabs      X  close' : 'ARROWS  select      LEFT / RIGHT  plates      X  close', INK.dust);
+}
+
+const CODEX_TABS = ['PARTY', 'BESTIARY', 'PLATES', 'BOSSES', 'SOUND', 'HOW TO PLAY'];
+const GUIDE_TAB = 5;
+
+/** The guide in the codex: every lesson, in the order a player meets them, to read again. */
+function drawGuide(): void {
+  const list = [...LESSONS].sort((a, b) => a.order - b.order);
+  list.forEach((l, i) => {
+    const y = 14 + i * 2;
+    const on = i === codexIdx;
+    if (on) screen.fill(8, y - 1, 46, 2, INK.ink);
+    screen.text(10, y, l.title, on ? INK.paper : tips.due(l.id) ? INK.dust : INK.slate);
+  });
+  const l = list[Math.min(codexIdx, list.length - 1)];
+  screen.text(60, 14, l.title, INK.brass);
+  let y = 17;
+  for (const para of lessonParagraphs(l.id)) y += screen.paragraph(60, y, 90, para, INK.ink) + 1;
+  screen.text(60, 48, tips.on ? 'Tips are on: each shows the first time it comes up. Turn them off in the pause menu.' : 'Tips are off. Turn them back on in the pause menu.', INK.dust);
+}
+
+/** A lesson as paragraphs: a line that does not end a sentence runs on into the next. */
+function lessonParagraphs(id: string): string[] {
+  const out: string[] = [];
+  let cur = '';
+  for (const line of lessonLines(id)) {
+    cur = cur ? `${cur} ${line}` : line;
+    if (/[.:)"]$/.test(line)) {
+      out.push(cur);
+      cur = '';
+    }
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+/** A lesson's lines, for a phone where they differ. */
+function lessonLines(id: string): string[] {
+  const l = lesson(id);
+  if (!l) return [];
+  return isTouch() && l.touch ? l.touch : l.lines;
+}
+
+/** Lessons waiting to show (one at a time, over whatever is happening, which waits). */
+const lessonQueue: Array<{ id: string; extra?: string }> = [];
+function teach(id: string, extra?: string): void {
+  if (!tips.due(id) || lessonQueue.some((q) => q.id === id) || (overlay?.kind === 'lesson' && overlay.id === id)) return;
+  lessonQueue.push({ id, extra });
+}
+
+/** What the player is meeting for the first time right now, each lesson at the moment it matters. */
+function lessonsDue(): void {
+  if (tr || (overlay && overlay.kind !== 'lesson')) return;
+  if (scene === 'battle' && !battle.outcome && !rehearsing) {
+    const foes = battle.foes.filter((f) => f.hp > 0);
+    if (battle.tell && battle.active?.side === 'foes') teach('guard');
+    if (battle.awaiting && battle.active?.side === 'party') {
+      teach('fight');
+      if (battle.waiting().length && encounter === 'ferry') teach('switch');
+      if (encounter === 'ferry' && battle.round >= 2) teach('defend');
+      if (encounter === 'oil' || foes.some((f) => !battle.lit(f))) teach('lantern');
+      if (battle.party.some((u) => u.unmade > 0)) teach('unmade');
+      else if (battle.party.some((u) => u.hp > 0 && u.statuses.length)) teach('status');
+      if (encounter === 'court') teach('together');
+      if (foes.some((f) => f.nameRead)) teach('names');
+      const asking = foes.find((f) => {
+        const m = BOSSES[f.def.id]?.meter?.(f) ?? '';
+        return BOSSES[f.def.id]?.named && /SAY|ASKING|NAMES ON IT/.test(m);
+      });
+      if (asking) teach('bossname', asking.def.id === 'wickmother' ? 'Here: choose NAME, then AUBEL, then the Wick-mother.' : undefined);
+    }
+  }
+  if (scene === 'map') teach('map');
+  if (scene === 'shop') teach('shop');
+  if (scene === 'journey') teach('road');
+  if (scene === 'explore') teach('under');
+  if (scene === 'gallery') teach('gallery');
+  if (!overlay && lessonQueue.length) {
+    const next = lessonQueue.shift()!;
+    if (tips.due(next.id)) overlay = { kind: 'lesson', id: next.id, extra: next.extra, at: t };
+  }
+}
+
+/** A lesson card: over the page, which stays visible beneath it so what it describes can be seen. */
+function drawLesson(o: { id: string; extra?: string }): void {
+  const w = 112;
+  const x = Math.floor((COLS - w) / 2);
+  const rows: Array<{ text: string; ink: number }> = [];
+  lessonParagraphs(o.id).forEach((para, i) => {
+    if (i) rows.push({ text: '', ink: INK.ink });
+    for (const ln of screen.wrap(para, w - 6)) rows.push({ text: ln, ink: INK.ink });
+  });
+  if (o.extra) {
+    rows.push({ text: '', ink: INK.ink });
+    for (const ln of screen.wrap(o.extra, w - 6)) rows.push({ text: ln, ink: INK.gold });
+  }
+  // Border, title and its rule above; a blank row and the footer below.
+  const h = rows.length + 7;
+  const y = Math.max(2, Math.floor((ROWS - h) / 2) - 6);
+  screen.window(x, y, w, h, lesson(o.id)?.title ?? '');
+  rows.forEach((r, i) => screen.text(x + 3, y + 3 + i, r.text, r.ink));
+  screen.text(x + 3, y + h - 2, isTouch() ? 'TOUCH  go on' : 'Z  go on', INK.brass);
+  screen.text(x + w - 44, y + h - 2, 'tips can be turned off in the pause menu', INK.dust);
 }
 
 /**
@@ -3689,6 +3815,10 @@ if (debugHook) {
       audio.sfx(id);
     },
     soundTest: (i: number) => playSoundTest(i),
+    overlay: () => overlay,
+    lessons: () => LESSONS,
+    glyphs: () => GLYPHS,
+    tips,
     blow: (m: Material, crit = false, w: Weapon | null = null) => audio.blow(m, crit, w),
     fall: (m: Material) => audio.fall(m),
     stoneDoor: () => audio.stoneDoor(),

@@ -41,8 +41,12 @@ function estimate(actor: Unit, target: Unit, kind: 'phys' | 'mag', power: number
 
 const tried = new WeakMap<Battle, Set<string>>();
 
+/** How the bench player plays: `names: false` is a player who has not yet learned that names end fights. */
+export const simPlayer = { names: true };
+
 /** A name worth saying now: one the game has told the player about, said once to each foe. */
 function nameToSay(b: Battle, foes: Unit[]): Action | null {
+  if (!simPlayer.names) return null;
   const held = new Set(b.namesToSay());
   const said = tried.get(b) ?? new Set<string>();
   tried.set(b, said);

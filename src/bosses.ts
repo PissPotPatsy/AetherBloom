@@ -605,7 +605,7 @@ export const bossState = st;
 export const BOSSES: Record<string, BossDef> = {
   wickmother: {
     id: 'wickmother', name: 'The Wick-mother', short: 'WICK-MOTHER', role: 'Mother Aubel, become what she cut', actNo: 1, place: 'market', where: 'The Oil Market',
-    lead: 'In the market square, a woman in Aubel’s apron is cutting letters into the air.', w: 30, h: 26, stats: [1303, 51, 20, 58, 22, 18], aff: { radiant: 1.6, ember: 0, umbral: 0.55 }, death: 'melt',
+    lead: 'In the market square, a woman in Aubel’s apron is cutting letters into the air.', w: 30, h: 26, stats: [1303, 45, 20, 52, 22, 18], aff: { radiant: 1.6, ember: 0, umbral: 0.55 }, death: 'melt',
     adds: ['wickman', 'wickman'],
     tell: 'Her crown of wicks drops low before she lights her wick-men; the knife goes back before it cuts.',
     note: 'She lights the wick-men to heal them, and relights the fallen. Radiant hurts her, and every radiant hit makes Sera’s lantern gutter. After three rounds Sera remembers a name no shade carries: say it to her.',

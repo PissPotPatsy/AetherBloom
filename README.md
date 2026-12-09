@@ -87,6 +87,10 @@ Enemies telegraph their moves (the bell swings before Toll, the censer rises bef
 
 **Sound and music.** The music is synthesised live in the browser (Web Audio): bells, flute, plucked strings, bass, pads, a wordless choir and a single voice, through a stone-room reverb. Each place and moment has its own slow, minor-key theme: a music box on the title, a waltz for Vell at dusk, the choir for the Reading, the same melody played backwards when Vespera starts from the end, a heartbeat for the run, and the Court for the boss. Menus, footsteps, each spell element, the naming and every lamp going out have their own sounds. **M** mutes, and the choice is remembered.
 
+**The guide.** The game teaches itself as you go. The first time each thing matters, the fight (or the walk) waits under a short card that says what it is and which key or touch does it: the first fight, a foe's tell and the timed guard, Switch at the Ferry Steps as Odalys waits, Defend before the tide surges, the lantern and the dark, names as they show on foes, the Unmade, statuses and weaknesses, Together at the Court, and the map, Nan Tolly's stall, the road, Under-Vell and the carved halls. When the Wick-mother asks for her name, the card says it outright: NAME, then AUBEL, then her. Each card shows once. Every one is kept in the codex under **HOW TO PLAY**, and the pause menu turns tips off and on. The Wick-mother also hits a little softer now: she is the game's first boss, and only her name ends her.
+
+![The guide: the first fight's card, and the Wick-mother asking for her name](docs/media/guide.png)
+
 **Save and load.** Three slots, kept in the browser. Press **X** while walking or on the map to pause and save; the title offers Continue (the newest save) and Load. A save made mid-street puts you back on that street, at that spot, with whoever was walking with you.
 
 **Vellish, the world's own writing.** Vell writes in its own alphabet: twenty-six letters that hang from a shared rail, like brass shades cut from one strip, so a word reads as one connected line. Every line of dialogue, every printed page and the opening title card appear first in Vellish, then English sweeps through them letter by letter as they are read. Shop signs are in Vellish too; stand near one and it reads itself into English, then fades back as you walk on. In the written world, the walls, the sky's hymn, the river and the lamps are all in Vellish, and in the lantern's full light the writing nearest Sera turns into English.
@@ -278,7 +282,7 @@ Add `?fine=1` to the address to start in fine print.
 | --- | --- |
 | Arrows / WASD | Move; hold left or right to walk |
 | Z / Enter / Space | Confirm; talk or look when walking; in a fight, as a foe's blow lands, guard |
-| X / Esc / Backspace | Back; pause and save when walking or on the map |
+| X / Esc / Backspace | Back; pause and save when walking or on the map (the pause menu also holds HOW TO PLAY and turns tips on or off) |
 | M | Sound on or off |
 | B | Nan Tolly's stall (on the map) |
 | N | The written world: the new art test |
