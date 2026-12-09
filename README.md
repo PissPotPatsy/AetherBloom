@@ -125,11 +125,15 @@ Press **G** on the title or the map to open the atlas, move over any cell and pr
 
 ![A storm on the Ferry Steps: rain, spells and auras](docs/media/storm-battle.gif)
 
-**Every blow lands with weight.** On contact the fight holds still for a few hundredths of a second, longer for a critical, a spell on many or a death. The one struck flashes white, is driven back a cell or two (a great boss barely moves) and eases home. A hard star of light breaks where the blow landed, sparks are thrown on the way the blow was going, and the field shakes, kicked first in the direction of the blow and then trembling out. Heavy blows send a shockwave along the ground with dust thrown up either side. Criticals hold longest of the blows, shake hardest and say CRITICAL over the number. Spells bloom where they arrive. Ilm's lightning comes down as a jagged, flickering bolt with light either side of it, lances are thick and white at the head, and orbs carry a ring of their own light. A death holds and shakes the hardest of all.
+**Every blow lands with weight.** On contact the fight holds still for a few hundredths of a second, longer for a critical, a spell on many or a death. The one struck flashes white and holds its ground: it is the battle map that takes the shock, shaking under everyone while the figures stand firm. A hard star of light breaks where the blow landed, sparks are thrown on the way the blow was going, and the map shakes, kicked first in the direction of the blow and then trembling out. Heavy blows send a shockwave along the ground with dust thrown up either side. Criticals hold longest of the blows, shake hardest and say CRITICAL over the number. Spells bloom where they arrive. Ilm's lightning comes down as a jagged, flickering bolt with light either side of it, lances are thick and white at the head, and orbs carry a ring of their own light. A death holds and shakes the hardest of all.
 
 ![Before and after: a critical on a Hollow Sentry](docs/media/weight-crit.gif)
 
 ![Before and after: Ilm's Thunderhead on every foe](docs/media/weight-storm.gif)
+
+Ilm's book floats just in front of him at his chest, half the size it was, and opens toward him the way a reader holds a book: from where we stand we see its spine and boards in a V and the pages turning across between them, their faces to him. The found page lights and its word rises off it toward him. At the Sounding Hall's door it does the same, facing him as he reads the word.
+
+![Ilm reading his book](docs/media/ilm-reading.gif)
 
 **Animation.** Every pose change is eased between frames instead of snapping: the guard, the wind-up and the strike blend into each other, and walking has a real stride for the whole party and the people of Vell. Scenes can be lit for dusk, dawn or day.
 

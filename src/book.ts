@@ -120,3 +120,48 @@ export function bookAt(e: number, goAt: number, turns: number, ink: number, mark
   if (e > shutFrom) return { open: Math.max(0, 1 - (e - shutFrom) / 0.2), flips: [] };
   return { open: 1, flips: [], glow: ink, letter: Math.min(1, (e - found) / 0.45), mark };
 }
+
+/**
+ * Ilm's book as he reads from it: half the size of the open book above, floating in front of him at his
+ * chest, opened toward him. From where we stand it is seen from the side and behind, the way you see a
+ * book someone else is reading: the spine away from him, the two covers spread in a shallow V, the page
+ * block between them, and the pages' faces turned to him. A page turning swings across the V from one
+ * cover to the other. `reader` is the side he stands on (1 right, -1 left); (x, y) is the top-left of the
+ * book's seven cells by three.
+ */
+export function drawReadingBook(s: Screen, x: number, y: number, b: BookState, reader: 1 | -1): void {
+  const W2 = 7;
+  // Columns counted from the spine toward the reader.
+  const col = (i: number): number => (reader > 0 ? x + i : x + W2 - 1 - i);
+  const lean = (ch: string): string => (reader > 0 ? ch : ch === '/' ? '\\' : ch === '\\' ? '/' : ch === '<' ? '>' : ch);
+  const glow = b.glow;
+  if (b.open <= 0) {
+    // Shut and floating: the boards with the page block between, edge on.
+    put(s, col(0), y + 1, lean('<'), INK.bone, INK.plum);
+    for (let i = 1; i < W2 - 1; i++) put(s, col(i), y + 1, '=', INK.paper, INK.plum);
+    put(s, col(W2 - 1), y + 1, '|', INK.bone, INK.plum);
+    return;
+  }
+  // The covers, spread as it opens: a board above and a board below, meeting at the spine.
+  const reach = Math.max(1, Math.round(b.open * (W2 - 2)));
+  put(s, col(0), y + 1, lean('<'), INK.bone, INK.plum);
+  for (let i = 1; i <= reach; i++) {
+    put(s, col(i), y, i === reach ? "'" : '_', INK.bone, i === reach ? undefined : INK.plum);
+    put(s, col(i), y + 2, i === reach ? ',' : '-', INK.bone, i === reach ? undefined : INK.plum);
+  }
+  // The page block between the boards, and the open faces at the reader's end, lit when the page is found.
+  for (let i = 1; i < W2 - 1; i++) put(s, col(i), y + 1, i < reach ? '=' : ' ', INK.dust, i < reach ? INK.paper : undefined);
+  if (b.open >= 1) put(s, col(W2 - 1), y + 1, ']', glow ?? INK.slate, glow !== undefined ? INK.paper : INK.bone);
+  // Pages turning: each swings from the lower board, across the block, to the upper one.
+  for (const a of b.flips) {
+    const row = a < Math.PI / 3 ? y + 2 : a < (Math.PI * 2) / 3 ? y + 1 : y;
+    const ch = row === y + 2 ? lean('\\') : row === y ? lean('/') : '-';
+    for (let i = 1; i < W2 - 1; i++) put(s, col(i), row, i === W2 - 2 ? "'" : ch, INK.paper, row === y + 1 ? INK.bone : undefined);
+  }
+  // The word, standing up off the found page and rising toward him.
+  if (b.letter !== undefined && b.letter < 1) {
+    const ly = y - Math.round(b.letter * 3);
+    put(s, col(W2 - 2), ly, b.mark ?? toScript('i'), INK.paper);
+    if (b.letter > 0.3) put(s, col(W2 - 2), ly + 1, '.', glow ?? INK.gold);
+  }
+}

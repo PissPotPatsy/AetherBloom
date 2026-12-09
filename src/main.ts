@@ -25,7 +25,7 @@ import { ACT_ONE_ROSTER, Action, Battle, COMPANY_ROSTER, FxEvent, ILM_BOOK, Pose
 import { Fx, SwingKind, TravelStyle } from './fx';
 import { Walk } from './walk';
 import { Gallery } from './gallery';
-import { bookAt, drawOpenBook } from './book';
+import { bookAt, drawReadingBook } from './book';
 import { Explore, UnderState } from './explore';
 import { NAMES, ledgerSnapshot, restoreLedger } from './ledger';
 import { DARK_BORN as DARK_SET, GOALS, GOAL_COST, GOAL_LABEL, Goal, LANTERN_X, hazardFor, pairName, teamDesc } from './tactics';
@@ -134,18 +134,42 @@ let teamBanner: { text: string; at: number } | null = null;
 let parryNote: { text: string; at: number; ink: number } | null = null;
 /**
  * Weight. On contact the fight holds for a few hundredths of a second (longer for a critical, a great
- * spell or a death), the one struck is knocked back a cell or two and flashes white, and the field shakes.
+ * spell or a death), the one struck flashes white, and the battle map shakes under everyone.
  */
 let hitStop = 0;
 const kicks = new Map<string, { dx: number; at: number; flashUntil: number }>();
 /** How heavy the spell being cast is, while its blows land (2 on many or costly, 3 for Ilm's great ones). */
 let castPower = { power: 1, until: 0 };
 function strike(u: Unit, dir: number, power: number): void {
-  // Big bosses barely move; everyone else is driven back with the blow.
-  const big = (BOSSES[u.def.id]?.w ?? 0) >= 26;
-  const dx = dir * (big ? 1 : power >= 2 ? 2 : 1);
-  kicks.set(u.uid, { dx, at: t, flashUntil: performance.now() + 50 + power * 25 });
-  hitStop = Math.max(hitStop, power === 1 ? 0.055 : power === 2 ? 0.09 : 0.13);
+  // The figure holds its ground and flashes; it is the field under it that takes the shock.
+  void dir;
+  kicks.set(u.uid, { dx: 0, at: t, flashUntil: performance.now() + 60 + power * 25 });
+  hitStop = Math.max(hitStop, power === 1 ? 0.075 : power === 2 ? 0.1 : 0.14);
+}
+/** Shift the battlefield's rows (the map under the fight) by (dx, dy) cells; what is uncovered goes dark. */
+function shiftField(dx: number, dy: number): void {
+  if (!dx && !dy) return;
+  const y0 = 3;
+  const y1 = 38;
+  const g = screen.g.slice(y0 * COLS, y1 * COLS);
+  const fg = screen.fg.slice(y0 * COLS, y1 * COLS);
+  const bg = screen.bg.slice(y0 * COLS, y1 * COLS);
+  for (let y = y0; y < y1; y++) {
+    for (let x = 0; x < COLS; x++) {
+      const sx = x - dx;
+      const sy = y - dy;
+      const i = y * COLS + x;
+      if (sx < 0 || sx >= COLS || sy < y0 || sy >= y1) {
+        screen.g[i] = 0;
+        screen.bg[i] = INK.ink;
+        continue;
+      }
+      const j = (sy - y0) * COLS + sx;
+      screen.g[i] = g[j];
+      screen.fg[i] = fg[j];
+      screen.bg[i] = bg[j];
+    }
+  }
 }
 /** How far a struck unit is pushed this frame: all the way at once, then easing home. */
 function kickOf(u: Unit): number {
@@ -1991,11 +2015,11 @@ function drawBook(u: Unit): void {
     bookCast = null;
     return;
   }
-  // From his hands to the air in front of him (toward the foes), and back after.
-  const hx = u.x - 1;
-  const hy = u.y + 5;
-  const fx0 = u.x - 11;
-  const fy0 = u.y - 6;
+  // From his hands to the air just in front of him at his chest, opened toward him; back after.
+  const hx = u.x - 3;
+  const hy = u.y + 6;
+  const fx0 = u.x - 7;
+  const fy0 = u.y + 3;
   const rise = Math.min(1, e / 0.3);
   const back = Math.max(0, Math.min(1, (e - ILM_BOOK - 1.0) / 0.3));
   const k = (1 - (1 - rise) ** 2) * (1 - back);
@@ -2003,11 +2027,11 @@ function drawBook(u: Unit): void {
   const bx = Math.round(hx + (fx0 - hx) * k);
   const by = Math.round(hy + (fy0 - hy) * k) + bob;
   const st = bookAt(e, ILM_BOOK, 3 + (bookCast.page % 4), bookCast.ink, toScript('aeilnorstuvhm'[bookCast.page % 13]));
-  // A faint glow under it, the colour of what is coming.
-  if (st.open > 0) for (let x = 0; x < 17; x++) if ((x + Math.floor(t * 6)) % 3 === 0) screen.set(bx + x, by + 4, '.', bookCast.ink);
-  drawOpenBook(screen, bx, by, st);
+  // A faint glow beneath it, the colour of what is coming.
+  if (st.open > 0) for (let x = 0; x < 7; x++) if ((x + Math.floor(t * 6)) % 3 === 0) screen.set(bx + x, by + 3, '.', bookCast.ink);
+  drawReadingBook(screen, bx, by, st, 1);
   // Letters shaken loose from the turning pages.
-  if (st.flips.length && Math.random() < 0.3) fx.mote(bx + 8, by - 1, (Math.random() - 0.5) * 10, -6 - Math.random() * 6, 0.6, toScript('aeilnorstuvhm'[Math.floor(Math.random() * 13)]), INK.gold, 0);
+  if (st.flips.length && Math.random() < 0.3) fx.mote(bx + 4, by - 1, (Math.random() - 0.5) * 10, -6 - Math.random() * 6, 0.6, toScript('aeilnorstuvhm'[Math.floor(Math.random() * 13)]), INK.gold, 0);
 }
 
 function handleFx(ev: FxEvent): void {
@@ -2526,8 +2550,6 @@ function drawBattle(): void {
     sceneSnap.take(screen);
   }
 
-  const [ox, oy] = fx.shakeOffset();
-
   // The lantern's reach: past it the field goes to dark, in a dither, and what stands there is a shape.
   if (battle.revealed <= 0) {
     const edge = LANTERN_X - battle.reach();
@@ -2542,6 +2564,11 @@ function drawBattle(): void {
       }
     }
   }
+
+  // The shake moves the map, not the people on it: the field is shifted under them before they are drawn.
+  shiftField(...fx.shakeOffset());
+  const ox = 0;
+  const oy = 0;
 
   for (const f of battle.foes) {
     const died = deathAt.get(f.uid);

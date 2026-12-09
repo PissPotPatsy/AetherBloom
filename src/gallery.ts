@@ -1,6 +1,6 @@
 import { COLS, INK, ROWS, Screen, bayerAt, toScript } from './render';
 import { drawHero } from './art';
-import { bookAt, drawOpenBook } from './book';
+import { bookAt, drawReadingBook } from './book';
 import type { HeroKey } from './data';
 import { audio } from './audio';
 import { NARRATOR, personaOf } from './personality';
@@ -699,7 +699,7 @@ export function radianceKnownBy(ilmWalks: boolean): HeroKey | null {
 /** Ilm reading a word out of the book at a door: it floats open in front of him while he finds it. */
 function drawFieldBook(s: Screen, sx: number, fy: number, e: number, _t: number): void {
   const st = bookAt(Math.min(e, 1.9), 1.1, 5, INK.frost, toScript('n'));
-  drawOpenBook(s, sx + 13, fy + 1, st);
+  drawReadingBook(s, sx + 12, fy + 4, st, -1);
 }
 
 /** The pages a gallery gives Ilm: what Linnet copies off the last wall. */

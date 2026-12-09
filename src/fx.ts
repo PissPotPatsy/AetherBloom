@@ -122,6 +122,8 @@ export class Fx {
       const v = (16 + p * 8) * (0.5 + Math.random() * 0.8);
       this.spawn(x, y, Math.cos(a) * v, Math.sin(a) * v * 0.6 - 3, 0.18 + Math.random() * 0.22 + p * 0.05, chs[i % chs.length], i % 4 === 0 ? lit : ink, 22);
     }
+    // Every blow lifts a little dust where they stand.
+    for (let i = 0; i < 4; i++) this.spawn(x + (Math.random() - 0.5) * 6, feet, (Math.random() - 0.5) * 8, -3 - Math.random() * 3, 0.35, '.', INK.dust, 14);
     if (p >= 2) {
       // The ground answers: a wave out along it both ways, and dust thrown up.
       this.travel('shock', x, feet, x, feet, ink, '', 0, 0.22 + p * 0.06);
@@ -134,7 +136,7 @@ export class Fx {
       this.flash = Math.max(this.flash, 0.12);
       this.flashInk = ink;
     }
-    this.quake(p === 1 ? 1 : p === 2 ? 2 : 3, 0.1 + p * 0.06, dir);
+    this.quake(p === 3 ? 3 : 2, 0.1 + p * 0.07, dir);
   }
 
 
