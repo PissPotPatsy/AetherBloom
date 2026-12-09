@@ -344,6 +344,8 @@ export class Battle {
   readonly api: BossApi;
 
   constructor(seed = 0xa17e, encounter: EncounterId = 'court', roster: HeroKey[] = ACT_ONE_ROSTER) {
+    // Chapter 1: Odalys is still on the Ferry Steps; only Bryn and Linnet woke in the hall with Sera.
+    if (encounter === 'wake') roster = roster.filter((k) => k === 'sera' || k === 'bryn' || k === 'linnet');
     this.rng = mulberry32(seed);
     this.encounter = encounter;
     this.place = encounter === 'court' ? 'THE DROWNED COURT' : encounter === 'under' || encounter === 'guild' ? 'UNDER-VELL' : encounter === 'road' ? roadSetup.place : encounter === 'boss' ? (BOSSES[bossSetup.id]?.where ?? 'THE DARK').toUpperCase() : DISTRICTS.find((d) => d.id === encounter)?.name ?? 'VELL';
@@ -426,7 +428,7 @@ export class Battle {
       const spots = lineUp(roadSetup.foes);
       this.foes = roadSetup.foes.map((id, i) => makeUnit(FOES[id], 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
       this.pushLog(roadSetup.lead, 'lilac');
-    } else if (encounter === 'under' || encounter === 'guild') {
+    } else if (encounter === 'under' || encounter === 'guild' || encounter === 'wake') {
       const spots: Array<[number, number]> = belowSetup.foes.length === 2 ? [[24, 19], [56, 17]] : [[16, 19], [40, 16], [64, 19]];
       this.foes = belowSetup.foes.map((id, i) => makeUnit(FOES[id], 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
       this.pushLog(belowSetup.lead, 'lilac');
@@ -456,6 +458,11 @@ export class Battle {
       this.pushLog('The court is quiet. The bells are not.', 'lilac');
     }
     this.foes.forEach((f) => this.christen(f));
+    // Chapter 1's first fight: one of the two still wears the baker's apron, and he is the baker.
+    if (encounter === 'wake' && this.foes[0] && fateOf('kin_mabry') !== 'given' && fateOf('kin_mabry') !== 'let') {
+      this.foes[0].nameId = 'kin_mabry';
+      if (this.foes[1]?.nameId === 'kin_mabry') this.foes[1].nameId = 'kin_dunne';
+    }
     // Each boss sets its own stage, once per kind.
     const started = new Set<string>();
     for (const f of this.foes) {

@@ -1,0 +1,399 @@
+# Aetherbloom: the roadmap
+
+Everything that still has to be built, checked or decided before Aetherbloom is the whole game The Story describes: a prologue, twenty-four chapters in four acts, seven side stories and three endings, about 26 hours on the main path and 35 to 37 for a completionist.
+
+This file is the plan of record. It is written against two sources of truth, **The Story** (the chapter plan) and **the World Bible** (the world, the cast, the bestiary and the systems), and against what the game in this repo actually does today. When a chapter ships, tick its boxes here in the same commit, and add a "Built:" note to the matching part of The Story.
+
+How to read it:
+
+- `[x]` built and in the game. `[~]` partly built: the note says what's missing. `[ ]` not built.
+- **Beats** are the story moments a player must see, in order. **Build** is the work, as concrete as it can be: the scene type, the people, the fights, the flags, the light, the sound, the tests.
+- Scene types are the ones the engine already has: a **street** (side-on walk, `src/walk.ts`), a **hall** (side-on carved gallery, `src/gallery.ts`), **tunnels** (top-down explore, `src/explore.ts`), a **plate** (a printed page over a place), a **cutscene** (bars, portraits, lines), a **battle** (`src/game.ts`), **the road** (`src/journey.ts`) and **the map** of Vell.
+- Time marks (0:40 and so on) are the target play times from The Story.
+
+---
+
+## 0. Where the game stands
+
+Built and playable: the prologue in full (Vell at dusk on foot, the Reading, Backwards, the run); Act I's Ferry Steps, Lampwrights' Row (the ward fight), the Oil Market (the Wick-mother) and the Drowned Court (the Warden, Vespera the Veil, the glimpse); Under-Vell (The Long Feed) with the ledger; the first halls of Old Lethe (the Letting Gallery, the Sounding Hall explored, the Kept, the round door); the road across the whole 64×36 world with fights, banter, rumours and first sightings; all sixty-three foes and all sixteen bosses (the late ones only from the codex or the road); levels to 99 with 39 skills; Nan Tolly's and Tamsin Quill's shops with spells; mana on the road and Waystones; the guide (sixteen lessons); weight on every blow; recorded sound; phone play and install.
+
+Not built: the chapters of Acts II, III and IV as story (their places, foes and bosses exist; their people, scenes and choices don't); Wren, Tollen and Vespera as party members; the Quiet and the sea; the offers; the endings; six of the seven side stories.
+
+---
+
+## 1. Act I: The Lantern City (0:40 to 4:40)
+
+### Chapter 1: The Last Lamp (0:40 to 1:10)
+- [x] Waking on Lampwrights' Row, water to the knee, only Bryn and Linnet; night; the lantern's circle and the dark beyond it.
+- [x] Linnet's ledger explanation ("neither visitor's name was ever on the lamps"); Bryn's "spared on a technicality"; the light costs.
+- [x] The first fight: two Smoothfaces out of the dark, one in the baker's apron (named Mabry), the party alone (no Odalys in reserve).
+- [x] Dace's Echo on the Lamplighters' bridge: "Sera, run." / "I am." / "Sera, run." No fight.
+- [x] Ends: fire on the Ferry Steps, to the map.
+- [x] Nobody to talk to on the empty Row in Chapter 1.
+- [x] Test: `test_chapter1.py` (in the extra suite).
+- [ ] Bench the Chapter 1 fight at level 1 (two Smoothfaces, three heroes): must win at least 60%.
+- [ ] The Lantern meter on the walk header, so "introduced as plainly as HP" is true on the street too, not only in battle.
+
+### Chapter 2: The Ferry Steps (1:10 to 1:55)
+- [x] Odalys at the pyre barge; Hollow Sentries on the steps; Switch her in; she joins once the steps are lit.
+- [ ] **The Echoes come** (story says borrowed voices drift down the steps; the fight is Sentries now). Add one Echo to the second wave, and Odalys's line that ember holds a name in place and umbral feeds what's coming (a battle bark plus a guide card, "ember and umbral").
+- [ ] **Old Pell**, as a cutscene after the fight instead of one sentence on the plate: Pell poles out of the dark; his fare is a name; Sera has only one; Odalys pulls back her sleeve and a stranger's name surfaces on her arm like a bruise; she gives it; it fades off her arm. "That one wasn't yours." "None of them are." "Somebody has to stand downwind of you."
+  - Build: portraits for **Odalys** and **Pell** (neither has one; `src/portraits.ts` has Sera, Aubel, Dace, Bryn, Linnet, Maud, Vespera, the baker). Pell has no face anyone remembers: a hood and a pole.
+  - Pell's ferry drawn on the Ferry Steps set (the boat with no name on its bow).
+- [ ] Ends: Pell sets them down at Lampwrights' Row and says someone there is still reading (one line on the plate before the map).
+
+### Chapter 3: Lampwrights' Row (1:55 to 2:40)
+- [x] Ilm reading houses up out of the water; the ward fight he can't act in; houses rise on the backdrop each round he stands.
+- [x] Maud's wick: if trimmed in the prologue, Ilm reads her husband's name from the glow and her face fills in for one line; "I was there."
+- [x] He won't come; Aubel's workshop empty; wax trail to the Oil Market.
+- [x] Maud's husband is **Ellis Ferrow** everywhere (the prologue lamp and the Row said Tomas; Under-Vell and the Leviathan say Ellis). Fixed with Chapter 1.
+- [ ] Maud's moment as a cutscene with her portrait (it is plate text now).
+
+### Chapter 4: The Oil Market (2:40 to 3:25)
+- [x] Wick-men; the Wick-mother healing them; radiant makes Sera's lamp gutter; Name after three rounds; "Aubel."
+- [~] "Oh. There it is. It suits you." Check the line plays as a cutscene with Aubel's portrait when she goes (not only a battle bark).
+- [~] **The Lampwright's Knife** as the fight's reward: the ledger already uses the Knife to keep names in lamps. Make the hand-over a beat: a plate line and an item in the inventory, so the player knows where it came from.
+- [ ] The Book of Returned Names opens here (see side stories).
+
+### Chapter 5: The Clock Tower (3:25 to 3:55) — next
+- [ ] **Why go up.** The Court is locked until the clock runs: Hollow Sentries guard the bridges to the Court and move only on the hour; the clock stopped when the oldest lamp went out. On the map, the Clock Tower stops being "lost" and opens after the Oil Market; the Court opens after the tower. Order: Ferry Steps → Row → Oil Market → Clock Tower → Court.
+  - Build: `'clock'` as an EncounterId and a DISTRICTS entry at the tower's map spot; `districtState` gates; the map's path pairs gain Oil Market → Clock Tower → Court; the plate text for the tower (kicker, title, body, saved).
+- [ ] **The climb**, a street in a new mode (`Walk('tower')`): the inside of the tower, side-on, night, flooded gearworks at the bottom (water rows, wet footsteps), great wheels and stopped escapements turning in the background as the party passes (drawn from shapes, not letters), stairs up between landings.
+  - Sentries that hover over their own shadows: two fights on the way up (a Sentry pair, then a Sentry with a moth swarm), each starting from the street like Chapter 1's.
+  - The tell system explained: the bell swings before it strikes. The guide's tell card already exists; this is where it should first fire if it hasn't.
+  - The party's lines on the way (Linnet counting stairs, Bryn on the wet, Odalys on bells).
+- [ ] **Boss: the Hour-Keeper** at the top, moved off the road and into the tower (the road still keeps a rematch spot if wanted). Its attacks come on the chimes; every third is the hour. Bench at Act I level (story level 4 to 5): win at least 60%.
+- [ ] **The view**, a plate/cutscene at the top, at night: Vell almost all dark, a few lines of light; Sera counts aloud, "Forty-one streets lit. Yesterday it was four hundred." Far downriver a red glow (the Ember Downs) and, on the Court roof, a veiled figure watching them climb.
+- [ ] The clock restarts: the Sentries return to their posts; the Court opens on the map.
+- [ ] Test `test_tower.py`: the map gate, the climb, both fights, the boss, the view, the Court opening; errors [], bad [].
+- [ ] Update `play_act1c`/`play_act1w` to route through the tower; bench story level for `clock`.
+
+### Chapter 6: The Drowned Court (3:55 to 4:25)
+- [x] The Warden and Sentries, then Vespera the Veil; the glimpse ("Not tonight."); the turn animation.
+- [~] The four offers-that-aren't ("You were named an hour before the end…" and the rest) are on the plate. Make them a cutscene: Vespera's portrait facing each hero's in turn (needs Odalys's portrait).
+- [ ] **Victory**: Lampwrights' Row remembers its name. Its lamps come on all at once, Aubel's workshop among them, as an animated beat on the map (the Row's line lighting end to end), not only text. Vespera walks out across the water, downriver.
+
+### Chapter 7: Leaving Vell (4:25 to 4:40) — next
+- [ ] Replace the END OF ACT I plate with the chapter, a street at **dawn** on the Ferry Steps (the game's first dawn after four and a half hours of night):
+  - **Ilm comes down to the water.** "You brought me a street." He closes his book on the Row; he joins (the `ilm` flag moves here from the Court).
+  - **The cost.** Sera sees the steps through her left hand (her sprite's hand drawn translucent). Ilm works it out from his book: the last name Vell made; the drowning city is all that holds her.
+  - **The Lamplighters who are left**, eleven of them, Nan Tolly among them, ask her to stay. Sera does the arithmetic out loud: one lamp can't hold a city, and the Choir is going downriver.
+  - **Pell's ferry** takes them out. Behind them the lit Row is a single line of light on a black page (a closing plate).
+- [ ] **The first offer, by night, on the water** (the next night, per Time of day). The offer system, first use:
+  - Vespera's voice to Odalys alone; the party asleep in the boat; the player chooses **wake her** or **let her sleep**.
+  - Wake her: she stays. Let her sleep: she answers, she goes; she leaves the roster; the flag `offer_odalys` is set (she is found later in the Still; Hesk burns herself unasked in Chapter 16; in Bloom the strangers' names on her arm stay kept).
+  - The choice is recorded in the save.
+- [ ] END OF ACT I card after the offer.
+- [ ] Test `test_leaving.py`: Ilm joins, both offer branches, the roster after each, the save.
+
+### Side chapter: Under-Vell, The Long Feed
+- [x] Built and playable, with the ledger, the Letting, Hesper and both choices.
+- [ ] Act III: the drowned tunnels, swum by lantern; both outcomes (Ivy Ferrow's new lamp, or Hesper wax to the shoulders). Needs the Quiet's dive (Chapter 15).
+
+### Old Lethe (from Under-Vell)
+- [x] The Letting Gallery; the Sounding Hall explored; the Kept; the round door and the room of names.
+- [ ] **The Kept's tier.** They are tier 2 (a company near level 18) but stand in a hall reachable in Act I. The hall's centre needs Radiance (level 34, or Tamsin's copy), so most players arrive late, but the bridge Kept can be met early. Decide: gate the bridge behind the lit hall, or give the near Kept a tier-1 variant. Bench it either way.
+- [ ] Deeper Lethe (the Letting Stair, the hanging houses, the uphill canals, the soft shapes stepping aside for strangers): other ways in are the Singing Wells, the Glass Orchard's roots and, after the Flood, the drowned ways. Built as halls and tunnels in Acts II and III.
+
+---
+
+## 2. Systems the later chapters need
+
+Build each when the first chapter that needs it is built, not before.
+
+### 2.1 Story scenes
+- [ ] **A scripted-street runner.** Chapter 1 hard-codes beats in `Walk` (`wakeBeats`, `wakeStage`). Turn that into data: a list of beats with a trigger (x past, fight won, line done), lines, a fight, and a stage change, so each chapter's streets are a table, not code. First user: the Clock Tower climb.
+- [ ] **Cutscenes from anywhere** (the plate, the map, a hall), not only from walks.
+- [ ] **Portraits** for everyone who speaks in a cutscene. Missing: Odalys, Ilm, Pell, Nan Tolly, Hesper Vane, Tamsin Quill, Hesk Fenn, Cinder, Isk Marrow, Grandfather Salt, Bryn's sister, Wren, Ysolde, Ottilie Quaire, Tollen, Vespera unveiled (Act IV), the Keeper of the Still. Each needs a look, its expressions (calm, smile, sad, shock, sing, blank) and a voice in `personality.ts`.
+- [ ] **The story-flag registry.** Every choice the endings remember, written down in one place (`src/story.ts`), saved, shown in a debug hook: `wick` (Maud), `lines` (Under-Vell), `offer_odalys`, `offer_ilm`, `offer_tollen`, `offer_sera`, `salt` (Grandfather Salt), `grove` (the Glass Orchard), `ilm_name` (read into the lantern), the held and let-go counts, which memories were given to Ilm, Cinder's name, the seedlings carried.
+- [ ] **Save version 2.** The save is `v: 1`; story flags, chapter, roster changes (someone left), the sea, the Quiet's position. Old saves load into v2 with defaults.
+- [ ] **Chapter select for testing** (`?chapter=8`), building a plausible save for that point: level, roster, flags, inventory.
+
+### 2.2 The offers (Acts I to IV)
+- [ ] One night scene shape for all four: the party asleep, Vespera's voice to one of them, the choice to wake them before they answer. Night is required.
+- [ ] Ch 7 Odalys, Ch 14 Ilm, Ch 20 Tollen, Ch 21 Sera (Sera's own: accepting goes straight to the Release ending).
+- [ ] Whoever goes leaves the roster and is found in the Still, whole, kind and a stranger.
+- [ ] Every consequence listed under the chapters and endings wired to the flag.
+
+### 2.3 The party grows to seven
+- [ ] **Wren Ashgraft** (joins Ch 11): hero def, sprite in fine print with glass to the elbows (creeping with the story), weapon kind (glass shears), skills by level, growth shape (between the fighters and the casters), personality and voice, death, Together gifts, shop weapons and wearables, lessons. Glass hands carry the lantern without burning (Act IV).
+- [ ] **Tollen** (joins Ch 13): a Hollow Sentry who remembers being a man; the bell is his body, the voice from the clapper; rings his own name at dawn. Hero def, sprite, weapon (the clapper), skills (rings, tolls, dampening), growth (slow, heavy, high health), voice, death that is not a death until Ch 14's crack.
+- [ ] **Vespera, guest** (Ch 22 to 24): fights beside them, not commanded (or commanded with a reduced menu). Decide which, then build.
+- [ ] Switch, the party window and the bench with seven: three in the light, four waiting. Check every screen that lists heroes fits seven.
+- [ ] Skills: the level table has 39 skills for five heroes; add Wren's and Tollen's, and the story-beat skills (Last Rite in Ch 16).
+- [ ] Re-bench everything once each new hero lands, then refit.
+
+### 2.4 Light and time
+- [ ] Act I stays one long night (true now). Daylight held back until Chapter 8; Chapter 7's dawn is the first.
+- [ ] After Chapter 8, outdoor places follow a day and night cycle that changes **only on rests, travel and story beats**, never on a clock. The road currently turns the day as you walk; make it change on travel legs and rests instead.
+- [ ] Each place is built first in its key light (the table in The Story), then a lighting layer for the others when the story sends the player back.
+- [ ] Dusk kept rare: it always means Vell.
+
+### 2.5 The sea and the Quiet (Act III)
+- [ ] After Chapter 14 the world map is the Flood layer (built in the atlas). Travel over it by boat: **the Quiet**, Pell's ferry, a ship that can't be unmade.
+- [ ] Sailing mode on the road: sea cells passable, land cells only at islands; encounters at sea (Letterkin, Brined, drift); islands as places.
+- [ ] **Diving** into the aether shallows over sunken places: a held breath of light (a timer drawn as the lantern), used by Under-Vell drowned, the Bell Shards, Relighting Vell and Old Lethe's drowned ways.
+- [ ] Chapters 16 to 19 in any order; Chapter 20 opens after any three reunions; Act IV opens only when every companion has been found.
+
+### 2.6 Special sequences
+- [ ] **Timed theft** (Ch 9): Sera thins on screen each minute the lantern is gone while the party crosses the moor.
+- [ ] **The split** (Ch 12): play alternates between Sera breaking out of a glass cell and Linnet leading the others through the Stacks; two parties, two positions, one save.
+- [ ] **Menus with holes** (Ch 15): greyed skills, an empty party slot she can't remember filling, I— where Ilm's name was; the Lantern capped at half.
+- [ ] **Giving Ilm back** (Ch 17): each companion picks a memory of Ilm from scenes they actually saw; needs a "scenes seen" log kept from the start.
+- [ ] **Taking a turn at the rope** (Ch 19) and **Vespera's name passed one syllable each** (Ch 22): a shared beat, one input per party member, no gap.
+- [ ] **Names greying out in every menu** (Ch 22) while Ilm reads each forward.
+- [ ] **Reading the Leviathan** (Ch 23): built in the boss; Ilm's whole name read into the lantern needs the choice and the flag.
+
+### 2.7 Held names and the ledger, game-wide
+- [x] The ledger: held, kept in a lamp, given back, let go; the weight of names past five held.
+- [ ] Doors set to a name, wick-men settled by name, Waystones and drains in every explorable place of Acts II to IV.
+- [ ] The endings count what was held and let go.
+
+---
+
+## 3. Act II: The Long River (4:40 to 14:10)
+
+Wren and Tollen join. The road already crosses this country; each chapter turns a road place into a place you arrive at, with its people.
+
+### Chapter 8: The Reedways (4:40 to 5:25) · full day, then evening
+- [ ] The town on stilts, a street (or two) in day light: lit windows, hot food, children fishing off the walkways; the relief of the first daylight is the point.
+- [ ] **The river map opens**: the road from Vell to the Reedways becomes the river channel (one long channel with side-waters), random encounters, the first sense of distance.
+- [ ] **Tamsin Quill**: already sells at the Reedways; give her the scene ("A grandmother's lullaby name, lightly used…"), her portrait, and make her the travelling shop in every town from here.
+- [ ] **The Tollhouse**: a hall papered with every fare-name, in no order, never read aloud (a hall in the gallery style, its walls unreadable by design). Ilm notices no Ferryman has a name. Pell: "We've been asked."
+- [ ] **Rumours set the route**: veils downriver, Ashbinders on the Downs, the Registrar offering sanctuary (as road rumours with map marks).
+- [ ] **Linnet's letter** to the Registrar, by the Ferrymen's post (a short scene; the flag matters in Ch 12).
+- [ ] **Ends**: kiln-boats tie up; a woman in ash-grey tries to buy the lantern from Pell; she sees Odalys: "Little sister. You've brought me Vell." (Hesk's portrait.)
+- [ ] Music: the Reedways' theme (day), the evening variant.
+
+### Chapter 9: The Ember Downs (5:25 to 6:55) · day, night raid, morning
+- [ ] **The Kilnhold**: standing stones pressed with ash-names, embers on the wind, a watchtower (a street by day). Hesk's case: burn the lantern in the Great Kiln and Vell is kept in ash forever.
+- [ ] **The raid**, at night: the Nameburnt attack (fights at the Kilnhold).
+- [ ] **Cinder's camp**: Cinder asks Odalys to burn her a new name; it flakes off by morning (the morning shown). Odalys's creed cracks.
+- [ ] **The theft**: Hesk takes the lantern while Sera sleeps; the timed crossing of the moor (2.6), Sera thinning.
+- [ ] **Boss: Hesk Fenn at the Great Kiln**, moved from the road into the chapter; Odalys chooses Sera; Hesk steps back into the smoke: "You'll come home when it's your own name burning."
+- [ ] **Left behind**: the Nameburnt follow the lantern to the river and stop; Odalys prises her own name-stone out of the circle and carries it (an item).
+- [ ] If Odalys left at the Ch 7 offer: write the chapter without her (Hesk's lines change; who carries the stone; who Hesk speaks to).
+
+### Chapter 10: Saltmere (6:55 to 7:50) · hard noon
+- [ ] Salt pans and brine-houses in hard noon light; the pans not drying; the preserved elders speaking slowly.
+- [ ] **Isk Marrow**, the salt-midwife (portrait). **Bryn's home**: her name in a salt-cake on the brine-house shelf; her sister expecting.
+- [ ] Isk: "The sea's coming up the river to meet us."
+- [ ] **Grandfather Salt** asks to be released: the choice (pour fresh water or keep him), Bryn arguing to keep him; Isk's line either way. Flag `salt`.
+- [ ] Bryn gets back in the boat: "If the sea's coming up the river, I'd rather meet it holding the lamp."
+- [ ] No boss here (Saltmere's creatures on the road around it).
+
+### Chapter 11: The Glass Orchard (7:50 to 9:20) · evening
+- [ ] Violet glass trees in low evening sun; the gardeners turning to glass from the fingertips in.
+- [ ] **Wren joins** (2.3). Her mother **Ysolde** in the Mother Pane; Wren speaks to her every evening.
+- [ ] The grafted voices saying please; no new tree in forty years.
+- [ ] **Vespera's second appearance**: "You're smaller, teacher." Wren hears the dead say yes.
+- [ ] **The choice**, both with a fight:
+  - Let her: the gardeners attack Vespera; the party defends the Unmaking (a battle where the party protects a foe, like the ward fight). The grove goes quiet; Wren's glass recedes an inch; those names are gone.
+  - Stop her: Vespera's Echoes and a Choir Warden, **the Pruner** (a Warden variant: needs its lore page and bestiary entry).
+  - Flag `grove`; changes Ch 18 and one line of every ending.
+
+### Chapter 12: Quire, the Registry City (9:20 to 11:40) · day; the night of the taking; hours in the cell
+- [ ] The city of ink: glass-roofed canals, houses papered in census pages, scribes inked to the wrist (streets by day). Rooms for Quire exist in `rooms.ts`; check what they show.
+- [ ] **Ottilie Quaire** (portrait): receives Linnet warmly, thanks her for the letter, asks to meet the girl with the lamp. Linnet understands too late.
+- [ ] **The Stacks**, the biggest dungeon so far: flooded archive levels, shelf-golems, the Choir's deserter records ("Ilm—, Cantor. Deserted. Unsung by order."). Tunnels or halls, several floors.
+- [ ] Ilm admits he was a cantor, no more.
+- [ ] **Ottilie's diary**: Benedek's name lifted off his register page by a flood (a found page, read in the lantern).
+- [ ] **The Perpetual Register**: the request, Sera's no; that night Linnet is ordered to bring Sera; she doesn't; the clerks take Sera anyway.
+- [ ] **The split** (2.6): Sera in a glass cell, the lamp burning into a soot-collector, light moving across the floor as she thins; Linnet leading the others by clerks' stairs.
+- [ ] **Boss: the Censor**, moved from the road into the Stacks.
+- [ ] **Escape down the glass canals**: barges sent after them toward the Bellwold; Linnet leaves her clerk's ring on the Registrar's desk.
+
+### Chapter 13: The Bellwold (11:40 to 13:10) · dawn and dusk
+- [ ] Hill towns crowded with bell towers; wax in ears; shouting; the Hollow Sentries as worn-down ringers.
+- [ ] **Tollen joins** (2.3): rings his own name at dawn (seen at dawn).
+- [ ] **The weight-glass** in the Ever-Bell's tower; cellars full of black water; "Vespera was not lying."
+- [ ] **Ilm's confession** at the bell (a long cutscene; Ilm's portrait): Vespera his student, her family, his refusal, his desertion, the storms over services.
+- [ ] **The key**: the reversed song stops only for a whole name sung forward without a gap; Ilm has no whole name left.
+
+### Chapter 14: The Breaking of the Bell (13:10 to 14:10) · day going black
+- [ ] Ottilie arrives with the Registry barges and **the Concordance**. Linnet calls her Ottilie for the first time.
+- [ ] **Vespera comes to stop her**: the party fights beside the Unmaking, against Ottilie's ink-scribes, while Vespera holds the bell's voice back.
+- [ ] **Boss: the Concordance**, moved from the road. It can't be fully stopped; Tollen throws himself against the bell and cracks.
+- [ ] **Every name at once**: the bell rings; the bell splits.
+- [ ] **The Flood**: the river rises over the hills; the Bellwold, the Downs, then the map go under (an animated map: the world grid switching to the Flood layer, region by region). The party thrown apart.
+- [ ] **The second offer** (2.2): Vespera's voice to Ilm alone, as they sink.
+- [ ] Last image: Sera sinking, her lamp the only light, getting smaller. END OF ACT II.
+
+---
+
+## 4. Act III: The Unwritten Sea (14:10 to 22:05)
+
+### Chapter 15: The Shoal (14:10 to 14:55) · overcast, then dusk
+- [ ] Sera alone on a rock in a grey sea, weeks later; the menus with holes; the Lantern capped at half (2.6).
+- [ ] **Vespera beside her**, veil lifted, not hostile: asks what Vell's lamps looked like from the river at dusk; Sera tells her (the scene ends at dusk).
+- [ ] **Pell's secret**: the Ferrymen are the First People who wouldn't be named; the aether can't unmake what was never made. "It's very quiet, child. I wouldn't recommend it."
+- [ ] **The Quiet** becomes the ship (2.5). The sea of islands opens.
+- [ ] "I can't hold all of it. I can hold them."
+- [ ] Opens side stories: Relighting Vell, The Last Hour.
+
+### Chapter 16: The Kiln Island (open, about 1:30)
+- [ ] The Downs as an island of standing stones; the Ashbinders burning everyone the sea brings in, the fading living too.
+- [ ] Odalys gone back to Hesk; the blank skin past her shoulder; the names on it are the people burned since the Flood. The party arrives as she unwraps her arm at the Great Kiln.
+- [ ] **Boss: the Overfed Kiln** (built), wired into the chapter.
+- [ ] **Hesk's request**: her name slipping, she asks Odalys to burn it into a stone (**Hesk Fenn, slipping**: built as a boss; wire the ending of it to this beat). The first chosen holding.
+- [ ] Odalys rejoins with **Last Rite**.
+- [ ] If Odalys took the Ch 7 offer: Hesk burns herself unasked; the chapter plays without the rejoin.
+- [ ] Opens side stories: Tamsin's Ledger, Cinder's Name.
+
+### Chapter 17: The Drowned Registry (open, about 1:55)
+- [ ] Sunken Quire; ledgers floating under the glass roofs (a dive and drowned halls).
+- [ ] **Ilm as a voice, a book and a scatter of frost**, reading floating pages; doesn't know the party.
+- [ ] **Giving him back** (2.6): each companion speaks a memory they saw; a body of frost and wet paper gathers.
+- [ ] If Ilm took the Ch 14 offer: he isn't here (he's in the Still); the chapter plays without him and the later consequences follow.
+- [ ] **The Perpetual Register**: Ottilie as ink, writing a name wrong on every wall.
+- [ ] **Linnet** in the Register's halls, inked to the elbow, copying; ashamed; rejoins.
+- [ ] **Benedek's name** on the Tollhouse wall (the Tollhouse is now an island; Pell lets them search).
+- [ ] **Boss: the Register** (built); once beaten, Linnet reads "Benedek"; "Oh. Of course. Benedek."; her ink runs out into the canal.
+
+### Chapter 18: The Glass Reef (open, about 1:15)
+- [ ] The orchard as a reef; gardeners as coral; Wren glass almost to the heart by the Mother Pane.
+- [ ] **What Chapter 11 decided**: released grove = open water and glass seedlings, Wren less far gone; kept grove = overgrown, voices louder, Wren barely hears the party.
+- [ ] **Boss: the Overgraft** (built), wired in.
+- [ ] **Ysolde asks**; Wren cuts the graft with her own glass hands; her glass stops; her hands stay glass. "I'll say her name every day…" Wren rejoins.
+- [ ] Opens side story: Glass Seedlings (if released).
+
+### Chapter 19: The Bell Shards (open, about 1:15)
+- [ ] The Ever-Bell in pieces on the sea floor, each shard humming names; Tollen drifting, ringing at random, his name forgotten.
+- [ ] **The dive** (2.5): gather the shards of Tollen's town.
+- [ ] **Boss: the Sentry Choir** (built), wired in.
+- [ ] **Taking a turn at the rope** (2.6): each rings **Tollen**. "Thank you. It's very loud in here when it's quiet." Tollen rejoins.
+
+### Chapter 20: The Clear Children (about 1:15, after any three reunions)
+- [ ] Saltmere's island; babies born clear; names sliding off.
+- [ ] **Bryn at the doors** with Isk, weeks of shifts; her sister's baby clear; Bryn has stopped saying the name.
+- [ ] **Sera tries to name a child**; it won't hold, but the lantern flares brighter than since the prologue.
+- [ ] **The understanding**, said by whoever the player brings: Hold starves the unborn, Release kills the love, maybe a third thing.
+- [ ] **The Drowned Choir rises** at the river's mouth, rose window lilac against a darkening sky.
+- [ ] **The third offer** (2.2): to Tollen, that night ("You could stop ringing"). END OF ACT III.
+
+---
+
+## 5. Act IV: The Bloom (22:05 to 26:35)
+
+### Chapter 21: The Still (22:05 to 22:50)
+- [ ] The island explored in full (the bible's "The Still, explored"): white houses, swept paths, a market where nobody haggles, a school that teaches nothing about before.
+- [ ] The baker from the prologue, smiling, apron clean, his six names forgotten.
+- [ ] Anyone who left the party lives here and doesn't know them; they can be spoken to.
+- [ ] **Quest lines**:
+  - [ ] **The Letters**: a post office of unopened letters; each delivery a choice (read it aloud and give the grief back, or leave them in peace).
+  - [ ] **The Two Gardeners**: husband and wife as polite strangers; one beginning to remember.
+  - [ ] **The Children's Map**: children born after the offer drawing maps of Old Lethe.
+  - [ ] **The Keeper of the Still**: the one who refused and stays to look after the rest.
+  - [ ] **Linnet's ledger**: names in it belong to people here; does she tell them?
+- [ ] **Vespera says the word**: "The Aetherbloom is coming…"
+- [ ] **The last offer**, to Sera (2.2): accept → the Release ending at once (skip Ch 22 to 24).
+
+### Chapter 22: The Drowned Choir (22:50 to 24:20) · final dungeon, part one
+- [ ] The risen cathedral as a dungeon (halls and tunnels), the bible's lower floors first:
+  - [ ] **The Undercroft** (Lethe's shapes, the releasing song as first sung).
+  - [ ] **The Turning** (the cantors' reasons for the Holding, tender and not wrong to grieve).
+  - [ ] **The Organ of Names** (its pipes down into Old Lethe; where the weight goes).
+  - [ ] **Ilm's cell** (his first book, explaining the one he carries).
+  - [ ] **The First Score** (points to the First Name).
+- [ ] **Every chapter comes back** on the climb: wick-men from the Row guarding Waystones; Dace's Echo on a stair; Cinder's Nameburnt fighting near the lantern (in full if Cinder's Name was done); Tamsin in the narthex: "End of the world. Prices are firm."
+- [ ] **The three voices** (built), as linked mini-bosses at the organ loft.
+- [ ] **Boss: Vespera, the Choir** (built), at the rose window.
+- [ ] **Ilm's last words**: the song unsings them all; names grey out in every menu; Ilm reads each forward, one name a page; the book empties; Ilm is frost, then not even that. (If Ilm took the offer: nobody holds them, and they climb the rest already Unmade.)
+- [ ] **Vespera's name, sung forward**: cut into a lamp on Lampwrights' Row; one syllable each with no gap; Tollen rings the last (if Tollen took the offer: Sera sings the last, no bell). Vespera, singing nothing, is a woman again, mostly; she joins as a guest.
+
+### Chapter 23: The Ink Sea (24:20 to 25:35) · red eclipse
+- [ ] A black ocean under a red eclipse (its own light, neither day nor night): islands of loose letters, Letterkin.
+- [ ] **Boss: the Leviathan** (built), with the reading: Dace ("Sera. You ran."), Aubel, Ellis Ferrow, Odalys's arm's names, Ilm's whole name (the choice to read it into the lantern: flag `ilm_name`; not findable if Ilm took the offer), Vespera's family (her grief comes back: "Oh. It's heavy…").
+- [ ] Opens side story: The First Name.
+
+### Chapter 24: The Aetherbloom (25:35 to 26:35)
+- [ ] The sea's edge (31,9), the aether rising everywhere.
+- [ ] **Final boss: the Everkept** (built), Vespera fighting beside them.
+- [ ] **The choice** at the lantern: Hold, Release or Bloom.
+
+---
+
+## 6. The endings
+
+Each is a full ending with its own credits; Bloom is the intended one; none is a punishment.
+
+- [ ] **Hold**: every held name back at once; the Everkept settles; Vell on its delta as it was the evening of the prologue, lit, Aubel in her workshop, the baker's six names. Vespera sings her family's names every year, every year the first. Last image: Sera on the Ferry Steps at dusk; behind her Isk holds a clear child whose name won't stay. Silent credits.
+- [ ] **Release**: from Ch 21 or the lantern. The party stops knowing one another mid-sentence; a calm empty sea. Last image: Pell poling the Quiet alone; the party walking past each other on the Still's street. Credits in silence, then a lullaby.
+- [ ] **Bloom**: Tollen's last forward reading (Wren says the names if Tollen left); Odalys burns her wrappings (her arm stays kept if she left at Ch 7); Linnet closes her ledger into the lantern; Wren holds the lantern when Sera's hands go clear; Sera lets it go out: "Hold the light steady. Everything else is arithmetic." / "I did the arithmetic."
+- [ ] **Bloom epilogue, one year later**: the aetherblooms on the delta; Isk names Bryn's niece Sera, and it holds; Odalys gives Pell back his own name; the Bellwold tree says Ilm's whole name (if read into the lantern) or the wind says Ilm; Vespera sings once and lets the year close; a single new lamp at dusk with a name the player never sees.
+- [ ] **Choices that colour every ending**: the grove (seedlings in every last shot, or the reef singing under the credits); Grandfather Salt (a flower in the Bloom crowd, or still talking in Hold); Maud's wick (at the Hold window and the first Reading); Under-Vell's lines; held and let-go counts.
+- [ ] **Credits**: a credits scene (names in Vellish sweeping to English), the music per ending, and the sound and art credits already in `public/sfx/CREDITS`.
+- [ ] After the credits: return to the title with the ending marked on the save slot.
+
+---
+
+## 7. Side stories (about 8 to 10 hours)
+
+- [ ] **Relighting Vell** (opens Ch 15, 2:00): dive drowned Vell's streets; cut names into dead lamps with Aubel's knife and Linnet's ledger, street by street; each street raises Sera's Lantern cap; all 41 restores Aubel's workshop. Reward: Aubel's Shade (Sera's ultimate weapon). Needs: the dive, drowned versions of the prologue streets, a 41-street tracker on the map.
+- [~] **The Book of Returned Names** (opens Ch 4, runs all game, 1:30): naming foes is built; the Book isn't. Build: a page per foe kind and person, where what they lost is found (lamps, stones, the Tollhouse wall), the count, a radiant skill for each 10 returned, First Light for the full book.
+- [ ] **Tamsin's Ledger** (Ch 16, 1:00): her jars as sold names; her daughter's name, sold the winter the girl died; track the buyer across three islands. Reward: rare stock; she stops selling grief (the Jar of Grief leaves her shop).
+- [ ] **Cinder's Name** (Ch 16, 0:45): a name that holds because everyone she lives with calls her by it every day. Reward: the raiders join the Ch 22 fight in full.
+- [ ] **Glass Seedlings** (Ch 18 if released, 0:45): carry seedlings to islands with nothing growing. Reward: a glass tree on every island; a line in every ending.
+- [ ] **The Last Hour** (Ch 15, 0:30): climb the drowned Clock Tower (Chapter 5's tower under water) and restart it fully; it replays the hour Vell fell from outside the Court: Vespera's lips shape Mother. Reward: lore; the Hour-Keeper's chime as a summon.
+- [ ] **The First Name** (after Ch 23, 1:30): under the Ink Sea, the first thing ever sung, enormous and tired; Pell was there. Superboss (needs designing, bestiary page, bench at level 80 to 99); Pell's story; the Quiet can dive anywhere.
+
+Hooks kept for later, nothing decided: **the Sea's Edge** and **the Unmade Sea**.
+
+---
+
+## 8. Art, sound and music
+
+- [ ] Places of Acts II to IV as walkable places (streets, halls, tunnels), each in its key light first. The battle sets for them exist (`docs/media/set-pieces.png`); the walkable streets don't.
+- [ ] Portraits (see 2.1).
+- [ ] Wren's and Tollen's battle sprites, poses, deaths, weapon strokes and spell effects; Vespera's guest sprite.
+- [ ] The Pruner, the shelf-golems' Stacks variant (check the bestiary has them), Cinder.
+- [ ] The Flood animation on the world map (Ch 14); the Drowned Choir rising (Ch 20); the red eclipse sky (Ch 23); the aether rising at the edge (Ch 24); the aetherblooms (epilogue).
+- [ ] Music: themes for the Reedways (day and evening), the Downs, Saltmere, the Orchard, Quire, the Bellwold, the Flood, the sea, the Still, the Drowned Choir, the Ink Sea, the Edge; the ending themes (silence, the lullaby, the Bloom). Today's tracks: title, dusk, reading, backwards, run, map, battle, boss, victory, defeat.
+- [ ] Sound gaps: magic is all synthesised (add recorded layers under the big spells); a soft print sound per voice while lines print; wooden doors and gates (stone doors are done); water lapping and diving; bells at a distance for the Bellwold; glass for the Orchard; the ferry's pole.
+- [ ] Recorded footsteps on new surfaces: reed boards, salt crust, glass, ash.
+
+---
+
+## 9. Balance
+
+- [ ] Bench every new story fight at the level a real player has by then: Act I 1 to 5, Act II up to 20, Act III up to 40, Act IV up to 60. Add each to `bench.py`'s story set.
+- [ ] Chapter 1's Smoothfaces (level 1); the Clock Tower climb and the Hour-Keeper (level 4 to 5).
+- [ ] The Kept's tier (see Old Lethe).
+- [ ] Re-bench and refit after Wren, Tollen and Vespera join.
+- [ ] Check the level curve against the chapter times: will a player who doesn't grind reach about 20 by Ch 14, 40 by Ch 20 and 60 by Ch 24? If not, move the curve, not the bosses.
+- [ ] The First Name as the post-game wall (level 80 and up).
+
+---
+
+## 10. Phone
+
+- [ ] Play the whole of Act I on a real phone (sleeves' install); write down what goes wrong.
+- [ ] Touch for every new scene: the offers' wake-or-sleep choice, the split's switching, the rope, the dive.
+- [ ] Lesson cards readable on a phone held sideways.
+
+---
+
+## 11. Code and tooling
+
+- [ ] Split `src/main.ts` (about 4,150 lines): scenes into their own modules (map, plates, walk glue, battle glue, results), keeping `__aether` hooks.
+- [ ] The scripted-street runner (2.1) replaces `wakeBeats` before the third chapter street.
+- [ ] The story-flag registry and save v2 (2.1).
+- [ ] Chapter select for tests (2.1), so a test for Chapter 19 doesn't have to play to Chapter 19.
+- [ ] Suite time: about ten and a half minutes now; it will grow with every chapter. Run chapter tests in parallel browsers, or split into act suites.
+- [ ] One test per chapter (`test_ch05.py` …) checking: the scene order, every fight starts and ends, every choice's flag, errors [], text fits and glyphs exist.
+
+---
+
+## 12. The order of work
+
+1. Ship Chapter 1.
+2. Chapter 5 (the Clock Tower), with the scripted-street runner.
+3. Chapter 7 (Leaving Vell) and the offer system.
+4. Act I polish: Pell's cutscene in Chapter 2, the Echoes, the Knife, the Court's offers as a cutscene, the Row lighting, Odalys's and Pell's portraits. **Act I is then complete.**
+5. Story-flag registry, save v2, chapter select.
+6. Act II in order, Chapters 8 to 14, bringing in Wren (Ch 11) and Tollen (Ch 13), the day cycle (Ch 8), the timed theft (Ch 9), the split (Ch 12) and the Flood (Ch 14).
+7. The Quiet and the sea, then Act III (Chapters 15 to 20, any order), with the side stories that open there.
+8. Act IV (Chapters 21 to 24), the Still's quests, the Drowned Choir's floors.
+9. The three endings, the epilogue, the credits.
+10. The First Name, and whatever is left of the side stories.
+11. Balance pass over the whole game; a full play on a phone.

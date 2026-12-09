@@ -110,6 +110,10 @@ function startUnder(state: UnderState): void {
 }
 /** A saved walk to put back on the next walking scene, instead of a new game. */
 let restoreWalk: WalkSnap | null = null;
+/** A walk to start next instead of a new prologue (Chapter 1), or the same walk to go back to after a fight in it. */
+let nextWalk: Walk | null = null;
+let keepWalk = false;
+let walkFightOn = false;
 let titleSel = 0;
 /** The pause menu and the save slots, drawn over whatever scene is up. */
 type Overlay = { kind: 'pause'; sel: number } | { kind: 'slots'; mode: 'save' | 'load'; sel: number; back: 'pause' | 'title' } | { kind: 'lesson'; id: string; extra?: string; at: number } | null;
@@ -841,7 +845,12 @@ function applyScene(to: Scene): void {
   keys.length = 0;
   const m = sceneMusic(to);
   if (m !== undefined) audio.music(m);
-  if (to === 'walk') {
+  if (to === 'walk' && (keepWalk || nextWalk)) {
+    // Chapter 1, or coming back to it after its fight: the same walk goes on.
+    if (nextWalk) walk = nextWalk;
+    nextWalk = null;
+    keepWalk = false;
+  } else if (to === 'walk') {
     walk = restoreWalk ? Walk.restore(restoreWalk) : new Walk();
     restoreWalk = null;
     walk.onDone = () => {
@@ -887,6 +896,21 @@ function openPlate(kind: PlateKind, id: EncounterId): void {
   go('plate');
 }
 
+/** After the prologue's pages: Chapter 1, waking in the Lamplighters' hall (once); then the map of Vell. */
+function startChapterOne(): void {
+  if (storyFlags.has('ch1')) {
+    go('map');
+    return;
+  }
+  const w = new Walk('wake');
+  w.onDone = () => {
+    storyFlags.add('ch1');
+    go('map');
+  };
+  nextWalk = w;
+  go('walk');
+}
+
 function courtOpen(): boolean {
   return saved.has('oil') && saved.has('ferry') && saved.has('row');
 }
@@ -913,7 +937,7 @@ function plateText(): { kicker: string; title: string; body: string } {
     const d = DISTRICTS.find((x) => x.id === 'row')!;
     // Maud's wick, from the prologue: trimmed, her lamp still holds a glow, and he reads her husband's name from it.
     const maud = storyFlags.has('wick')
-      ? ' At the widow\'s house the lamp in the window still holds a glow: someone trimmed its wick. Ilm reads the name off it, TOMAS FERROW, and in the window Maud\'s smooth face fills back in for one breath. "Thank you. I\'d forgotten what he looked like. I\'d forgotten that I\'d forgotten." Ilm knows the lamp. "I was there," he says. "I heard her take the breath." He won\'t say more.'
+      ? ' At the widow\'s house the lamp in the window still holds a glow: someone trimmed its wick. Ilm reads the name off it, ELLIS FERROW, and in the window Maud\'s smooth face fills back in for one breath. "Thank you. I\'d forgotten what he looked like. I\'d forgotten that I\'d forgotten." Ilm knows the lamp. "I was there," he says. "I heard her take the breath." He won\'t say more.'
       : ' At the widow\'s house the lamp in the window is cold. Ilm passes it without reading.';
     return { kicker: "LAMPWRIGHTS' ROW", title: 'The Row stands while he reads it.', body: d.saved.replace(' Aubel', maud + ' Aubel') };
   }
@@ -1008,6 +1032,15 @@ function update(dt: number): void {
   }
 
   if (scene === 'walk') walk.update(still || overlay ? 0 : dt, overlay ? { left: false, right: false } : held);
+  if (scene === 'walk' && walk.fight && !tr && !walkFightOn) {
+    // Chapter 1: the Smoothfaces in the dark past the lantern.
+    walkFightOn = true;
+    belowSetup.foes = walk.fight.foes;
+    belowSetup.lead = walk.fight.lead;
+    encounter = 'wake';
+    newBattle();
+    go('battle');
+  }
   if (scene === 'explore' && explore && !tr) {
     explore.update(still || overlay ? 0 : dt, overlay ? { left: false, right: false, up: false, down: false } : held);
     if (explore.battle) {
@@ -1167,11 +1200,9 @@ function handleKey(k: string): void {
         else if (prologueIdx < PROLOGUE.length - 1) {
           prologueIdx += 1;
           reveal = 0;
-        } else {
-          go('map');
-        }
+        } else startChapterOne();
       }
-      if (k === 'cancel') go('map');
+      if (k === 'cancel') startChapterOne();
       break;
     case 'map': {
       const open = DISTRICTS.map((d, i) => (districtState(d.id) === 'locked' ? -1 : i)).filter((i) => i >= 0);
@@ -1231,6 +1262,13 @@ function handleKey(k: string): void {
         go('codex');
         break;
       }
+      if (battle.encounter === 'wake' && (k === 'cancel' || k === 'confirm')) {
+        walkFightOn = false;
+        walk.afterFight();
+        keepWalk = true;
+        go('walk');
+        break;
+      }
       if (battle.encounter === 'boss' && (k === 'cancel' || k === 'confirm')) {
         storyFlags.add(`boss:${bossSetup.id}`);
         journey.afterBoss(bossSetup.id, true);
@@ -1287,6 +1325,12 @@ function handleKey(k: string): void {
       if (battle.encounter === 'boss' && !rehearsing && (k === 'cancel' || (k === 'confirm' && optSel === 1))) {
         journey.afterBoss(bossSetup.id, false);
         go('journey');
+        break;
+      }
+      if (battle.encounter === 'wake' && (k === 'cancel' || k === 'confirm')) {
+        // Chapter 1's fight has nowhere to retreat to: the lantern steadies, and they stand again.
+        newBattle();
+        go('battle');
         break;
       }
       if (battle.encounter === 'road' && (k === 'cancel' || (k === 'confirm' && optSel === 1))) {

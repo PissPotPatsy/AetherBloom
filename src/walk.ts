@@ -34,7 +34,7 @@ const FAMILIES = ['marren', 'hask', 'oriel', 'tolly', 'quill', 'sedge', 'brannoc
 const LAMP_WORDS: Record<string, string> = {
   hall: 'THE OLDEST FLAME',
   baker: 'TOLLY MARREN HASK ORIEL PELL RUE',
-  maud: 'TOMAS FERROW',
+  maud: 'ELLIS FERROW',
 };
 const HYMN = 'lamp by lamp we read you home   the river keeps what we let go   say the name and it stays lit   ';
 
@@ -285,6 +285,16 @@ export class Walk {
   private fallen = false;
   private stepT = 0;
 
+  /**
+   * Chapter 1, The Last Lamp: waking in the Lamplighters' hall after the Reading, the Row under water to
+   * the knee, nothing lit but the lantern. 'wake' plays it; 'prologue' is the walk to the Reading.
+   */
+  mode: 'prologue' | 'wake' = 'prologue';
+  /** A fight the walk is asking for (the Smoothfaces in the dark past the light); main takes it from here. */
+  fight: { foes: string[]; lead: string } | null = null;
+  /** Chapter 1's beats: 0 walking to the dark, 1 fought, 2 met Dace on the bridge. */
+  private wakeStage = 0;
+
   // The Court.
   private courtStage = 0;
   private choir: Array<{ x: number; to: number }> = [];
@@ -298,18 +308,85 @@ export class Walk {
   private closeup = -1;
   private water = 46;
 
-  constructor() {
+  constructor(mode: 'prologue' | 'wake' = 'prologue') {
+    this.mode = mode;
+    if (mode === 'wake') {
+      this.wakeUp();
+      return;
+    }
     audio.music('dusk');
     this.intro = 0.0001;
     this.wait(5.2);
     this.say(undefined, 'Vell, at dusk. Tonight is the Reading, and tonight the Lamplighters\u2019 girl is to be named.');
   }
 
+  // ------------------------------------------------------------------ Chapter 1: The Last Lamp
+
+  private wakeUp(): void {
+    audio.music('map');
+    this.street = 'row';
+    this.light = 'night';
+    this.x = 22;
+    this.facing = 1;
+    this.named = true;
+    this.lantern = true;
+    this.flags.add('aubel');
+    this.flags.add('dace');
+    this.join('bryn');
+    this.join('linnet');
+    this.say(undefined, 'Waking. Water to the knee, cold, and the hall dark except for the lamp you are still holding. Only two others are in the hall with you.');
+    this.say('BRYN', 'She\u2019s awake. Good. I was about to start talking to the lamp.', { left: 'sera', right: 'bryn' });
+    this.say('SERA', 'Where is everyone?', { left: 'sera', right: 'bryn', exprL: 'sad' });
+    this.say('LINNET', 'Gone. Or here and not here. (I counted.) The Reading unsang the lamps on the Court\u2019s walls, and every name on them went out with them. Ours were never on them. We\u2019re visitors. And yours was in Aubel\u2019s hands.', { left: 'sera', right: 'linnet' });
+    this.say('BRYN', 'So we\u2019re spared on a technicality. I\u2019ll take it.', { left: 'sera', right: 'bryn' });
+    this.say('LINNET', 'The light costs. Every time it does anything, it burns a little lower. I\u2019ll keep count. Somebody should.', { left: 'sera', right: 'linnet' });
+    this.say(undefined, 'Beyond the lantern\u2019s circle the Row is black, and something in the black is standing very still.');
+  }
+
+  /** Chapter 1 as the walk goes: the fight in the dark, then Dace on the bridge, then the end of the Row. */
+  private wakeBeats(): void {
+    if (this.busy || this.fadeDir !== 0) return;
+    if (this.wakeStage === 0 && this.x > 132) {
+      this.wakeStage = 0.5;
+      this.say(undefined, 'Two of them, standing in the water just past the light. Their faces have gone smooth. One of them still wears the baker\u2019s apron.');
+      this.say('BRYN', 'They\u2019re turning toward the lamp.', { left: 'sera', right: 'bryn' });
+      this.act(() => {
+        this.fight = { foes: ['smoothface', 'smoothface'], lead: 'Two Smoothfaces turn toward the lantern. One wears the baker\u2019s apron.' };
+      });
+    }
+    if (this.wakeStage === 1 && this.x > 222) {
+      this.wakeStage = 2;
+      this.say(undefined, 'Dace Rook is standing on the Lamplighters\u2019 bridge where it crosses the water at the end of the Row. Only a mouth is left of his face.');
+      this.say('DACE', 'Sera, run.', { left: 'sera', exprL: 'sad', right: 'dace', exprR: 'blank' });
+      this.say(undefined, 'There is nothing in him to fight. You walk past him.');
+      this.say('SERA', 'I am.', { left: 'sera', exprL: 'sad', tearL: true, right: 'dace', exprR: 'blank' });
+      this.say('DACE', 'Sera, run.', { left: 'sera', exprL: 'sad', right: 'dace', exprR: 'blank' });
+    }
+    if (this.wakeStage === 2 && this.x > 276) {
+      this.wakeStage = 3;
+      this.say(undefined, 'From the end of the Row you can see across the water. On the Ferry Steps, someone has lit a fire.');
+      this.say('SERA', 'Someone\u2019s still out there.');
+      this.act(() => {
+        this.done = true;
+        this.fadeDir = 1;
+        this.pending = () => this.onDone?.();
+      });
+    }
+  }
+
+  /** Back from the fight in the dark. */
+  afterFight(): void {
+    this.fight = null;
+    this.wakeStage = 1;
+    this.say('LINNET', 'One of them was the baker. He used to leave the end of the loaf on the step for the ferry children. (I wrote that down. I don\u2019t know why.)', { left: 'sera', right: 'linnet' });
+    this.say('BRYN', 'The lamp\u2019s lower. I saw it.', { left: 'sera', right: 'bryn' });
+  }
+
   // ------------------------------------------------------------------ saving
 
   /** Saving is allowed while walking freely, before the Reading starts. */
   get canSave(): boolean {
-    return !this.busy && !this.running && !this.done && this.courtStage === 0;
+    return !this.busy && !this.running && !this.done && this.courtStage === 0 && this.mode === 'prologue';
   }
 
   get placeName(): string {
@@ -369,6 +446,8 @@ export class Walk {
   }
 
   private nearest(): { id: string; label: string; x: number } | null {
+    // Chapter 1: the Row is empty; nobody is left on it to talk to.
+    if (this.mode === 'wake') return null;
     const st = STREETS[this.street];
     const cx = this.x + 7;
     let best: { id: string; label: string; x: number } | null = null;
@@ -700,9 +779,10 @@ export class Walk {
     }
     if (this.chat) this.chat.age += dt;
 
+    if (this.mode === 'wake') this.wakeBeats();
     // Walking.
     const st = STREETS[this.street];
-    const free = !this.queue.length && this.fadeDir === 0 && !this.fallen && (this.street !== 'court' || this.courtStage === 0);
+    const free = !this.queue.length && !this.fight && this.fadeDir === 0 && !this.fallen && (this.street !== 'court' || this.courtStage === 0);
     const dir = free ? (held.left ? -1 : 0) + (held.right ? 1 : 0) : 0;
     this.moving = dir !== 0;
     if (dir !== 0) {
@@ -724,8 +804,9 @@ export class Walk {
     }
     if (this.x > maxX) {
       this.x = maxX;
-      if (st.right && dir > 0) this.exit('right');
+      if (st.right && dir > 0 && this.mode === 'prologue') this.exit('right');
     }
+    if (this.mode === 'wake' && this.x < 4) this.x = 4;
     if (this.street === 'court' && this.courtStage === 0) this.x = Math.max(14, Math.min(128, this.x));
 
     // Followers keep a few paces behind.
@@ -801,7 +882,7 @@ export class Walk {
 
     // People, back to front: the people of the street, the followers, then Sera.
     for (const n of st.npcs) {
-      if (this.street === 'court') continue;
+      if (this.street === 'court' || this.mode === 'wake') continue;
       if ((n.id === 'linnet' || n.id === 'bryn') && this.flags.has(n.id)) continue;
       if (this.running && n.id !== 'dace') continue;
       if (n.id === 'aubel' && this.running) continue;
@@ -821,6 +902,7 @@ export class Walk {
     else drawHero(s, 'sera', Math.round(this.x - cam), FEET - 18, t, this.moving ? 'walk' : 'idle', 0, { flip: this.facing > 0, lantern: this.lantern });
 
     if (this.running && this.street !== 'court') this.drawDark(s, cam, t);
+    if (this.mode === 'wake') this.drawWake(s, cam, t);
     if (this.chat) {
       const f = this.followers.find((ff) => ff.key === this.chat!.key);
       if (f) {
@@ -865,6 +947,52 @@ export class Walk {
             s.g[i] = 0;
             s.bg[i] = INK.ink;
           }
+        }
+      }
+    }
+  }
+
+  /** Chapter 1 over the Row: Dace on the bridge, the river to the knee, and nothing lit past the lantern. */
+  private drawWake(s: Screen, cam: number, t: number): void {
+    // The river, in over the cobbles to the knee: it rises over everyone's feet.
+    for (let y = FEET - 3; y <= FEET + 2; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const w = Math.sin((x + cam) * 0.4 + t * 2 + y) > 0.3;
+        if (y === FEET - 3 && !w) continue;
+        s.set(x, y, w ? '~' : '-', y === FEET - 3 ? INK.frost : INK.slate, y === FEET - 3 ? undefined : INK.ink);
+      }
+    }
+    // The lantern's circle: past it the Row is black.
+    const sx = this.x - cam + 7;
+    for (let y = 3; y < 47; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const d = Math.hypot((x - sx) / 1.6, (y - (FEET - 10)) * 1.1);
+        const k = Math.max(0, Math.min(1, (d - 22) / 14));
+        if (k > 0 && bayerAt(x, y) < k) {
+          const i = y * COLS + x;
+          s.g[i] = 0;
+          s.bg[i] = INK.ink;
+        }
+      }
+    }
+    // Dace's Echo, on the bridge at the end of the Row, once the party has come that far: drawn over the
+    // dark, because what is left of him stands in its own small light.
+    if (this.wakeStage >= 1) {
+      const dx = 262 - cam;
+      if (dx > -16 && dx < COLS) {
+        for (let c = -6; c < 22; c++) s.set(dx + c, FEET - 1, c % 3 ? '=' : '|', INK.slate);
+        drawFolk(s, dx, FEET - FOLK_H - 1, t, { ...STREETS.steps.npcs[1].style!, smooth: 'mouth', prop: 'none' }, false, 'DACE');
+        if (Math.sin(this.bubbleT * 2.2) > -0.2 && !this.busy) this.bubble(s, dx + 3, FEET - FOLK_H - 4, 'Sera, run.');
+      }
+    }
+    // In the dark ahead, before the fight: two faces that are not faces, catching the edge of the light.
+    if (this.wakeStage < 1) {
+      for (const fx of [160, 176]) {
+        const ex = fx - cam;
+        if (ex < 0 || ex >= COLS) continue;
+        if (Math.sin(t * 1.3 + fx) > -0.5) {
+          s.set(ex + 2, FEET - 15, '.', INK.bone);
+          s.set(ex + 4, FEET - 15, '.', INK.bone);
         }
       }
     }
@@ -1483,7 +1611,7 @@ export class Walk {
     s.text(2, 1, 'NAME', INK.dust);
     s.text(8, 1, this.named ? 'SERA VELL' : '\u2014', this.named ? INK.gold : INK.bone);
     s.text(Math.floor((COLS - st.name.length) / 2), 1, st.name, INK.bone);
-    const right = this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
+    const right = this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
     s.text(157 - right.length, 1, right, this.running ? INK.ember : INK.dust);
     s.hline(0, 2, COLS, '-', INK.slate);
   }
@@ -1528,6 +1656,7 @@ export class Walk {
   }
 
   private hint(): string {
+    if (this.mode === 'wake') return this.wakeStage < 1 ? 'The Row is under water and dark. Keep to the light, and walk.' : this.wakeStage < 2 ? 'The bridge is at the far end of the Row.' : 'The end of the Row looks out across the water.';
     if (!this.flags.has('aubel')) return 'Mother Aubel is in her workshop on the Row.';
     if (!this.flags.has('dace')) return 'Dace is waiting at the Ferry Steps with the altar lamps, past the Oil Market.';
     if (!this.flags.has('linnet') || !this.flags.has('bryn')) return 'The Reading starts at the last light. Visitors are still looking for the Court.';

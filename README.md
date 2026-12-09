@@ -42,6 +42,9 @@ The tone is a melancholy fable with body horror at its edges. Unmaking takes a b
 
 ## What's playable now
 
+What is still to come, chapter by chapter, is in [ROADMAP.md](ROADMAP.md).
+
+
 **The prologue: the Reading.** A new game opens in Vell at dusk, on foot. The streets are drawn side-on, a screen and a half wide each, with the party at full size in front of the houses: Lampwrights' Row, the Oil Market and the Ferry Steps. Sera has no name yet (the name field reads "—"). Mother Aubel is cutting the last letters into a shade she won't let you read; the baker's lamp carries six names; Maud Ferrow's husband's lamp keeps guttering, and you can trim its wick or hurry on. Bryn Harrow is unloading salt at the Steps and Linnet Crane is lost in the market, and once you've met them they walk with you. Dace Rook is waiting with the altar lamps.
 
 ![Lampwrights' Row at dusk, Mother Aubel at her workshop](docs/media/walk-row.png)
@@ -60,11 +63,15 @@ In the Court of Names the Choir files in, Vespera sings, and Aubel lights the ne
 
 ![The run: the dark following the party down the Oil Market](docs/media/walk-run.png)
 
-**Act I: the Lantern City.** The prologue's four printed pages play over the black (the last is the three who walked out of the Court), then a map of Vell.
+**Act I: the Lantern City.** The prologue's four printed pages play over the black (the last is the three who walked out of the Court), then Chapter 1.
+
+**Chapter 1: The Last Lamp.** Sera wakes on Lampwrights' Row with the river to her knees and only Bryn and Linnet beside her. It is night and stays night. The lantern makes a circle of light on the street and the dark closes in past its edge. Linnet works out from her ledger why the three of them are still here (neither visitor's name was ever on the Court's lamps, and Sera's was in Aubel's hands); Bryn calls it being spared on a technicality. Eyes catch the light ahead, and the first fight is two Smoothfaces out of the dark, one still in the baker's apron. Further on, Dace's Echo stands at the rail of the Lamplighters' bridge. "Sera, run." "I am." He says it again as she passes. There's no fight; the player will hear that line until the Ink Sea. At the end of the Row there is fire across the water, on the Ferry Steps, and the map of Vell opens.
+
+![Chapter 1: waking on the Row, the Smoothfaces out of the dark, Dace on the bridge](docs/media/chapter1.png)
 
 ![The prologue's last page: Bryn and Linnet](docs/media/act1-prologue.png)
 
-The act runs in order, and each street the party saves stays lit on the map:
+After Chapter 1 the act runs in order, and each street the party saves stays lit on the map:
 
 1. **The Ferry Steps.** Odalys is burning the dead as Hollow Sentries come down the steps. She stands by her pyre until you **Switch** her in, and joins the party once the steps are lit.
 2. **Lampwrights' Row.** An old man drifts down the Row an inch above the water, reading names off the broken shades, and every house he reads rises out of the river. Ilm stands in the middle of the street with his book open toward him and does not fight: the party keeps him standing while the Smoothfaces come down the Row toward the sound of him reading, some of their blows going for him. Every round he stands, another house comes up behind them with its windows lit; six, and the street stands. If he falls, the houses go back under. If you trimmed Maud Ferrow's wick in the prologue, her lamp still holds a glow, and he reads her husband's name from it. He won't come with you yet: "Bring me back a street that can stand by itself, child, and I'll walk with you."
