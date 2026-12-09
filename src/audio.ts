@@ -484,7 +484,7 @@ class AudioEngine {
   }
 
   /** Play one recorded take by its manifest key, at a rate and a share of its usual level. */
-  private takeKey(key: string, rate = 1, scale = 1): boolean {
+  private takeKey(key: string, rate = 1, scale = 1, delay = 0): boolean {
     const bufs = this.takes.get(key);
     const ctx = this.ctx;
     if (!bufs?.length || !ctx) return false;
@@ -503,7 +503,7 @@ class AudioEngine {
     const send = ctx.createGain();
     send.gain.value = TAKE_VERB[key] ?? 0.6;
     g.connect(send).connect(this.verbSend);
-    src.start();
+    src.start(ctx.currentTime + delay);
     return true;
   }
 
@@ -538,6 +538,66 @@ class AudioEngine {
     }
     // Nothing recorded: the drawn blow, as it always was.
     this.sfx(crit ? 'crit' : 'hit');
+  }
+
+  /**
+   * Something falling: the sound of what it was made of coming apart. Stone crumbles in a run of smaller
+   * knocks, glass shatters into falling shards, a bell gives its last toll, brass scatters, and the soft
+   * things (ink, water, smoke, ghosts) slump and hiss away. The drawn hiss of a body leaving goes under all.
+   */
+  fall(mat: Material): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    if (now - (this.lastSfx.get('death') ?? -1) < 0.05) return;
+    // The drawn dissolve, always: it is the sound of a body leaving the fight.
+    this.sfx('death');
+    if (!this.takes.has('hit_flesh')) return;
+    const k = (key: string, rate: number, scale: number, at: number): void => {
+      this.takeKey(key, rate, scale, at);
+    };
+    switch (mat) {
+      case 'stone':
+        k('crit_stone', 0.6, 0.9, 0);
+        [0.16, 0.3, 0.47, 0.68].forEach((at, i) => k('hit_stone', 0.55 + Math.random() * 0.2, 0.55 - i * 0.1, at));
+        break;
+      case 'glass':
+        k('crit_glass', 0.95, 0.9, 0);
+        [0.08, 0.15, 0.24, 0.36, 0.5].forEach((at, i) => k('hit_glass', 1.15 + Math.random() * 0.35, 0.45 - i * 0.07, at));
+        break;
+      case 'metal':
+        k('crit_metal', 0.8, 0.85, 0);
+        k('hit_metal', 0.7, 0.5, 0.28);
+        k('hit_metal', 0.75, 0.3, 0.5);
+        break;
+      case 'wood':
+        k('crit_wood', 0.8, 0.9, 0);
+        k('hit_wood', 0.7, 0.5, 0.22);
+        k('hit_wood', 0.65, 0.3, 0.4);
+        break;
+      case 'bell':
+        k('hit_bell', 0.62, 1.2, 0);
+        break;
+      case 'tin':
+        for (let i = 0; i < 6; i++) k('hit_tin', 0.9 + Math.random() * 0.5, 0.5 - i * 0.06, i * 0.07 + Math.random() * 0.04);
+        break;
+      case 'soft':
+        k('crit_soft', 0.65, 0.7, 0);
+        break;
+      default:
+        k('crit_soft', 0.75, 0.8, 0.05);
+    }
+  }
+
+  /**
+   * The round door rolling aside in its groove: the drawn bed of stone on stone, grit catching (recorded
+   * stone, slowed), and the weight of it settling at the end.
+   */
+  stoneDoor(): void {
+    this.sfx('stoneDoor');
+    if (!this.takes.has('hit_stone')) return;
+    for (let i = 0; i < 9; i++) this.takeKey('hit_stone', 0.38 + Math.random() * 0.15, 0.22 + Math.random() * 0.15, 0.1 + i * 0.15 + Math.random() * 0.08);
+    this.takeKey('crit_stone', 0.45, 1.1, 1.5);
   }
 
   /**

@@ -914,7 +914,7 @@ export class Gallery {
         this.flags.add(`${this.hall.id}:door:${d.id}`);
         this.reading = -1;
         audio.sfx('name');
-        audio.sfx('stoneDoor');
+        audio.stoneDoor();
         window.setTimeout(() => audio.sfx('bookClose'), 300);
       } });
       for (const l of d.opened.slice(2)) this.say(l.who, l.text);

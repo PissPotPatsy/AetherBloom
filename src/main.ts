@@ -1740,7 +1740,7 @@ function battleSound(ev: FxEvent): void {
   }
   else if (ev.kind === 'heal') audio.sfx('heal');
   else if (ev.kind === 'buff') audio.sfx('buff');
-  else if (ev.kind === 'death') audio.sfx('death');
+  else if (ev.kind === 'death') audio.fall(ev.unit && ev.unit.side !== 'party' ? MATERIAL[ev.unit.def.id] ?? MATERIAL[ev.unit.def.sprite] ?? 'flesh' : 'flesh');
   else if (ev.kind === 'spawn') audio.sfx(ev.unit?.side === 'party' ? 'switch' : 'umbral');
   else if (ev.kind === 'dissolve' || ev.kind === 'telegraph') audio.sfx('umbral');
   else if (ev.kind === 'resist') audio.sfx('ward');
@@ -3394,9 +3394,10 @@ function playSoundTest(i: number): void {
     at(ILM_BOOK, 'storm');
     at(ILM_BOOK + 0.95, 'bookClose');
   } else if (e.kind === 'blow') {
-    // A blow, then the same blow as a critical.
+    // A blow, the same blow as a critical, and (for what foes are made of) how it falls.
     audio.blow(e.id, false, e.weapon ?? null);
     window.setTimeout(() => audio.blow(e.id, true, e.weapon ?? null), 650);
+    if (!e.weapon) window.setTimeout(() => audio.fall(e.id), 1500);
   } else if (e.kind === 'step') {
     // Six steps at walking pace on that ground.
     for (let k = 0; k < 6; k++)
@@ -3404,7 +3405,9 @@ function playSoundTest(i: number): void {
         audio.surface = e.id;
         audio.sfx('step');
       }, k * 340);
-  } else audio.sfx(e.id);
+  } else if (e.id === 'stoneDoor') audio.stoneDoor();
+  else if (e.id === 'death') audio.fall('flesh');
+  else audio.sfx(e.id);
 }
 
 function drawSoundTest(): void {
@@ -3418,6 +3421,7 @@ function drawSoundTest(): void {
     screen.text(10, y, e.label, on ? INK.paper : e.kind === 'room' ? INK.teal : e.kind === 'step' || e.kind === 'cast' || e.kind === 'blow' ? INK.brass : INK.slate);
     if (e.kind === 'sfx' || e.kind === 'step' || e.kind === 'blow') {
       const has =
+        e.id === 'stoneDoor' || e.id === 'death' ? rec.has('hit_stone') :
         e.kind === 'step' ? rec.has(`step_${e.id}`) : e.kind === 'blow' ? rec.has(`hit_${e.id}`) : rec.has(e.id) || ((e.id === 'hit' || e.id === 'crit') && rec.has('hit_flesh')) || (e.id === 'parry' && rec.has('crit_metal'));
       screen.text(52, y, has ? 'recorded' : 'drawn', has ? INK.gold : INK.dust);
     }
@@ -3435,7 +3439,7 @@ function drawSoundTest(): void {
     '',
     'A blow sounds like what it lands on: a golem like',
     'stone, a sentry like metal, the Orchard like glass.',
-    'BLOW plays one, then the same as a critical.',
+    'BLOW plays one, a critical, then how it falls.',
     '',
     'Footsteps change with the ground underfoot: stone in',
     'the streets and the halls, boards in the Court of Names,',
@@ -3686,6 +3690,8 @@ if (debugHook) {
     },
     soundTest: (i: number) => playSoundTest(i),
     blow: (m: Material, crit = false, w: Weapon | null = null) => audio.blow(m, crit, w),
+    fall: (m: Material) => audio.fall(m),
+    stoneDoor: () => audio.stoneDoor(),
     soundTestLabels: () => SOUND_TEST.map((e) => e.label),
     fight: (enc: EncounterId) => {
       encounter = enc;
