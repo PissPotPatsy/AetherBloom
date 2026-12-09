@@ -7,7 +7,7 @@ import { Fine, fine } from './fine';
  * expression with the scene. Inserts are close-ups of things: a shade being cut, a lamp in two hands.
  */
 
-export type PortraitKey = 'sera' | 'aubel' | 'dace' | 'bryn' | 'linnet' | 'maud' | 'vespera' | 'baker' | 'odalys' | 'pell';
+export type PortraitKey = 'sera' | 'aubel' | 'dace' | 'bryn' | 'linnet' | 'maud' | 'vespera' | 'baker' | 'odalys' | 'pell' | 'ilm';
 export type Expr = 'calm' | 'smile' | 'sad' | 'shock' | 'sing' | 'blank';
 
 interface Look {
@@ -36,6 +36,7 @@ const LOOKS: Record<PortraitKey, Look> = {
   baker: { skin: INK.bone, shade: INK.rose, coat: INK.plum, coatLit: INK.rose, coatDark: INK.slate, hair: INK.paper, hairDark: INK.bone, eye: INK.slate, head: 'cap', age: 1, collar: INK.bone },
   vespera: { skin: INK.bone, shade: INK.dust, coat: INK.plum, coatLit: INK.lilac, coatDark: INK.panel, hair: INK.plum, hairDark: INK.panel, eye: INK.ink, head: 'veil' },
   odalys: { skin: INK.bone, shade: INK.dust, coat: INK.plum, coatLit: INK.rose, coatDark: INK.panel, hair: INK.plum, hairDark: INK.panel, eye: INK.ember, head: 'bun', collar: INK.ember },
+  ilm: { skin: INK.bone, shade: INK.dust, coat: INK.slate, coatLit: INK.frost, coatDark: INK.panel, hair: INK.paper, hairDark: INK.bone, eye: INK.frost, head: 'hood', age: 2 },
   pell: { skin: INK.ink, shade: INK.ink, coat: INK.panel, coatLit: INK.slate, coatDark: INK.ink, hair: INK.panel, hairDark: INK.ink, eye: INK.gold, head: 'hood', age: 2 },
 };
 
@@ -50,6 +51,7 @@ const NAMES: Record<PortraitKey, string> = {
   baker: 'THE BAKER',
   odalys: 'ODALYS FENN',
   pell: 'PELL',
+  ilm: 'ILM',
 };
 
 function hash(x: number, y: number): number {
@@ -296,6 +298,12 @@ export function paintBust(f: Fine, cx: number, top: number, t: number, key: Port
     }
   }
   if (L.spectacles) f.line(hx - 3, hy - 4, hx + 1, hy - 4, INK.gold);
+  if (key === 'ilm') {
+    // A long white beard, and frost in it; frost on the hood's edge where he has been standing still.
+    f.poly([[hx - 9, hy + 8], [hx + 9, hy + 8], [hx + 6, hy + 30], [hx, hy + 36], [hx - 6, hy + 30]], (x) => (x < hx - 2 ? INK.paper : INK.bone));
+    for (let i = 0; i < 10; i++) f.plot(hx - 7 + hash(i, 21) * 14, hy + 12 + hash(i, 22) * 20, INK.frost);
+    for (let i = 0; i < 12; i++) f.plot(hx - rx - 6 + hash(i, 23) * 6, hy - 18 + hash(i, 24) * 40, INK.frost);
+  }
   // Nose: a stroke of shadow on the far side, a nostril.
   f.line(hx + 1, hy - 1, hx + 2, hy + 5, L.shade);
   f.plot(hx, hy + 6, L.shade);

@@ -3,6 +3,7 @@ import { FOLK_H, drawCloseup, drawFoe, drawFolk, drawHero } from './art';
 import { FolkStyle, fine, paintWordmark } from './fine';
 import type { HeroKey } from './data';
 import { audio } from './audio';
+import type { TrackId } from './audio';
 import type { WalkSnap } from './save';
 import { Expr, PortraitKey, drawInsert, drawPortrait } from './portraits';
 import { PRESETS, WeatherSet, weather } from './weather';
@@ -40,7 +41,7 @@ const LAMP_WORDS: Record<string, string> = {
 const HYMN = 'lamp by lamp we read you home   the river keeps what we let go   say the name and it stays lit   ';
 
 /** How a line is framed: who is in the left and right portraits, their faces, and any close-up insert. */
-interface Shot {
+export interface Shot {
   left?: PortraitKey;
   right?: PortraitKey;
   exprL?: Expr;
@@ -64,6 +65,8 @@ const PORTRAIT_OF: Record<string, PortraitKey> = {
   'THE BAKER': 'baker',
   ODALYS: 'odalys',
   PELL: 'pell',
+  ILM: 'ilm',
+  VESPERA: 'vespera',
 };
 
 /**
@@ -253,6 +256,36 @@ function titled(name: string): string {
 /** The light a street is seen in: the prologue is dusk and night; Act I ends at dawn. */
 export type Light = 'dusk' | 'dawn' | 'day' | 'night';
 
+/** Someone or something standing in a cutscene: a hero, a foe, a townsperson, or a fire to sit by. */
+export interface Figure {
+  kind: 'hero' | 'folk' | 'fire' | 'sleeper';
+  /** A sleeper's coat. */
+  ink?: number;
+  x: number;
+  key?: HeroKey;
+  flip?: boolean;
+  style?: FolkStyle;
+  name?: string;
+  /** Asleep: lying down. */
+  asleep?: boolean;
+}
+
+/** A cutscene from anywhere: a street, its light, who is there, and what is said. */
+export interface SceneSpec {
+  street: StreetId;
+  light: Light;
+  x: number;
+  facing?: 1 | -1;
+  party: HeroKey[];
+  /** The header's right side: the chapter, or what the night is. */
+  title: string;
+  music?: TrackId | null;
+  /** The Court after the Reading: the nave under water, every lamp dark, Vespera at the altar. */
+  drowned?: boolean;
+  figures?: Figure[];
+  lines: Array<{ who?: string; text?: string; shot?: Shot; wait?: number; quiet?: boolean }>;
+}
+
 export class Walk {
   street: StreetId = 'row';
   light: Light = 'dusk';
@@ -306,7 +339,7 @@ export class Walk {
    * Chapter 1, The Last Lamp: waking in the Lamplighters' hall after the Reading, the Row under water to
    * the knee, nothing lit but the lantern. 'wake' plays it; 'prologue' is the walk to the Reading.
    */
-  mode: 'prologue' | 'wake' | 'tower' | 'leave' | 'fare' = 'prologue';
+  mode: 'prologue' | 'wake' | 'tower' | 'leave' | 'fare' | 'scene' = 'prologue';
   /** Chapter 7: 0 at the Court's doors, 1 Ilm, 2 the cost, 3 the Lamplighters, 4 the ferry, 5 on the water. */
   private leaveStage = 0;
   /** A quiet beat: no header, no hints. */
@@ -315,6 +348,10 @@ export class Walk {
   private nightT = 0;
   /** Chapter 2: where Pell's ferry is, coming in out of the dark (-30 before it is seen). */
   private pellX = -30;
+  /** A cutscene's people, and its header. */
+  private figures: Figure[] = [];
+  private sceneTitle = '';
+  private drowned = false;
   /** Odalys answered the voice and left. */
   private odalysGone = false;
   /** A fight the walk is asking for (the Smoothfaces in the dark past the light); main takes it from here. A boss fight names its boss. */
@@ -341,7 +378,7 @@ export class Walk {
   private closeup = -1;
   private water = 46;
 
-  constructor(mode: 'prologue' | 'wake' | 'tower' | 'leave' | 'fare' = 'prologue') {
+  constructor(mode: 'prologue' | 'wake' | 'tower' | 'leave' | 'fare' | 'scene' = 'prologue') {
     this.mode = mode;
     if (mode === 'wake') {
       this.wakeUp();
@@ -359,6 +396,8 @@ export class Walk {
       this.fare();
       return;
     }
+    // A cutscene is filled in by Walk.scene, not here.
+    if (mode === 'scene') return;
     audio.music('dusk');
     this.intro = 0.0001;
     this.wait(5.2);
@@ -508,6 +547,87 @@ export class Walk {
       this.fadeDir = 1;
       this.pending = () => this.onDone?.();
     });
+  }
+
+  // ------------------------------------------------------------------ cutscenes
+
+  /** A cutscene anywhere, from a spec: it plays its lines and then hands back to whoever started it. */
+  static scene(spec: SceneSpec): Walk {
+    const w = new Walk('scene');
+    w.street = spec.street;
+    w.light = spec.light;
+    w.x = spec.x;
+    w.facing = spec.facing ?? 1;
+    w.named = true;
+    w.lantern = true;
+    w.flags.add('aubel');
+    w.flags.add('dace');
+    for (const k of spec.party) w.join(k);
+    w.figures = spec.figures ?? [];
+    w.sceneTitle = spec.title;
+    if (spec.drowned) {
+      w.drowned = true;
+      w.vespera = true;
+      w.darkRows = 7;
+      w.water = 38;
+    }
+    audio.music(spec.music ?? null);
+    for (const l of spec.lines) {
+      if (l.quiet !== undefined) {
+        const q = l.quiet;
+        w.act(() => {
+          w.quiet = q;
+        });
+      }
+      if (l.wait) w.wait(l.wait);
+      if (l.text) w.say(l.who, l.text, l.shot);
+    }
+    w.act(() => {
+      w.done = true;
+      w.fadeDir = 1;
+      w.pending = () => w.onDone?.();
+    });
+    return w;
+  }
+
+  /** A cutscene's people, among the company. */
+  private drawFigures(s: Screen, cam: number, t: number): void {
+    // Cells drawn over the street must clear its fine print, or the dots of the houses show through.
+    const cell = (x: number, y: number, ch: string, ink: number): void => {
+      if (x < 0 || x >= COLS) return;
+      s.g[y * COLS + x] = 0;
+      s.set(x, y, ch, ink, INK.ink);
+    };
+    for (const f of this.figures) {
+      const x = f.x - cam;
+      if (x < -20 || x > COLS + 4) continue;
+      if (f.kind === 'hero' && f.key) drawHero(s, f.key, x, FEET - 18, t, f.asleep ? 'fallen' : 'idle', 0, { flip: !!f.flip });
+      else if (f.kind === 'folk' && f.style) drawFolk(s, x, FEET - FOLK_H, t, f.style, !!f.flip, f.name ?? '');
+      else if (f.kind === 'sleeper') {
+        // Someone asleep under their coat, drawn in the dot layer so it sits in the street's own light.
+        const px = (x + 6) * 2;
+        const py = (FEET - 1) * 4 + 2;
+        const breath = Math.sin(t * 1.3 + f.x) * 0.8;
+        fine.ellipse(px, py - 2, 11, 4 + breath, (xx) => (xx < px - 4 ? INK.dust : f.ink ?? INK.slate));
+        fine.ellipse(px - 12, py - 3, 3, 3, INK.bone);
+        fine.line(px - 10, py + 2, px + 11, py + 2, INK.ink);
+        // Resolve now: a hero drawn after this mirrors whatever dots are still pending.
+        fine.resolve(s);
+      } else if (f.kind === 'fire') {
+        // A small fire in the dot layer: embers rising, a ring of stones.
+        const px = x * 2;
+        const py = FEET * 4;
+        for (let i = 0; i < 26; i++) {
+          const k = (t * 1.7 + i * 0.137) % 1;
+          const fx = px + Math.sin(i * 2.3 + t * 3) * (4 - k * 3);
+          const fy = py - 2 - k * 16;
+          fine.plot(fx, fy, k < 0.35 ? INK.gold : k < 0.7 ? INK.ember : INK.rose);
+        }
+        fine.ellipse(px, py - 3, 4, 3, INK.gold);
+        for (let d = -7; d <= 7; d += 2) fine.plot(px + d, py + 1, INK.dust);
+        fine.resolve(s);
+      }
+    }
   }
 
   // ------------------------------------------------------------------ Chapter 2: the fare
@@ -1366,6 +1486,7 @@ export class Walk {
     }
     if (this.mode === 'leave' && this.nightT <= 0) this.drawLeave(s, cam, t);
     if (this.mode === 'fare') this.drawFare(s, cam, t);
+    if (this.mode === 'scene') this.drawFigures(s, cam, t);
     if (!(this.street === 'court' && this.courtStage > 0)) {
       for (const f of this.followers) this.drawWalker(s, f.key, f.w.x - cam, f.w.facing, t, true);
     }
@@ -2233,7 +2354,8 @@ export class Walk {
     for (const c of this.choir) if (c.x < COLS) drawFoe(s, 'echo', Math.round(c.x), 20, t, this.vespera ? 'cast' : 'idle');
     if (this.vespera) drawFoe(s, 'vespera1', 72, 14, t, this.darkRows > 0 ? 'cast' : 'idle');
 
-    // The congregation, and the party in its pew.
+    // The congregation, and the party in its pew. After the Reading the pews are empty and under the water.
+    if (!this.drowned) {
     drawFolk(s, 24, FEET - FOLK_H, t, this.pewSmooth ? { ...PEW_A, smooth: 'blank' } : PEW_A);
     drawFolk(s, 118, FEET - FOLK_H, t, this.darkRows >= 3 ? { ...PEW_B, smooth: 'blank' } : PEW_B);
     drawFolk(s, 96, FEET - FOLK_H, t, this.daceSmooth ? { ...DACE, smooth: 'mouth', prop: 'none' } : DACE);
@@ -2241,6 +2363,7 @@ export class Walk {
     if (this.aubelX > -20) drawFolk(s, Math.round(this.aubelX), FEET - FOLK_H, t, AUBEL, true);
     drawHero(s, 'ilm', 142, FEET - 18, t, 'idle');
     for (let i = 0; i < 5; i++) s.set(144 + i * 2, FEET - 1, (i + Math.floor(t * 3)) % 2 ? '*' : '.', INK.frost);
+    }
     if (this.courtStage > 0) {
       drawHero(s, 'bryn', 4, FEET - 16, t, 'idle', 0, { flip: true });
       drawHero(s, 'linnet', 40, FEET - 18, t, this.darkRows > 0 ? 'cast' : 'idle', 0, { flip: true });
@@ -2306,7 +2429,7 @@ export class Walk {
     s.text(8, 1, this.named ? 'SERA VELL' : '\u2014', this.named ? INK.gold : INK.bone);
     const title = this.nightT > 0 ? 'THE LETHE-VELL' : this.street === 'tower' ? TOWER_FLOORS[towerFloor(this.x)].name.replace('THE CLOCK TOWER \u00b7 ', '') : st.name;
     s.text(Math.floor((COLS - title.length) / 2), 1, title, INK.bone);
-    const right = this.quiet ? '' : this.mode === 'fare' ? 'CHAPTER 2 \u00b7 THE FERRY STEPS' : this.mode === 'leave' ? 'CHAPTER 7 \u00b7 LEAVING VELL' : this.mode === 'tower' ? 'CHAPTER 5 \u00b7 THE CLOCK TOWER' : this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
+    const right = this.quiet ? '' : this.mode === 'scene' ? this.sceneTitle : this.mode === 'fare' ? 'CHAPTER 2 \u00b7 THE FERRY STEPS' : this.mode === 'leave' ? 'CHAPTER 7 \u00b7 LEAVING VELL' : this.mode === 'tower' ? 'CHAPTER 5 \u00b7 THE CLOCK TOWER' : this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
     s.text(157 - right.length, 1, right, this.running ? INK.ember : INK.dust);
     s.hline(0, 2, COLS, '-', INK.slate);
   }

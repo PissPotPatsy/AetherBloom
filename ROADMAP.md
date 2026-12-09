@@ -47,11 +47,11 @@ Not built: the chapters of Acts II, III and IV as story (their places, foes and 
 - [x] Maud's wick: if trimmed in the prologue, Ilm reads her husband's name from the glow and her face fills in for one line; "I was there."
 - [x] He won't come; Aubel's workshop empty; wax trail to the Oil Market.
 - [x] Maud's husband is **Ellis Ferrow** everywhere (the prologue lamp and the Row said Tomas; Under-Vell and the Leviathan say Ellis). Fixed with Chapter 1.
-- [ ] Maud's moment as a cutscene with her portrait (it is plate text now).
+- [x] Maud's moment is a scene: Ilm reads the lamp ("Ellis Ferrow."), Maud's face fills in, "I was there." (Ilm now has a portrait: a hood, a long white beard with frost in it.)
 
 ### Chapter 4: The Oil Market (2:40 to 3:25)
 - [x] Wick-men; the Wick-mother healing them; radiant makes Sera's lamp gutter; Name after three rounds; "Aubel."
-- [~] "Oh. There it is. It suits you." Check the line plays as a cutscene with Aubel's portrait when she goes (not only a battle bark).
+- [x] "Oh. There it is. It suits you." is a scene with Aubel's portrait when she is given her name, before the Knife's page.
 - [x] **The Lampwright's Knife** as the fight's reward: its own page after the Oil Market ("Her knife, in the ash."), the close-up of the knife on the shade, the flag `knife`.
 - [ ] The Book of Returned Names opens here (see side stories).
 
@@ -69,7 +69,7 @@ Not built: the chapters of Acts II, III and IV as story (their places, foes and 
 
 ### Chapter 6: The Drowned Court (3:55 to 4:25)
 - [x] The Warden and Sentries, then Vespera the Veil; the glimpse ("Not tonight."); the turn animation.
-- [~] The four offers-that-aren't ("You were named an hour before the end…" and the rest) are on the plate. Make them a cutscene: Vespera's portrait facing each hero's in turn (needs Odalys's portrait).
+- [x] The four offers-that-aren't are a scene in the drowned Court before the bells: Vespera's portrait facing each hero's in turn; the Court's page now only sets the place.
 - [ ] **Victory**: Lampwrights' Row remembers its name. Its lamps come on all at once, Aubel's workshop among them, as an animated beat on the map (the Row's line lighting end to end), not only text. Vespera walks out across the water, downriver.
 
 ### Chapter 7: Leaving Vell (4:25 to 4:40)
@@ -102,7 +102,7 @@ Build each when the first chapter that needs it is built, not before.
 
 ### 2.1 Story scenes
 - [ ] **A scripted-street runner.** Chapters 1 and 5 hard-code their beats in `Walk` (`wakeBeats`, `towerBeats`). Turn them into data: a list of beats with a trigger (x past, fight won, line done), lines, a fight, and a stage change, so each chapter's streets are a table, not code. Do it before Chapter 7's dawn street.
-- [ ] **Cutscenes from anywhere** (the plate, the map, a hall), not only from walks.
+- [x] **Cutscenes from anywhere**: `src/scenes.ts` (data) played by `Walk.scene`, with figures (heroes, townsfolk, a fire, sleepers) and a drowned Court. Used for the Court's offers, Maud, Aubel and the first Waystone night.
 - [ ] **Portraits** for everyone who speaks in a cutscene. Missing: Odalys, Ilm, Pell, Nan Tolly, Hesper Vane, Tamsin Quill, Hesk Fenn, Cinder, Isk Marrow, Grandfather Salt, Bryn's sister, Wren, Ysolde, Ottilie Quaire, Tollen, Vespera unveiled (Act IV), the Keeper of the Still. Each needs a look, its expressions (calm, smile, sad, shock, sing, blank) and a voice in `personality.ts`.
 - [ ] **The story-flag registry.** Every choice the endings remember, written down in one place (`src/story.ts`), saved, shown in a debug hook: `wick` (Maud), `lines` (Under-Vell), `offer_odalys`, `offer_ilm`, `offer_tollen`, `offer_sera`, `salt` (Grandfather Salt), `grove` (the Glass Orchard), `ilm_name` (read into the lantern), the held and let-go counts, which memories were given to Ilm, Cinder's name, the seedlings carried.
 - [ ] **Save version 2.** The save is `v: 1`; story flags, chapter, roster changes (someone left), the sea, the Quiet's position. Old saves load into v2 with defaults.
@@ -155,7 +155,7 @@ The craft guide's rules, as work. Every beat in this roadmap also passes the bea
 - [x] **Names end fights quietly.** No victory music and no victory bark when the last foe goes by name: the hymn's first phrase on one bell (`given`), and the page reads GIVEN BACK with the names (Aubel, Hesk Fenn, Ottilie Quaire for the bosses that go by another name).
 - [ ] **The hymn as the one melody.** Write the hymn as a melody (from the Reading's voice line), then rebuild the tracks from it: Backwards as the hymn reversed (computed from the same notes), Vespera's theme, Sera's (its first line), Ilm's (a cantor line under it), each place's quote of it in its own instrument. The prologue's Reading stops before the last line; the full hymn is played only at the end of the Bloom; Hold loops it short of the end; Release has a lullaby instead.
 - [ ] **Trim the wick** as the gesture of the game: the prologue's prompt (built), Tobin's lamp (built as a line; make it the same prompt), Chapter 7's oldest flame, the Bloom's last prompt.
-- [ ] **Waystone nights.** After each chapter's last fight, a short night scene at a Waystone with one companion doing something ordinary. Keep a log of which nights the player saw (Chapter 17 offers them as memories of Ilm; the Bloom recalls them). From Chapter 8 on, one per chapter; Act I gets one at the Clock Tower's foot after Chapter 5 and one on the water in Chapter 7.
+- [~] **Waystone nights.** Built: the first, after Chapter 5 (Linnet's tallies by the fire; flag `night:linnet`). Still: one per chapter from Chapter 8, and the log Chapter 17 reads. After each chapter's last fight, a short night scene at a Waystone with one companion doing something ordinary. Keep a log of which nights the player saw (Chapter 17 offers them as memories of Ilm; the Bloom recalls them). From Chapter 8 on, one per chapter; Act I gets one at the Clock Tower's foot after Chapter 5 and one on the water in Chapter 7.
 - [ ] **The held-back colour.** A sixteenth ink, a living green, unused anywhere until the aetherblooms.
 - [ ] **The player's credits.** The ledger keeps the order names were read; every ending's credits list them with what became of each.
 
@@ -399,7 +399,7 @@ Hooks kept for later, nothing decided: **the Sea's Edge** and **the Unmade Sea**
 1. ~~Ship Chapter 1~~ done.
 2. ~~Chapter 5 (the Clock Tower)~~ done.
 3. ~~Chapter 7 (Leaving Vell) and the offer system~~ done.
-4. Act I polish: ~~Pell's scene in Chapter 2, the Echoes, the Knife, Odalys's and Pell's portraits, quiet name endings~~ done; still: the Court's offers as a cutscene, the Row lighting on the map, Maud's moment and Aubel's line as cutscenes, the Act I Waystone nights. **Act I is then complete.**
+4. ~~Act I polish: Pell's scene, the Echoes, the Knife, portraits, quiet name endings, the Court's offers, Maud, Aubel, the first Waystone night~~ done. Left small: the Row lighting up on the map (Chapter 7's opening tells it), Sera's see-through hand, Odalys's absence in the shop and codex.
 5. Story-flag registry, save v2, chapter select.
 6. Act II in order, Chapters 8 to 14, bringing in Wren (Ch 11) and Tollen (Ch 13), the day cycle (Ch 8), the timed theft (Ch 9), the split (Ch 12) and the Flood (Ch 14).
 7. The Quiet and the sea, then Act III (Chapters 15 to 20, any order), with the side stories that open there.

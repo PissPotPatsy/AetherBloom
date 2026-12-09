@@ -27,6 +27,8 @@ import { Walk } from './walk';
 import { Gallery } from './gallery';
 import { bookAt, drawReadingBook } from './book';
 import { drawInsert } from './portraits';
+import { aubelGoesOut, courtOffers, maudAtHerWindow, nightWithLinnet } from './scenes';
+import type { SceneSpec } from './walk';
 import { Explore, UnderState } from './explore';
 import { NAMES, ledgerSnapshot, restoreLedger } from './ledger';
 import { DARK_BORN as DARK_SET, GOALS, GOAL_COST, GOAL_LABEL, Goal, LANTERN_X, hazardFor, pairName, teamDesc } from './tactics';
@@ -930,13 +932,25 @@ function afterStreetWin(): void {
     // Chapter 2's end: Pell's ferry, the fare, and Odalys paying it off her arm.
     startFare();
   } else if (battle.encounter === 'row') {
-    if (storyFlags.has('wick')) storyFlags.add('maud:read');
-    openPlate('rowEnd', 'row');
+    if (storyFlags.has('wick')) {
+      // Maud at her window, if her wick was trimmed: a scene, then the Row's page.
+      storyFlags.add('maud:read');
+      playScene(maudAtHerWindow(), () => openPlate('rowEnd', 'row'));
+    } else openPlate('rowEnd', 'row');
   } else if (battle.encounter === 'oil') {
     // Aubel's knife, left in the ash: the way streets are saved from here on.
     storyFlags.add('knife');
-    openPlate('oilEnd', 'oil');
+    if (battle.givenBack.includes('Aubel')) playScene(aubelGoesOut(), () => openPlate('oilEnd', 'oil'));
+    else openPlate('oilEnd', 'oil');
   } else go('map');
+}
+
+/** Play a cutscene, then whatever comes after it. */
+function playScene(spec: SceneSpec, then: () => void): void {
+  const w = Walk.scene(spec);
+  w.onDone = then;
+  nextWalk = w;
+  go('walk');
 }
 
 /** Chapter 2's end, after the Steps are lit: Pell's ferry and the fare. */
@@ -968,7 +982,9 @@ function startTower(): void {
     saved.add('clock');
     storyFlags.add('boss:hourkeeper');
     journey.beaten.add('hourkeeper');
-    go('map');
+    // The first night at a Waystone (docs/CRAFT.md): nothing happens, and it is kept.
+    storyFlags.add('night:linnet');
+    playScene(nightWithLinnet(), () => go('map'));
   };
   nextWalk = w;
   go('walk');
@@ -1001,7 +1017,9 @@ function plateText(): { kicker: string; title: string; body: string } {
   if (plate === 'rowEnd') {
     const d = DISTRICTS.find((x) => x.id === 'row')!;
     // Maud's wick, from the prologue: trimmed, her lamp still holds a glow, and he reads her husband's name from it.
-    const maud = storyFlags.has('wick')
+    const maud = storyFlags.has('maud:read')
+      ? ''
+      : storyFlags.has('wick')
       ? ' At the widow\'s house the lamp in the window still holds a glow: someone trimmed its wick. Ilm reads the name off it, ELLIS FERROW, and in the window Maud\'s smooth face fills back in for one breath. "Thank you. I\'d forgotten what he looked like. I\'d forgotten that I\'d forgotten." Ilm knows the lamp. "I was there," he says. "I heard her take the breath." He won\'t say more.'
       : ' At the widow\'s house the lamp in the window is cold. Ilm passes it without reading.';
     return { kicker: "LAMPWRIGHTS' ROW", title: 'The Row stands while he reads it.', body: d.saved.replace(' Aubel', maud + ' Aubel') };
@@ -1299,7 +1317,14 @@ function handleKey(k: string): void {
         }
         if (plate === 'district' && plateId === 'clock') {
           startTower();
-        } else if (plate === 'district' || plate === 'court') {
+        } else if (plate === 'court') {
+          // Chapter 6: Vespera speaks to each of them first, and asks for nothing yet. Then the bells.
+          playScene(courtOffers(!storyFlags.has('offer_odalys')), () => {
+            encounter = 'court';
+            newBattle();
+            go('battle');
+          });
+        } else if (plate === 'district') {
           encounter = plateId;
           newBattle();
           go('battle');
@@ -4227,6 +4252,7 @@ if (debugHook) {
     audio,
     storyFlags: () => storyFlags,
     saved: () => saved,
+    scene: (id: string) => playScene(({ court: () => courtOffers(true), maud: maudAtHerWindow, aubel: aubelGoesOut, night: nightWithLinnet } as Record<string, () => SceneSpec>)[id](), () => go('map')),
     chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : startChapterOne()),
     screen,
     state: () => ({ scene, phase: battle.phase, outcome: battle.outcome, awaiting: battle.awaiting, mapSel }),

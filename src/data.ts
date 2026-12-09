@@ -508,7 +508,7 @@ export const DISTRICTS: Array<{
     name: 'THE COURT OF NAMES',
     kicker: 'THE DROWNED COURT',
     title: 'Vespera asks for nothing yet.',
-    body: 'She does not attack. She speaks to each of them by what they carry. To Sera: "You were named an hour before the end. You don\'t owe this city a lifetime." To Odalys: "Your arm aches with people you never met." To Linnet: "Ask your Registrar what forever weighs." To Bryn: "You\'re a long way from your salt." Then the bells begin.',
+    body: 'The cathedral where the Choir sang the Reading backwards. The river is in the nave now, over the pews, and every lamp on the walls is dark. Vespera is waiting at the altar.',
     saved: 'The Court folds back into its page.',
     foes: 'Hollow Sentries, the Choir Warden, Vespera, the Veil',
     x: 82,
