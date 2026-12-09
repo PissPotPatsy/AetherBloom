@@ -575,12 +575,14 @@ export function paintMoon(f: Fine, cellX: number, cellY: number): void {
 // ---------------------------------------------------------------- Ilm, in fine print
 
 /**
- * Ilm, Warden of Storms: narrow, stooped one cell toward the foes, hem eight wide, a book of the
- * words that remain in his near hand, and a staff that is the tallest point in the party, with a
- * ring of frost turning above it. He never steps; the hem drifts over a scatter of frost. He lifts
- * the staff and the book to cast, draws the staff back on the windup and drives it forward to strike.
+ * Ilm, Warden of Storms: narrow, stooped one cell toward the foes, hem eight wide, and the book of
+ * the words that remain held to his chest in both hands, a little frost turning about it; a plain
+ * walking staff leans in the crook of his arm. He never
+ * steps; the hem drifts over a scatter of frost. To cast, the book leaves his hands (the battle draws it
+ * floating open in front of him) and he puts a hand forward, palm out, or both for the great spells
+ * (`palms`: 0 none, 1 one hand, 2 both).
  */
-export function paintIlm(f: Fine, cellX: number, cellY: number, t: number, pose: FinePose = 'idle', blend?: PoseBlend): void {
+export function paintIlm(f: Fine, cellX: number, cellY: number, t: number, pose: FinePose = 'idle', blend?: PoseBlend, palms = 0): void {
   const ox = cellX * 2;
   const oy = cellY * 4;
   const P = (x: number, y: number): [number, number] => [ox + x, oy + y];
@@ -599,7 +601,7 @@ export function paintIlm(f: Fine, cellX: number, cellY: number, t: number, pose:
   f.line(ox + 11, oy + 39, ox + 10, oy + 44, INK.brass);
 
   // Hood, pushed forward of the body: he leans in, and further into a strike.
-  const [leanF] = mixPose({ idle: [0], walk: [-1], strike: [-2], windup: [1] }, pose, blend);
+  const [leanF] = mixPose({ idle: [0], walk: [-1], strike: [-2], windup: [1], cast: [-1] }, pose, blend);
   const lean = Math.round(leanF);
   f.ellipse(ox + 13 + lean, oy + 10, 5, 8, (x) => (x < ox + 10 + lean ? INK.sage : x > ox + 16 + lean ? INK.slate : INK.teal));
   f.plot(ox + 12 + lean, oy + 1, INK.teal);
@@ -609,61 +611,66 @@ export function paintIlm(f: Fine, cellX: number, cellY: number, t: number, pose:
   f.poly([P(11 + lean, 15), P(15 + lean, 15), P(14 + lean, 22), P(12 + lean, 22)], INK.bone);
   f.plot(ox + 13 + lean, oy + 23, INK.bone);
 
-  // Near arm and the book of names: held open and high to cast.
-  // His habit: he lifts the book close to read a name in it, and bows his head to it.
-  const read = pose === 'idle' && !blend ? habitK(t, 2, 11, 3.2) : 0;
-  const [bxF, byF] = mixPose({ idle: [3 + read, 33 - read * 10], cast: [1, 18], guard: [4, 30] }, pose, blend);
-  const bx = Math.round(bxF);
-  const by = Math.round(byF);
-  thick(f, ox + 9, oy + 21, ox + bx + 3, oy + by, robe);
-  f.rect(ox + bx, oy + by, 5, 6, INK.bone);
-  f.line(ox + bx, oy + by, ox + bx, oy + by + 5, INK.plum);
-  f.line(ox + bx + 2, oy + by + 2, ox + bx + 3, oy + by + 2, INK.dust);
-  f.line(ox + bx + 2, oy + by + 4, ox + bx + 3, oy + by + 4, INK.dust);
-  if (env.weapon === 'ilm1') {
-    // Someone else's notes, in the margin, in lilac.
-    f.line(ox + bx + 4, oy + by + 1, ox + bx + 4, oy + by + 5, INK.lilac);
-    f.plot(ox + bx + 1, oy + by + 1, INK.lilac);
-  }
+  // A plain walking staff, ash wood, leaned into the crook of his far arm: something to lean on, not
+  // to cast with. When he casts it stands where he leaves it.
+  const [stF] = mixPose({ idle: [0], walk: [1], windup: [2], strike: [-2], guard: [0], cast: [3] }, pose, blend);
+  const st = Math.round(stF);
+  f.line(ox + 27 + st, oy + 67, ox + 21 + st, oy + 1, INK.dust);
+  f.line(ox + 26 + st, oy + 67, ox + 20 + st, oy + 1, INK.brass);
+  f.rect(ox + 19 + st, oy - 1, 3, 2, INK.dust);
 
-  // The staff, by pose: base and top.
-  const staves: Record<string, [number, number, number, number]> = {
-    idle: [26, 68, 26, -6],
-    guard: [24, 66, 24, -6],
-    cast: [26, 58, 26, -16],
-    windup: [22, 66, 32, -4],
-    strike: [30, 64, 4, -2],
-  };
-  const [sbx, sby, stx, sty] = mixPose(staves, pose, blend).map(Math.round);
-  const hx = ox + stx + (sbx - stx) * 0.55;
-  const hy = oy + sty + (sby - sty) * 0.55;
-  thick(f, ox + 19, oy + 21, hx, hy, robe);
-  f.line(ox + sbx, oy + sby, ox + stx, oy + sty, INK.brass);
-  f.line(ox + sbx + 1, oy + sby - 2, ox + stx + 1, oy + sty + 2, INK.dust);
-  f.rect(ox + stx - 1, oy + sty - 1, 3, 2, INK.gold);
-  f.plot(hx, hy, INK.bone);
+  const casting = palms !== 0;
+  if (!casting) {
+    // Both arms in to the chest, holding the book closed against him. His habit: he lifts it to read a
+    // name in it, and bows his head to it.
+    const read = pose === 'idle' && !blend ? habitK(t, 2, 11, 3.2) : 0;
+    const [bxF, byF] = mixPose({ idle: [7, 30 - read * 6], cast: [6, 26], guard: [8, 27], windup: [10, 29], strike: [2, 27] }, pose, blend);
+    const bx = Math.round(bxF);
+    const by = Math.round(byF);
+    thick(f, ox + 9, oy + 21, ox + bx, oy + by + 3, robe);
+    thick(f, ox + 19, oy + 21, ox + bx + 8, oy + by + 4, robe);
+    // The book: a thick old binding, plum, with a bone edge of pages and a frost clasp.
+    f.rect(ox + bx, oy + by, 9, 7, INK.plum);
+    f.line(ox + bx + 1, oy + by + 6, ox + bx + 8, oy + by + 6, INK.bone);
+    f.line(ox + bx + 8, oy + by + 1, ox + bx + 8, oy + by + 6, INK.bone);
+    f.plot(ox + bx + 4, oy + by + 3, INK.frost);
+    f.line(ox + bx + 1, oy + by + 1, ox + bx + 6, oy + by + 1, INK.lilac);
+    if (env.weapon === 'ilm1' || env.weapon === 'ilm3') f.line(ox + bx + 2, oy + by + 3, ox + bx + 2, oy + by + 5, INK.lilac);
+    if (env.weapon === 'ilm2') f.rect(ox + bx, oy + by + 2, 9, 1, INK.dust);
+    if (env.weapon === 'ilm_wall') f.line(ox + bx + 1, oy + by + 4, ox + bx + 6, oy + by + 4, INK.gold);
+    f.plot(ox + bx, oy + by + 3, INK.bone);
+    f.plot(ox + bx + 9, oy + by + 4, INK.bone);
+  } else {
+    // A hand put out toward the foes, palm forward, fingers up; both, for the great spells.
+    const hand = (sx: number, sy: number, hx: number, hy: number): void => {
+      thick(f, ox + sx, oy + sy, ox + hx + 2, oy + hy + 2, robe);
+      f.rect(ox + hx, oy + hy - 1, 3, 4, INK.bone);
+      for (let k = 0; k < 4; k++) f.plot(ox + hx + (k % 2), oy + hy - 2 - Math.floor(k / 2), INK.bone);
+      f.plot(ox + hx - 1, oy + hy + 1, INK.bone);
+    };
+    if (palms < 0) {
+      // The book has left his hands: they stay open and low in front of him, as if still holding its shape.
+      hand(9, 21, 3, 31);
+      hand(19, 22, 9, 32);
+    } else {
+      hand(9, 21, -4, 22);
+      if (palms > 1) hand(19, 22, -2, 30);
+      else thick(f, ox + 19, oy + 21, ox + 17, oy + 34, robe);
+    }
+  }
 
   f.outline(INK.ink);
 
-  // The ring of frost above the staff: near dots frost, far dots lilac. It widens and quickens to cast.
-  const big = pose === 'cast';
-  const rr = big ? 6 : pose === 'guard' ? 3 : 4;
-  const rcx = ox + stx + 0.5;
-  const rcy = oy + sty - (big ? 9 : 7);
-  const n = big ? 14 : 10;
+  // A little frost turning about him at the shoulder, quickening when he casts.
+  const rr = palms > 0 ? 7 : 5;
+  const rcx = ox + 13;
+  const rcy = oy + 26;
+  const n = palms > 0 ? 12 : 6;
   for (let i = 0; i < n; i++) {
-    const a = t * (big ? 5 : 1.8) + (i / n) * Math.PI * 2;
-    f.plot(rcx + Math.cos(a) * rr, rcy + Math.sin(a) * rr * 0.55, Math.sin(a) > 0 ? INK.frost : INK.lilac);
-  }
-  f.plot(rcx, rcy, INK.bone);
-  if (big) {
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + t * 3;
-      const r = rr + 2 + ((t * 8 + i) % 4);
-      const x = rcx + Math.cos(a) * r;
-      const y = rcy + Math.sin(a) * r * 0.7;
-      if (f.get(Math.round(x), Math.round(y)) === EMPTY) f.plot(x, y, i % 2 ? INK.frost : INK.bone);
-    }
+    const a = t * (palms > 0 ? 4 : 1.4) + (i / n) * Math.PI * 2;
+    const x = rcx + Math.cos(a) * rr * 1.6;
+    const y = rcy + Math.sin(a) * rr * 0.5;
+    if (Math.sin(a) > 0 || f.get(Math.round(x), Math.round(y)) === EMPTY) f.plot(x, y, Math.sin(a) > 0 ? INK.frost : INK.lilac);
   }
 
   // Frost settling under the hem where his feet should be.

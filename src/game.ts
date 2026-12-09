@@ -71,7 +71,8 @@ export interface FxEvent {
     | 'parry'
     | 'tell'
     | 'release'
-    | 'together';
+    | 'together'
+    | 'book';
   unit?: Unit;
   target?: Unit;
   element?: Element;
@@ -114,6 +115,10 @@ const SLOTS: Array<[number, number]> = [
 export const TURN_TIME = 6;
 
 export const ACT_ONE_ROSTER: HeroKey[] = ['sera', 'bryn', 'linnet', 'odalys'];
+/** After the water at the end of Act I: Ilm walks with them. */
+export const COMPANY_ROSTER: HeroKey[] = ['sera', 'bryn', 'linnet', 'odalys', 'ilm'];
+/** Seconds Ilm spends finding the page before a spell goes. */
+export const ILM_BOOK = 1.05;
 
 /** Who a fight below the streets is against, set by the exploring scene before the fight starts. */
 export const belowSetup: { foes: string[]; lead: string } = { foes: ['echo', 'wickman'], lead: 'Something comes along the pipes toward the light.' };
@@ -295,7 +300,7 @@ export class Battle {
   /** Which fight this is: a district of Vell, or the Court with its boss phases. */
   readonly encounter: EncounterId;
   /** The place name shown in the header. */
-  readonly place: string;
+  place: string;
   private rng: () => number;
 
   /** The lantern: how high the flame is turned (0 out, 3 full), and the oil left to burn, 0 to 100. */
@@ -872,6 +877,20 @@ export class Battle {
       const strike = actor.traits?.strike ? { ...E_STRIKE, element: actor.traits.strike } : E_STRIKE;
       r.at(apply * 0.62, () => this.landDamage(actor, [action.target], strike));
       r.at(0.8, () => {
+        actor.pose = 'idle';
+      });
+    } else if (action.kind === 'skill' && actor.def.id === 'ilm' && actor.side === 'party' && action.skill.kind !== 'phys') {
+      // Ilm reads every spell out of the book: it leaves his hands, opens, and the pages turn to the one
+      // the spell is on; then he puts a hand out (both, for the great ones) and it goes.
+      const skill = action.skill;
+      r.at(0, () => {
+        actor.pose = 'cast';
+        this.pushLog(`${actor.def.short} opens the book: ${skill.name}.`, 'gold');
+        this.emit({ kind: 'book', unit: actor, element: skill.element, spell: skill.id, target: action.targets[0] });
+      });
+      r.at(ILM_BOOK, () => this.emit({ kind: 'cast', unit: actor, element: skill.element, spell: skill.id, fx: skill.fx, target: action.targets[0] }));
+      r.at(ILM_BOOK + apply - 0.1, () => this.landSkill(actor, skill, action.targets));
+      r.at(ILM_BOOK + 1.2, () => {
         actor.pose = 'idle';
       });
     } else if (action.kind === 'skill') {

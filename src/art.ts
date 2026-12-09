@@ -658,7 +658,7 @@ export function drawHero(
   t: number,
   pose: Pose = 'idle',
   unmade = 0,
-  opts: { flip?: boolean; lantern?: boolean; blend?: PoseBlend; dying?: number; hurt?: boolean } = {},
+  opts: { flip?: boolean; lantern?: boolean; blend?: PoseBlend; dying?: number; hurt?: boolean; palms?: number } = {},
 ): void {
   if (written.on && !s.fineOn && !opts.dying) {
     const a = heroArt(key);
@@ -679,7 +679,7 @@ function drawHeroBase(
   t: number,
   pose: Pose = 'idle',
   unmade = 0,
-  opts: { flip?: boolean; lantern?: boolean; blend?: PoseBlend; dying?: number; hurt?: boolean } = {},
+  opts: { flip?: boolean; lantern?: boolean; blend?: PoseBlend; dying?: number; hurt?: boolean; palms?: number } = {},
 ): void {
   const art = heroArt(key);
   let bob = 0;
@@ -715,7 +715,7 @@ function drawHeroBase(
     // Fine print: the rim, the eyes, the lantern and the sword are all in the dot plate.
     const b = opts.blend;
     if (key === 'sera') paintSera(fine, px, py, t, pose, opts.lantern !== false, b);
-    else if (key === 'ilm') paintIlm(fine, px, py, t, pose, b);
+    else if (key === 'ilm') paintIlm(fine, px, py, t, pose, b, opts.palms ?? 0);
     else if (key === 'bryn') paintBryn(fine, px, py, t, pose, b);
     else if (key === 'linnet') paintLinnet(fine, px, py, t, pose, b);
     else paintOdalys(fine, px, py, t, pose, b);
@@ -810,15 +810,35 @@ function drawHeroBase(
     s.set(px + 11, py + 8, '/', INK.paper);
     if (Math.sin(t * 2) > 0.3) s.set(px + 11, py + 10, '.', INK.plum);
   } else if (key === 'ilm') {
-    // Staff, always taller than he is.
-    for (let r = -1; r < 17; r++) s.set(px + 13, py + r, '|', INK.brass);
-    const ringY = py - 2;
-    s.set(px + 11, ringY, 'o', INK.lilac);
-    s.set(px + 13, ringY, 'o', INK.lilac);
-    s.set(px + 15, ringY, 'o', INK.lilac);
-    s.set(px + 12, ringY - 1, 'o', INK.frost);
-    s.set(px + 14, ringY - 1, 'o', INK.frost);
-    s.set(px + 13, ringY - 2, 'o', INK.frost);
+    // The book of the words that remain, held to his chest in both hands; a little frost turns about it.
+    // When he casts, the book leaves his hands (the battle draws it floating), so here his hands are empty.
+    // A plain walking staff, leaned in the crook of his far arm (no frost on it: the magic is the book's).
+    for (let r = 0; r < 17; r++) s.set(px + 12, py + r, '|', INK.dust);
+    s.set(px + 12, py - 1, 'T', INK.brass);
+    const palms = opts.palms ?? 0;
+    if (palms > 0) {
+      // A hand out toward the foes, palm forward; both for the great spells.
+      s.set(px + 4, py + 7, '=', INK.teal);
+      s.set(px + 3, py + 7, '(', INK.bone);
+      s.set(px + 2, py + 6, "'", INK.bone);
+      if (palms > 1) {
+        s.set(px + 5, py + 10, '=', INK.teal);
+        s.set(px + 4, py + 10, '(', INK.bone);
+        s.set(px + 3, py + 9, "'", INK.bone);
+      }
+    } else if (palms < 0) {
+      s.set(px + 6, py + 9, '(', INK.bone);
+      s.set(px + 9, py + 9, ')', INK.bone);
+    } else {
+      s.set(px + 6, py + 8, '[', INK.plum);
+      s.set(px + 7, py + 8, '=', INK.bone);
+      s.set(px + 8, py + 8, '=', INK.bone);
+      s.set(px + 9, py + 8, ']', INK.plum);
+      s.set(px + 6, py + 9, '(', INK.bone);
+      s.set(px + 9, py + 9, ')', INK.bone);
+      const a = t * 1.6;
+      s.set(px + 7 + Math.round(Math.cos(a) * 4), py + 8 + Math.round(Math.sin(a) * 1.5), '.', Math.sin(a) > 0 ? INK.frost : INK.lilac);
+    }
   } else {
     // Scarf trailing right, never still.
     for (let i = 0; i < 6; i++) {
@@ -835,8 +855,8 @@ function drawHeroBase(
   if (pose === 'guard') {
     for (let i = -2; i <= 2; i++) s.set(px + 7 + i, py + 18, 'o', INK.gold);
   }
-  if (pose === 'cast' && !fineArt) {
-    const hand = key === 'ilm' ? px + 13 : px + 3;
+  if (pose === 'cast' && !fineArt && key !== 'ilm') {
+    const hand = px + 3;
     s.set(hand, py + 1, '*', INK.gold);
     s.set(hand, py, 'o', INK.gold);
   }

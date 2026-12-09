@@ -108,6 +108,15 @@ export const KIN: Record<string, KinDef> = {
     names: [['kin_pell', 'Ned Pell', 'Fourteen. Mother Aubel’s apprentice for a year; his own name was the next shade on the bench.'], ['kin_orrin', 'Jory Orrin', 'Cut the Row’s house-numbers, and no names at all. He said numbers were steadier.']],
   },
 
+  // Old Lethe, under Under-Vell.
+  kept: {
+    id: 'kept', name: 'The Kept', short: 'KEPT', role: 'A soft shape of Lethe, hardened under held names', regions: ['under'], plan: 'folk',
+    look: L(INK.dust, INK.slate, INK.panel, INK.gold), f: ['letters', 'hood'], size: 1.1, tier: 2,
+    stats: [225, 75, 24, 50, 20, 10], aff: { radiant: 1.8, umbral: 0.45, frost: 0.8 }, death: 'unravel',
+    moves: [hit('Falls on You', 9, 3), { ...hex('The Weight of Names', 'slow', 2, 1, 'all'), special: 'forget' }],
+    tell: 'The letters crusted on it shift, and it leans, and keeps leaning.',
+  },
+
   // Under-Vell.
   lineleech: {
     id: 'lineleech', name: 'Line-leech', short: 'LEECH', role: 'Drinks oil and memory', regions: ['under'], plan: 'crawler',

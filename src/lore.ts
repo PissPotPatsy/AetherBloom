@@ -111,6 +111,10 @@ export const LORE: Record<string, Lore> = {
     what: 'Fat, dark things that live in the lamp-oil lines under Vell and drink what flows through them: oil, and the memory carried in it.',
     why: 'Vell’s oil was pressed with names in it so the lamps would burn true. The leeches learned to drink both. A bite takes a skill out of you, because what they are really feeding on is what you remember how to do.',
   },
+  kept: {
+    what: 'One of the soft people of Old Lethe, the outlines in the light who go on with their day, gone hard: dark and heavy and crusted over with letters, standing where it stopped.',
+    why: 'Lethe’s people let their names go, and became soft. But the surface held on for a thousand years, and the weight of every name it kept presses down through the stone and lands on them. Where it lands they harden. They are not angry. They are carrying something that was never theirs.',
+  },
   valvewight: {
     what: 'A lamplighter fused to the valve wheel they turned for twenty years, still turning it, opening and shutting the oil to lamps that are out.',
     why: 'Some of Under-Vell’s keepers refused to leave their lines when the water came. The wheel was the last thing they held, so the wheel is what they became. Say the name on its line and it stops.',
@@ -421,6 +425,7 @@ const MOVE_NOTES: Record<string, string[]> = {
   shadecutter: ['The knife cuts a letter into you.', 'It carves your name, and the carving takes it away.'],
   lineleech: ['It latches on and drinks what you know.', 'It drinks the lantern’s oil instead.'],
   valvewight: ['The wheel comes round like a fist.', 'It shuts the line, and everything slows.'],
+  kept: ['It tips over onto you, all of its weight at once.', 'The names on it slide off onto everyone, and everyone slows under them, and forgets a little.'],
   tagswarm: ['Every tag rattles its name at once.', 'Too many names to think past.'],
   faretaker: ['The pole sweeps low across the water.', 'It takes its toll from your pack.'],
   reedwraith: ['The reeds hiss like a storm coming.', 'Wind through the beds, pulling at your legs.'],

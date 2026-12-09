@@ -175,7 +175,7 @@ export const TOMES: Tome[] = [
   { id: 't_glassrain', price: 600, keeper: 'tamsin', who: ['linnet', 'ilm'], skill: sk('glassRain', 'Glass Rain', 'mag', 'radiant', 'foes', 12, 16, 'lumen', 'Petals off the Orchard, falling edge first. Radiant, every foe.') },
   { id: 't_weirsong', price: 700, keeper: 'tamsin', who: ['ilm', 'odalys'], skill: sk('weirSong', 'Weir-song', 'mag', 'frost', 'foes', 14, 18, 'brineHook', 'What the eel-catchers sing to bring the water up. Frost, then Slow 1, every foe.', 'slow', 1) },
   { id: 't_glaze', price: 760, keeper: 'tamsin', who: ['sera', 'bryn'], skill: sk('kilnGlaze', 'Kiln-glaze', 'buff', 'ember', 'allies', 0, 16, 'wardAll', 'The glaze the Kiln puts on its tablets so they never crack. Ward 2, everyone.', 'ward', 2) },
-  { id: 't_radiance', price: 2400, keeper: 'tamsin', who: ['sera', 'linnet', 'ilm'], skill: sk('radiance', 'Radiance', 'mag', 'radiant', 'foes', 20, 26, 'lumen', 'A lamplighter’s last spell, written down by one who never had a lantern. Radiant, every foe. Below the world, it lights the walls.') },
+  { id: 't_radiance', price: 2400, keeper: 'tamsin', who: ['sera', 'ilm'], skill: sk('radiance', 'Radiance', 'mag', 'radiant', 'foes', 20, 26, 'lumen', 'A lamplighter’s last spell, written down by one who never had a lantern. Radiant, every foe. Below the world, it lights the walls.') },
   { id: 't_griefjar', price: 1200, keeper: 'tamsin', who: ['linnet'], skill: sk('griefJar', 'A Jar of Grief', 'mag', 'umbral', 'foe', 48, 20, 'blot', 'A name someone sold to stop hurting. Opening it at something is a way of letting it go. Umbral.') },
 ];
 

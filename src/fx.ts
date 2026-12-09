@@ -1,7 +1,7 @@
 import { INK, Screen, toScript } from './render';
 
 /** How a spell crosses the field from whoever cast it to whoever it is for. */
-export type TravelStyle = 'bolt' | 'orb' | 'lob' | 'chain' | 'scatter' | 'wave' | 'script' | 'strikeout' | 'sky' | 'ring' | 'none';
+export type TravelStyle = 'bolt' | 'orb' | 'lob' | 'chain' | 'scatter' | 'wave' | 'script' | 'strikeout' | 'sky' | 'rise' | 'ring' | 'none';
 
 /** What each weapon looks like when it swings. */
 export type SwingKind = 'blade' | 'hook' | 'pen' | 'brand' | 'book' | 'bell' | 'censer' | 'wick' | 'veil' | 'echo';
@@ -493,6 +493,17 @@ export class Fx {
         const top = 3;
         const yy = Math.round(top + (p.y2 - top) * e);
         for (let y = top; y <= yy; y++) s.set(Math.round(p.x2 + Math.sin(y) * 0.6) + ox, y + oy, y === yy ? '*' : '|', y === yy ? INK.paper : p.ink);
+        break;
+      }
+      case 'rise': {
+        // Called up from below: the ground opens under the target and it comes up through them.
+        const bottom = 47;
+        const yy = Math.round(bottom - (bottom - p.y2) * e);
+        for (let y = bottom; y >= yy; y--) {
+          const w = y === yy ? 0 : Math.max(0, Math.round((bottom - y) / 5) - 1);
+          for (let dx = -w; dx <= w; dx++) s.set(Math.round(p.x2) + dx + ox, y + oy, y === yy ? '*' : dx === 0 ? '|' : '^', y === yy ? INK.paper : p.ink);
+        }
+        for (let dx = -4; dx <= 4; dx++) s.set(Math.round(p.x2) + dx + ox, bottom + oy, Math.abs(dx) % 2 ? '_' : '.', p.ink);
         break;
       }
       case 'ring': {

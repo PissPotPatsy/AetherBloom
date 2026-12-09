@@ -8,7 +8,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ## Contents
 
-- [Creatures](#creatures) (47)
+- [Creatures](#creatures) (48)
 - [Bosses](#bosses) (16)
 
 ## Creatures
@@ -17,16 +17,16 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 |---|---|---|---|
 | [Hollow Sentry](#hollow-sentry) | [Wick-man](#wick-man) | [Echo](#echo) | [Smoothface](#smoothface) |
 | [Lamp-moth](#lamp-moth) | [Gutterlost](#gutterlost) | [Bell-hound](#bell-hound) | [Shade-cutter](#shade-cutter) |
-| [Line-leech](#line-leech) | [Valve-wight](#valve-wight) | [Tag-swarm](#tag-swarm) | [Fare-taker](#fare-taker) |
-| [Reed-wraith](#reed-wraith) | [Eel of the Weir](#eel-of-the-weir) | [Mud-mourner](#mud-mourner) | [Nameburnt](#nameburnt) |
-| [Ash-hound](#ash-hound) | [Kiln-golem](#kiln-golem) | [Smokewife](#smokewife) | [Ember-crow](#ember-crow) |
-| [The Brined](#the-brined) | [Salt-wight](#salt-wight) | [Brine-eel](#brine-eel) | [Crystal-crab](#crystal-crab) |
-| [The Grafted](#the-grafted) | [Prism-moth](#prism-moth) | [Shardling](#shardling) | [Glass-fox](#glass-fox) |
-| [Shelf-golem](#shelf-golem) | [Ink-scribe](#ink-scribe) | [Censorling](#censorling) | [Index-crawler](#index-crawler) |
-| [Margin-ghost](#margin-ghost) | [Clapper-hound](#clapper-hound) | [The Deaf](#the-deaf) | [Belfry-bat](#belfry-bat) |
-| [Weight-glass golem](#weight-glass-golem) | [Heron-thing](#heron-thing) | [Ferry-ghost](#ferry-ghost) | [Hedge-echo](#hedge-echo) |
-| [Toll-bandit](#toll-bandit) | [The Drowned](#the-drowned) | [Letterkin](#letterkin) | [Bell-shard](#bell-shard) |
-| [Reef-grafted](#reef-grafted) | [Unwritten](#unwritten) | [The Leviathan's brood](#the-leviathans-brood) |  |
+| [The Kept](#the-kept) | [Line-leech](#line-leech) | [Valve-wight](#valve-wight) | [Tag-swarm](#tag-swarm) |
+| [Fare-taker](#fare-taker) | [Reed-wraith](#reed-wraith) | [Eel of the Weir](#eel-of-the-weir) | [Mud-mourner](#mud-mourner) |
+| [Nameburnt](#nameburnt) | [Ash-hound](#ash-hound) | [Kiln-golem](#kiln-golem) | [Smokewife](#smokewife) |
+| [Ember-crow](#ember-crow) | [The Brined](#the-brined) | [Salt-wight](#salt-wight) | [Brine-eel](#brine-eel) |
+| [Crystal-crab](#crystal-crab) | [The Grafted](#the-grafted) | [Prism-moth](#prism-moth) | [Shardling](#shardling) |
+| [Glass-fox](#glass-fox) | [Shelf-golem](#shelf-golem) | [Ink-scribe](#ink-scribe) | [Censorling](#censorling) |
+| [Index-crawler](#index-crawler) | [Margin-ghost](#margin-ghost) | [Clapper-hound](#clapper-hound) | [The Deaf](#the-deaf) |
+| [Belfry-bat](#belfry-bat) | [Weight-glass golem](#weight-glass-golem) | [Heron-thing](#heron-thing) | [Ferry-ghost](#ferry-ghost) |
+| [Hedge-echo](#hedge-echo) | [Toll-bandit](#toll-bandit) | [The Drowned](#the-drowned) | [Letterkin](#letterkin) |
+| [Bell-shard](#bell-shard) | [Reef-grafted](#reef-grafted) | [Unwritten](#unwritten) | [The Leviathan's brood](#the-leviathans-brood) |
 
 ### Hollow Sentry
 
@@ -200,6 +200,27 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 **Tell.** The knife comes up to a shade that is not there.
 
 **It was someone.** Ned Pell, Jory Orrin: read the name off it in the light and say it back.
+
+### The Kept
+
+![The Kept: idle, wind-up, strike, cast, hurt, death](media/bestiary/kept.gif)
+
+*A soft shape of Lethe, hardened under held names.* Under-Vell.
+
+| Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
+|---|---|---|---|---|---|
+| 18 | 326 | 27 | 22 | 10 | WEAK radiant ×1.8 · RESISTS umbral ×0.45, frost ×0.8 |
+
+**What it is.** One of the soft people of Old Lethe, the outlines in the light who go on with their day, gone hard: dark and heavy and crusted over with letters, standing where it stopped.
+
+**Why it is like this.** Lethe’s people let their names go, and became soft. But the surface held on for a thousand years, and the weight of every name it kept presses down through the stone and lands on them. Where it lands they harden. They are not angry. They are carrying something that was never theirs.
+
+**Attacks**
+
+- **Falls on You** (`PHYS 9 · ONE`): It tips over onto you, all of its weight at once.
+- **The Weight of Names** (`SLOW 2T · ALL`): The names on it slide off onto everyone, and everyone slows under them, and forgets a little. It also unmakes: the last skill learned is forgotten.
+
+**Tell.** The letters crusted on it shift, and it leans, and keeps leaning.
 
 ### Line-leech
 

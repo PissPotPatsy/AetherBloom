@@ -20,10 +20,11 @@ import {
   Skill,
   Item,
 } from './data';
-import { Action, Battle, FxEvent, Pose, TURN_TIME, Unit, belowSetup, bossSetup, hasStatus, lostSkill, roadSetup, partyLevel } from './game';
+import { ACT_ONE_ROSTER, Action, Battle, COMPANY_ROSTER, FxEvent, ILM_BOOK, Pose, TURN_TIME, Unit, belowSetup, bossSetup, hasStatus, lostSkill, roadSetup, partyLevel } from './game';
 import { Fx, SwingKind, TravelStyle } from './fx';
 import { Walk } from './walk';
 import { Gallery } from './gallery';
+import { bookAt, drawOpenBook } from './book';
 import { Explore, UnderState } from './explore';
 import { NAMES, ledgerSnapshot, restoreLedger } from './ledger';
 import { DARK_BORN as DARK_SET, GOALS, GOAL_COST, GOAL_LABEL, Goal, LANTERN_X, hazardFor, pairName, teamDesc } from './tactics';
@@ -88,6 +89,17 @@ let explore: Explore | null = null;
 let gallery: Gallery | null = null;
 /** A hall waiting to replace the current one when the fade is at its darkest. */
 let nextHall: (() => void) | null = null;
+/** A fight in a gallery: which of the Kept, and where in the hall (the background is that place). */
+let battleHall: { id: string; x: number } | null = null;
+
+/** Back to the gallery after a fight there. */
+function backToHall(won: boolean): boolean {
+  if (!battleHall || !gallery) return false;
+  gallery.afterBattle(won, battleHall.id);
+  battleHall = null;
+  go('gallery');
+  return true;
+}
 const below = (): boolean => battle.encounter === 'under' || battle.encounter === 'guild';
 
 /** Go down into Under-Vell: dry in Act I, drowned in Act III. */
@@ -599,9 +611,15 @@ function go(to: Scene): void {
 /** The level a codex rehearsal is fought at: what the company should be by that act. */
 let rehearseLevel = 0;
 
+/** Who fights: the four of Act I, and Ilm once he has joined them at the water (or in a rehearsal of a later act). */
+function rosterNow(): Hero[] {
+  if (rehearsing) return rehearseLevel >= 20 ? COMPANY_ROSTER : ACT_ONE_ROSTER;
+  return storyFlags.has('ilm') ? COMPANY_ROSTER : ACT_ONE_ROSTER;
+}
+
 function newBattle(): void {
   partyLevel.at = rehearsing ? rehearseLevel : 0;
-  battle = new Battle(0xa17e + saved.size * 7, encounter);
+  battle = new Battle(0xa17e + saved.size * 7, encounter, rosterNow());
   fx.clear();
   deathAt.clear();
   bubbles.clear();
@@ -667,6 +685,17 @@ function glimpseK(left: number): number {
 }
 
 function placeBattle(): void {
+  if (battleHall && gallery && explore) {
+    // A fight in a hall of Old Lethe: no weather, no water underfoot, the lantern you came down with; and
+    // where Radiance has filled the hall, nothing in it is in the dark.
+    const cell = cellAt(PLACES.market.x, PLACES.market.y, 1);
+    battleVista = { cell, light: 'night', outside: { wind: 0, rain: 0, fog: 0 }, act: 1, under: 'dry' };
+    weather.climate({ wind: 0, rain: 0, fog: 0.04 }, true);
+    battle.oil = Math.max(40, Math.round(explore.oil));
+    battle.flame = 2;
+    if (gallery.isRadiant) battle.revealed = 999;
+    return;
+  }
   if ((encounter === 'under' || encounter === 'guild') && explore) {
     // Below the streets: no sky, no weather, only the tunnel and the lantern.
     const cell = cellAt(PLACES.market.x, PLACES.market.y, explore.state === 'drowned' ? 3 : 1);
@@ -896,7 +925,7 @@ function update(dt: number): void {
       go('map');
     } else if (explore.descend) {
       explore.descend = false;
-      gallery = new Gallery('letting', explore.flags);
+      gallery = new Gallery('letting', explore.flags, false, storyFlags.has('ilm'));
       go('gallery');
     }
   }
@@ -905,13 +934,24 @@ function update(dt: number): void {
     if (gallery.leaving) {
       gallery = null;
       go('explore');
+    } else if (gallery.fight) {
+      // One of the Kept, met where it stands: the fight is fought right here, against this part of the hall.
+      const f = gallery.fight;
+      gallery.fight = null;
+      belowSetup.foes = f.foes;
+      belowSetup.lead = f.lead;
+      battleHall = { id: f.id, x: gallery.x + 40 };
+      encounter = 'under';
+      newBattle();
+      battle.place = `OLD LETHE · ${gallery.hall.name}`;
+      go('battle');
     } else if (gallery.next && explore) {
       // A stair to another hall: the scene stays a gallery, so cross-fade by hand.
       const n = gallery.next;
       gallery.next = null;
       const flags = explore.flags;
       tr = { to: 'gallery', t: 0, swapped: false };
-      nextHall = () => (gallery = new Gallery(n.id, flags, n.atEnd));
+      nextHall = () => (gallery = new Gallery(n.id, flags, n.atEnd, storyFlags.has('ilm')));
     }
   }
 
@@ -1101,6 +1141,7 @@ function handleKey(k: string): void {
         break;
       }
       if (k === 'cancel') {
+        if (backToHall(true)) break;
         if (below()) {
           if (explore) explore.oil = battle.oil;
           explore?.afterBattle(battle.encounter as 'under' | 'guild');
@@ -1116,6 +1157,7 @@ function handleKey(k: string): void {
           openCodex();
           break;
         }
+        if (backToHall(true)) break;
         if (below()) {
           if (explore) explore.oil = battle.oil;
           explore?.afterBattle(battle.encounter as 'under' | 'guild');
@@ -1123,7 +1165,11 @@ function handleKey(k: string): void {
           break;
         }
         saved.add(battle.encounter);
-        if (battle.encounter === 'court') openPlate('actEnd', 'court');
+        if (battle.encounter === 'court') {
+          // Ilm joins them at the water.
+          storyFlags.add('ilm');
+          openPlate('actEnd', 'court');
+        }
         else go('map');
       }
       break;
@@ -1147,6 +1193,7 @@ function handleKey(k: string): void {
         break;
       }
       if (k === 'cancel') {
+        if (backToHall(false)) break;
         if (below() && explore) {
           explore.retreat();
           go('explore');
@@ -1159,6 +1206,8 @@ function handleKey(k: string): void {
         if (optSel === 0) {
           newBattle();
           go('battle');
+        } else if (backToHall(false)) {
+          // Back up the hall, rested.
         } else if (below() && explore) {
           explore.retreat();
           go('explore');
@@ -1748,7 +1797,120 @@ function weaponAura(u: Unit): number | undefined {
   return undefined;
 }
 
+/** Ilm's book, out of his hands and open, while he finds the page a spell is on. */
+let bookCast: { uid: string; t0: number; spell: string; page: number; big: boolean; ink: number } | null = null;
+
+/** Where each of Ilm's spells comes from: his hand, the sky, or the ground under the foe. */
+const ILM_ORIGIN: Record<string, 'hand' | 'sky' | 'below'> = {
+  stormfall: 'sky',
+  thunderhead: 'sky',
+  readAloud: 'sky',
+  lastThunder: 'sky',
+  oldRain: 'sky',
+  glassRain: 'sky',
+  gale: 'hand',
+  becalm: 'hand',
+  hush: 'hand',
+  lullaby: 'hand',
+  bellHush: 'hand',
+  lampblack: 'hand',
+  radiance: 'hand',
+  glintward: 'below',
+  eyeOfIt: 'below',
+  weirSong: 'below',
+  borrowed: 'below',
+};
+
+/** A great spell: he puts both hands out for it. */
+function bigSpell(u: Unit, id: string): boolean {
+  const sk = u.def.skills.find((k) => k.id === id);
+  return !!sk && (sk.cost >= 18 || sk.target === 'foes' || sk.target === 'allies');
+}
+
+/** How Ilm's hands are, this moment: -1 the book is out and he is reading, 1 or 2 palms forward, 0 holding it. */
+function ilmPalms(u: Unit): number {
+  if (!bookCast || bookCast.uid !== u.uid) return 0;
+  const e = t - bookCast.t0;
+  if (e < ILM_BOOK - 0.05) return -1;
+  if (e < ILM_BOOK + 0.85) return bookCast.big ? 2 : 1;
+  if (e < ILM_BOOK + 1.25) return -1;
+  return 0;
+}
+
+/**
+ * The book in the air: it rises out of his hands, opens, and the pages turn (fast, then slower) to the
+ * one the spell is on, which lights in the spell's colour and gives up a letter; while the spell goes it
+ * hangs open, and after, it closes and settles back into his hands.
+ */
+function drawBook(u: Unit): void {
+  if (!bookCast || bookCast.uid !== u.uid) return;
+  const e = t - bookCast.t0;
+  if (e > ILM_BOOK + 1.3) {
+    bookCast = null;
+    return;
+  }
+  // From his hands to the air in front of him (toward the foes), and back after.
+  const hx = u.x - 1;
+  const hy = u.y + 5;
+  const fx0 = u.x - 11;
+  const fy0 = u.y - 6;
+  const rise = Math.min(1, e / 0.3);
+  const back = Math.max(0, Math.min(1, (e - ILM_BOOK - 1.0) / 0.3));
+  const k = (1 - (1 - rise) ** 2) * (1 - back);
+  const bob = k > 0.9 ? Math.round(Math.sin(t * 3) * 0.6) : 0;
+  const bx = Math.round(hx + (fx0 - hx) * k);
+  const by = Math.round(hy + (fy0 - hy) * k) + bob;
+  const st = bookAt(e, ILM_BOOK, 3 + (bookCast.page % 4), bookCast.ink, toScript('aeilnorstuvhm'[bookCast.page % 13]));
+  // A faint glow under it, the colour of what is coming.
+  if (st.open > 0) for (let x = 0; x < 17; x++) if ((x + Math.floor(t * 6)) % 3 === 0) screen.set(bx + x, by + 4, '.', bookCast.ink);
+  drawOpenBook(screen, bx, by, st);
+  // Letters shaken loose from the turning pages.
+  if (st.flips.length && Math.random() < 0.3) fx.mote(bx + 8, by - 1, (Math.random() - 0.5) * 10, -6 - Math.random() * 6, 0.6, toScript('aeilnorstuvhm'[Math.floor(Math.random() * 13)]), INK.gold, 0);
+}
+
 function handleFx(ev: FxEvent): void {
+  if (ev.kind === 'book' && ev.unit) {
+    const sk = ev.unit.def.skills.find((k) => k.id === ev.spell);
+    let page = 0;
+    for (const ch of ev.spell ?? '') page += ch.charCodeAt(0);
+    bookCast = { uid: ev.unit.uid, t0: t, spell: ev.spell ?? '', page, big: bigSpell(ev.unit, ev.spell ?? ''), ink: ELEMENT_INK[sk?.element ?? 'none'] === INK.dust ? INK.lilac : ELEMENT_INK[sk?.element ?? 'none'] };
+    audio.sfx('text');
+    return;
+  }
+  if (ev.kind === 'cast' && ev.unit && ev.unit.def.id === 'ilm' && ev.unit.side === 'party' && ev.spell && !ev.swing) {
+    // Ilm's spells go from his hand, or come down out of the sky, or up out of the ground.
+    const ub = bounds(ev.unit);
+    const ink0 = ELEMENT_INK[ev.element ?? 'none'];
+    const ink = ink0 === INK.dust ? INK.lilac : ink0;
+    battleSound(ev);
+    sayBark(ev.unit, 'skill', 0.45);
+    const big = bigSpell(ev.unit, ev.spell);
+    const origin = ILM_ORIGIN[ev.spell] ?? ILM_ORIGIN[ev.fx ?? ''] ?? 'hand';
+    const handX = ub.x - 1;
+    const handY = ub.y + (big ? 8 : 7);
+    fx.burst(handX, handY, ink, big ? 22 : 10, big ? 16 : 10, 0);
+    if (big) {
+      fx.flash = Math.max(fx.flash, 0.1);
+      fx.flashInk = ink;
+    }
+    const name = ev.unit.def.skills.find((k) => k.id === ev.spell)?.name ?? '';
+    const targets = ev.target ? [ev.target] : [];
+    const sk = ev.unit.def.skills.find((k) => k.id === ev.spell);
+    if (sk && (sk.target === 'foes' || sk.target === 'allies')) {
+      const pool = sk.target === 'foes' ? battle.foes : battle.party;
+      for (const u of pool) if (u.hp > 0 && !targets.includes(u)) targets.push(u);
+    }
+    targets.forEach((tu, i) => {
+      const tb = bounds(tu);
+      const tx = tb.x + tb.w / 2;
+      const ty = tb.y + tb.h / 2;
+      const delay = 0.06 + i * 0.05;
+      if (origin === 'sky') fx.travel('sky', tx, 0, tx, ty, ink, name, delay, 0.36);
+      else if (origin === 'below') fx.travel('rise', tx, 47, tx, ty, ink, name, delay, 0.36);
+      else fx.travel(big ? 'wave' : TRAVEL[ev.fx ?? ''] === 'sky' ? 'bolt' : TRAVEL[ev.fx ?? ''] ?? 'bolt', handX, handY, tx, ty, ink, name, delay, 0.34);
+    });
+    return;
+  }
   if (ev.kind === 'cast' && ev.unit) {
     // A swing or a spell starts with whoever is doing it.
     const ub = bounds(ev.unit);
@@ -2174,7 +2336,8 @@ function drawBattle(): void {
   const W = written.on;
   if (W) light.clear(0.22 * (1 - weather.dimming) + weather.flash * 0.6);
   if (battleVista) {
-    drawVista(screen, battleVista, t);
+    if (battleHall && gallery) gallery.backdrop(screen, t, battleHall.x);
+    else drawVista(screen, battleVista, t);
     drawFooting(screen, battleVista, t);
   } else {
     drawBackdrop(screen, t);
@@ -2271,7 +2434,9 @@ function drawBattle(): void {
       blend: blendFor(p),
       dying: falling ? (t - died) / 0.8 : 0,
       hurt: p.hurt > 0.2 && p.hp > 0,
+      palms: p.def.id === 'ilm' ? ilmPalms(p) : 0,
     });
+    if (p.def.id === 'ilm') drawBook(p);
   }
   drawAuras();
   if (battle.awaiting && battle.active?.side === 'party' && !startSaid) {
@@ -3410,7 +3575,7 @@ if (debugHook) {
     /** Straight into a gallery under Under-Vell (dry), for tests and pictures. */
     enterGallery: (id = 'letting') => {
       if (!explore) explore = new Explore('dry', storyFlags);
-      gallery = new Gallery(id, explore.flags);
+      gallery = new Gallery(id, explore.flags, false, storyFlags.has('ilm'));
       tr = null;
       go('gallery');
     },

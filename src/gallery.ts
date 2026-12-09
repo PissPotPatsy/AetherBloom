@@ -1,5 +1,6 @@
 import { COLS, INK, ROWS, Screen, bayerAt, toScript } from './render';
 import { drawHero } from './art';
+import { bookAt, drawOpenBook } from './book';
 import type { HeroKey } from './data';
 import { audio } from './audio';
 import { NARRATOR, personaOf } from './personality';
@@ -31,6 +32,8 @@ interface Panel {
   draw: (c: Carve, w: number, play: number) => void;
   /** Who says something once it is read, and what. */
   after?: Array<{ who: string; text: string }>;
+  /** Hidden until this flag is set (a room behind a door). */
+  behind?: string;
 }
 
 interface Hall {
@@ -59,7 +62,26 @@ interface Hall {
   lit?: Array<{ who?: string; text: string }>;
   /** What is said at the far end, where there is no stair down yet. */
   end?: Array<{ who?: string; text: string }>;
+  /** The floor's height along the hall, in rows above the gallery floor: [x, rise] points, straight between. */
+  terrain?: Array<[number, number]>;
+  /** The rest of what is in the hall to find. */
+  features?: Feature[];
 }
+
+/** What else a hall holds, besides its carved panels. */
+type Feature =
+  /** Terraces of carved seats, climbing (the floor's terrain gives the steps). */
+  | { kind: 'tiers'; x0: number; x1: number }
+  /** A place the hall opens out over the city: the first time, the company stops and looks. */
+  | { kind: 'overlook'; x0: number; x1: number; scene: Array<{ who?: string; text: string }> }
+  /** Water climbing the cavern wall, upward, all the way to the roof. */
+  | { kind: 'upfall'; x: number }
+  /** A bridge over the dark, with a rail. */
+  | { kind: 'bridge'; x0: number; x1: number }
+  /** A door sealed with a sung word: only a word read from Ilm's book opens it. */
+  | { kind: 'door'; x: number; id: string; opened: Array<{ who?: string; text: string }>; shut: Array<{ who?: string; text: string }> }
+  /** One of the Kept: Lethe's soft shapes gone hard under the weight of held names. It stands in the way. */
+  | { kind: 'kept'; x: number; id: string; foes: string[]; lead: string; meet: Array<{ who?: string; text: string }> };
 
 const WORDS_Y = 2; // the writing runs along the top of the wall, over the carving, like a frieze
 const TOP = 9; // the carvings' top row
@@ -347,7 +369,78 @@ const SOUNDING: Hall = {
   id: 'sounding',
   name: 'THE SOUNDING HALL',
   place: 'OLD LETHE',
-  length: 760,
+  length: 1560,
+  // The avenue of stones is level; past it the choir's terraces climb to the overlook, the floor comes
+  // down again to the bridge over the dark, and runs on, level, to the sealed door and the room past it.
+  terrain: [
+    [0, 0],
+    [770, 0],
+    [790, 2],
+    [812, 4],
+    [834, 6],
+    [856, 8],
+    [878, 10],
+    [1010, 10],
+    [1030, 7],
+    [1050, 4],
+    [1070, 2],
+    [1080, 2],
+    [1240, 2],
+    [1250, 0],
+    [1560, 0],
+  ],
+  features: [
+    { kind: 'tiers', x0: 770, x1: 878 },
+    {
+      kind: 'overlook',
+      x0: 890,
+      x1: 1006,
+      scene: [
+        { text: 'At the top of the terraces the hall stops having a wall. The floor ends at a rail of carved stone, and past the rail there is nothing for a long way down, and then there is Lethe.' },
+        { text: 'The city goes down and down in rings, street under street, into a light that comes up from the bottom of the world like breath on cold glass. Houses hang from the roof on chains as long as rivers. Bridges cross between them. Water climbs the cavern walls toward the roof, white, without a sound.' },
+        { who: 'BRYN', text: 'I’ve seen the sea from the top of the Bellwold. I thought that was the biggest thing there was.' },
+        { who: 'ODALYS', text: 'All those windows. Somebody lit every one of them, once.' },
+        { who: 'LINNET', text: 'There isn’t a register big enough. There isn’t a ledger. They let all of it go and it’s still here.' },
+        { who: 'SERA', text: 'It’s beautiful.' },
+        { who: 'SERA', text: 'Remember it. All of you. However this goes.' },
+      ],
+    },
+    { kind: 'upfall', x: 1120 },
+    { kind: 'bridge', x0: 1086, x1: 1236 },
+    {
+      kind: 'kept',
+      x: 1150,
+      id: 'bridge',
+      foes: ['kept', 'kept'],
+      lead: 'The Kept come off the bridge rail, heavy with names.',
+      meet: [
+        { text: 'Two shapes stand on the bridge, the soft people of Lethe, but not soft: gone hard and dark and crusted over with letters, as if the city had been rained on by every name the surface ever kept.' },
+        { who: 'LINNET', text: 'That’s our weight. That’s what comes down through the stone when we hold on. It landed on them.' },
+      ],
+    },
+    {
+      kind: 'kept',
+      x: 1300,
+      id: 'door',
+      foes: ['kept', 'kept', 'kept'],
+      lead: 'Three of the Kept stand up from in front of the door.',
+      meet: [{ text: 'In front of the door three more of them sit with their backs to it, as if they had been waiting to be let in for a thousand years and had got heavy waiting.' }],
+    },
+    {
+      kind: 'door',
+      x: 1356,
+      id: 'names',
+      opened: [
+        { who: 'ILM', text: 'It is not locked. It is waiting for a word. They wrote doors the way they wrote everything: to be said, not kept.' },
+        { text: 'Ilm lets the book go. It opens in the air in front of him and the pages run, and stop; he puts out his hand, palm to the stone, and says one word in the old voice, the cantor’s voice he gave up. The ring of letters on the door lights, letter by letter, and the door rolls aside into the wall like a held breath let out.' },
+        { who: 'ILM', text: '...I had not said a word like that in forty years.' },
+      ],
+      shut: [
+        { text: 'A round door, taller than the Bellwold gate, with no handle and no keyhole: only one ring of letters cut deep into the stone, all the way round.' },
+        { who: 'LINNET', text: 'It’s a word. It wants saying, in the old voice. Not by me. Not by anyone here.' },
+      ],
+    },
+  ],
   grand: true,
   above: 'letting',
   lens: 352,
@@ -372,7 +465,7 @@ const SOUNDING: Hall = {
     ],
   },
   end: [
-    { text: 'Past the last stone the hall opens onto Lethe itself: streets spiralling down into the earth, bridges strung between hanging houses, canals running uphill toward the light. It goes on further than any of them could walk tonight.' },
+    { text: 'Past the room of names the hall opens onto Lethe itself: streets spiralling down into the earth, bridges strung between hanging houses, canals running uphill toward the light. It goes on further than any of them could walk tonight.' },
     { who: 'SERA', text: 'We’ll come back. We know the way down now.' },
   ],
   panels: [
@@ -519,6 +612,39 @@ const SOUNDING: Hall = {
       },
     },
     {
+      x: 1400,
+      w: 120,
+      title: 'THE NAMES OF LETHE',
+      behind: 'names',
+      words: 'Here we wrote our names, every one of us, and here at the end we let them go. The stone remembers that there were names. That is enough. That was always enough.',
+      draw(c, w, play) {
+        // A wall of cartouches, row on row, every one of them empty: the shapes of names, let go.
+        for (let row = 0; row < 4; row++) {
+          for (let k = 0; k < 9; k++) {
+            const x = 3 + k * 13 + (row % 2) * 6;
+            const y = 2 + row * 5;
+            if (x + 10 > w) continue;
+            const glint = Math.sin(play * 1.2 - k * 0.7 - row) > 0.85;
+            c(x, y, '(', glint ? 1 : 0);
+            for (let q = 1; q < 9; q++) c(x + q, y - 1, '_');
+            for (let q = 1; q < 9; q++) c(x + q, y + 1, '-');
+            c(x + 9, y, ')', glint ? 1 : 0);
+            // Where a name was: only the faintest scratch, sometimes.
+            if (noise(k + row * 9, 91) > 0.8) c(x + 3 + Math.floor(noise(k, row) * 4), y, '.', 1);
+          }
+        }
+        // One cartouche at the end, still full: someone who did not let go.
+        const fx = w - 14;
+        c(fx, CARVE_H - 3, '(', 1);
+        for (let q = 1; q < 9; q++) c(fx + q, CARVE_H - 3, glyph(q * 13), 1);
+        c(fx + 9, CARVE_H - 3, ')', 1);
+      },
+      after: [
+        { who: 'LINNET', text: 'Every one of them empty. All but one.' },
+        { who: 'SERA', text: 'The one who would not let go. She’s still here.' },
+      ],
+    },
+    {
       x: 664,
       w: 64,
       title: 'THE BLOOM',
@@ -553,16 +679,27 @@ export const HALLS: Record<string, Hall> = { letting: LETTING, sounding: SOUNDIN
 // ------------------------------------------------------------------ the scene
 
 type Step =
+  | { kind: 'pause'; s: number }
   | { kind: 'say'; who?: string; text: string }
   | { kind: 'choice'; who?: string; text: string; options: string[]; on: (i: number) => void }
   | { kind: 'do'; fn: () => void };
 
 const FOLLOWERS: HeroKey[] = ['bryn', 'linnet', 'odalys'];
 
-/** Whoever in the company walking below knows Radiance (by level, or from Tamsin Quill's tome). */
-export function radianceKnownBy(): HeroKey | null {
-  for (const k of ['sera', 'linnet'] as HeroKey[]) if (equippedDef(k).skills.some((sk) => sk.id === 'radiance')) return k;
+/**
+ * The places that want magic (the Lens, a sealed door, anything lit or opened by a spell) are Sera's or
+ * Ilm's to answer: the Lantern Knight's light, or a word read out of Ilm's book. Who can, here.
+ */
+export function radianceKnownBy(ilmWalks: boolean): HeroKey | null {
+  const who: HeroKey[] = ilmWalks ? ['sera', 'ilm'] : ['sera'];
+  for (const k of who) if (equippedDef(k).skills.some((sk) => sk.id === 'radiance')) return k;
   return null;
+}
+
+/** Ilm reading a word out of the book at a door: it floats open in front of him while he finds it. */
+function drawFieldBook(s: Screen, sx: number, fy: number, e: number, _t: number): void {
+  const st = bookAt(Math.min(e, 1.9), 1.1, 5, INK.frost, toScript('n'));
+  drawOpenBook(s, sx + 13, fy + 1, st);
 }
 
 /** The pages a gallery gives Ilm: what Linnet copies off the last wall. */
@@ -577,6 +714,17 @@ export class Gallery {
   leaving = false;
   /** The party is taking a stair to another hall: which, and whether they arrive at its far end. */
   next: { id: string; atEnd: boolean } | null = null;
+  /** A fight the hall wants started: one of the Kept, met in place (the battle is fought right here). */
+  fight: { id: string; foes: string[]; lead: string } | null = null;
+  /** Ilm walks with them (he has joined), and who follows Sera, in order. */
+  readonly ilm: boolean;
+  readonly team: HeroKey[];
+  /** The camera, held by a scene: panning from one place to another. */
+  private camLock: { from: number; to: number; t0: number; dur: number } | null = null;
+  /** Where each follower stands for a scene, instead of trailing her. */
+  private stand: number[] | null = null;
+  /** How much the overlook's view is lit, 0 to 1: it brightens while the company looks. */
+  private awe = 0;
   /** Seconds since Radiance filled this hall (Infinity once it has, on a later visit; -1 never). */
   private radiant = -1;
   private camX = 0;
@@ -598,16 +746,18 @@ export class Gallery {
   private carved = new Int16Array(COLS * ROWS);
   private carvedCh: string[] = new Array(COLS * ROWS).fill('');
 
-  constructor(id: string, flags: Set<string>, atEnd = false) {
+  constructor(id: string, flags: Set<string>, atEnd = false, ilm = false) {
     this.hall = HALLS[id];
     this.flags = flags;
+    this.ilm = ilm;
+    this.team = ilm ? ['ilm', ...FOLLOWERS] : FOLLOWERS;
     if (atEnd) {
       this.x = this.hall.length - 30;
       this.facing = -1;
     }
     if (flags.has(`${this.hall.id}:radiant`)) this.radiant = Infinity;
     this.camX = this.camWant();
-    this.follow = FOLLOWERS.map((_, k) => this.x - 12 * (k + 1));
+    this.follow = this.team.map((_, k) => this.x - 12 * (k + 1));
     this.read = this.hall.panels.map((_, k) => (flags.has(`${this.hall.id}:read:${k}`) ? 999 : 0));
     this.play = this.hall.panels.map(() => 0);
     if (!flags.has(`${this.hall.id}:came`)) {
@@ -632,12 +782,63 @@ export class Gallery {
     return this.flags.has(`${this.hall.id}:bowl:${k}`);
   }
 
+  /** How many rows above the gallery floor the ground is at a place in the hall (terraces, the bridge). */
+  floorAt(wx: number): number {
+    const t = this.hall.terrain;
+    if (!t) return 0;
+    for (let k = 0; k + 1 < t.length; k++) {
+      const [x0, h0] = t[k];
+      const [x1, h1] = t[k + 1];
+      if (wx >= x0 && wx <= x1) return Math.round(h0 + ((h1 - h0) * (wx - x0)) / Math.max(1, x1 - x0));
+    }
+    return t[t.length - 1][1];
+  }
+
+  private features<K extends Feature['kind']>(kind: K): Array<Extract<Feature, { kind: K }>> {
+    return (this.hall.features ?? []).filter((f): f is Extract<Feature, { kind: K }> => f.kind === kind);
+  }
+
+  private opened(door: string): boolean {
+    return this.flags.has(`${this.hall.id}:door:${door}`);
+  }
+
+  private keptDown(id: string): boolean {
+    return this.flags.has(`${this.hall.id}:kept:${id}`);
+  }
+
+  /** A panel can be read and seen (one behind a door only once the door is open). */
+  private shown(k: number): boolean {
+    const b = this.hall.panels[k].behind;
+    return !b || this.opened(b);
+  }
+
+  /** How far she can walk to the right just now: a closed door or a Kept still standing stops her. */
+  private wall(): number {
+    let lim = this.hall.length - 16;
+    for (const d of this.features('door')) if (!this.opened(d.id)) lim = Math.min(lim, d.x - 22);
+    for (const k of this.features('kept')) if (!this.keptDown(k.id)) lim = Math.min(lim, k.x - 20);
+    return lim;
+  }
+
+  /** The battle is over: a Kept that lost is gone for good; a company that lost wakes further back. */
+  afterBattle(won: boolean, id: string): void {
+    if (won) {
+      this.flags.add(`${this.hall.id}:kept:${id}`);
+      this.say(undefined, 'Where it stood there is only a scatter of letters on the stone, and they are already fading. Something that was carried has been set down.');
+    } else {
+      this.x = Math.max(4, this.x - 40);
+      this.camX = this.camWant();
+      this.follow = this.team.map((_, k) => this.x - this.facing * 11 * (k + 1));
+      this.say(undefined, 'They come to further back along the hall, in the dark, with the lantern still lit. The Kept have not moved.');
+    }
+  }
+
   // ------------------------------------------------------------------ input
 
   key(k: string): void {
     if (this.wait > 0) return;
     const head = this.queue[0];
-    if (head && head.kind !== 'do') {
+    if (head && (head.kind === 'say' || head.kind === 'choice')) {
       if (head.kind === 'choice' && this.reveal >= head.text.length) {
         if (k === 'left' || k === 'up') this.choiceSel = (this.choiceSel + head.options.length - 1) % head.options.length;
         if (k === 'right' || k === 'down') this.choiceSel = (this.choiceSel + 1) % head.options.length;
@@ -661,11 +862,13 @@ export class Gallery {
   }
 
   /** What is within reach: a sleeping bowl, the way back up, or the stair down. */
-  private near(): { kind: 'bowl'; k: number } | { kind: 'lens' } | { kind: 'up' } | { kind: 'down' } | null {
+  private near(): { kind: 'bowl'; k: number } | { kind: 'lens' } | { kind: 'door'; id: string } | { kind: 'up' } | { kind: 'down' } | null {
     const cx = this.x + 7;
     const b = this.hall.bowls.findIndex((bw, k) => !this.woke(k) && Math.abs(bw.x - cx) < 9);
     if (b >= 0) return { kind: 'bowl', k: b };
     if (this.hall.lens !== undefined && this.radiant < 0 && Math.abs(this.hall.lens - cx) < 12) return { kind: 'lens' };
+    const door = this.features('door').find((d) => !this.opened(d.id) && Math.abs(d.x - cx) < 32);
+    if (door) return { kind: 'door', id: door.id };
     if (this.x < 10) return { kind: 'up' };
     if (this.x > this.hall.length - 26) return { kind: 'down' };
     return null;
@@ -681,15 +884,43 @@ export class Gallery {
       this.flags.add(`${this.hall.id}:bowl:any`);
       return;
     }
+    if (n.kind === 'door') {
+      const d = this.features('door').find((f) => f.id === n.id)!;
+      if (!this.ilm) {
+        for (const l of d.shut) this.say(l.who, l.text);
+        return;
+      }
+      // Only a word read from Ilm's book opens it: he does the reading here, not Sera. He comes up past
+      // her to the door; the others stand back.
+      this.queue.push({
+        kind: 'do',
+        fn: () => {
+          this.stand = this.team.map((key, k) => (key === 'ilm' ? d.x - 32 : this.x - 12 * k - 4));
+          this.facing = 1;
+        },
+      });
+      this.queue.push({ kind: 'pause', s: 1.6 });
+      this.queue.push({ kind: 'do', fn: () => (this.reading = this.t) });
+      for (const l of d.opened.slice(0, 2)) this.say(l.who, l.text);
+      this.queue.push({ kind: 'do', fn: () => {
+        this.flags.add(`${this.hall.id}:door:${d.id}`);
+        this.reading = -1;
+        audio.sfx('name');
+      } });
+      for (const l of d.opened.slice(2)) this.say(l.who, l.text);
+      this.queue.push({ kind: 'do', fn: () => (this.stand = null) });
+      return;
+    }
     if (n.kind === 'lens') {
-      const who = radianceKnownBy();
+      const who = radianceKnownBy(this.ilm);
       if (!who) {
         this.say(undefined, 'A ring of glass set into the floor, wide as a room, its edge cut with the same shapes as the walls. Sera holds the lantern over it and the glass drinks the light and stays dark: it wants far more than one lantern has.');
         this.say('LINNET', 'It’s a lamp. The whole floor is a lamp. You’d need a lamplighter’s whole art to fill it. Radiance, the old books call it.');
+        if (this.ilm) this.say('ILM', 'Or the page it is written on. I do not have that page. Yet.');
         return;
       }
-      const name = who === 'sera' ? 'SERA' : 'LINNET';
-      this.ask(name, who === 'sera' ? 'The Lens wants light. All of it. I could open the lantern all the way.' : 'I bought this spell off a boat. I never thought I’d have a use for it that wasn’t hitting something.', ['Cast Radiance', 'Not yet'], (i) => {
+      const name = who === 'sera' ? 'SERA' : 'ILM';
+      this.ask(name, who === 'sera' ? 'The Lens wants light. All of it. I could open the lantern all the way.' : 'Radiance. A lamplighter’s spell, written down by someone who had no lantern. It is on a page near the back.', ['Cast Radiance', 'Not yet'], (i) => {
         if (i === 0) this.cast();
       });
       return;
@@ -725,6 +956,8 @@ export class Gallery {
 
   /** Seconds the dialogue holds off while something is being shown. */
   private wait = 0;
+  /** When Ilm began reading a word out of the book at a door (-1 when he is not). */
+  private reading = -1;
 
   // ------------------------------------------------------------------ time
 
@@ -732,9 +965,13 @@ export class Gallery {
     this.t += dt;
     if (this.radiant >= 0 && this.radiant !== Infinity) this.radiant += dt;
     if (this.wait > 0) this.wait -= dt;
-    while (this.wait <= 0 && this.queue.length && this.queue[0].kind === 'do') (this.queue.shift() as { kind: 'do'; fn: () => void }).fn();
+    while (this.wait <= 0 && this.queue.length && (this.queue[0].kind === 'do' || this.queue[0].kind === 'pause')) {
+      const q = this.queue.shift()!;
+      if (q.kind === 'do') q.fn();
+      else if (q.kind === 'pause') this.wait = q.s;
+    }
     const head = this.wait > 0 ? undefined : this.queue[0];
-    if (head && head.kind !== 'do') {
+    if (head && (head.kind === 'say' || head.kind === 'choice')) {
       const before = Math.floor(this.reveal);
       const who = personaOf(head.who);
       this.reveal = Math.min(head.text.length, this.reveal + dt * 60 * (who?.pace ?? 1));
@@ -745,18 +982,25 @@ export class Gallery {
     this.still = this.moving ? 0 : this.still + dt;
     if (dir) {
       this.facing = dir;
-      this.x = Math.max(2, Math.min(this.hall.length - 16, this.x + dir * SPEED * dt));
+      this.x = Math.max(2, Math.min(this.wall(), this.x + dir * SPEED * dt));
     }
-    // The others follow a step behind each, the way she is going.
+    // The others follow a step behind each, the way she is going (or stand where a scene puts them).
     this.follow = this.follow.map((fx, k) => {
-      const want = this.x - this.facing * 11 * (k + 1);
-      return fx + (want - fx) * Math.min(1, dt * 3.2);
+      const want = this.stand ? this.stand[k] : this.x - this.facing * 11 * (k + 1);
+      return fx + (want - fx) * Math.min(1, dt * (this.stand ? 1.4 : 3.2));
     });
-    this.camX += (this.camWant() - this.camX) * Math.min(1, dt * 2.5);
+    this.triggers();
+    if (this.awe > 0 && this.awe < 1) this.awe = Math.min(1, this.awe + dt * 0.25);
+    if (this.camLock) {
+      const k = Math.min(1, (this.t - this.camLock.t0) / this.camLock.dur);
+      const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+      this.camX = this.camLock.from + (this.camLock.to - this.camLock.from) * e;
+    } else this.camX += (this.camWant() - this.camX) * Math.min(1, dt * 2.5);
     // Carvings play while they are lit; writing is read while it stays in the light. Radiance reads it
     // all, wherever it is, as the light reaches it.
     const cam = this.cam();
     this.hall.panels.forEach((p, k) => {
+      if (!this.shown(k)) return;
       const lx = Math.round(p.x + p.w / 2 - cam);
       const lit = lx >= 0 && lx < COLS ? this.lightAt(lx, TOP + 12) : 0;
       const wordsLit = lx >= 0 && lx < COLS ? Math.max(this.lightAt(lx, WORDS_Y + 2), this.lightAt(lx - 12, WORDS_Y + 2), this.lightAt(lx + 12, WORDS_Y + 2)) : 0;
@@ -772,9 +1016,75 @@ export class Gallery {
         this.flags.add(`${this.hall.id}:read:${k}`);
         if (R <= 0.5) audio.sfx('confirm');
         if (R <= 0.5) for (const l of p.after ?? []) this.say(l.who, l.text);
-        if (this.hall.panels.every((_, j) => this.read[j] >= 999)) this.finish();
+        if (this.hall.panels.every((q, j) => q.behind || this.read[j] >= 999)) this.finish();
       }
     });
+  }
+
+  /** Places that do something when the company reaches them: the overlook, a Kept in the way. */
+  private triggers(): void {
+    if (this.busy) return;
+    const cx = this.x + 7;
+    for (const o of this.features('overlook')) {
+      if (cx < o.x0 + 30 || cx > o.x1 || this.flags.has(`${this.hall.id}:looked`)) continue;
+      this.flags.add(`${this.hall.id}:looked`);
+      this.lookOut(o);
+      return;
+    }
+    for (const k of this.features('kept')) {
+      if (this.keptDown(k.id) || this.x < k.x - 24) continue;
+      const met = this.flags.has(`${this.hall.id}:met:${k.id}`);
+      if (!met) {
+        this.flags.add(`${this.hall.id}:met:${k.id}`);
+        for (const l of k.meet) this.say(l.who, l.text);
+      }
+      this.queue.push({ kind: 'do', fn: () => (this.fight = { id: k.id, foes: k.foes, lead: k.lead }) });
+      return;
+    }
+  }
+
+  /**
+   * The overlook: the company walks up to the rail and stands in a line, and the view pans out over Lethe
+   * while it lights; they look, and say what they can; then the view comes back to them.
+   */
+  private lookOut(o: Extract<Feature, { kind: 'overlook' }>): void {
+    const rail = o.x1 - 26;
+    this.facing = 1;
+    this.queue.push({
+      kind: 'do',
+      fn: () => {
+        this.x = Math.min(this.x, rail);
+        this.stand = this.team.map((_, k) => rail - 12 * (k + 1));
+        this.awe = 0.01;
+        const from = this.camX;
+        this.camLock = { from, to: Math.min(this.hall.length - COLS, from + 95), t0: this.t, dur: 6.5 };
+      },
+    });
+    this.queue.push({ kind: 'pause', s: 3.2 });
+    for (const l of o.scene.slice(0, 2)) this.say(l.who, l.text);
+    this.queue.push({ kind: 'pause', s: 1.5 });
+    this.queue.push({
+      kind: 'do',
+      fn: () => {
+        // Back to the company, looking.
+        this.camLock = { from: this.camX, to: this.camWant() + 30, t0: this.t, dur: 3.5 };
+      },
+    });
+    this.queue.push({ kind: 'pause', s: 3.5 });
+    for (const l of o.scene.slice(2)) this.say(l.who, l.text);
+    if (this.ilm) this.say('ILM', 'I sang in a choir of three hundred once and thought it was the whole world singing. It was not even the first verse.');
+    this.queue.push({
+      kind: 'do',
+      fn: () => {
+        this.camLock = null;
+        this.stand = null;
+      },
+    });
+  }
+
+  /** True while a scene is playing (the company is not the player's to walk). */
+  get scene(): boolean {
+    return !!this.camLock || !!this.stand;
   }
 
   /** Every wall read: what the hall gives (Linnet's copy of the Letting Gallery is pages for Ilm's book). */
@@ -799,6 +1109,11 @@ export class Gallery {
     const d = Math.hypot(wx - this.hall.lens, (y - FEET) * 2.2);
     const reached = Math.max(0, Math.min(1, (front - d) / 30));
     return reached * (1.05 + 0.1 * Math.sin(this.t * 1.3 - wx * 0.05));
+  }
+
+  /** Radiance has filled this hall. */
+  get isRadiant(): boolean {
+    return this.radiant >= 0;
   }
 
   /** True while Radiance is still spreading: the moment to watch. */
@@ -861,7 +1176,7 @@ export class Gallery {
     // The lantern, held a little ahead of her; standing still, she lifts it to the writing.
     const lift = Math.min(1, this.still / 0.6);
     const sx = this.x - cam + 7 + this.facing * 4;
-    add(sx, FEET - 14 - lift * 12, 40 + lift * 4, 34, 1.5 + lift * 0.2 + 0.05 * Math.sin(t * 11), true);
+    add(sx, FEET - this.floorAt(this.x + 7) - 14 - lift * 12, 40 + lift * 4, 34, 1.5 + lift * 0.2 + 0.05 * Math.sin(t * 11), true);
     // The aether coming up through the floor, breathing slowly.
     for (const w of this.hall.wells) {
       const wx = w - cam;
@@ -879,9 +1194,36 @@ export class Gallery {
 
   // ------------------------------------------------------------------ drawing
 
-  draw(s: Screen, t: number): void {
+  /**
+   * The hall behind a fight fought in it: the exact place where the Kept stood, lit by the lantern and
+   * whatever else lights it there, with no company drawn (the battle draws its own) and no box.
+   */
+  backdrop(s: Screen, t: number, wx: number): void {
+    const keep = { x: this.x, camX: this.camX, camLock: this.camLock, stand: this.stand };
+    this.camLock = null;
+    this.stand = null;
+    this.x = Math.max(2, wx - 50);
+    this.camX = Math.max(0, Math.min(this.hall.length - COLS, wx - COLS / 2));
+    this.draw(s, t, true);
+    Object.assign(this, keep);
+  }
+
+  /** Drawing the hall behind a fight. */
+  private behindFight = false;
+
+  draw(s: Screen, t: number, behindFight = false): void {
+    this.behindFight = behindFight;
     const cam = this.cam();
     this.relight(cam, t);
+    if (behindFight) {
+      // A fight is lit all round: the lantern is in the middle of it, and the foes are in its light.
+      for (let i = 0; i < this.L.length; i++) {
+        const y = Math.floor(i / COLS);
+        const v = 0.55 * Math.max(0, 1 - Math.abs(y - 26) / 30);
+        this.L[i] += v;
+        this.warm[i] += v;
+      }
+    }
     s.fill(0, 0, COLS, ROWS, INK.ink);
 
     // The roof of the cavern, dripping, a long way up.
@@ -896,7 +1238,7 @@ export class Gallery {
     this.carved.fill(0);
     this.hall.panels.forEach((p, k) => {
       const px = p.x - cam;
-      if (px > COLS || px + p.w < 0) return;
+      if (px > COLS || px + p.w < 0 || !this.shown(k)) return;
       p.draw(
         (x, y, ch, tone = 0) => {
           const X = Math.round(px + x);
@@ -915,7 +1257,7 @@ export class Gallery {
     const pillars: number[] = [];
     const ps = this.hall.panels;
     if (!this.hall.grand) for (let k = 0; k + 1 < ps.length; k++) pillars.push(Math.round((ps[k].x + ps[k].w + ps[k + 1].x) / 2));
-    const stone = (wx: number, y: number): boolean => !this.hall.grand || (y >= 1 && ps.some((p) => wx >= p.x - 3 && wx < p.x + p.w + 3));
+    const stone = (wx: number, y: number): boolean => !this.hall.grand || (y >= 1 && ps.some((p, k) => this.shown(k) && wx >= p.x - 3 && wx < p.x + p.w + 3));
     if (this.hall.grand) this.drawCity(s, cam, t);
 
     // The wall: dark stone in courses. Where the light falls it glows (warm or cold), and the carving shows.
@@ -970,7 +1312,7 @@ export class Gallery {
       const px = p.x - cam;
       if (px > COLS || px + p.w < 0) return;
       const tl = this.lightAt(Math.round(px + p.w / 2), TOP - 1);
-      if (tl < 0.3) return;
+      if (tl < 0.3 || !this.shown(k)) return;
       const tx = Math.round(px + (p.w - p.title.length) / 2);
       s.fill(tx - 1, TOP - 1, p.title.length + 2, 1, INK.ink);
       if (this.read[k] >= 999) s.text(tx, TOP - 1, p.title, tl > 0.7 ? INK.bone : INK.dust);
@@ -982,6 +1324,7 @@ export class Gallery {
     this.hall.panels.forEach((p, k) => {
       const px = p.x - cam;
       if (px > COLS || px + p.w < 0) return;
+      if (!this.shown(k)) return;
       const lines = s.wrap(p.words, p.w - 2);
       let left = this.read[k] >= 999 ? 999 : this.read[k];
       lines.slice(0, 3).forEach((ln, j) => {
@@ -1037,25 +1380,61 @@ export class Gallery {
       for (let y = FEET - 8; y < FEET; y++) if (y % 2 === k % 2) s.set(sx, y + lift, ':', ink);
     }
 
-    // The floor, with black water inlaid along it, running uphill (left, against the stair).
+    this.drawFeatures(s, cam, t);
+
+    // The floor, with black water inlaid along it, running uphill (left, against the stair). Where the
+    // floor climbs (terraces), the stone under it is solid; where it is a bridge, there is dark under it.
+    const bridges = this.features('bridge');
     for (let x = 0; x < COLS; x++) {
-      const L = this.lightAt(x, FEET - 1);
       const wx = x + cam;
+      const h = this.floorAt(wx);
+      if (h > 0) {
+        const L = this.lightAt(x, FEET - h - 1);
+        const onBridge = bridges.some((b) => wx >= b.x0 && wx <= b.x1);
+        s.set(x, FEET - h, '_', L > 0.5 ? INK.bone : INK.slate, onBridge ? INK.ink : INK.panel);
+        if (onBridge) {
+          s.set(x, FEET - h + 1, wx % 6 === 0 ? 'V' : '=', L > 0.5 ? INK.dust : INK.panel);
+          if (wx % 6 === 0) s.set(x, FEET - h - 2, '|', L > 0.4 ? INK.dust : INK.panel);
+          s.set(x, FEET - h - 3, '-', L > 0.4 ? INK.dust : INK.panel);
+          for (let y = FEET - h + 2; y <= FEET + 2; y++) s.set(x, y, ' ', INK.ink, INK.ink);
+        } else if (this.features('overlook').some((o) => wx >= o.x0 - 4 && wx < (bridges[0]?.x0 ?? o.x1))) {
+          // The overlook is a balcony out over the dark: a thin slab, with the view under it.
+          s.set(x, FEET - h + 1, (wx % 5 === 0 ? 'V' : '='), L > 0.4 ? INK.slate : INK.panel, INK.panel);
+        } else {
+          // The terrace itself, cut stone in courses.
+          for (let y = FEET - h + 1; y <= FEET + 2; y++) s.set(x, y, (y - (FEET - h)) % 3 === 0 ? '_' : (wx + y * 2) % 7 === 0 ? '|' : ' ', L > 0.45 ? INK.slate : INK.panel, INK.panel);
+        }
+        continue;
+      }
+      const L = this.lightAt(x, FEET - 1);
       s.set(x, FEET, '_', L > 0.5 ? INK.slate : INK.panel);
       s.set(x, FEET + 1, (wx + Math.floor(t * 6)) % 7 === 0 ? '<' : '-', L > 0.5 ? INK.teal : INK.panel);
       if (L > 0.4 && noise(wx, Math.floor(t * 3)) > 0.985) s.set(x, FEET + 1, '>', INK.frost);
       s.set(x, FEET + 2, wx % 12 === 0 ? '|' : '_', L > 0.5 ? INK.slate : INK.panel);
     }
 
-    // The party: Sera with the lantern, the others a step behind each.
-    const order = FOLLOWERS.map((key, k) => ({ key, x: this.follow[k] })).reverse();
-    for (const f of order) {
-      const sx = Math.round(f.x - cam);
-      if (sx < -16 || sx > COLS) continue;
-      const walking = Math.abs(f.x - (this.x - this.facing * 11 * (FOLLOWERS.indexOf(f.key) + 1))) > 0.6 || this.moving;
-      drawHero(s, f.key, sx, FEET - 18 + (f.key === 'bryn' ? 2 : 0), t + FOLLOWERS.indexOf(f.key) * 0.17, walking ? 'walk' : 'idle', 0, { flip: this.facing > 0 });
+    if (behindFight) {
+      this.drawLens(s, cam, t);
+      this.drawBloom(s, cam, t);
+      return;
     }
-    drawHero(s, 'sera', Math.round(this.x - cam), FEET - 18, t, this.moving ? 'walk' : 'idle', 0, { flip: this.facing > 0, lantern: true });
+    // The party: Sera with the lantern, the others a step behind each.
+    // Whoever has stepped out in front of Sera (Ilm, at a door) is drawn after her, nearer.
+    const ahead = (fx: number): boolean => (this.facing > 0 ? fx > this.x + 2 : fx < this.x - 2);
+    const order = this.team.map((key, k) => ({ key, k, x: this.follow[k] })).reverse();
+    const drawFollower = (f: { key: HeroKey; k: number; x: number }): void => {
+      const sx = Math.round(f.x - cam);
+      if (sx < -16 || sx > COLS) return;
+      const want = this.stand ? this.stand[f.k] : this.x - this.facing * 11 * (f.k + 1);
+      const walking = Math.abs(f.x - want) > 0.6 || this.moving;
+      const fy = FEET - this.floorAt(Math.round(f.x) + 7) - 18 + (f.key === 'bryn' ? 2 : 0);
+      const reading = f.key === 'ilm' && this.reading >= 0;
+      drawHero(s, f.key, sx, fy, t + f.k * 0.17, reading ? 'cast' : walking ? 'walk' : 'idle', 0, { flip: this.facing > 0, palms: reading ? (this.t - this.reading > 1.1 ? 1 : -1) : 0 });
+      if (reading) drawFieldBook(s, sx, fy, this.t - this.reading, t);
+    };
+    for (const f of order) if (!ahead(f.x)) drawFollower(f);
+    drawHero(s, 'sera', Math.round(this.x - cam), FEET - this.floorAt(Math.round(this.x) + 7) - 18, t, this.moving ? 'walk' : 'idle', 0, { flip: this.facing > 0, lantern: true });
+    for (const f of order) if (ahead(f.x)) drawFollower(f);
 
     this.drawLens(s, cam, t);
     this.drawBloom(s, cam, t);
@@ -1063,9 +1442,245 @@ export class Gallery {
     // Where we are.
     s.text(1, 0, `${this.hall.place}  ${this.hall.name}`, INK.dust);
     const n = this.readCount();
-    s.text(COLS - 1 - `${n}/${this.hall.panels.length} READ`.length, 0, `${n}/${this.hall.panels.length} READ`, n === this.hall.panels.length ? INK.gold : INK.dust);
+    const of = this.hall.panels.filter((_, k) => this.shown(k)).length;
+    s.text(COLS - 1 - `${n}/${of} READ`.length, 0, `${n}/${of} READ`, n === of ? INK.gold : INK.dust);
 
     this.drawBox(s, t);
+  }
+
+  /** The hall's other places: terraces, the overlook and its view, water climbing, the door, the Kept. */
+  private drawFeatures(s: Screen, cam: number, t: number): void {
+    const vis = (x0: number, x1: number): boolean => x1 - cam >= -10 && x0 - cam <= COLS + 10;
+    const lit = (x: number, y: number): number => (x < 0 || x >= COLS || y < 0 || y >= ROWS ? 0 : this.L[y * COLS + x]);
+
+    // The overlook's view: the cavern opening out, and Lethe going down in rings into the light below.
+    for (const o of this.features('overlook')) {
+      if (!vis(o.x0, o.x1 + 320)) continue;
+      const k = Math.max(this.awe, this.radiant >= 0 ? 1 : 0.45);
+      this.drawLethe(s, Math.max(0, Math.round(o.x0 - 6 - cam)), Math.min(COLS, Math.round(o.x1 + 300 - cam)), o.x1 + 40 - cam, k, t);
+      // The rail along the edge, carved, with the light behind it.
+      for (let wx = o.x0; wx <= o.x1; wx++) {
+        const x = wx - cam;
+        if (x < 0 || x >= COLS) continue;
+        const fy = FEET - this.floorAt(wx);
+        s.set(x, fy - 5, '_', INK.dust);
+        s.set(x, fy - 4, wx % 4 === 0 ? 'Y' : '=', INK.bone);
+        if (wx % 4 === 0) for (let y = fy - 3; y < fy; y++) s.set(x, y, '|', INK.dust);
+      }
+    }
+
+    // The terraces: carved seats along every step, row on row, where ten thousand sat.
+    for (const tr of this.features('tiers')) {
+      if (!vis(tr.x0, tr.x1)) continue;
+      for (let wx = tr.x0; wx <= tr.x1; wx++) {
+        const x = wx - cam;
+        if (x < 0 || x >= COLS) continue;
+        const fy = FEET - this.floorAt(wx);
+        const L = lit(x, fy - 1);
+        if (wx % 3 === 0) s.set(x, fy - 1, 'n', L > 0.6 ? INK.bone : L > 0.25 ? INK.slate : INK.panel);
+        // Behind, the tiers going up and back into the dark: the rest of the choir's seats.
+        for (let r = 1; r < 6; r++) {
+          const y = fy - 3 - r * 3;
+          if (y < TOP) break;
+          const v = lit(x, y) + (this.radiant >= 0 ? 0.6 : 0.2);
+          if (v < 0.18) continue;
+          if ((wx + r) % 3 === 0) s.set(x, y, 'o', v > 0.7 ? INK.slate : INK.panel);
+          else if ((wx + r) % 3 === 1) s.set(x, y + 1, '_', INK.panel);
+        }
+      }
+    }
+
+    // Water climbing the cavern wall, upward to the roof, catching what light there is.
+    for (const u of this.features('upfall')) {
+      if (!vis(u.x - 8, u.x + 8)) continue;
+      const cx = u.x - cam;
+      for (let y = 1; y <= FEET; y++) {
+        for (let dx = -4; dx <= 4; dx++) {
+          const x = Math.round(cx + dx + Math.sin(y * 0.3 + t) * 0.6);
+          if (x < 0 || x >= COLS) continue;
+          const flow = (y + Math.floor(t * 9) + dx * 3) % 6;
+          const edge = Math.abs(dx) === 4;
+          s.set(x, y, edge ? ':' : flow === 0 ? '^' : '|', flow === 0 ? INK.paper : edge ? INK.slate : INK.frost, Math.abs(dx) < 3 ? INK.panel : undefined);
+        }
+      }
+      // Where it leaves the pool at the bottom, spray going the wrong way.
+      for (let m = 0; m < 10; m++) {
+        const f = ((t * 1.4 + m / 10) % 1 + 1) % 1;
+        s.set(Math.round(cx + (noise(m, 3) - 0.5) * 14), Math.round(FEET - 2 - f * 6), '\'', INK.frost);
+      }
+    }
+
+    // The sealed door: a great round stone with one ring of letters cut round it. Ilm reads it open.
+    for (const d of this.features('door')) {
+      if (!vis(d.x - 16, d.x + 16)) continue;
+      const open = this.opened(d.id);
+      // Open, it has rolled aside into a slot in the wall, past the doorway.
+      const cx = d.x - cam + (open ? 22 : 0);
+      const cy = FEET - this.floorAt(d.x) - 10;
+      const reading = this.reading >= 0 ? Math.min(1, (this.t - this.reading) / 2.2) : open ? 1 : 0;
+      for (let y = -10; y <= 10; y++) {
+        for (let x = -14; x <= 14; x++) {
+          const r = Math.hypot(x / 14, y / 10);
+          if (r > 1) continue;
+          const X = Math.round(cx + x);
+          const Y = cy + y;
+          if (X < 0 || X >= COLS || Y < 1 || Y >= FEET - this.floorAt(d.x)) continue;
+          const L = lit(X, Y);
+          if (r > 0.82) {
+            const a = (Math.atan2(y, x) + Math.PI) / (Math.PI * 2);
+            const on = a < reading;
+            s.set(X, Y, toScript('aeilnorstuvhm'[Math.floor(a * 40) % 13]), on ? INK.gold : L > 0.4 ? INK.slate : INK.panel, on ? INK.plum : INK.ink);
+          } else if (!open || Math.abs(x) > 8) s.set(X, Y, (x * 3 + y) % 7 === 0 ? '.' : ' ', INK.slate, L > 0.45 ? INK.panel : INK.ink);
+        }
+      }
+      if (open) {
+        // The doorway it leaves: a round dark opening with a lip of cut stone.
+        for (let q = 0; q < 40; q++) {
+          const a = (q / 40) * Math.PI * 2;
+          const X = Math.round(d.x - cam + Math.cos(a) * 14);
+          const Y = Math.round(cy + Math.sin(a) * 10);
+          if (X >= 0 && X < COLS && Y > 0 && Y < FEET - this.floorAt(d.x)) s.set(X, Y, 'o', lit(X, Y) > 0.4 ? INK.dust : INK.slate);
+        }
+      }
+    }
+
+    // The Kept, standing where they stopped, heavy with names (in a fight against them, they are the foes).
+    for (const k of this.features('kept')) {
+      if (this.keptDown(k.id) || !vis(k.x - 16, k.x + 16) || this.behindFight) continue;
+      k.foes.forEach((_, j) => {
+        const x0 = Math.round(k.x - cam + j * 9 - (k.foes.length - 1) * 4);
+        const base = FEET - this.floorAt(k.x);
+        const breathe = Math.round(Math.sin(t * 0.7 + j) * 0.6);
+        const L = Math.max(lit(x0 + 3, base - 6), 0.25);
+        const ink = L > 0.6 ? INK.dust : INK.slate;
+        const rows = ['  ___  ', ' /###\\ ', '|#####|', '|#####|', '|#####|', '|#####|', '|#####|', ' \\###/ ', '  |#|  ', ' /###\\ '];
+        rows.forEach((r, y) => {
+          for (let q = 0; q < r.length; q++) {
+            if (r[q] === ' ') continue;
+            const X = x0 + q;
+            const Y = base - rows.length + y + (y < 3 ? breathe : 0);
+            if (X < 0 || X >= COLS) continue;
+            if (r[q] === '#') s.set(X, Y, noise(q + j * 7, y + Math.floor(t * 0.5)) > 0.5 ? toScript('aeilnorstuvhm'[(q * 5 + y * 3 + j) % 13]) : ':', noise(q, y + j) > 0.85 ? INK.brass : ink, INK.ink);
+            else s.set(X, Y, r[q], ink, INK.ink);
+          }
+        });
+      });
+    }
+  }
+
+  /**
+   * Lethe from above, between screen columns x0 and x1, centred on cx: the city going down in rings,
+   * street under street, into a pale light that comes up from the bottom of the world; the rings are dark
+   * against it, every window lit; towers hang into the view from the roof on chains as long as rivers;
+   * water climbs the far walls. `k` is how lit it is (it brightens while the company looks).
+   */
+  private drawLethe(s: Screen, x0: number, x1: number, cx: number, k: number, t: number): void {
+    // The pit: a funnel going down in rings, and the light from the bottom of the world filling it, pale
+    // at the rim and nearly white at the bottom. Outside the funnel, the cavern's dark walls.
+    for (let y = 12; y < FEET + 3; y++) {
+      const depth = Math.max(0, (y - 14) / (FEET - 12));
+      const half = Math.max(8, 92 - depth * 82);
+      for (let x = x0; x < x1; x++) {
+        const q = Math.abs(x - cx) / half;
+        if (q > 1.05) {
+          if ((x * 3 + y * 7) % 11 === 0 && k > 0.3) s.set(x, y, '.', INK.panel);
+          continue;
+        }
+        const v = k * (0.3 + depth * 0.85) * (1 - q * q * 0.6);
+        const b = bayerAt(x, y) * 0.18;
+        const bg = v > 0.92 + b ? INK.frost : v > 0.7 + b ? INK.teal : v > 0.45 + b ? INK.slate : v > 0.22 + b ? INK.panel : INK.ink;
+        s.fill(x, y, 1, 1, bg);
+      }
+    }
+    const inside = (x: number): boolean => x >= x0 && x < x1;
+    // Water climbing the far walls of the pit, toward the roof.
+    for (const side of [-1, 1]) {
+      const wx = Math.round(cx + side * 88);
+      for (let y = 2; y < FEET; y++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const x = wx + dx + Math.round(Math.sin(y * 0.4 + t) * 0.5);
+          if (!inside(x)) continue;
+          s.set(x, y, (y + Math.floor(t * 8) + dx) % 5 === 0 ? '^' : '|', k > 0.6 ? INK.paper : INK.frost);
+        }
+      }
+    }
+    // The rings of the city, from the rim down: back of each ring dim, front of it dark against the
+    // glow, windows lit all round. A street spirals down from ring to ring.
+    for (let r = 0; r < 9; r++) {
+      const ry0 = 15 + r * 3.2;
+      const rx = Math.max(8, 92 - Math.max(0, (ry0 - 14) / (FEET - 12)) * 82);
+      const rh = 1.2 + rx * 0.09;
+      const n = Math.round(rx * 3.2);
+      for (let q = 0; q < n; q++) {
+        const a = (q / n) * Math.PI * 2;
+        const x = Math.round(cx + Math.cos(a) * rx);
+        const y = Math.round(ry0 + Math.sin(a) * rh);
+        if (!inside(x) || y < 2 || y >= FEET + 2) continue;
+        const front = Math.sin(a) > 0;
+        const win = (q * 7 + r * 3) % 3 === 0;
+        if (win) {
+          const on = Math.sin(t * (0.3 + noise(q, r) * 0.9) + q * 1.7) > -0.5;
+          s.set(x, y, on ? (front ? ':' : '.') : '.', on ? (r > 5 ? INK.paper : INK.gold) : INK.brass);
+        } else s.set(x, y, front ? '_' : '-', front ? INK.ink : k > 0.6 ? INK.slate : INK.panel);
+        // Houses along the front of the ring, standing up off it: dark shapes on the light.
+        if (front && (q + r) % 4 === 0 && y - 1 > 2) {
+          s.set(x, y - 1, '^', INK.ink);
+          if ((q + r) % 12 === 0) s.set(x, y - 2, '|', INK.ink);
+        }
+      }
+      // The street from this ring down to the next.
+      const a = r * 1.3 + 0.6;
+      for (let f = 0; f < 1; f += 0.08) {
+        const rr = rx - f * 9;
+        const x = Math.round(cx + Math.cos(a + f * 0.8) * rr);
+        const y = Math.round(ry0 + f * 3.2 + Math.sin(a + f * 0.8) * (1.2 + rr * 0.09));
+        if (inside(x) && y < FEET + 2) s.set(x, y, '.', INK.bone);
+      }
+    }
+    // The heart of the light, at the very bottom: something blooming.
+    for (let q = 0; q < 14; q++) {
+      const a = (q / 14) * Math.PI * 2 + t * 0.2;
+      const x = Math.round(cx + Math.cos(a) * 5);
+      const y = Math.round(FEET + 1 + Math.sin(a) * 1);
+      if (inside(x)) s.set(x, y, '*', INK.paper);
+    }
+    // Towers hanging into the view from the roof, near ones bigger and darker, every window lit.
+    for (let h = 0; h < 11; h++) {
+      const tx = Math.round(cx - 105 + h * 21 + noise(h, 5) * 8);
+      const near = h % 3 === 1;
+      const len = 1 + Math.floor(noise(h, 6) * (near ? 6 : 14));
+      const body = (near ? 9 : 5) + Math.floor(noise(h, 7) * 6);
+      const w = near ? 6 : 4;
+      if (tx + w < x0 || tx > x1) continue;
+      for (let y = 0; y < len; y++) if (inside(tx + Math.floor(w / 2))) s.set(tx + Math.floor(w / 2), y, '|', near ? INK.slate : INK.panel);
+      for (let y = 0; y < body; y++) {
+        for (let q = 0; q < w; q++) {
+          const x = tx + q;
+          if (!inside(x)) continue;
+          const edge = q === 0 || q === w - 1;
+          const roof = y === 0;
+          const keel = y === body - 1;
+          const win = !edge && !roof && !keel && (y + q + h) % 2 === 0;
+          const on = win && Math.sin(t * (0.5 + noise(h, y) * 0.6) + h * 3 + y + q) > -0.35;
+          s.set(x, len + y, roof ? (q === 0 ? '/' : q === w - 1 ? '\\' : '^') : keel ? (q === 0 ? '\\' : q === w - 1 ? '/' : '_') : edge ? '|' : win ? (on ? ':' : '.') : ' ', win ? (on ? INK.gold : INK.brass) : near ? INK.dust : INK.slate, INK.ink);
+        }
+      }
+      // A bridge to the next tower, sagging.
+      if (noise(h, 8) < 0.5) {
+        const y0 = len + Math.floor(body / 2);
+        for (let x = tx + w; x < tx + 21; x++) {
+          const sag = Math.round(Math.sin(((x - tx - w) / (21 - w)) * Math.PI) * 1.5);
+          if (inside(x) && y0 + sag < FEET) s.set(x, y0 + sag, x % 2 ? '=' : '-', INK.dust);
+        }
+      }
+    }
+    // Motes going up out of the deep, slowly, into the dark of the roof.
+    for (let m = 0; m < 70; m++) {
+      const x = Math.round(cx + (noise(m, 8) - 0.5) * 190 + Math.sin(t * 0.3 + m) * 2);
+      const f = ((t * (0.02 + noise(m, 9) * 0.04) + noise(m, 10)) % 1 + 1) % 1;
+      const y = Math.round(FEET + 2 - f * (FEET));
+      if (inside(x) && y > 1) s.set(x, y, f > 0.75 ? '.' : f > 0.4 ? '\'' : '*', f > 0.5 ? INK.lilac : INK.paper);
+    }
   }
 
   /** Lethe, far behind the standing stones: houses hanging from the roof on chains, bridges between them,
@@ -1190,7 +1805,7 @@ export class Gallery {
 
   private drawBox(s: Screen, t: number): void {
     s.fill(0, FEET + 4, COLS, ROWS - FEET - 4, INK.ink);
-    const head = this.wait > 0 ? undefined : (this.queue.find((q) => q.kind !== 'do') as Step | undefined);
+    const head = this.wait > 0 ? undefined : this.queue[0];
     const line = head && (head.kind === 'say' || head.kind === 'choice') ? head : null;
     s.window(2, 48, 156, 11, line?.who ? line.who : undefined);
     if (line) {
@@ -1219,7 +1834,7 @@ export class Gallery {
         : 'Standing stones, carved on every face, and the dark between them. The lantern shows a little. Stand still to read.';
     s.text(5, 51, hint, INK.slate);
     if (this.wait > 0) return;
-    if (n) s.text(5, 54, n.kind === 'bowl' ? 'Z  hold the lantern up to the bowl' : n.kind === 'lens' ? 'Z  the ring of glass in the floor' : n.kind === 'up' ? 'Z  the stair back up' : 'Z  the stair on', INK.ink);
+    if (n) s.text(5, 54, n.kind === 'bowl' ? 'Z  hold the lantern up to the bowl' : n.kind === 'lens' ? 'Z  the ring of glass in the floor' : n.kind === 'door' ? 'Z  the round door' : n.kind === 'up' ? 'Z  the stair back up' : 'Z  the stair on', INK.ink);
     s.text(112, 57, 'ARROWS  walk     X  pause', INK.dust);
   }
 }
