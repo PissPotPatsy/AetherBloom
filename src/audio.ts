@@ -23,7 +23,7 @@ interface Track {
   loop: boolean;
 }
 
-export type TrackId = 'title' | 'dusk' | 'reading' | 'backwards' | 'run' | 'map' | 'battle' | 'boss' | 'victory' | 'defeat' | 'given' | 'hymn' | 'vespera' | 'sera' | 'ilm' | 'reedways' | 'downs' | 'theft' | 'hesk' | 'wilds' | 'saltmere' | 'orchard' | 'quire' | 'bellwold';
+export type TrackId = 'title' | 'dusk' | 'reading' | 'backwards' | 'run' | 'map' | 'battle' | 'boss' | 'victory' | 'defeat' | 'given' | 'hymn' | 'vespera' | 'sera' | 'ilm' | 'reedways' | 'downs' | 'theft' | 'hesk' | 'wilds' | 'saltmere' | 'orchard' | 'quire' | 'bellwold' | 'oldplace' | 'letting';
 
 /**
  * The hymn of the Reading: the game's one melody (docs/CRAFT.md). Three lines, one bar a beat:
@@ -366,6 +366,30 @@ const TRACKS: Record<TrackId, Track> = {
       { inst: 'bell', gain: 0.1, pattern: octave(HYMN[0], -2) },
       { inst: 'choir', gain: 0.05, pattern: 'D3+F3 - - - | - - - - | C#3+E3 - - - | - - - - |' },
       { inst: 'bass', gain: 0.08, pattern: 'D2 - - - | - - - - | A1 - - - | - - - - |' },
+    ],
+  },
+  // An Old Place at night: a low cluster like wind in a ruin, a far bell, and somewhere a voice singing the old
+  // releasing song, which is the hymn backwards (World Bible: the Reading is the Letting song run the wrong way).
+  oldplace: {
+    bpm: 44,
+    steps: 1,
+    loop: true,
+    parts: [
+      { inst: 'pad', gain: 0.09, pattern: 'D2+A2+Eb3 - - - | - - - - | C#2+G#2+D3 - - - | - - - - |' },
+      { inst: 'voice', gain: 0.05, pattern: '. . . . | . . . . | ' + octave(backwardsOf(HYMN[0]), -1) },
+      { inst: 'bell', gain: 0.05, pattern: 'D3 . . . | . . . . | . . . . | . . . . | . . . . | . . . . | Eb3 . . . | . . . . |' },
+    ],
+  },
+  // The Letting, a thousand years ago: the releasing song sung the right way, which is the hymn backwards, over
+  // an open fifth. Not sad. It goes up at the end, like a door opening.
+  letting: {
+    bpm: 60,
+    steps: 1,
+    loop: true,
+    parts: [
+      { inst: 'voice', gain: 0.12, pattern: backwardsOf(HYMN[0] + ' ' + HYMN[1]) + ' D5 - - - | - - - - |' },
+      { inst: 'pad', gain: 0.08, pattern: 'D3+A3 - - - | - - - - | G2+D3 - - - | - - - - | D3+A3 - - - | - - - - | A2+E3 - - - | D3+A3 - - - |' },
+      { inst: 'pluck', gain: 0.04, pattern: 'D4 . A4 . | . . . . | G3 . D4 . | . . . . |' },
     ],
   },
   // The Ember Downs: one low voice singing the hymn's first line on a moor, over an open fifth like a pipe's drone,

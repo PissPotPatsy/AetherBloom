@@ -419,6 +419,31 @@ export const KIN: Record<string, KinDef> = {
     moves: [hit('Bites a Letter Off', 10, 3), { ...hex('Calls the Brood', 'haste', 2, 1), kind: 'buff', target: 'allies', special: 'call' }],
     tell: 'It opens a mouth full of words.',
   },
+
+  // The Old Places (oldplaces.ts): ruins from the Long Letting, off the road, harder than the country around
+  // them. What lives in them is older than naming, so none of it has a name to read off.
+  // The Blank Parish, in the river country.
+  hearthsitter: {
+    id: 'hearthsitter', name: 'Hearth-sitter', short: 'HEARTH', role: 'Hearth-ash that sits where a family sat', regions: [], plan: 'heap',
+    look: L(INK.dust, INK.slate, INK.panel, INK.ember), f: ['hearth'], size: 0.95, tier: 2,
+    stats: [236, 30, 18, 46, 20, 16], aff: { frost: 1.6, ember: 0.4 }, death: 'collapse',
+    moves: [spell('Warms Its Hands', 'ember', 7, 3), hex('Sits With You', 'slow', 2, 1, 'all', 'ember')],
+    tell: 'It leans toward the warmth, the way the old do at a fire.',
+  },
+  duskvoice: {
+    id: 'duskvoice', name: 'Dusk-voice', short: 'DUSK', role: 'A singer from before the Holding, still singing the dead out', regions: [], plan: 'folk',
+    look: L(INK.rose, INK.lilac, INK.plum, INK.gold), f: ['hood', 'singer', 'float'], size: 1.05, tier: 2,
+    stats: [150, 22, 12, 40, 22, 24], aff: { umbral: 1.6, radiant: 0.5 }, death: 'unravel',
+    moves: [spell('The Letting Song', 'radiant', 5, 4, 'all'), { ...hex('Let It Go', 'silence', 1, 1), special: 'forget' }],
+    tell: 'It draws a breath that has no end to it.',
+  },
+  footing: {
+    id: 'footing', name: 'Footing', short: 'FOOTING', role: 'The foundations of a house nobody named, walking', regions: [], plan: 'golem',
+    look: L(INK.bone, INK.dust, INK.slate, INK.sage), f: ['footing'], size: 1.1, tier: 2,
+    stats: [244, 46, 24, 10, 14, 10], aff: { storm: 1.5, umbral: 0.7 }, death: 'shatter',
+    moves: [hit('Hearthstone', 9, 3), { ...hit('The Floor Gives', 6, 2), target: 'all' }],
+    tell: 'The stones settle all at once, like a house deciding to fall.',
+  },
 };
 
 // ------------------------------------------------------------------ registration
@@ -707,6 +732,12 @@ function folk(g: G): void {
     f.ellipse(X(hx0 + 1), Y(hy0 + 2), 3 * g.sc, 4.5 * g.sc, INK.ink);
     f.plot(X(hx0), Y(hy0 + 1), look.accent);
     f.plot(X(hx0 + 2), Y(hy0 + 1), look.accent);
+    if (has('singer')) {
+      // Singing: the mouth a round open O, lit from inside; it never closes.
+      const o = pose === 'cast' || pose === 'windup' ? 2.2 : 1.4 + s1(t * 2 + ph) * 0.3;
+      f.ellipse(X(hx0 + 1), Y(hy0 + 4.5), o * g.sc * 0.7, o * g.sc, look.accent);
+      f.plot(X(hx0 + 1), Y(hy0 + 4.5), INK.paper);
+    }
   } else {
     const face: Paint = has('smooth') ? (x) => (x > X(hx0 + 2) ? look.body : INK.bone) : g.side(hx0, 3);
     f.ellipse(X(hx0), Y(hy0), 4.5 * g.sc, 7 * g.sc, face);
@@ -727,6 +758,14 @@ function folk(g: G): void {
     }
   }
   f.outline(INK.ink);
+  if (has('singer')) {
+    // The song going out from it in slow rings, wider and brighter when it sings at you.
+    const big = pose === 'cast' || pose === 'windup';
+    for (let k = 0; k < 3; k++) {
+      const r = ((t * 0.7 + k / 3) % 1) * (big ? 16 : 9) + 3;
+      for (let a = -0.9; a <= 0.9; a += 0.18) f.plot(X(hx0 + 1 + Math.cos(a + Math.PI) * r), Y(hy0 + 4.5 + Math.sin(a) * r * 0.8), k === 0 ? look.accent : look.lit);
+    }
+  }
   if (has('smoke') || has('reeds')) return;
   // The tell, drawn: a glow at the hand or the head while it gathers itself.
   if (pose === 'windup' || pose === 'cast') f.plot(X(hx) + 1, Y(hy) - 1, look.accent);
@@ -904,6 +943,29 @@ function crawler(g: G): void {
 function heap(g: G): void {
   const { f, t, pose, ph, lean, P, X, Y, look, has } = g;
   const cx = 17 + lean;
+  if (has('hearth')) {
+    // A hunched heap of ash sitting on a stone hearth, its head bowed, its hands out to a fire that went out a
+    // thousand years ago and still glows a little in the mouth of the hearth.
+    const reach = pose === 'windup' ? 4 : pose === 'strike' ? 7 : s1(t * 0.9 + ph);
+    for (let i = 0; i < 6; i++) f.rect(X(3 + i * 5), Y(35 + (i % 2)), 4 * g.sc, 6 * g.sc, i % 2 ? INK.dust : INK.bone);
+    f.ellipse(X(17), Y(40), 5 * g.sc, 3.5 * g.sc, (x) => (Math.sin(t * 6 + x * 0.3) > 0 ? INK.gold : INK.ember));
+    f.poly([P(6, 35), P(7, 24), P(11, 16), P(17 + lean, 12), P(22 + lean, 14), P(25, 22), P(26, 35)], (x, y) => ((x * 7 + y * 5) % 13 === 0 ? look.accent : g.side(16, 8)(x, y)));
+    // The head, bowed toward the hearth.
+    f.ellipse(X(22 + lean), Y(14), 3.6 * g.sc, 3.4 * g.sc, look.body);
+    f.plot(X(23 + lean), Y(15), look.accent);
+    f.plot(X(25 + lean), Y(15), look.accent);
+    // Hands out to the warmth.
+    f.line(X(23), Y(24), X(28 + reach), Y(30), look.lit);
+    f.line(X(22), Y(26), X(27 + reach), Y(32), look.body);
+    f.plot(X(28 + reach), Y(30), look.accent);
+    f.outline(INK.ink);
+    // Embers going up off its back.
+    for (let i = 0; i < 4; i++) {
+      const life = (t * 0.5 + i * 0.27 + ph) % 1;
+      f.plot(X(12 + i * 3 + s1(t + i) * 1.5), Y(14 - life * 14), life < 0.6 ? look.accent : INK.slate);
+    }
+    return;
+  }
   if (has('mud')) {
     const swell = s1(t * 1.1 + ph) * 1.5 + (pose === 'windup' ? 3 : 0);
     f.poly([P(2, 42), P(4, 26 - swell), P(10, 14 - swell), P(17 + lean, 10 - swell), P(25, 15 - swell), P(31, 27 - swell), P(33, 42)], (x, y) => ((x * 5 + y * 3) % 11 === 0 ? look.lit : g.side(17, 10)(x, y)));
@@ -986,6 +1048,29 @@ function golem(g: G): void {
   const { f, t, pose, ph, lean, P, X, Y, look, has } = g;
   const step = s1(t * 1.1 + ph);
   const tilt = lean * 1.5 + (pose === 'idle' ? step * 0.6 : 0);
+  if (has('footing')) {
+    // The footings of a house with no name over its door: a low wall of stones, three steps going up its
+    // side to nothing, a hearthstone held up like a fist, moss in the joints. It walks on its corner-stones.
+    const lift = pose === 'windup' ? -8 : pose === 'strike' ? 4 : step * 0.8;
+    for (let row = 0; row < 4; row++) {
+      for (let i = 0; i < 6; i++) {
+        const w = 5 + ((i + row) % 2);
+        const x = 2 + i * 5 + (row % 2) * 2 + tilt * (row / 4);
+        const y = 62 - row * 6;
+        f.rect(X(x), Y(y), w * g.sc, 5 * g.sc, (xx, yy) => ((xx * 3 + yy) % 11 === 0 ? look.accent : (i + row) % 3 === 0 ? look.lit : look.body));
+      }
+    }
+    // Steps up the left side, going nowhere.
+    for (let k = 0; k < 3; k++) f.rect(X(-4 + k * 2 + tilt), Y(62 - k * 6), (6 - k * 2) * g.sc, 6 * g.sc, look.lit);
+    // Corner-stones for feet.
+    f.rect(X(4), Y(68 + Math.max(0, step)), 5 * g.sc, 4 * g.sc, look.shade);
+    f.rect(X(26), Y(68 + Math.max(0, -step)), 5 * g.sc, 4 * g.sc, look.shade);
+    // The hearthstone, raised over the wall.
+    f.rect(X(18 + tilt), Y(34 + lift), 10 * g.sc, 6 * g.sc, (xx) => (xx < X(20 + tilt) ? look.lit : look.shade));
+    f.line(X(22 + tilt), Y(40 + lift), X(22 + tilt), Y(44), look.body);
+    f.outline(INK.ink);
+    return;
+  }
   if (has('tablets')) {
     // Stacked tablets, each a little off the one below; the top one grinds back on the wind-up.
     for (let i = 0; i < 6; i++) {

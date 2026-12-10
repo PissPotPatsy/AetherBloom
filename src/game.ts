@@ -132,7 +132,7 @@ export const COMPANY_ROSTER: HeroKey[] = ['sera', 'bryn', 'linnet', 'odalys', 'i
 export const ILM_BOOK = 1.05;
 
 /** Who a fight below the streets is against, set by the exploring scene before the fight starts. */
-export const belowSetup: { foes: string[]; lead: string; level?: number } = { foes: ['echo', 'wickman'], lead: 'Something comes along the pipes toward the light.' };
+export const belowSetup: { foes: string[]; lead: string; level?: number; place?: string } = { foes: ['echo', 'wickman'], lead: 'Something comes along the pipes toward the light.' };
 
 /** Who a fight on the road is against, and where: set by the journey before the fight starts. */
 /** Which boss a boss fight is against, where it came from, and the party's strength for a rehearsal. */
@@ -394,7 +394,7 @@ export class Battle {
     if (encounter === 'wake') roster = roster.filter((k) => k === 'sera' || k === 'bryn' || k === 'linnet');
     this.rng = mulberry32(seed);
     this.encounter = encounter;
-    this.place = encounter === 'court' ? 'THE DROWNED COURT' : encounter === 'under' || encounter === 'guild' ? 'UNDER-VELL' : encounter === 'road' ? roadSetup.place : encounter === 'downs' ? 'THE EMBER DOWNS' : encounter === 'boss' ? (BOSSES[bossSetup.id]?.where ?? 'THE DARK').toUpperCase() : DISTRICTS.find((d) => d.id === encounter)?.name ?? 'VELL';
+    this.place = encounter === 'court' ? 'THE DROWNED COURT' : encounter === 'under' || encounter === 'guild' ? 'UNDER-VELL' : encounter === 'road' ? roadSetup.place : encounter === 'downs' ? 'THE EMBER DOWNS' : encounter === 'old' ? (belowSetup.place ?? 'AN OLD PLACE') : encounter === 'boss' ? (BOSSES[bossSetup.id]?.where ?? 'THE DARK').toUpperCase() : DISTRICTS.find((d) => d.id === encounter)?.name ?? 'VELL';
     const units = roster.map((key, i) => {
       // Each hero comes in with what they carry and wear.
       const def = equippedDef(key, partyLevel.at || undefined);
@@ -476,7 +476,7 @@ export class Battle {
       this.foeLevel = roadSetup.level;
       this.foes = roadSetup.foes.map((id, i) => makeUnit(foeAt(id, this.foeLevel), 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
       this.pushLog(roadSetup.lead, 'lilac');
-    } else if (encounter === 'under' || encounter === 'guild' || encounter === 'wake' || encounter === 'clock' || encounter === 'downs') {
+    } else if (encounter === 'under' || encounter === 'guild' || encounter === 'wake' || encounter === 'clock' || encounter === 'downs' || encounter === 'old') {
       const spots: Array<[number, number]> = belowSetup.foes.length === 2 ? [[24, 19], [56, 17]] : [[16, 19], [40, 16], [64, 19]];
       this.foeLevel = belowSetup.level;
       this.foes = belowSetup.foes.map((id, i) => makeUnit(foeAt(id, this.foeLevel), 'foes', `${id}${i}`, spots[i][0], spots[i][1]));

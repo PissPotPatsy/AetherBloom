@@ -87,6 +87,8 @@ export const PLACES: Record<string, { x: number; y: number; name: string; region
   greatkiln: { x: 24, y: 4, name: 'The Great Kiln', region: 'downs', terrain: 'kiln' },
   watchtower: { x: 27, y: 8, name: 'The Watchtower', region: 'downs', terrain: 'moor' },
   cinder: { x: 20, y: 4, name: "Cinder's Camp", region: 'downs', terrain: 'moor' },
+  // The Old Places (oldplaces.ts), off the road.
+  parish: { x: 24, y: 16, name: 'The Blank Parish', region: 'wilds', terrain: 'stones' },
   brinehouses: { x: 26, y: 26, name: 'The Brine-Houses', region: 'saltmere', terrain: 'brine' },
   saltmere: { x: 28, y: 28, name: 'Saltmere', region: 'saltmere', terrain: 'saltpan' },
   motherpane: { x: 34, y: 6, name: 'The Mother Pane', region: 'orchard', terrain: 'orchard' },
@@ -117,7 +119,7 @@ export const HAMLETS: Array<{ x: number; y: number; name: string; r: number }> =
 ];
 
 /** Where Act I's fights are. */
-export const ENCOUNTER_PLACE: Record<string, string> = { ferry: 'steps', row: 'row', oil: 'market', court: 'court', wake: 'row', clock: 'clock', downs: 'kilnhold' };
+export const ENCOUNTER_PLACE: Record<string, string> = { ferry: 'steps', row: 'row', oil: 'market', court: 'court', wake: 'row', clock: 'clock', downs: 'kilnhold', old: 'parish' };
 
 function hash(x: number, y: number, z = 0): number {
   let h = (x * 374761393 + y * 668265263 + z * 1442695041) | 0;

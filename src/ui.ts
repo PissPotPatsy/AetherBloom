@@ -134,10 +134,42 @@ export const commandHits: Array<{ x0: number; x1: number; y0: number; y1: number
 /** On a phone the commands are laid out as big tiles, two columns of four, to be touched. */
 export const touchMenu = { on: false, page: 0, rows: 0 };
 
+/** Auto battle: the company plays its own turns (sim.ts plainTurn), until it is turned off. Kept between fights and visits. */
+export const autoBattle = {
+  on: (() => {
+    try {
+      return localStorage.getItem('aether.auto') === '1';
+    } catch {
+      return false;
+    }
+  })(),
+  toggle(): boolean {
+    this.on = !this.on;
+    try {
+      localStorage.setItem('aether.auto', this.on ? '1' : '0');
+    } catch {
+      /* nothing kept */
+    }
+    return this.on;
+  },
+};
+/** Where the AUTO switch was drawn, for a click or a touch. */
+export const autoHit = { x0: 92, x1: 108, y0: 58, y1: 59 };
+
 export function drawCommandWindow(s: Screen, battle: Battle, hud: HudState, t: number): void {
   commandHits.length = 0;
   const title = battle.active && battle.active.side === 'party' ? `COMMAND · ${battle.active.def.short}` : 'COMMAND';
-  s.window(1, 38, 37, 20, title);
+  s.window(1, 38, 37, 20, autoBattle.on && !battle.outcome ? 'AUTO BATTLE' : title);
+  if (autoBattle.on && !battle.outcome) {
+    // The company plays itself; the player watches, and can still guard a blow in time.
+    s.text(3, 42, battle.active?.side === 'party' ? `${battle.active.def.name} acts.` : 'The dark takes its turn.', INK.ink);
+    s.text(3, 45, 'The company is fighting', INK.slate);
+    s.text(3, 46, 'on its own.', INK.slate);
+    s.text(3, 49, 'Z as a blow lands: guard.', INK.slate);
+    s.text(3, 52, 'Q or tap AUTO to take over.', Math.sin(t * 3) > -0.3 ? INK.brass : INK.dust);
+    commandHits.push({ x0: 1, x1: 37, y0: 38, y1: 57, idx: -2, ok: true });
+    return;
+  }
   if (!battle.active || battle.active.side === 'foes') {
     s.text(3, 42, 'The dark takes its turn.', INK.slate);
     s.text(3, 44, battle.active && battle.active.hp > 0 ? battle.active.def.name : 'The veil moves.', INK.ink);
@@ -313,5 +345,8 @@ export function drawFooter(s: Screen): void {
   s.text(45, 59, 'C  codex', INK.dust);
   s.text(57, 59, 'F  stillness', INK.dust);
   s.text(71, 59, 'E  expand', INK.dust);
+  // One click: the company fights on its own.
+  s.fill(autoHit.x0, 59, autoHit.x1 - autoHit.x0 + 1, 1, autoBattle.on ? INK.gold : INK.ink);
+  s.text(autoHit.x0 + 1, 59, autoBattle.on ? 'Q  AUTO  ON' : 'Q  AUTO', autoBattle.on ? INK.ink : INK.brass);
   s.text(126, 59, '15 inks · no antialiasing', INK.dust);
 }

@@ -2,9 +2,10 @@ import { MarkStyle, bleed, chip, drawFlyers, drawMarks, light, reveal as revealP
 import { MapNode, drawBackdrop, drawFoe, drawVesperaTurn, drawFolk, drawHero, drawQuay, drawTitlePlate, drawVellMap, foeArt, heroArt, Sprite } from './art';
 import { KIN, KIN_TUNE, KIN_TUNE_ID, kinSize, registerKin } from './kin';
 import { BOSSES, BOSS_ORDER, BOSS_TUNE, BOSS_TUNE_ID, bossState, registerBosses } from './bosses';
-import { Journey, JourneySnap } from './journey';
+import { Journey, JourneySnap, companyLevel } from './journey';
+import { OLD_PLACES, OldPlace, oldPlaceAt } from './oldplaces';
 import { BOSS_IDS, CREATURE_IDS, Entry, bestiaryEntry } from './lore';
-import { benchBosses, benchCountries, benchCreatures, benchStory } from './sim';
+import { benchBosses, benchCountries, benchCreatures, benchStory, plainTurn } from './sim';
 import { ACT_LEVEL, Growth, LEARN, LEVEL_CAP, TOMES, award, xpToNext } from './levels';
 import { GLYPHS } from './font';
 import { LESSONS, lesson, tips } from './lessons';
@@ -57,6 +58,8 @@ import {
   drawPartyWindow,
   drawQueue,
   drawTargetMarker,
+  autoBattle,
+  autoHit,
 } from './ui';
 
 type Scene = 'title' | 'walk' | 'prologue' | 'map' | 'plate' | 'battle' | 'results' | 'defeat' | 'codex' | 'shop' | 'atlas' | 'explore' | 'journey' | 'gallery';
@@ -106,7 +109,7 @@ function backToHall(won: boolean): boolean {
 }
 const below = (): boolean => battle.encounter === 'under' || battle.encounter === 'guild';
 /** A fight started from a chapter's street, which goes back to the street when it ends. */
-const fromWalk = (): boolean => !rehearsing && (battle.encounter === 'wake' || battle.encounter === 'clock' || battle.encounter === 'downs' || (battle.encounter === 'boss' && bossSetup.back === 'walk'));
+const fromWalk = (): boolean => !rehearsing && (battle.encounter === 'wake' || battle.encounter === 'clock' || battle.encounter === 'downs' || battle.encounter === 'old' || (battle.encounter === 'boss' && bossSetup.back === 'walk'));
 
 /** Go down into Under-Vell: dry in Act I, drowned in Act III. */
 function startUnder(state: UnderState): void {
@@ -119,6 +122,8 @@ let restoreWalk: WalkSnap | null = null;
 let nextWalk: Walk | null = null;
 let keepWalk = false;
 let walkFightOn = false;
+/** How long auto battle has waited on this turn. */
+let autoT = 0;
 let titleSel = 0;
 /** The pause menu and the save slots, drawn over whatever scene is up. */
 type Overlay = { kind: 'pause'; sel: number } | { kind: 'slots'; mode: 'save' | 'load'; sel: number; back: 'pause' | 'title' } | { kind: 'lesson'; id: string; extra?: string; at: number } | null;
@@ -273,6 +278,9 @@ function mapKey(k: string): string | null {
     case 'j':
     case 'J':
       return 'journey';
+    case 'q':
+    case 'Q':
+      return 'auto';
     default:
       return null;
   }
@@ -382,6 +390,11 @@ function battleTap(c: { x: number; y: number }): void {
     keys.push('codex');
     return;
   }
+  // The AUTO switch in the footer, or anywhere on the command box while it is on.
+  if ((c.x >= autoHit.x0 && c.x <= autoHit.x1 && c.y >= autoHit.y0) || (autoBattle.on && !battle.outcome && c.x <= 37 && c.y >= 38 && c.y <= 57)) {
+    keys.push('auto');
+    return;
+  }
   if (battle.outcome) {
     // The choices on the closing page.
     if (c.x >= 28 && c.x <= 52 && c.y >= 45 && c.y <= 48) optSel = c.y >= 47 ? 1 : 0;
@@ -422,6 +435,12 @@ function battleTap(c: { x: number; y: number }): void {
 }
 
 canvas.addEventListener('pointerdown', (e) => {
+  // A mouse click on the AUTO switch works without a phone, too.
+  if (!isTouch() && scene === 'battle') {
+    const c = pageCell(e);
+    if (c.x >= autoHit.x0 && c.x <= autoHit.x1 && c.y >= autoHit.y0) keys.push('auto');
+    return;
+  }
   if (!isTouch() || scene !== 'battle') return;
   e.preventDefault();
   battleTap(pageCell(e));
@@ -1015,6 +1034,25 @@ function startDowns(): void {
   go('walk');
 }
 
+/** An Old Place: its fights every visit; its testimony and its gear the first time through. */
+function startOldPlace(op: OldPlace): void {
+  const company: Hero[] = ['bryn', 'linnet'];
+  if (storyFlags.has('ilm')) company.push('ilm');
+  if (!storyFlags.has('offer_odalys')) company.push('odalys');
+  const w = Walk.oldPlace(op, { first: !storyFlags.has(`testimony:${op.id}`), partyLevel: companyLevel(), company });
+  w.onDone = () => {
+    if (w.flags.has(`testimony:${op.id}`)) storyFlags.add(`testimony:${op.id}`);
+    if (w.flags.has(`loot:${op.id}`) && !storyFlags.has(`loot:${op.id}`)) {
+      storyFlags.add(`loot:${op.id}`);
+      inv.pack.push(op.loot);
+    }
+    journey.mode = 'map';
+    go('journey');
+  };
+  nextWalk = w;
+  go('walk');
+}
+
 /** Chapter 5: the climb up the stopped Clock Tower, the Hour-Keeper at the top, and the view. */
 function startTower(): void {
   const w = new Walk('tower');
@@ -1177,11 +1215,12 @@ function update(dt: number): void {
     belowSetup.foes = walk.fight.foes;
     belowSetup.lead = walk.fight.lead;
     belowSetup.level = walk.fight.level;
+    belowSetup.place = walk.old?.name;
     if (walk.fight.boss) {
       bossSetup.id = walk.fight.boss;
       bossSetup.back = 'walk';
       encounter = 'boss';
-    } else encounter = walk.mode === 'tower' ? 'clock' : walk.mode === 'downs' ? 'downs' : 'wake';
+    } else encounter = walk.mode === 'tower' ? 'clock' : walk.mode === 'downs' ? 'downs' : walk.mode === 'old' ? 'old' : 'wake';
     newBattle();
     go('battle');
   }
@@ -1231,6 +1270,14 @@ function update(dt: number): void {
   }
 
   if (scene === 'battle') {
+    // Auto battle: a breath on each turn so the fight can be watched, then the plain player's choice.
+    if (autoBattle.on && battle.awaiting && battle.active?.side === 'party' && !battle.outcome && !battle.runner && !overlay && !tr && !rehearsing) {
+      autoT += dt;
+      if (autoT > 0.5) {
+        autoT = 0;
+        if (!battle.submit(plainTurn(battle, battle.active))) battle.submit({ kind: 'defend' });
+      }
+    } else autoT = 0;
     if (battle.awaiting && !wasAwaiting) {
       menu = 'command';
       sel = 0;
@@ -1280,9 +1327,16 @@ function handleKey(k: string): void {
       if (atlasKey(k) === 'leave') go(atlas.back as Scene);
       break;
     case 'journey': {
+      const was = [journey.x, journey.y];
       const out = journey.key(k);
       // Crossing into another country changes the music.
       audio.music(roadMusic());
+      // Stepping onto an Old Place goes in (it asks first, if the company is far below it).
+      const op = !out && (journey.x !== was[0] || journey.y !== was[1]) ? oldPlaceAt(journey.x, journey.y, PLACES) : undefined;
+      if (op) {
+        startOldPlace(op);
+        break;
+      }
       // Chapter 9 begins when the company first comes up onto the Downs, at the Kilnhold.
       if (!out && storyFlags.has('ch8') && !storyFlags.has('ch9') && journey.x === PLACES.kilnhold.x && journey.y === PLACES.kilnhold.y) {
         startDowns();
@@ -1703,10 +1757,21 @@ function drawOverlay(): void {
 }
 
 function tabLength(): number {
-  return codexTab === 0 ? CODEX_HEROES.length : codexTab === 1 ? CREATURE_IDS.length : codexTab === 3 ? BOSS_ORDER.length : codexTab === 4 ? SOUND_TEST.length : codexTab === GUIDE_TAB ? LESSONS.length : 1;
+  return codexTab === 0 ? CODEX_HEROES.length : codexTab === 1 ? CREATURE_IDS.length : codexTab === 3 ? BOSS_ORDER.length : codexTab === 4 ? SOUND_TEST.length : codexTab === GUIDE_TAB ? LESSONS.length : codexTab === TESTIMONY_TAB ? Object.keys(OLD_PLACES).length : 1;
 }
 
 function handleBattleKey(k: string): void {
+  if (k === 'auto') {
+    // One click: the company fights on its own, or the player takes it back.
+    const on = autoBattle.toggle();
+    audio.sfx(on ? 'confirm' : 'back');
+    autoT = 0;
+    if (on) {
+      menu = 'command';
+      sel = 0;
+    }
+    return;
+  }
   // A foe is coming: Z (or space) in the last moment before it lands is a guard that turns it.
   if (k === 'confirm' && battle.tell && battle.runner && battle.active?.side === 'foes') {
     const how = battle.parry();
@@ -3773,13 +3838,40 @@ function drawCodex(): void {
   else if (codexTab === 3) drawCodexBosses();
   else if (codexTab === 4) drawSoundTest();
   else if (codexTab === GUIDE_TAB) drawGuide();
+  else if (codexTab === TESTIMONY_TAB) drawTestimonies();
   else drawCodexPlates();
 
-  if (codexTab !== 2) screen.text(8, 52, codexTab === 3 ? 'ARROWS  select      Z  rehearse the fight      LEFT / RIGHT  tabs      X  close' : codexTab === 4 ? 'ARROWS  select      Z  play it      LEFT / RIGHT  tabs      X  close' : codexTab === GUIDE_TAB ? 'ARROWS  select      LEFT / RIGHT  tabs      X  close' : 'ARROWS  select      LEFT / RIGHT  plates      X  close', INK.dust);
+  if (codexTab !== 2) screen.text(8, 52, codexTab === 3 ? 'ARROWS  select      Z  rehearse the fight      LEFT / RIGHT  tabs      X  close' : codexTab === 4 ? 'ARROWS  select      Z  play it      LEFT / RIGHT  tabs      X  close' : codexTab === GUIDE_TAB || codexTab === TESTIMONY_TAB ? 'ARROWS  select      LEFT / RIGHT  tabs      X  close' : 'ARROWS  select      LEFT / RIGHT  plates      X  close', INK.dust);
 }
 
-const CODEX_TABS = ['PARTY', 'BESTIARY', 'PLATES', 'BOSSES', 'SOUND', 'HOW TO PLAY'];
+const CODEX_TABS = ['PARTY', 'BESTIARY', 'PLATES', 'BOSSES', 'SOUND', 'HOW TO PLAY', 'TESTIMONIES'];
+const TESTIMONY_TAB = 6;
 const GUIDE_TAB = 5;
+
+/** The testimonies found in the Old Places: each place's memory, from the side of someone who was there. */
+function drawTestimonies(): void {
+  const list = Object.values(OLD_PLACES);
+  list.forEach((op, i) => {
+    const y = 14 + i * 2;
+    const on = i === codexIdx;
+    const found = storyFlags.has(`testimony:${op.id}`);
+    if (on) screen.fill(8, y - 1, 46, 2, INK.ink);
+    screen.text(10, y, found ? op.testimony.title : '. . .', on ? INK.paper : found ? INK.slate : INK.dust);
+  });
+  const op = list[Math.min(codexIdx, list.length - 1)];
+  if (!storyFlags.has(`testimony:${op.id}`)) {
+    screen.text(60, 14, 'Not yet found', INK.brass);
+    screen.paragraph(60, 17, 90, 'Somewhere off the road there is an old place that remembers this. It is stronger than the country around it.', INK.dust);
+    return;
+  }
+  screen.text(60, 14, op.testimony.title, INK.brass);
+  screen.text(60, 16, op.testimony.who, INK.dust);
+  let y = 19;
+  for (const [who, text] of op.testimony.lines) {
+    if (y > 48) break;
+    y += screen.paragraph(60, y, 90, who ? `${who}: ${text}` : text, who ? INK.ink : INK.slate);
+  }
+}
 
 /** The guide in the codex: every lesson, in the order a player meets them, to read again. */
 function drawGuide(): void {

@@ -8,7 +8,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ## Contents
 
-- [Creatures](#creatures) (48)
+- [Creatures](#creatures) (51)
 - [Bosses](#bosses) (16)
 
 ## Creatures
@@ -27,6 +27,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 | [Belfry-bat](#belfry-bat) | [Weight-glass golem](#weight-glass-golem) | [Heron-thing](#heron-thing) | [Ferry-ghost](#ferry-ghost) |
 | [Hedge-echo](#hedge-echo) | [Toll-bandit](#toll-bandit) | [The Drowned](#the-drowned) | [Letterkin](#letterkin) |
 | [Bell-shard](#bell-shard) | [Reef-grafted](#reef-grafted) | [Unwritten](#unwritten) | [The Leviathan's brood](#the-leviathans-brood) |
+| [Hearth-sitter](#hearth-sitter) | [Dusk-voice](#dusk-voice) | [Footing](#footing) |  |
 
 ### Hollow Sentry
 
@@ -1065,6 +1066,69 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 - **Calls the Brood** (`HASTE 2T · ITS SIDE`): It calls the rest of the brood. It also calls another of its kind, up to four.
 
 **Tell.** It opens a mouth full of words.
+
+### Hearth-sitter
+
+![Hearth-sitter: idle, wind-up, strike, cast, hurt, death](media/bestiary/hearthsitter.gif)
+
+*Hearth-ash that sits where a family sat.* .
+
+| Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
+|---|---|---|---|---|---|
+| 18 | 342 | 20 | 22 | 16 | WEAK frost ×1.6 · RESISTS ember ×0.4 |
+
+**What it is.** A heap of hearth-ash with a glow still in it, sitting on a hearthstone in the Blank Parish where a family once sat of an evening. It leans toward anything warm.
+
+**Why it is like this.** In the Long Letting nobody was kept, but the warmth of a house was. A thousand years of evenings settled into the ash of one hearth, and it never learned to get up. It has no name to read; nobody gave one to a fire.
+
+**Attacks**
+
+- **Warms Its Hands** (`EMBER 7 · ONE`): It reaches toward you as if you were the fire.
+- **Sits With You** (`SLOW 2T · ALL`): It sits down beside everyone, and nobody wants to get up.
+
+**Tell.** It leans toward the warmth, the way the old do at a fire.
+
+### Dusk-voice
+
+![Dusk-voice: idle, wind-up, strike, cast, hurt, death](media/bestiary/duskvoice.gif)
+
+*A singer from before the Holding, still singing the dead out.* .
+
+| Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
+|---|---|---|---|---|---|
+| 18 | 218 | 13 | 24 | 24 | WEAK umbral ×1.6 · RESISTS radiant ×0.5 |
+
+**What it is.** A hooded singer the colour of the hour after sunset, floating a little off the ground with its mouth open, singing the old song that sent the dead back into the aether.
+
+**Why it is like this.** Before the Holding, every parish had someone who sang its dead out at dusk. When the Choir turned the song around, this one went on singing it the right way, alone, for a thousand years. It makes you let go of things, because that is all it knows how to do.
+
+**Attacks**
+
+- **The Letting Song** (`RADIANT 5 · ALL`): The old song, sung the right way round: it lifts and burns.
+- **Let It Go** (`SILENCE 1T · ONE`): It sings you a reason to let go, and one thing you knew goes quiet. It also unmakes: the last skill learned is forgotten.
+
+**Tell.** It draws a breath that has no end to it.
+
+### Footing
+
+![Footing: idle, wind-up, strike, cast, hurt, death](media/bestiary/footing.gif)
+
+*The foundations of a house nobody named, walking.* .
+
+| Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
+|---|---|---|---|---|---|
+| 18 | 354 | 27 | 16 | 10 | WEAK storm ×1.5 · RESISTS umbral ×0.7 |
+
+**What it is.** The foundations of a house, footings and hearthstone and the bottom three steps, standing up and walking. There is moss in its cracks and no name cut anywhere on it.
+
+**Why it is like this.** The Registry calls these places blank parishes and won’t map them. A house with no name over its door can’t be read back into the world, and it can’t be unsung either, so when the walls went, what was left stood up on its own and kept the place.
+
+**Attacks**
+
+- **Hearthstone** (`PHYS 9 · ONE`): A hearthstone, brought down like a fist.
+- **The Floor Gives** (`PHYS 6 · ALL`): The floor gives under everyone at once.
+
+**Tell.** The stones settle all at once, like a house deciding to fall.
 
 ## Bosses
 

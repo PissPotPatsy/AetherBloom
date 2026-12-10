@@ -94,6 +94,12 @@ After Chapter 1 the act runs in order, and each street the party saves stays lit
 
 ![The Ember Downs: the Kilnhold, the Fenn stone, Hesk's case, the raid, Cinder, the morning, Sera thinning, the Kiln, the lantern taken back, the smoke, the river](docs/media/the-ember-downs.png)
 
+**The Old Places.** Off the road, in folds of the land, there are ruins from the Long Letting, the thousand years before anyone held on to a name. They are harder than the country around them on purpose: a company that wants what is in them has to grow into them, and the door says so ("Danger 16. The company is level 9."). Each has creatures that live nowhere else, none of them with a name to read, because they are older than naming. The first is **the Blank Parish** in the river country, a town with no names cut anywhere: Hearth-sitters (hearth-ash sitting where a family sat, hands out to a fire long gone), Dusk-voices (singers who still sing the dead out the old way, and make you forget a skill), and the Footing (the foundations of a house walking on its corner-stones). The first time through, the lantern finds the hollow worn into the dusk-stone and the parish stands again at dusk, a thousand years ago, and Ysel tells you how she sang her mother out: "It isn't sad, after. It's only sad while you're still singing." The codex keeps each testimony. Under the stone is the Dusk Shawl, which no shop sells. The fights come back on every visit, for anyone who wants to grind there.
+
+![The Blank Parish: the door that asks, a fight, Ysel's testimony, the codex](docs/media/the-blank-parish.png)
+
+**Auto battle.** One press of Q, or one click on AUTO at the foot of a fight, and the company fights on its own: healing who is low, hitting hardest where it counts, saying a name when the game has taught it. It stays on between fights until you press it again. Guarding a blow in time is still yours.
+
 ![The map of Vell: the Ferry Steps and the Oil Market lit, the Court of Names open](docs/media/act1-map.png)
 
 ![Lampwrights' Row: Ilm reading the houses up out of the water (rounds sped up)](docs/media/lampwrights-row.gif)
@@ -330,6 +336,7 @@ Add `?fine=1` to the address to start in fine print.
 | Arrows | Walk in four directions below the streets |
 | C | Codex: party, the full bestiary, the fifteen inks, and the bosses (Z rehearses one) |
 | F | Stillness: pause all motion |
+| Q | Auto battle: one press and the company fights on its own until you press it again (also the AUTO button at the foot of a fight, or Q on a phone's pad) |
 | V | Toggle fine print |
 | E | Fullscreen |
 | R | Retry after a defeat |

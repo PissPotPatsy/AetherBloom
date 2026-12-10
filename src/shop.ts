@@ -66,6 +66,8 @@ export const GEAR: Gear[] = [
   { id: 'ilm3', name: 'A Cantor’s Hymnal', slot: 'weapon', who: 'ilm', price: 1600, bonus: { mag: 20, mp: 32, res: 10, def: 4 }, traits: { mpTurn: 5, power: { storm: 0.3 }, words: 0.55, immune: ['silence'] }, desc: 'A Choir hymnal, his old order’s, with every hymn crossed out and the weather written in over it.' },
   { id: 'ilm_wall', name: 'Pages Off the Wall', slot: 'weapon', who: 'ilm', price: 0, bonus: { mag: 16, mp: 28, res: 8 }, traits: { mpTurn: 4, power: { storm: 0.2 }, words: 0.5, keep: 0.3 }, desc: 'The Letting Gallery, copied in Linnet’s hand in the old script. Read aloud, it is the oldest song there is.' },
   // Wearables.
+  // Found, never sold: one in each Old Place (oldplaces.ts).
+  { id: 'duskshawl', name: 'The Dusk Shawl', slot: 'wear', price: 0, bonus: { res: 7, mag: 5, mp: 10 }, guard: { umbral: 0.75 }, traits: { heals: 0.2, immune: ['silence'] }, desc: 'Worn by whoever sang the parish’s dead out at dusk. No name was ever stitched into it. Heals a fifth more; nothing can make you keep quiet.' },
   { id: 'gloves', name: 'Wax-Cloth Gloves', slot: 'wear', price: 90, bonus: { atk: 2, spd: 2 }, traits: { crit: 0.08 }, desc: 'A lamplighter’s gloves. Hot wax runs off them, and so does a blade.' },
   { id: 'oilskin', name: 'Oilskin Coat', slot: 'wear', price: 120, bonus: { def: 5 }, traits: { immune: ['slow'] }, desc: 'Keeps out the river, mostly. Nothing drags at the hem.' },
   { id: 'wool', name: 'Salted Wool', slot: 'wear', price: 140, bonus: { def: 2, hp: 14 }, traits: { keep: 0.4 }, desc: 'A Saltmere jersey. Salt keeps things; it keeps you too.' },

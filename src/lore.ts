@@ -285,6 +285,20 @@ export const LORE: Record<string, Lore> = {
     why: 'The Leviathan is every unmade name together. Its brood are the names it has only half taken, still small, still hungry, and still calling the rest.',
   },
 
+  // ---------------------------------------------------------------- the Old Places
+  hearthsitter: {
+    what: 'A heap of hearth-ash with a glow still in it, sitting on a hearthstone in the Blank Parish where a family once sat of an evening. It leans toward anything warm.',
+    why: 'In the Long Letting nobody was kept, but the warmth of a house was. A thousand years of evenings settled into the ash of one hearth, and it never learned to get up. It has no name to read; nobody gave one to a fire.',
+  },
+  duskvoice: {
+    what: 'A hooded singer the colour of the hour after sunset, floating a little off the ground with its mouth open, singing the old song that sent the dead back into the aether.',
+    why: 'Before the Holding, every parish had someone who sang its dead out at dusk. When the Choir turned the song around, this one went on singing it the right way, alone, for a thousand years. It makes you let go of things, because that is all it knows how to do.',
+  },
+  footing: {
+    what: 'The foundations of a house, footings and hearthstone and the bottom three steps, standing up and walking. There is moss in its cracks and no name cut anywhere on it.',
+    why: 'The Registry calls these places blank parishes and won’t map them. A house with no name over its door can’t be read back into the world, and it can’t be unsung either, so when the walls went, what was left stood up on its own and kept the place.',
+  },
+
   // ---------------------------------------------------------------- the bosses
   wickmother: {
     what: 'Mother Aubel, the lampwright who cut half the shades in Vell, become what she cut: a crown of wicks, an apron, a knife cutting letters into the air. Her wick-men gather to her in the Oil Market.',
@@ -464,6 +478,9 @@ const MOVE_NOTES: Record<string, string[]> = {
   reefgrafted: ['A cut from the coral hand.', 'Spores that root and burn.'],
   unwritten: ['It unsings a little of you.', 'Nothing here: no one can speak.'],
   brood: ['It bites a letter off your name.', 'It calls the rest of the brood.'],
+  hearthsitter: ['It reaches toward you as if you were the fire.', 'It sits down beside everyone, and nobody wants to get up.'],
+  duskvoice: ['The old song, sung the right way round: it lifts and burns.', 'It sings you a reason to let go, and one thing you knew goes quiet.'],
+  footing: ['A hearthstone, brought down like a fist.', 'The floor gives under everyone at once.'],
 };
 
 // ------------------------------------------------------------------ reading the numbers

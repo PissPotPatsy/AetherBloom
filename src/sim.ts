@@ -1,6 +1,7 @@
 import type { Element, EncounterId, HeroKey, Skill } from './data';
 import { Action, Battle, Unit, belowSetup, bossSetup, partyLevel, roadSetup } from './game';
 import { ACT_LEVEL, BOSS_AT, REGION_LEVEL, TIER_LEVEL } from './levels';
+import { OLD_PLACES } from './oldplaces';
 import { KIN } from './kin';
 import { BOSSES, BOSS_ORDER } from './bosses';
 import { ledgerSnapshot, restoreLedger } from './ledger';
@@ -69,8 +70,8 @@ function nameToSay(b: Battle, foes: Unit[]): Action | null {
   return null;
 }
 
-/** What a plain, sensible player does with this hero's turn: it takes the game's hints about names. */
-function plainTurn(b: Battle, actor: Unit): Action {
+/** What a plain, sensible player does with this hero's turn: it takes the game's hints about names. Auto battle plays it too. */
+export function plainTurn(b: Battle, actor: Unit): Action {
   // On the Row, Ilm reading in the middle of the street is someone to keep alive like the rest.
   const party = b.ward && b.ward.hp > 0 ? [...b.living('party'), b.ward] : b.living('party');
   const foes = b.living('foes');
@@ -207,6 +208,28 @@ export function benchCountries(runs = 24, only?: string[]): SimResult[] {
             roadSetup.level = level;
           },
           level,
+          runs,
+          WITH_ILM,
+        ),
+      );
+    }
+  }
+  // The Old Places' own creatures, at the place's level.
+  for (const op of Object.values(OLD_PLACES)) {
+    for (const id of [...new Set(op.fights.flatMap((f) => f.foes))]) {
+      if (only && !only.includes(id) && !only.includes(op.id)) continue;
+      out.push(
+        bench(
+          `${op.id}:${id}`,
+          'road',
+          () => {
+            roadSetup.foes = [id, id];
+            roadSetup.lead = '';
+            roadSetup.place = 'THE BENCH';
+            roadSetup.names = undefined;
+            roadSetup.level = op.level;
+          },
+          op.level,
           runs,
           WITH_ILM,
         ),
