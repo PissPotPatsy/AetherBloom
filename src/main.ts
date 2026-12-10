@@ -715,6 +715,10 @@ function newBattle(): void {
 }
 
 /** The music for each scene; the walking scenes and the Court choose their own as they play. */
+/** Each country's own music on the road: the hymn in that country's voice, with the same dread under it. */
+const REGION_TRACK: Partial<Record<string, TrackId>> = { reedways: 'reedways', wilds: 'wilds', downs: 'downs', saltmere: 'saltmere', orchard: 'orchard', quire: 'quire', bellwold: 'bellwold' };
+const roadMusic = (): TrackId => REGION_TRACK[journey.cell.region] ?? 'map';
+
 function sceneMusic(to: Scene): TrackId | null | undefined {
   if (to === 'title') return 'title';
   if (to === 'prologue') return 'title';
@@ -725,7 +729,7 @@ function sceneMusic(to: Scene): TrackId | null | undefined {
   if (to === 'battle') return encounter === 'court' || encounter === 'guild' || encounter === 'boss' || encounter === 'oil' ? 'boss' : 'battle';
   if (to === 'explore') return 'map';
   if (to === 'gallery') return 'map';
-  if (to === 'journey') return 'map';
+  if (to === 'journey') return roadMusic();
   if (to === 'results') return battle.endedByName ? 'given' : 'victory';
   if (to === 'defeat') return 'defeat';
   return undefined;
@@ -1277,6 +1281,8 @@ function handleKey(k: string): void {
       break;
     case 'journey': {
       const out = journey.key(k);
+      // Crossing into another country changes the music.
+      audio.music(roadMusic());
       // Chapter 9 begins when the company first comes up onto the Downs, at the Kilnhold.
       if (!out && storyFlags.has('ch8') && !storyFlags.has('ch9') && journey.x === PLACES.kilnhold.x && journey.y === PLACES.kilnhold.y) {
         startDowns();

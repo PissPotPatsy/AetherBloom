@@ -23,7 +23,7 @@ interface Track {
   loop: boolean;
 }
 
-export type TrackId = 'title' | 'dusk' | 'reading' | 'backwards' | 'run' | 'map' | 'battle' | 'boss' | 'victory' | 'defeat' | 'given' | 'hymn' | 'vespera' | 'sera' | 'ilm' | 'reedways' | 'downs' | 'theft' | 'hesk';
+export type TrackId = 'title' | 'dusk' | 'reading' | 'backwards' | 'run' | 'map' | 'battle' | 'boss' | 'victory' | 'defeat' | 'given' | 'hymn' | 'vespera' | 'sera' | 'ilm' | 'reedways' | 'downs' | 'theft' | 'hesk' | 'wilds' | 'saltmere' | 'orchard' | 'quire' | 'bellwold';
 
 /**
  * The hymn of the Reading: the game's one melody (docs/CRAFT.md). Three lines, one bar a beat:
@@ -292,26 +292,80 @@ const TRACKS: Record<TrackId, Track> = {
       { inst: 'pad', gain: 0.06, pattern: 'D2+A2 - - - | Bb1+F2 - - - | F2+C3 - - - | C2+G2 - - - | D2+A2 - - - | G1+D2 - - - | F2+C3 - - - | A1+E2 - - - |' },
     ],
   },
-  // The Reedways by day: the hymn's first lines turned to the major, on a flute over a plucked reel.
-  // A kind place, the first after Vell. It still ends on the fifth, not home.
+  // The Reedways: a reedy flute walks the hymn's first line very slowly over still water, and under it the pad
+  // holds D against E flat, a semitone that never settles. Drips in the high plucks; once a bar, the Tollhouse
+  // bell, low. A kind town on a river that keeps every name it takes, and the music knows it.
   reedways: {
-    bpm: 76,
+    bpm: 58,
+    steps: 1,
+    loop: true,
+    parts: [
+      { inst: 'pad', gain: 0.1, pattern: 'D3+A3+Eb4 - - - | - - - - | D3+A3+Eb4 - - - | - - - - | Bb2+F3+E4 - - - | - - - - | A2+E3+Bb3 - - - | - - - - |' },
+      { inst: 'flute', gain: 0.13, pattern: HYMN[0].replace(/ -/g, ' - -').replace(/\|/g, '') + ' . . . . . . . . | . . . . . . . . |' },
+      { inst: 'pluck', gain: 0.05, pattern: '. . A5 . | . . . . | . D6 . . | . . . . | . . . A5 | . . . . | Eb5 . . . | . . . . |' },
+      { inst: 'bell', gain: 0.07, pattern: 'D3 . . . | . . . . | . . . . | . . . . | D3 . . . | . . . . | . . . . | . . . . |' },
+    ],
+  },
+  // The river country: wide and empty. Far bells playing the hymn's first line an octave down, too slow to
+  // hear as a tune; open fifths in the pad with a flat sixth leaning on them, like wind over the water.
+  wilds: {
+    bpm: 48,
+    steps: 1,
+    loop: true,
+    parts: [
+      { inst: 'pad', gain: 0.1, pattern: 'D3+A3 - - - | - - - - | D3+A3+Bb3 - - - | - - - - | G2+D3 - - - | - - - - | A2+E3+F3 - - - | - - - - |' },
+      { inst: 'bell', gain: 0.06, pattern: octave(HYMN[0], -1) + ' . . . . | . . . . | . . . . | . . . . |' },
+      { inst: 'bass', gain: 0.07, pattern: 'D2 - - - | - - - - | - - - - | - - - - | G1 - - - | - - - - | A1 - - - | - - - - |' },
+    ],
+  },
+  // Saltmere: hard white noon on the salt pans. A held choir cluster like heat, and the hymn's unresolved second
+  // line picked very high and thin, like salt crystals; it stops on the leading note, as it always does.
+  saltmere: {
+    bpm: 46,
+    steps: 1,
+    loop: true,
+    parts: [
+      { inst: 'choir', gain: 0.05, pattern: 'D4+E4+A4 - - - | - - - - | C#4+D4+A4 - - - | - - - - |' },
+      { inst: 'pluck', gain: 0.06, pattern: octave(HYMN[1], 1) + ' . . . . | . . . . | . . . . | . . . . |' },
+      { inst: 'pad', gain: 0.08, pattern: 'D2+A2 - - - | - - - - | - - - - | - - - - |' },
+    ],
+  },
+  // The Glass Orchard: bells struck high and dry, the hymn's first line pulled out of shape by tritones,
+  // a glass harmonica of a pad that won't resolve. Beautiful, and wrong.
+  orchard: {
+    bpm: 64,
     steps: 2,
     loop: true,
     parts: [
-      {
-        inst: 'flute',
-        gain: 0.16,
-        pattern:
-          'A4 - - D5 - - | D5 - C#5 - B4 - | A4 - - - - - | G4 - - E4 - - | F#4 - - A4 - - | B4 - - D5 - - | C#5 - B4 - A4 - | A4 - - - - . | . . . . . . | . . . . . . | . . . . . . | . . . . . .',
-      },
-      {
-        inst: 'pluck',
-        gain: 0.11,
-        pattern:
-          'D3 A3 D4 A3 F#4 A3 | G2 D3 G3 D3 B3 D3 | D3 A3 D4 A3 F#4 A3 | A2 E3 A3 E3 C#4 E3 | D3 A3 D4 A3 F#4 A3 | G2 D3 G3 D3 B3 D3 | A2 E3 A3 E3 C#4 E3 | A2 E3 A3 E3 C#4 E3 | D3 A3 D4 A3 F#4 A3 | G2 D3 G3 D3 B3 D3 | D3 A3 D4 A3 F#4 A3 | A2 E3 A3 E3 C#4 E3',
-      },
-      { inst: 'bass', gain: 0.1, pattern: 'D2 - - - - - | G1 - - - - - | D2 - - - - - | A1 - - - - - | D2 - - - - - | G1 - - - - - | A1 - - - - - | A1 - - - - - | D2 - - - - - | G1 - - - - - | D2 - - - - - | A1 - - - - -' },
+      { inst: 'bell', gain: 0.07, pattern: 'A5 - - - G#5 - - - | D6 - - - . . . . | A5 - - - - - - - | G#5 - - - E5 - - - | . . . . . . . . | . . . . . . . . | Ab5 - - - D5 - - - | . . . . . . . . |' },
+      { inst: 'pad', gain: 0.09, pattern: 'D3+G#3+C#4 - - - - - - - | - - - - - - - - | Bb2+E3+A3 - - - - - - - | - - - - - - - - |' },
+      { inst: 'voice', gain: 0.04, pattern: '. . . . . . . . | A4 - - - - - - - | . . . . . . . . | G#4 - - - - - - - |' },
+    ],
+  },
+  // Quire, the Registry City: everything counted. A pen-scratch on the hat every beat, plucks stepping up and
+  // down in strict time like a clerk's finger down a column, and a choir singing the hymn's first line in
+  // even quarters with no breath in it. Order, and nothing living in the order.
+  quire: {
+    bpm: 84,
+    steps: 2,
+    loop: true,
+    parts: [
+      { inst: 'hat', gain: 0.03, pattern: 'x . x . x . x . | x . x . x . x . | x . x . x . x . | x . x . x . x . |' },
+      { inst: 'pluck', gain: 0.07, pattern: 'D4 . F4 . A4 . F4 . | D4 . F4 . A4 . F4 . | C#4 . E4 . A4 . E4 . | C#4 . E4 . G4 . E4 . |' },
+      { inst: 'choir', gain: 0.05, pattern: 'A3 - D4 - D4 - C4 - | Bb3 - A3 - G3 - E3 - | A3 - D4 - D4 - C4 - | Bb3 - A3 - G3 - E3 - |' },
+      { inst: 'bass', gain: 0.08, pattern: 'D2 - - - - - - - | D2 - - - - - - - | A1 - - - - - - - | A1 - - - - - - - |' },
+    ],
+  },
+  // The Bellwold: the hymn's first line tolled very slowly on a deep bell, the next bell already ringing before
+  // the last has died, under a low choir holding its breath.
+  bellwold: {
+    bpm: 38,
+    steps: 1,
+    loop: true,
+    parts: [
+      { inst: 'bell', gain: 0.1, pattern: octave(HYMN[0], -2) },
+      { inst: 'choir', gain: 0.05, pattern: 'D3+F3 - - - | - - - - | C#3+E3 - - - | - - - - |' },
+      { inst: 'bass', gain: 0.08, pattern: 'D2 - - - | - - - - | A1 - - - | - - - - |' },
     ],
   },
   // The Ember Downs: one low voice singing the hymn's first line on a moor, over an open fifth like a pipe's drone,

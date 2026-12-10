@@ -359,7 +359,7 @@ Hooks kept for later, nothing decided: **the Sea's Edge** and **the Unmade Sea**
 - [ ] Wren's and Tollen's battle sprites, poses, deaths, weapon strokes and spell effects; Vespera's guest sprite.
 - [ ] The Pruner, the shelf-golems' Stacks variant (check the bestiary has them), Cinder.
 - [ ] The Flood animation on the world map (Ch 14); the Drowned Choir rising (Ch 20); the red eclipse sky (Ch 23); the aether rising at the edge (Ch 24); the aetherblooms (epilogue).
-- [ ] Music: themes for the Reedways (day and evening), the Downs, Saltmere, the Orchard, Quire, the Bellwold, the Flood, the sea, the Still, the Drowned Choir, the Ink Sea, the Edge; the ending themes (silence, the lullaby, the Bloom). Today's tracks: title, dusk, reading, backwards, run, map, battle, boss, victory, defeat.
+- [~] Music: built, each country's theme on the road (the Reedways, the river country, the Downs, Saltmere, the Orchard, Quire, the Bellwold), the Downs' theft and Hesk at the Kiln. Still: the Reedways evening, the Flood, the sea, the Still, the Drowned Choir, the Ink Sea, the Edge; the ending themes (silence, the lullaby, the Bloom). Today's tracks: title, dusk, reading, backwards, run, map, battle, boss, victory, defeat.
 - [ ] Sound gaps: magic is all synthesised (add recorded layers under the big spells); a soft print sound per voice while lines print; wooden doors and gates (stone doors are done); water lapping and diving; bells at a distance for the Bellwold; glass for the Orchard; the ferry's pole.
 - [ ] Recorded footsteps on new surfaces: reed boards, salt crust, glass, ash.
 

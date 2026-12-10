@@ -44,7 +44,7 @@ When a fight ends with a name (the Wick-mother, a wick-man, the voices, the Regi
 ### 4. One melody: the Reading
 The hymn at the Reading is the game's one melody: *lamp by lamp we read you home, the river keeps what we let go, say the name and it stays lit*. Every other theme is built from it.
 - **The Backwards song** is the hymn run in reverse, which is what Vespera does to Vell.
-- **The places** quote it in their own instruments: Saltmere slow on a low string, the Orchard in glass bells, the Bellwold on bells, Quire on a clerk's harpsichord.
+- **The places** quote it in their own instruments, and every country sounds like itself with the same dread under it: nothing resolves, and somewhere a note leans against the chord. Built: the Reedways (flute over a semitone that never settles, the Tollhouse bell), the river country (far bells, open fifths and a flat sixth), the Downs (a low voice over a drone), Saltmere (the unresolved second line picked high and thin like salt), the Orchard (dry bells pulled out of shape by tritones), Quire (a pen-scratch beat, a clerk's counting plucks, the hymn in even notes with no breath), the Bellwold (tolled on a deep bell). The road plays the country it's in.
 - **Vespera's theme** is the hymn reversed, sung by one voice. **Sera's** is its first line. **Ilm's** is a cantor's line beneath it.
 - **The prologue's Reading is cut off before the last line**, so the player never hears it end. It's heard whole only once, forward, at the end of the Bloom. In Chapter 22, Vespera's name is sung forward to the hymn's tune. In the Hold ending it loops without ever reaching the last line. Release has no hymn at all, only a lullaby.
 
