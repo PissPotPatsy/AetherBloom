@@ -225,7 +225,7 @@ export type JourneyOut = { kind: 'fight'; foes: string[]; lead: string; place: s
 /** Who waits at a place on the road, the first time the party comes to it. */
 export const ROAD_BOSSES: Record<string, { id: string; intro: Line[] }> = {
   clock: { id: 'hourkeeper', intro: [['', 'The Clock Tower. Flooded gearworks, and above them the great bell, quite still.'], ['bryn', 'Something is welded to it.'], ['sera', 'It moves on the hour. Count the chimes.']] },
-  greatkiln: { id: 'hesk', intro: [['', 'At the Kiln’s mouth a woman in ash-grey turns, both arms wrapped to the elbow, a brand in her hand.'], ['HESK FENN', 'Odalys. You brought it home.'], ['odalys', 'I brought them home, Hesk. Not it. Them.'], ['HESK FENN', 'Ash doesn’t forget, little sister. Give me the lamp and she’ll be kept for ever.']] },
+  // Hesk at the Great Kiln is Chapter 9's now (walk.ts, Walk.downs), not the road's.
   stacks: { id: 'censor', intro: [['', 'Between the shelves the ink has stood up. Where it touches the pages, the names go white.'], ['linnet', 'That’s the Registrar’s. It was only ever meant for mistakes.']] },
   everbell: { id: 'concordance', intro: [['', 'Under the Ever-Bell, a machine of brass and ink raises its hammers. Ottilie Quaire stands beside it with her registers.'], ['OTTILIE QUAIRE', 'No one will ever be forgotten again. Isn’t that what you’re fighting for?'], ['linnet', 'Ottilie. Please.']] },
 };

@@ -1032,6 +1032,8 @@ export interface FolkStyle {
   prop?: 'lamps' | 'shade' | 'loaf' | 'pole' | 'none';
   /** Unmade to the face: 'blank' takes every feature, 'mouth' leaves the mouth talking. */
   smooth?: 'blank' | 'mouth';
+  /** Skin other than bone: the Nameburnt's charcoal. */
+  skin?: number;
 }
 
 /**
@@ -1086,18 +1088,20 @@ export function paintFolk(f: Fine, cellX: number, cellY: number, t: number, st: 
     f.ellipse(ox + 12, oy + 11, 5.5, 9, (x) => (x < ox + 9 ? st.trim : x > ox + 15 ? INK.slate : st.coat));
     f.ellipse(ox + 11.5, oy + 13, 3, 5, st.head === 'hood' ? INK.ink : INK.bone);
   } else {
-    f.ellipse(ox + 12, oy + 12, 3.6, 5.5, INK.bone);
+    f.ellipse(ox + 12, oy + 12, 3.6, 5.5, st.skin ?? INK.bone);
     if (st.head === 'cap') f.ellipse(ox + 12, oy + 7, 4.6, 3, hair);
     if (st.head === 'bun') {
       f.ellipse(ox + 13, oy + 9, 4.2, 4.5, hair);
-      f.ellipse(ox + 12, oy + 13, 3.2, 4.5, INK.bone);
+      f.ellipse(ox + 12, oy + 13, 3.2, 4.5, st.skin ?? INK.bone);
       f.ellipse(ox + 16, oy + 4, 2.2, 2.5, hair);
     }
   }
   const lit = st.head === 'hood';
   if (!st.smooth) {
-    f.plot(ox + 10, oy + 12, lit ? INK.gold : INK.slate);
-    f.plot(ox + 13, oy + 12, lit ? INK.gold : INK.slate);
+    // Charcoal skin takes ember eyes: the last of the fire they burned their names in.
+    const eye = lit ? INK.gold : st.skin !== undefined ? INK.ember : INK.slate;
+    f.plot(ox + 10, oy + 12, eye);
+    f.plot(ox + 13, oy + 12, eye);
     if (!lit) f.line(ox + 11, oy + 16, ox + 12, oy + 16, INK.rose);
   } else if (st.smooth === 'mouth') {
     f.line(ox + 11, oy + 16, ox + 12, oy + 16, INK.ember);

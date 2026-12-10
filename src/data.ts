@@ -445,7 +445,7 @@ export const PROLOGUE: Array<{ kicker: string; title: string; body: string }> = 
   },
 ];
 
-export type EncounterId = 'oil' | 'ferry' | 'row' | 'clock' | 'court' | 'under' | 'guild' | 'road' | 'boss' | 'wake';
+export type EncounterId = 'oil' | 'ferry' | 'row' | 'clock' | 'court' | 'under' | 'guild' | 'road' | 'boss' | 'wake' | 'downs';
 
 /** Act I: the districts of Vell the party can still save, in the order the map lists them. */
 export const DISTRICTS: Array<{

@@ -7,7 +7,7 @@ import { Fine, fine } from './fine';
  * expression with the scene. Inserts are close-ups of things: a shade being cut, a lamp in two hands.
  */
 
-export type PortraitKey = 'sera' | 'aubel' | 'dace' | 'bryn' | 'linnet' | 'maud' | 'vespera' | 'baker' | 'odalys' | 'pell' | 'ilm' | 'tamsin' | 'hesk' | 'ashgrey';
+export type PortraitKey = 'sera' | 'aubel' | 'dace' | 'bryn' | 'linnet' | 'maud' | 'vespera' | 'baker' | 'odalys' | 'pell' | 'ilm' | 'tamsin' | 'hesk' | 'ashgrey' | 'cinder';
 export type Expr = 'calm' | 'smile' | 'sad' | 'shock' | 'sing' | 'blank';
 
 interface Look {
@@ -40,6 +40,8 @@ const LOOKS: Record<PortraitKey, Look> = {
   tamsin: { skin: INK.bone, shade: INK.dust, coat: INK.plum, coatLit: INK.lilac, coatDark: INK.panel, hair: INK.ember, hairDark: INK.plum, eye: INK.brass, head: 'shawl', age: 1, collar: INK.gold },
   // Odalys's elder sister: the same bun and the family's ember eyes, her hair gone grey with ash.
   hesk: { skin: INK.bone, shade: INK.dust, coat: INK.slate, coatLit: INK.dust, coatDark: INK.panel, hair: INK.dust, hairDark: INK.slate, eye: INK.ember, head: 'bun', age: 1, collar: INK.ember },
+  // Cinder: charcoal for skin, the names burned off it; embers in the cracks.
+  cinder: { skin: INK.slate, shade: INK.panel, coat: INK.panel, coatLit: INK.slate, coatDark: INK.ink, hair: INK.ink, hairDark: INK.ink, eye: INK.gold, head: 'cap', collar: INK.ember },
   ashgrey: { skin: INK.bone, shade: INK.dust, coat: INK.slate, coatLit: INK.dust, coatDark: INK.panel, hair: INK.dust, hairDark: INK.slate, eye: INK.ember, head: 'bun', age: 1, collar: INK.ember },
   pell: { skin: INK.ink, shade: INK.ink, coat: INK.panel, coatLit: INK.slate, coatDark: INK.ink, hair: INK.panel, hairDark: INK.ink, eye: INK.gold, head: 'hood', age: 2 },
 };
@@ -59,6 +61,7 @@ const NAMES: Record<PortraitKey, string> = {
   tamsin: 'TAMSIN QUILL',
   hesk: 'HESK FENN',
   ashgrey: 'A WOMAN IN ASH-GREY',
+  cinder: 'CINDER',
 };
 
 function hash(x: number, y: number): number {
@@ -135,6 +138,14 @@ export function paintBust(f: Fine, cx: number, top: number, t: number, key: Port
     f.rect(cx + 22, top + 96, 8, 12, INK.frost);
     f.rect(cx + 23, top + 94, 6, 2, INK.brass);
     f.rect(cx + 24, top + 100 + Math.round(Math.sin(t * 2) * 2), 4, 3, INK.lilac);
+  }
+  if (key === 'cinder') {
+    // Cracks in the charcoal, red at the bottom, where the names were burned off.
+    for (let i = 0; i < 7; i++) {
+      const x0 = cx - 14 + hash(i, 71) * 28;
+      const y0 = top + 30 + hash(i, 72) * 50;
+      for (let k = 0; k < 5; k++) f.plot(x0 + k * (hash(i, 73) > 0.5 ? 1 : -1), y0 + k, k > 2 && Math.sin(t * 2 + i) > -0.3 ? INK.ember : INK.ink);
+    }
   }
   if (key === 'hesk' || key === 'ashgrey') {
     // Ash on her cheek, and name-stones on a cord at her throat, each burned with a name.

@@ -3,11 +3,19 @@ import { FOLK_H, drawCloseup, drawFoe, drawFolk, drawHero } from './art';
 import { FolkStyle, fine, paintWordmark } from './fine';
 import type { HeroKey } from './data';
 import { audio } from './audio';
+import { inv, lightBy } from './shop';
 import type { TrackId } from './audio';
 import type { WalkSnap } from './save';
 import { Expr, PortraitKey, drawInsert, drawPortrait } from './portraits';
 import { PRESETS, WeatherSet, weather } from './weather';
 import { NARRATOR, PERSONAS, personaOf } from './personality';
+
+/** Hesk Fenn, the Kiln-mother: ash-grey, the family's bun. */
+const ASH_GREY: FolkStyle = { coat: INK.dust, trim: INK.ember, head: 'bun', hair: INK.dust, apron: INK.slate, prop: 'none' };
+/** The Nameburnt: charcoal for skin, embers where the names were. */
+const NAMEBURNT: FolkStyle = { coat: INK.panel, trim: INK.ember, head: 'bare', hair: INK.ink, prop: 'none', skin: INK.slate };
+/** The Downs' level (levels.ts REGION_LEVEL), for the chapter's own fights. */
+const REGION_LEVEL_DOWNS = 10;
 
 /** Each street's weather. The run is a storm off the river, blowing the way she runs. */
 const CLIMATE: Record<string, WeatherSet> = {
@@ -18,6 +26,8 @@ const CLIMATE: Record<string, WeatherSet> = {
   tower: { wind: 0.12, rain: 0, fog: 0.06 },
   reedways: { wind: 0.3, rain: 0, fog: 0.03 },
   tollhouse: { wind: 0, rain: 0, fog: 0.05 },
+  kilnhold: { wind: 0.3, rain: 0, fog: 0.04 },
+  moor: { wind: 0.3, rain: 0, fog: 0.06 },
   run: { wind: -0.85, rain: 0.95, fog: 0.2, storm: true },
   dawn: { wind: 0.2, rain: 0.1, fog: 0.35 },
 };
@@ -71,6 +81,7 @@ const PORTRAIT_OF: Record<string, PortraitKey> = {
   VESPERA: 'vespera',
   'TAMSIN QUILL': 'tamsin',
   'A WOMAN IN ASH-GREY': 'ashgrey',
+  CINDER: 'cinder',
   HESK: 'hesk',
 };
 
@@ -79,7 +90,7 @@ const PORTRAIT_OF: Record<string, PortraitKey> = {
  * the houses. The prologue is the first use: the city at dusk, the Reading in the Court, and the run.
  */
 
-export type StreetId = 'row' | 'market' | 'steps' | 'court' | 'tower' | 'reedways' | 'tollhouse';
+export type StreetId = 'row' | 'market' | 'steps' | 'court' | 'tower' | 'reedways' | 'tollhouse' | 'kilnhold' | 'moor';
 
 interface House {
   x: number;
@@ -220,6 +231,24 @@ const STREETS: Record<StreetId, Street> = {
   },
   // Chapter 5: inside the Clock Tower, from the flooded gearworks up to the bell loft.
   tower: { name: 'THE CLOCK TOWER', width: 330, houses: [], lamps: [], npcs: [], spots: [] },
+  // Chapter 9: the Ashbinders' town on the Downs, among its standing stones, the watchtower at the far end.
+  kilnhold: {
+    name: 'THE KILNHOLD',
+    width: 320,
+    houses: [],
+    lamps: [],
+    npcs: [
+      { id: 'binder', name: 'an Ashbinder', x: 70, style: { coat: INK.dust, trim: INK.ember, head: 'hood', prop: 'none' } },
+      { id: 'potter', name: 'a kiln-keeper', x: 132, style: { coat: INK.slate, trim: INK.brass, head: 'bare', hair: INK.dust, apron: INK.brass, prop: 'none' } },
+      { id: 'mourner', name: 'a woman at a stone', x: 196, style: { coat: INK.plum, trim: INK.dust, head: 'shawl', hair: INK.dust, prop: 'none' } },
+    ],
+    spots: [
+      { id: 'stones', x: 104, label: 'the Fenn stone' },
+      { id: 'hesk', x: 280, label: 'Hesk, at the watchtower' },
+    ],
+  },
+  // Chapter 9: the high moor at night and morning, Cinder's fire, and the Great Kiln in its stone circle.
+  moor: { name: 'THE HIGH MOOR', width: 340, houses: [], lamps: [], npcs: [], spots: [] },
   // Chapter 8: the Ferrymen's hall, papered floor to rafters with fares.
   tollhouse: { name: 'THE TOLLHOUSE', width: 160, houses: [], lamps: [], npcs: [], spots: [] },
   // Chapter 8: a town on stilts where the Ferrymen moor. Boardwalks over the river, from Pell's mooring to the far landing.
@@ -366,7 +395,7 @@ export class Walk {
    * Chapter 1, The Last Lamp: waking in the Lamplighters' hall after the Reading, the Row under water to
    * the knee, nothing lit but the lantern. 'wake' plays it; 'prologue' is the walk to the Reading.
    */
-  mode: 'prologue' | 'wake' | 'tower' | 'leave' | 'fare' | 'scene' | 'reed' = 'prologue';
+  mode: 'prologue' | 'wake' | 'tower' | 'leave' | 'fare' | 'scene' | 'reed' | 'downs' = 'prologue';
   /** Chapter 7: 0 at the Court's doors, 1 Ilm, 2 the cost, 3 the Lamplighters, 4 the ferry, 5 on the water. */
   private leaveStage = 0;
   /** A quiet beat: no header, no hints. */
@@ -385,7 +414,7 @@ export class Walk {
   /** Odalys answered the voice and left. */
   private odalysGone = false;
   /** A fight the walk is asking for (the Smoothfaces in the dark past the light); main takes it from here. A boss fight names its boss. */
-  fight: { foes: string[]; lead: string; boss?: string } | null = null;
+  fight: { foes: string[]; lead: string; boss?: string; level?: number } | null = null;
   /** Chapter 5's beats: 0 climbing, 1 the gearworks fought, 2 the escapement fought, 3 at the bell, 4 the Hour-Keeper beaten, 5 the view. */
   private towerStage = 0;
   /** Seconds since the view from the top opened (0 while it is shut). */
@@ -408,7 +437,7 @@ export class Walk {
   private closeup = -1;
   private water = 46;
 
-  constructor(mode: 'prologue' | 'wake' | 'tower' | 'leave' | 'fare' | 'scene' | 'reed' = 'prologue') {
+  constructor(mode: 'prologue' | 'wake' | 'tower' | 'leave' | 'fare' | 'scene' | 'reed' | 'downs' = 'prologue') {
     this.mode = mode;
     if (mode === 'wake') {
       this.wakeUp();
@@ -429,7 +458,7 @@ export class Walk {
     // A cutscene is filled in by Walk.scene, not here.
     if (mode === 'scene') return;
     // Chapter 8 is set up by Walk.reedways, which knows who is still in the company.
-    if (mode === 'reed') return;
+    if (mode === 'reed' || mode === 'downs') return;
     audio.music('dusk');
     this.intro = 0.0001;
     this.wait(5.2);
@@ -580,6 +609,585 @@ export class Walk {
       this.fadeDir = 1;
       this.pending = () => this.onDone?.();
     });
+  }
+
+  // ------------------------------------------------------------------ Chapter 9: The Ember Downs
+
+  /** How far Chapter 9 has got: 0 the Kilnhold by day, 1 the raid, 2 Cinder's fire, 3 the theft, 4 the Kiln, 5 after. */
+  private downsStage = 0;
+  /** The Lantern spent while Hesk has it, and what is still owed to the next whole point. */
+  private stolenLost = 0;
+  private stolenOwe = 0;
+
+  /** Odalys's home moor: the Kilnhold among its stones, Hesk's case, the raid, Cinder, the theft, the Kiln. */
+  static downs(withOdalys: boolean): Walk {
+    const w = new Walk('downs');
+    w.street = 'kilnhold';
+    w.light = 'day';
+    w.x = 22;
+    w.facing = 1;
+    w.named = true;
+    w.lantern = true;
+    w.flags.add('aubel');
+    w.flags.add('dace');
+    w.odalysAway = !withOdalys;
+    w.join('bryn');
+    w.join('linnet');
+    w.join('ilm');
+    if (withOdalys) w.join('odalys');
+    w.figures = [{ kind: 'folk', x: 54, style: ASH_GREY, name: '', flip: true }];
+    audio.music('downs');
+    w.quiet = true;
+    w.say(undefined, 'The Ember Downs. Two days up from the river the land goes high and bare, and the wind carries ash off it like snow that won’t settle.');
+    w.wait(1.4);
+    w.say(undefined, 'The Kilnhold stands among standing stones. Every stone is pressed with names in ash, from the ground to as high as a woman can reach.');
+    if (withOdalys) {
+      w.say('ODALYS', 'Every Fenn who ever died is on one of these. My mother’s on the third from the gate.', { left: 'odalys', right: 'sera' });
+      w.say('HESK', 'Little sister. And Vell’s lamp. Come in out of the wind. Nobody here will take anything from you that you don’t give.', { left: 'odalys', right: 'hesk', exprR: 'smile' });
+    } else {
+      w.say(undefined, 'The woman in ash-grey is waiting at the first stone. She came up from the river ahead of them.');
+      w.say('HESK', 'You came anyway. Good. Come in out of the wind. I want you to see what she gave up.', { left: 'sera', right: 'hesk' });
+    }
+    w.act(() => {
+      w.figures = [];
+      w.quiet = false;
+    });
+    return w;
+  }
+
+  /** The Kilnhold's people, the Fenn stone, and Hesk's case at the watchtower. */
+  private downsTalk(id: string): void {
+    const o = !this.odalysAway;
+    switch (id) {
+      case 'binder':
+        this.say('AN ASHBINDER', 'We press the dead into the stones while the ash is still warm. The Choir can sing a name out of a living throat. It can’t sing one out of stone.');
+        this.say('AN ASHBINDER', 'Hesk says there’s room on the stones for a whole city.');
+        break;
+      case 'potter':
+        this.say('A KILN-KEEPER', 'The little kilns are for the household dead. The Great Kiln’s for more than that. It’s up past the circle. Nobody goes up there but Hesk.');
+        break;
+      case 'mourner':
+        this.say('A WOMAN AT A STONE', 'My son’s on this one. I can’t read. I come and put my hand on it.');
+        this.say('A WOMAN AT A STONE', 'It’s warm, some days. That’s the kiln, still in it.');
+        break;
+      case 'stones':
+        if (o) {
+          this.say('ODALYS', 'Merrin Fenn. My mother. She asked for it at the end, and I pressed it myself. Hesk did our father. She was better at it. She was better at all of it.', { left: 'odalys', exprL: 'sad', right: 'sera' });
+          this.say('ODALYS', 'There’s a stone with my name on it up in the circle. They make one for every child, the day it’s born. It waits.', { left: 'odalys', right: 'sera' });
+        } else {
+          this.say(undefined, 'Fenn after Fenn after Fenn, in ash, down the face of the stone. At the bottom someone has left a space.');
+        }
+        break;
+      case 'hesk':
+        if (this.flags.has('case')) {
+          this.say('HESK', 'Sleep on it. The tower’s warm.', { left: 'sera', right: 'hesk' });
+          break;
+        }
+        this.say('HESK', 'Sit. I’ll say this once, and then you can sleep on it.', { left: 'sera', right: 'hesk' });
+        this.say('HESK', 'The Choir unsings. Fire doesn’t care what’s sung. Put that lamp in the Great Kiln and every name in it is pressed into ash. Vell, kept, for good. Nobody will ever unsing it again.', { left: 'sera', right: 'hesk' });
+        this.say('LINNET', 'And Sera?', { left: 'linnet', right: 'hesk' });
+        this.say('HESK', 'She’d be kept too. The way ash is kept.', { left: 'linnet', right: 'hesk' });
+        this.wait(1.6);
+        this.say('HESK', 'Unchanging. Never anything again. I won’t pretend that’s nothing.', { left: 'sera', right: 'hesk', exprR: 'sad' });
+        if (o) {
+          this.say('ODALYS', 'Hesk.', { left: 'odalys', exprL: 'sad', right: 'hesk' });
+          this.say('HESK', 'You know I’m right. You’ve always known. That’s why you left.', { left: 'odalys', right: 'hesk' });
+        } else {
+          this.say('HESK', 'My sister would tell you I’m right. She always knew. That’s why she left.', { left: 'sera', right: 'hesk' });
+        }
+        this.say('SERA', 'I’ll think about it.', { left: 'sera', right: 'hesk' });
+        this.act(() => this.flags.add('case'));
+        this.nightFalls();
+        break;
+    }
+  }
+
+  /** Evening at the Kilnhold, then the raid. */
+  private nightFalls(): void {
+    this.act(() => {
+      this.quiet = true;
+      this.fadeDir = 1;
+      this.pending = () => {
+        this.light = 'night';
+        this.downsStage = 1;
+        audio.music(null);
+        this.placeCompany(196, 1);
+      };
+    });
+    this.wait(1.2);
+    this.say(undefined, 'They are given beds in the watchtower. At dusk the wind drops, and the ash stops falling.');
+    this.wait(1.4);
+    this.say(undefined, 'Then someone down at the stones starts shouting.');
+    this.say(undefined, 'The Nameburnt come down out of the dark: people with charcoal for skin, who burned their own names to get away from the Choir. Nothing can unsing them now. Nothing can hold them either.');
+    this.say('BRYN', 'They’re going for the stones!', { left: 'bryn', right: undefined });
+    this.act(() => {
+      this.quiet = false;
+      this.fight = { foes: ['nameburnt', 'nameburnt'], lead: 'The Nameburnt come over the stones toward the lantern, grabbing at the names in the light.', level: REGION_LEVEL_DOWNS };
+    });
+  }
+
+  /** Put the company somewhere at once (inside a fade), the others behind Sera. */
+  private placeCompany(x: number, facing: 1 | -1): void {
+    this.x = x;
+    this.facing = facing;
+    this.followers.forEach((f, i) => {
+      f.w.x = x - facing * 14 * (i + 1);
+      f.w.facing = facing;
+    });
+  }
+
+  /** Between fights, Chapter 9 goes on. */
+  private downsAfterFight(): void {
+    this.fight = null;
+    const o = !this.odalysAway;
+    if (this.downsStage === 1) {
+      this.downsStage = 1.5;
+      this.say(undefined, 'More of them, at the foot of the watchtower.');
+      this.act(() => {
+        this.fight = { foes: ['nameburnt', 'nameburnt', 'nameburnt'], lead: 'Three more come down from the moor. They don’t call to each other. They don’t know each other’s names.', level: REGION_LEVEL_DOWNS };
+      });
+    } else if (this.downsStage === 1.5) {
+      this.downsStage = 2;
+      this.act(() => {
+        this.quiet = true;
+        this.figures = [
+          { kind: 'folk', x: 236, style: NAMEBURNT, name: '', flip: true },
+          { kind: 'folk', x: 252, style: NAMEBURNT, name: '' },
+        ];
+      });
+      this.say(undefined, 'At the edge of the lantern’s light two of the raiders stop running. One of them looks at the other.');
+      this.say('A RAIDER', 'You. I know you.');
+      this.wait(1.4);
+      this.say('A RAIDER', '…Yes.');
+      this.say(undefined, 'Sera lowers the lantern. Out of its light they look at each other like strangers, and go.');
+      this.act(() => {
+        this.figures = [{ kind: 'folk', x: 250, style: NAMEBURNT, name: '' , flip: true }];
+      });
+      this.wait(1.4);
+      this.say(undefined, 'One of them stays. She sits down just past where the light reaches, and watches it.');
+      this.say(o ? 'ODALYS' : 'BRYN', o ? 'That one. The others call her Cinder.' : 'That one’s been watching the lamp since they came.', { left: o ? 'odalys' : 'bryn', right: 'cinder' });
+      this.say('CINDER', 'They have to call me something.', { left: o ? 'odalys' : 'bryn', right: 'cinder' });
+      this.say(undefined, o ? 'When she walks off onto the moor, Odalys follows her, and the company follows Odalys.' : 'When she walks off onto the moor, Sera follows her, and the company follows Sera.');
+      this.act(() => {
+        this.fadeDir = 1;
+        this.pending = () => {
+          this.street = 'moor';
+          this.light = 'night';
+          this.placeCompany(34, 1);
+          this.figures = [
+            { kind: 'fire', x: 70 },
+            { kind: 'folk', x: 80, style: NAMEBURNT, name: '', flip: true },
+          ];
+        };
+      });
+      this.wait(1.2);
+      this.campfire();
+    } else if (this.downsStage === 3) {
+      this.downsStage = 3.5;
+      this.say(undefined, 'The hounds go down into the heather and don’t get up. Across the moor, the smoke over the Kiln is thicker.');
+    } else if (this.downsStage === 4) {
+      this.downsStage = 5;
+      this.heskGoes();
+    }
+  }
+
+  /** Cinder's fire: a name burned onto living skin, and the morning. */
+  private campfire(): void {
+    const o = !this.odalysAway;
+    if (o) {
+      this.say('CINDER', 'You’re Hesk’s sister. The one who does it right. Burn me a name. A new one. Something I can keep.', { left: 'odalys', right: 'cinder' });
+      this.say('ODALYS', 'It doesn’t work on the living. Not on skin.', { left: 'odalys', exprL: 'sad', right: 'cinder' });
+      this.say('CINDER', 'Try.', { left: 'odalys', right: 'cinder' });
+      this.say(undefined, 'Odalys takes a stick from the fire, and with the ash on its end she writes on the back of Cinder’s hand. It takes a long time. Cinder doesn’t move.');
+      this.wait(1.4);
+      this.say('ODALYS', 'Ama Fenn.', { left: 'odalys', right: 'cinder' });
+      this.say('CINDER', 'Ama.', { left: 'odalys', right: 'cinder', exprR: 'smile' });
+      this.wait(1.2);
+      this.say('CINDER', 'Ama.', { left: 'odalys', right: 'cinder', exprR: 'smile' });
+    } else {
+      this.say('CINDER', 'You’re a clerk. Clerks write names down so they stay. Write me one. Something I can keep.', { left: 'linnet', right: 'cinder' });
+      this.say('LINNET', 'Ink doesn’t take on skin. Not for long.', { left: 'linnet', exprL: 'sad', right: 'cinder' });
+      this.say('CINDER', 'Try.', { left: 'linnet', right: 'cinder' });
+      this.say(undefined, 'Linnet writes on the back of Cinder’s hand in her best hand, the hand she keeps for the Registry. It takes a long time. Cinder doesn’t move.');
+      this.wait(1.4);
+      this.say('LINNET', 'Ama.', { left: 'linnet', right: 'cinder' });
+      this.say('CINDER', 'Ama.', { left: 'linnet', right: 'cinder', exprR: 'smile' });
+    }
+    this.say(undefined, 'They sleep by the fire.');
+    this.act(() => {
+      this.fadeDir = 1;
+      this.pending = () => {
+        this.light = 'dawn';
+        audio.music('downs');
+      };
+    });
+    this.wait(1.4);
+    this.say(undefined, o ? 'In the morning the name has flaked off the back of Cinder’s hand. There is a little grey dust on the heather where it fell.' : 'In the morning the ink has run off the back of Cinder’s hand, and there’s a grey stain on the heather where it dripped.');
+    this.say('CINDER', 'It was nice. For a night.', { left: o ? 'odalys' : 'linnet', right: 'cinder', exprR: 'smile' });
+    this.wait(1.8);
+    if (o) {
+      this.say('ODALYS', 'Ash keeps a name. I always said that.', { left: 'odalys', exprL: 'sad' });
+      this.wait(1.2);
+      this.say('ODALYS', 'It keeps them for the dead.', { left: 'odalys', exprL: 'sad' });
+    } else {
+      this.say('LINNET', 'Writing it down keeps it. That’s the whole of what I know.', { left: 'linnet', exprL: 'sad' });
+      this.wait(1.2);
+      this.say('LINNET', 'It keeps it on paper.', { left: 'linnet', exprL: 'sad' });
+    }
+    this.theft();
+  }
+
+  /** Hesk takes the lantern while Sera sleeps: the crossing, with Sera thinning the longer it is gone. */
+  private theft(): void {
+    this.wait(1.4);
+    this.act(() => {
+      this.lantern = false;
+      this.figures = [{ kind: 'fire', x: 70 }];
+      audio.music('theft');
+    });
+    this.say(undefined, 'Sera turns over to look at the lamp, and her hands are empty.', { left: 'sera', exprL: 'shock' });
+    this.say(undefined, 'The lantern is gone. In the frost on the heather, one set of footprints goes up the moor toward the stone circle.');
+    this.say('BRYN', 'Hesk.', { left: 'bryn', right: 'sera' });
+    this.say('ILM', 'She’ll put it in the Kiln. Go, Sera. Go now.', { left: 'ilm', right: 'sera' });
+    this.act(() => {
+      this.quiet = false;
+      this.downsStage = 3;
+    });
+  }
+
+  /** Hesk at the mouth of the Great Kiln, and the lantern taken back. */
+  private atTheKiln(): void {
+    const o = !this.odalysAway;
+    this.downsStage = 3.9;
+    this.act(() => {
+      this.quiet = true;
+      this.fadeDir = 1;
+      this.pending = () => {
+        this.placeCompany(236, 1);
+        this.figures = [{ kind: 'folk', x: 262, style: ASH_GREY, name: '', flip: true }];
+        audio.music('hesk');
+      };
+    });
+    this.wait(1.2);
+    this.say(undefined, 'The Great Kiln stands in the middle of the stone circle, a dome of black brick as big as a house, its mouth open and roaring. Hesk stands at the mouth with the lantern held out over the fire.');
+    this.say('HESK', 'I meant to do it while you slept. I couldn’t. I wanted you to see it done right.', { left: 'sera', right: 'hesk' });
+    this.wait(1.4);
+    if (o) {
+      this.say(undefined, 'Odalys walks past Sera, up to her sister, and takes the lantern out of her hands. Hesk lets her.');
+      this.wait(1.2);
+      this.say('ODALYS', 'I’m not coming home, Hesk.', { left: 'odalys', right: 'hesk', exprR: 'sad' });
+      this.say(undefined, 'She gives the lantern back to Sera.');
+    } else {
+      this.say(undefined, 'Bryn gets there first. He doesn’t ask. He takes the lantern by the bottom and pulls, and it comes out of her hands.');
+      this.say('BRYN', 'Not today.', { left: 'bryn', right: 'hesk' });
+      this.say(undefined, 'He gives it back to Sera.');
+    }
+    this.act(() => {
+      this.lantern = true;
+      // What was spent while it was gone mostly comes back with it. Not all.
+      lightBy(Math.round(this.stolenLost * 0.65));
+    });
+    this.say('HESK', o ? 'Then I’ll take it from both of you.' : 'Then I’ll take it the hard way.', { left: 'sera', right: 'hesk' });
+    this.act(() => {
+      this.quiet = false;
+      this.downsStage = 4;
+      this.figures = [];
+      this.fight = { foes: ['hesk'], lead: 'Hesk Fenn draws a brand out of the Kiln’s mouth. Behind her the fire roars.', boss: 'hesk' };
+    });
+  }
+
+  /** Hesk, beaten, steps back into the smoke; the Nameburnt follow the lantern down; Odalys's stone. */
+  private heskGoes(): void {
+    const o = !this.odalysAway;
+    this.act(() => {
+      this.quiet = true;
+      this.figures = [{ kind: 'folk', x: 262, style: ASH_GREY, name: '', flip: true }];
+    });
+    this.say(undefined, 'Hesk goes down on one knee at the mouth of the Kiln. Then she gets up, slowly, and steps back into the smoke.');
+    if (o) this.say('HESK', 'You’ll come home when it’s your own name burning.', { left: 'odalys', exprL: 'sad', right: 'hesk' });
+    else this.say('HESK', 'Tell my sister, if you find her. She’ll come home when it’s her own name burning.', { left: 'sera', right: 'hesk' });
+    this.act(() => {
+      this.figures = [];
+    });
+    this.wait(1.4);
+    this.say(undefined, 'The smoke closes over where she was.');
+    this.act(() => {
+      this.fadeDir = 1;
+      this.pending = () => {
+        this.light = 'dawn';
+        this.placeCompany(40, -1);
+        this.figures = [96, 112, 126, 140].map((x, i) => ({ kind: 'folk' as const, x: x + (i % 2) * 3, style: NAMEBURNT, name: '', flip: true }));
+        audio.music('downs');
+      };
+    });
+    this.wait(1.4);
+    this.say(undefined, 'They go down off the Downs in the morning. The Nameburnt follow, at a distance, all the way to the river: near the lantern, they can remember each other.');
+    this.wait(1.4);
+    this.say(undefined, 'At the water they stop. Sera looks back. They’re standing in a line in the heather, like people seeing someone off.');
+    this.wait(2);
+    this.act(() => {
+      this.figures = [];
+    });
+    this.say(undefined, 'Then they turn round and go back into the dark.');
+    this.wait(1.4);
+    if (o) {
+      this.say(undefined, 'Before they left the circle, Odalys knelt and prised one small stone out of the ring: her own, pressed with her name the day she was born, and waiting.');
+      this.say('ODALYS', 'If I’m going to argue with fire, I’ll carry my own.', { left: 'odalys', right: 'sera' });
+    } else {
+      this.say(undefined, 'Before they left the circle, Sera found a small stone pressed ODALYS FENN, waiting in the ring with the others. She prised it out.');
+      this.say('SERA', 'For when we find her.', { left: 'sera', exprL: 'sad' });
+    }
+    this.act(() => {
+      this.flags.add('namestone');
+      this.flags.add('ch9');
+      this.done = true;
+      this.fadeDir = 1;
+      this.pending = () => this.onDone?.();
+    });
+  }
+
+  /** The theft's clock, and the beats on the moor. */
+  private downsBeats(dt: number): void {
+    if (this.busy || this.fadeDir !== 0 || this.fight || this.request) return;
+    if (this.downsStage >= 3 && this.downsStage < 3.9) {
+      // Every moment the lantern is gone, a little more of Sera goes with it.
+      this.stolenOwe += dt * 2.6;
+      while (this.stolenOwe >= 1 && inv.light > 8) {
+        this.stolenOwe -= 1;
+        lightBy(-1);
+        this.stolenLost++;
+      }
+      if (this.downsStage === 3 && this.x > 150) {
+        this.downsStage = 3.2;
+        this.say(undefined, 'Two ash-hounds come up out of the heather: Hesk’s dogs, left to keep the way.');
+        this.act(() => {
+          this.fight = { foes: ['ashhound', 'ashhound'], lead: 'Two ash-hounds, set to keep the way to the Kiln. Without the lantern, Sera’s light is only her own.', level: REGION_LEVEL_DOWNS };
+          this.downsStage = 3;
+        });
+        // Only once: the next pass over x 150 is past the hounds.
+        this.flags.add('hounds');
+      }
+      if (this.downsStage === 3.5 && this.x > 220) this.atTheKiln();
+    }
+  }
+
+  private downsHint(): string {
+    if (this.downsStage === 0) return this.flags.has('case') ? '' : 'Look round the Kilnhold. Hesk is waiting at the watchtower.';
+    if (this.downsStage >= 3 && this.downsStage < 3.9) return `Hesk has the lantern. The Great Kiln is across the moor.   THE LANTERN ${inv.light}`;
+    return '';
+  }
+
+  /** Big flat sky in solid bands (no dither: it reads as a checker at this size). */
+  private bandSky(s: Screen, bands: Array<[number, number]>): void {
+    let y = 3;
+    for (const [to, ink] of bands) {
+      for (; y < to; y++) for (let x = 0; x < COLS; x++) s.set(x, y, ' ', INK.ink, ink);
+    }
+    // The last band runs on down behind the hills, so nothing shows through between them.
+    const last = bands[bands.length - 1][1];
+    for (; y < FEET; y++) for (let x = 0; x < COLS; x++) s.set(x, y, ' ', INK.ink, last);
+  }
+
+  /** Rolling hills across the screen, behind the street: tops by a slow wave, filled down to the ground. */
+  private hills(s: Screen, cam: number, k: number, base: number, amp: number, freq: number, ink: number, edge: number, seed: number): void {
+    for (let x = 0; x < COLS; x++) {
+      const wx = x + cam * k;
+      const top = Math.round(base - amp * (0.6 * Math.sin(wx * freq + seed) + 0.4 * Math.sin(wx * freq * 2.3 + seed * 2)));
+      for (let y = Math.max(3, top); y < FEET - 1; y++) s.set(x, y, y === top ? (hash(Math.floor(wx), seed) > 0.6 ? '’' : ' ') : ' ', edge, ink);
+    }
+  }
+
+  /** Heather from a row down to the path: a solid ground with tufts here and there, and gorse in flower on the moor. */
+  private heath(s: Screen, cam: number, from: number, night: boolean, gorse: boolean): void {
+    for (let y = from; y < FEET - 1; y++) for (let x = 0; x < COLS; x++) {
+      const wx = x + cam;
+      const r = hash(wx, y + 40);
+      const flower = gorse && !night && r > 0.975;
+      const tuft = r > 0.8;
+      s.set(x, y, flower ? '*' : tuft ? (r > 0.9 ? '"' : "'") : ' ', flower ? INK.gold : night ? INK.slate : INK.rose, night ? INK.panel : INK.plum);
+    }
+  }
+
+  /** Embers on the wind, going up and away. */
+  private embers(s: Screen, t: number, n: number): void {
+    for (let i = 0; i < n; i++) {
+      const life = (t * (0.25 + hash(i, 61) * 0.3) + hash(i, 62)) % 1;
+      const x = Math.floor((hash(i, 63) * COLS + life * 40) % COLS);
+      const y = Math.floor(FEET - 2 - life * 38);
+      if (y >= 4) s.set(x, y, life < 0.6 ? '*' : '.', life < 0.4 ? INK.gold : INK.ember);
+    }
+  }
+
+  /** One standing stone pressed with ash-names: the Kilnhold's, and the Kiln's circle. */
+  private standingStone(s: Screen, sx: number, w: number, h: number, night: boolean, seed: number, cam0 = 0): void {
+    for (let y = FEET - h; y <= FEET; y++) {
+      for (let d = 0; d < w; d++) {
+        const x = sx + d;
+        if (x < 0 || x >= COLS) continue;
+        const top = y === FEET - h;
+        if (top && (d === 0 || d === w - 1)) continue;
+        const lit = d === 0;
+        // Names pressed in ash: short grey strokes in rows, never quite letters.
+        const name = !top && y % 2 === 0 && d > 0 && d < w - 1 && hash(Math.floor((sx + cam0) / 1) * 7 + seed + d, y) > 0.3;
+        s.set(x, y, name ? '-~=-'[Math.floor(hash(y + seed, d) * 4)] : ' ', night ? INK.panel : INK.slate, night ? (lit ? INK.slate : INK.panel) : lit ? INK.bone : INK.dust);
+      }
+    }
+  }
+
+  /** The Kilnhold: low stone houses with turf roofs, small kilns, the standing stones, the watchtower. */
+  private drawKilnhold(s: Screen, t: number, cam: number): void {
+    const night = this.light === 'night';
+    if (night) this.bandSky(s, [[12, INK.ink], [20, INK.panel]]);
+    else this.bandSky(s, [[10, INK.bone], [20, INK.paper]]);
+    if (night) for (let i = 0; i < 40; i++) {
+      const x = Math.floor(hash(i, 3) * 420 - cam * 0.05) % COLS;
+      if (x >= 0) s.set(x, 4 + Math.floor(hash(i, 9) * 11), hash(i, 5) > 0.8 ? '+' : '.', hash(i, 5) > 0.8 ? INK.bone : INK.dust);
+    }
+    this.hills(s, cam, 0.2, 21, 3, 0.05, night ? INK.panel : INK.lilac, night ? INK.slate : INK.dust, 1);
+    this.hills(s, cam, 0.45, 27, 3, 0.07, night ? INK.slate : INK.dust, night ? INK.dust : INK.bone, 4);
+    // Heather on the near slope, in clumps.
+    this.heath(s, cam, 31, night, false);
+    // Low stone houses with turf roofs, a lit window at night.
+    for (const hx0 of [8, 150, 214]) {
+      const hx = hx0 - cam;
+      if (hx > COLS || hx < -24) continue;
+      const w = 20;
+      for (let y = FEET - 8; y <= FEET; y++) for (let d = 0; d < w; d++) {
+        const x = hx + d;
+        if (x < 0 || x >= COLS) continue;
+        const door = d >= 8 && d <= 10 && y > FEET - 5;
+        const win = (d === 3 || d === 4 || d === 15 || d === 16) && (y === FEET - 5 || y === FEET - 4);
+        s.set(x, y, door || win ? ' ' : (x + y) % 3 === 0 ? '#' : ' ', night ? INK.panel : INK.slate, door ? INK.ink : win ? (night ? INK.gold : INK.ink) : night ? INK.slate : INK.dust);
+      }
+      for (let r = 0; r < 3; r++) for (let d = -1 + r; d <= w - r; d++) {
+        const x = hx + d;
+        if (x >= 0 && x < COLS) s.set(x, FEET - 9 - (2 - r), r === 0 ? '^' : '"', night ? INK.panel : INK.teal, night ? INK.slate : INK.sage);
+      }
+    }
+    // The household kilns: small beehive domes, their mouths red.
+    for (const kx0 of [44, 186]) {
+      const kx = kx0 - cam;
+      for (let r = 0; r < 5; r++) for (let d = -r - 1; d <= r + 1; d++) {
+        const x = kx + d;
+        const y = FEET - 4 + r;
+        if (x < 0 || x >= COLS) continue;
+        const mouth = r >= 3 && Math.abs(d) <= 1;
+        s.set(x, y, mouth ? (Math.sin(t * 6 + kx0) > 0 ? '^' : '*') : r % 2 ? '=' : ' ', mouth ? INK.gold : night ? INK.panel : INK.slate, mouth ? INK.ember : night ? INK.slate : INK.brass);
+      }
+      const puff = (t * 0.8 + kx0) % 4;
+      if (kx >= 0 && kx < COLS) s.set(kx + Math.round(puff), Math.floor(FEET - 6 - puff * 2), 'o', night ? INK.slate : INK.dust);
+    }
+    // The standing stones, by the path.
+    for (const [sx0, w, h, seed] of [[28, 9, 15, 1], [64, 8, 12, 2], [98, 11, 17, 3], [124, 8, 13, 4], [172, 10, 16, 5], [202, 8, 12, 6], [238, 9, 15, 7]]) {
+      const sx = sx0 - cam;
+      if (sx > -12 && sx < COLS) this.standingStone(s, sx, w, h, night, seed, cam);
+    }
+    // The watchtower at the far end, a brazier burning on top.
+    const tx = 270 - cam;
+    if (tx > -20 && tx < COLS) {
+      for (let y = FEET - 32; y <= FEET; y++) for (let d = 0; d < 16; d++) {
+        const x = tx + d;
+        if (x < 0 || x >= COLS) continue;
+        const crenel = y === FEET - 32 && d % 3 === 1;
+        const slit = (d === 7 || d === 8) && (y === FEET - 24 || y === FEET - 23 || y === FEET - 14 || y === FEET - 13);
+        const door = d >= 6 && d <= 9 && y > FEET - 6;
+        if (crenel) continue;
+        s.set(x, y, slit || door ? ' ' : (x + y * 2) % 5 === 0 ? '#' : ' ', night ? INK.panel : INK.slate, door ? INK.ink : slit ? (night ? INK.gold : INK.ink) : night ? INK.slate : INK.dust);
+      }
+      const glow = Math.sin(t * 5) > 0;
+      for (let d = 5; d < 11; d++) if (tx + d >= 0 && tx + d < COLS) s.set(tx + d, FEET - 33, '^', glow ? INK.gold : INK.ember, INK.ink);
+    }
+    this.embers(s, t, night ? 34 : 18);
+    // The path: packed ash.
+    for (let x = 0; x < COLS; x++) {
+      const wx = x + cam;
+      for (let y = FEET - 1; y <= FEET + 2; y++) s.set(x, y, hash(wx, y) > 0.85 ? '.' : ' ', night ? INK.panel : INK.slate, y === FEET + 2 ? INK.ink : night ? INK.slate : INK.dust);
+    }
+  }
+
+  /** The high moor: heather and gorse, Cinder's fire, and the Great Kiln in its circle of stones. */
+  private drawMoor(s: Screen, t: number, cam: number): void {
+    const night = this.light === 'night';
+    if (night) this.bandSky(s, [[12, INK.ink], [20, INK.panel]]);
+    else {
+      this.bandSky(s, [[9, INK.slate], [15, INK.lilac], [19, INK.rose], [22, INK.gold]]);
+      // A low sun coming up behind the far hills, and long thin clouds across the bands.
+      const sx = 100 - Math.floor(cam * 0.05);
+      [3, 6, 7, 8].forEach((half, r) => {
+        for (let c = -half; c <= half; c++) if (sx + c >= 0 && sx + c < COLS) s.set(sx + c, 18 + r, ' ', INK.ink, Math.abs(c) > half - 2 ? INK.gold : INK.paper);
+      });
+      for (let i = 0; i < 5; i++) {
+        const len = 18 + Math.floor(hash(i, 81) * 26);
+        const cx = Math.floor(((hash(i, 82) * 240 + t * 0.8 - cam * 0.1) % 240 + 240) % 240) - 40;
+        const cy = 6 + Math.floor(hash(i, 83) * 11);
+        const ink = cy < 9 ? INK.lilac : cy < 15 ? INK.rose : INK.gold;
+        for (let d = 0; d < len; d++) if (cx + d >= 0 && cx + d < COLS) s.set(cx + d, cy, ' ', INK.ink, ink);
+      }
+    }
+    if (night) for (let i = 0; i < 46; i++) {
+      const x = Math.floor(hash(i, 13) * 420 - cam * 0.05) % COLS;
+      if (x >= 0 && Math.sin(t + i) > -0.4) s.set(x, 4 + Math.floor(hash(i, 19) * 12), hash(i, 15) > 0.8 ? '+' : '.', hash(i, 15) > 0.8 ? INK.bone : INK.dust);
+    }
+    // Far hills pale toward the sky, near ones darker.
+    this.hills(s, cam, 0.2, 23, 2, 0.04, night ? INK.panel : INK.dust, night ? INK.slate : INK.lilac, 7);
+    this.hills(s, cam, 0.5, 28, 2, 0.06, night ? INK.slate : INK.plum, night ? INK.dust : INK.dust, 9);
+    this.heath(s, cam, 32, night, true);
+    // The circle's stones, and the Great Kiln in the middle of them.
+    for (const [sx0, w, h, seed] of [[212, 8, 11, 11], [236, 6, 9, 12], [304, 6, 9, 13], [322, 8, 11, 14]]) {
+      const sx = sx0 - cam;
+      if (sx > -12 && sx < COLS) this.standingStone(s, sx, w, h, night, seed, cam);
+    }
+    const kx = 278 - cam;
+    if (kx > -30 && kx < COLS + 30) {
+      for (let y = FEET - 18; y <= FEET; y++) {
+        const r = y - (FEET - 18);
+        const half = Math.round(Math.sqrt(Math.max(0, 1 - ((18 - r) / 18) ** 2)) * 22);
+        for (let d = -half; d <= half; d++) {
+          const x = kx + d;
+          if (x < 0 || x >= COLS) continue;
+          // The mouth: an arch, white-gold at the heart, red at its edges.
+          const up = FEET - y;
+          const mouth = up < 8 && Math.abs(d) <= Math.round(6 * Math.sqrt(Math.max(0, 1 - (up / 8) ** 2)));
+          const flick = Math.sin(t * 7 + d + up) > 0;
+          const heart = Math.abs(d) <= 2 && up < 5;
+          s.set(x, y, mouth ? (flick ? '^' : '*') : (d + (r % 2) * 2) % 4 === 0 ? '|' : '=', mouth ? (heart ? INK.paper : INK.gold) : INK.slate, mouth ? (heart ? INK.gold : INK.ember) : INK.panel);
+        }
+      }
+      // Smoke going up off the top and leaning with the wind, embers in it.
+      for (let k = 0; k < 14; k++) {
+        const rise = (t * 1.4 + k * 0.9) % 14;
+        const x = kx + Math.round(rise * 1.2 + Math.sin(t + k) * 1.5);
+        const y = FEET - 19 - Math.floor(rise);
+        if (x >= 0 && x < COLS && y >= 3) s.set(x, y, rise > 8 ? '.' : 'o', rise > 8 ? INK.slate : INK.dust);
+      }
+    }
+    // Cinder's fire, at night: a warm pool on the heather around it.
+    if (night && this.figures.some((f) => f.kind === 'fire')) {
+      const fx = 76 - cam;
+      for (let y = FEET - 4; y <= FEET + 1; y++) for (let d = -14; d <= 14; d++) {
+        const x = fx + d;
+        const k = (d / 14) ** 2 + ((y - FEET) / 4) ** 2;
+        if (x >= 0 && x < COLS && k < 1) s.bg[y * COLS + x] = k < 0.3 ? INK.rose : k < 0.65 ? INK.plum : INK.slate;
+      }
+    }
+    // The fire's light on the ground in front of the mouth.
+    if (kx > -12 && kx < COLS + 12) for (let d = -9; d <= 9; d++) {
+      const x = kx + d;
+      if (x >= 0 && x < COLS && Math.abs(d) > 2) s.set(x, FEET + 1, Math.sin(t * 5 + d) > 0 ? '~' : '-', Math.abs(d) < 6 ? INK.gold : INK.ember);
+    }
+    this.embers(s, t, night ? 16 : 10);
+    // A sheep-track through the heather, underfoot.
+    for (let x = 0; x < COLS; x++) {
+      const wx = x + cam;
+      for (let y = FEET - 1; y <= FEET + 2; y++) s.set(x, y, hash(wx, y) > 0.8 ? ',' : ' ', night ? INK.panel : INK.slate, y === FEET + 2 ? INK.ink : night ? INK.slate : INK.dust);
+    }
+    // At the bottom of the moor, after the Kiln: the river, where the Nameburnt stop.
+    if (this.downsStage >= 5) {
+      for (let x = 0; x < 24 - cam; x++) for (let y = 30; y <= FEET + 2; y++) {
+        const edge = x === 23 - cam;
+        s.set(x, y, edge ? '(' : (x * 3 + y * 5 + Math.floor(t * 1.5)) % 13 === 0 ? '~' : ' ', edge ? INK.bone : INK.frost, y < 34 ? INK.teal : INK.slate);
+      }
+    }
   }
 
   // ------------------------------------------------------------------ Chapter 8: The Reedways
@@ -1355,6 +1963,10 @@ export class Walk {
 
   /** Back from the fight in the dark. */
   afterFight(): void {
+    if (this.mode === 'downs') {
+      this.downsAfterFight();
+      return;
+    }
     if (this.mode === 'tower') {
       this.fight = null;
       if (this.towerStage === 0.5) {
@@ -1440,7 +2052,7 @@ export class Walk {
 
   private nearest(): { id: string; label: string; x: number } | null {
     // Chapter 1: the Row is empty; nobody is left on it to talk to.
-    if (this.mode !== 'prologue' && this.mode !== 'reed') return null;
+    if (this.mode !== 'prologue' && this.mode !== 'reed' && !(this.mode === 'downs' && this.downsStage === 0)) return null;
     const st = STREETS[this.street];
     const cx = this.x + 7;
     let best: { id: string; label: string; x: number } | null = null;
@@ -1467,6 +2079,10 @@ export class Walk {
   }
 
   private talk(id: string): void {
+    if (this.mode === 'downs') {
+      this.downsTalk(id);
+      return;
+    }
     if (this.mode === 'reed') {
       this.reedTalk(id);
       return;
@@ -1802,6 +2418,7 @@ export class Walk {
     if (this.mode === 'tower') this.towerBeats();
     if (this.mode === 'leave') this.leaveBeats();
     if (this.mode === 'reed') this.reedBeats();
+    if (this.mode === 'downs') this.downsBeats(dt);
     if (this.mode === 'fare' && this.pellX > -30 && this.pellX < 122) this.pellX = Math.min(122, this.pellX + dt * 26);
     if (this.nightT > 0) this.nightT += dt;
     if (this.viewT > 0) this.viewT += dt;
@@ -1815,7 +2432,7 @@ export class Walk {
       if (this.stepT > 0.27) {
         this.stepT = 0;
         // The Court of Names is boarded; every other street is stone.
-        audio.surface = this.street === 'court' || this.street === 'reedways' ? 'wood' : this.street === 'tower' ? (towerFloor(this.x) === 0 ? 'wet' : 'wood') : 'stone';
+        audio.surface = this.street === 'court' || this.street === 'reedways' ? 'wood' : this.street === 'moor' ? 'wet' : this.street === 'tower' ? (towerFloor(this.x) === 0 ? 'wet' : 'wood') : 'stone';
         audio.sfx('step');
       }
       this.facing = dir > 0 ? 1 : -1;
@@ -1899,19 +2516,21 @@ export class Walk {
     }
 
     const W = written.on && this.street !== 'court' && this.street !== 'tower';
-    weather.climate(CLIMATE[this.street === 'court' ? 'court' : this.running ? 'run' : this.light === 'dawn' ? 'dawn' : this.street]);
+    weather.climate(CLIMATE[this.street === 'court' ? 'court' : this.running ? 'run' : this.light === 'dawn' && this.street === 'steps' ? 'dawn' : this.street]);
     if (W) light.clear((this.running ? 0.12 : { dusk: 0.5, dawn: 0.66, day: 0.95, night: 0.12 }[this.light]) * (1 - weather.dimming));
     if (this.street === 'court') this.drawCourt(s, t);
     else if (this.street === 'tower') this.drawTower(s, t, cam);
     else if (this.street === 'reedways') this.drawReedways(s, t, cam);
     else if (this.street === 'tollhouse') this.drawTollhouse(s, t, cam);
+    else if (this.street === 'kilnhold') this.drawKilnhold(s, t, cam);
+    else if (this.street === 'moor') this.drawMoor(s, t, cam);
     else this.drawStreet(s, t, st, cam);
     if (this.street !== 'court') weather.drawFogBack(s, 12, FEET + 2, cam);
     if (W) sceneSnap.take(s);
 
     // People, back to front: the people of the street, the followers, then Sera.
     for (const n of st.npcs) {
-      if (this.street === 'court' || (this.mode !== 'prologue' && this.mode !== 'reed')) continue;
+      if (this.street === 'court' || (this.mode !== 'prologue' && this.mode !== 'reed' && !(this.mode === 'downs' && this.street === 'kilnhold' && this.downsStage < 2))) continue;
       if ((n.id === 'linnet' || n.id === 'bryn') && this.flags.has(n.id)) continue;
       if (this.running && n.id !== 'dace') continue;
       if (n.id === 'aubel' && this.running) continue;
@@ -1926,7 +2545,7 @@ export class Walk {
     }
     if (this.mode === 'leave' && this.nightT <= 0) this.drawLeave(s, cam, t);
     if (this.mode === 'fare') this.drawFare(s, cam, t);
-    if (this.mode === 'scene' || this.mode === 'reed') this.drawFigures(s, cam, t);
+    if (this.mode === 'scene' || this.mode === 'reed' || this.mode === 'downs') this.drawFigures(s, cam, t);
     if (!(this.street === 'court' && this.courtStage > 0)) {
       for (const f of this.followers) this.drawWalker(s, f.key, f.w.x - cam, f.w.facing, t, true);
     }
@@ -2869,7 +3488,7 @@ export class Walk {
     s.text(8, 1, this.named ? 'SERA VELL' : '\u2014', this.named ? INK.gold : INK.bone);
     const title = this.nightT > 0 ? 'THE LETHE-VELL' : this.street === 'tower' ? TOWER_FLOORS[towerFloor(this.x)].name.replace('THE CLOCK TOWER \u00b7 ', '') : st.name;
     s.text(Math.floor((COLS - title.length) / 2), 1, title, INK.bone);
-    const right = this.quiet ? '' : this.mode === 'reed' ? 'CHAPTER 8 \u00b7 THE REEDWAYS' : this.mode === 'scene' ? this.sceneTitle : this.mode === 'fare' ? 'CHAPTER 2 \u00b7 THE FERRY STEPS' : this.mode === 'leave' ? 'CHAPTER 7 \u00b7 LEAVING VELL' : this.mode === 'tower' ? 'CHAPTER 5 \u00b7 THE CLOCK TOWER' : this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
+    const right = this.quiet ? '' : this.mode === 'downs' ? 'CHAPTER 9 \u00b7 THE EMBER DOWNS' : this.mode === 'reed' ? 'CHAPTER 8 \u00b7 THE REEDWAYS' : this.mode === 'scene' ? this.sceneTitle : this.mode === 'fare' ? 'CHAPTER 2 \u00b7 THE FERRY STEPS' : this.mode === 'leave' ? 'CHAPTER 7 \u00b7 LEAVING VELL' : this.mode === 'tower' ? 'CHAPTER 5 \u00b7 THE CLOCK TOWER' : this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
     s.text(157 - right.length, 1, right, this.running ? INK.ember : INK.dust);
     s.hline(0, 2, COLS, '-', INK.slate);
   }
@@ -2930,6 +3549,7 @@ export class Walk {
 
   private hint(): string {
     if (this.quiet) return '';
+    if (this.mode === 'downs') return this.downsHint();
     if (this.mode === 'reed') return this.reedStage < 1 ? 'Look round. Tamsin Quill, the Tollhouse, the Ferrymen\u2019s post.' : this.reedStage < 2 ? 'The far landing, when you\u2019re ready.' : '';
     if (this.mode === 'leave') return this.leaveStage < 4 ? 'The ferry is at the bottom of the Steps.' : '';
     if (this.mode === 'tower') return this.towerStage < 1 ? 'The gearworks are flooded. Keep to the light, and climb.' : this.towerStage < 2 ? 'The stair goes on up past the escapement.' : this.towerStage < 4 ? 'The great bell is at the top. Count its chimes.' : 'The view from the top.';

@@ -23,7 +23,7 @@ interface Track {
   loop: boolean;
 }
 
-export type TrackId = 'title' | 'dusk' | 'reading' | 'backwards' | 'run' | 'map' | 'battle' | 'boss' | 'victory' | 'defeat' | 'given' | 'hymn' | 'vespera' | 'sera' | 'ilm' | 'reedways';
+export type TrackId = 'title' | 'dusk' | 'reading' | 'backwards' | 'run' | 'map' | 'battle' | 'boss' | 'victory' | 'defeat' | 'given' | 'hymn' | 'vespera' | 'sera' | 'ilm' | 'reedways' | 'downs' | 'theft' | 'hesk';
 
 /**
  * The hymn of the Reading: the game's one melody (docs/CRAFT.md). Three lines, one bar a beat:
@@ -36,6 +36,11 @@ const HYMN = [
   'F4 - A4 - | Bb4 - D5 - | C5 - Bb4 A4 | C#5 - - - |',
   'D5 - F5 E5 | D5 - C5 Bb4 | A4 - G4 E4 | D4 - - - |',
 ];
+
+/** A pattern moved by whole octaves. */
+function octave(pattern: string, by: number): string {
+  return pattern.replace(/([A-G][#b]?)(\d)/g, (_m, n: string, o: string) => n + (Number(o) + by));
+}
 
 /** A line of the hymn run backwards, the way Vespera sang the Reading: the same notes, last to first. */
 function backwardsOf(pattern: string, stretch = 1): string {
@@ -307,6 +312,41 @@ const TRACKS: Record<TrackId, Track> = {
           'D3 A3 D4 A3 F#4 A3 | G2 D3 G3 D3 B3 D3 | D3 A3 D4 A3 F#4 A3 | A2 E3 A3 E3 C#4 E3 | D3 A3 D4 A3 F#4 A3 | G2 D3 G3 D3 B3 D3 | A2 E3 A3 E3 C#4 E3 | A2 E3 A3 E3 C#4 E3 | D3 A3 D4 A3 F#4 A3 | G2 D3 G3 D3 B3 D3 | D3 A3 D4 A3 F#4 A3 | A2 E3 A3 E3 C#4 E3',
       },
       { inst: 'bass', gain: 0.1, pattern: 'D2 - - - - - | G1 - - - - - | D2 - - - - - | A1 - - - - - | D2 - - - - - | G1 - - - - - | A1 - - - - - | A1 - - - - - | D2 - - - - - | G1 - - - - - | D2 - - - - - | A1 - - - - -' },
+    ],
+  },
+  // The Ember Downs: one low voice singing the hymn's first line on a moor, over an open fifth like a pipe's drone,
+  // a harp picking fifths. The first line only: the Ashbinders keep what they have, and go no further.
+  downs: {
+    bpm: 54,
+    steps: 1,
+    loop: true,
+    parts: [
+      { inst: 'pad', gain: 0.11, pattern: 'D2+A2 - - - - - - - | - - - - - - - - | D2+A2 - - - - - - - | - - - - - - - -' },
+      { inst: 'voice', gain: 0.12, pattern: octave(HYMN[0], -1) + ' . . . . | . . . . | . . . . | . . . . |' },
+      { inst: 'pluck', gain: 0.07, pattern: 'D3 . A3 . | . . D4 . | D3 . A3 . | . . E4 . | Bb2 . F3 . | . . D4 . | A2 . E3 . | . . C#4 . |' },
+    ],
+  },
+  // The theft: a pulse under the hymn's first three notes, over and over, never getting further.
+  theft: {
+    bpm: 132,
+    steps: 2,
+    loop: true,
+    parts: [
+      { inst: 'bass', gain: 0.12, pattern: 'D2 D2 . D2 D2 . D2 . | D2 D2 . D2 D2 . D2 . | Bb1 Bb1 . Bb1 Bb1 . Bb1 . | A1 A1 . A1 A1 . C#2 . |' },
+      { inst: 'kick', gain: 0.1, pattern: 'x . . . x . . . | x . . . x . . . | x . . . x . . . | x . . . x . x . |' },
+      { inst: 'flute', gain: 0.13, pattern: 'A4 - D5 - D5 - - - | . . . . . . . . | A4 - D5 - D5 - - - | . . . . . . . . |' },
+      { inst: 'choir', gain: 0.05, pattern: 'D3+F3+A3 - - - - - - - | - - - - - - - - | Bb2+D3+F3 - - - - - - - | A2+C#3+E3 - - - - - - - |' },
+    ],
+  },
+  // Hesk at the Kiln: the hymn's first line on a low bell, like a kiln-bell, under heavy held chords.
+  hesk: {
+    bpm: 50,
+    steps: 1,
+    loop: true,
+    parts: [
+      { inst: 'bell', gain: 0.09, pattern: octave(HYMN[0], -1) },
+      { inst: 'choir', gain: 0.06, pattern: 'D3+F3+A3 - - - | - - - - | Bb2+D3+F3 - - - | A2+C#3+E3 - - - |' },
+      { inst: 'bass', gain: 0.1, pattern: 'D2 - - - | - - - - | Bb1 - - - | A1 - - - |' },
     ],
   },
   // A fight ended with a name: no fanfare. The hymn's first phrase, once, on a single bell, slow.

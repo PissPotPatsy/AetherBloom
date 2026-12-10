@@ -106,7 +106,7 @@ function backToHall(won: boolean): boolean {
 }
 const below = (): boolean => battle.encounter === 'under' || battle.encounter === 'guild';
 /** A fight started from a chapter's street, which goes back to the street when it ends. */
-const fromWalk = (): boolean => !rehearsing && (battle.encounter === 'wake' || battle.encounter === 'clock' || (battle.encounter === 'boss' && bossSetup.back === 'walk'));
+const fromWalk = (): boolean => !rehearsing && (battle.encounter === 'wake' || battle.encounter === 'clock' || battle.encounter === 'downs' || (battle.encounter === 'boss' && bossSetup.back === 'walk'));
 
 /** Go down into Under-Vell: dry in Act I, drowned in Act III. */
 function startUnder(state: UnderState): void {
@@ -991,6 +991,26 @@ function startReedways(): void {
   go('walk');
 }
 
+/** Chapter 9, the Ember Downs: the Kilnhold, Hesk's case, the raid, Cinder's fire, the theft, Hesk at the Great Kiln. */
+function startDowns(): void {
+  const w = Walk.downs(!storyFlags.has('offer_odalys'));
+  w.onDone = () => {
+    storyFlags.add('ch9');
+    storyFlags.add('boss:hesk');
+    journey.beaten.add('hesk');
+    for (const f of ['namestone', 'case']) if (w.flags.has(f)) storyFlags.add(f);
+    // Down off the Downs, at the river below the Kilnhold.
+    journey.x = PLACES.kilnhold.x;
+    journey.y = PLACES.kilnhold.y;
+    journey.seen.add('kilnhold');
+    journey.seen.add('greatkiln');
+    journey.mode = 'map';
+    go('journey');
+  };
+  nextWalk = w;
+  go('walk');
+}
+
 /** Chapter 5: the climb up the stopped Clock Tower, the Hour-Keeper at the top, and the view. */
 function startTower(): void {
   const w = new Walk('tower');
@@ -1152,11 +1172,12 @@ function update(dt: number): void {
     walkFightOn = true;
     belowSetup.foes = walk.fight.foes;
     belowSetup.lead = walk.fight.lead;
+    belowSetup.level = walk.fight.level;
     if (walk.fight.boss) {
       bossSetup.id = walk.fight.boss;
       bossSetup.back = 'walk';
       encounter = 'boss';
-    } else encounter = walk.mode === 'tower' ? 'clock' : 'wake';
+    } else encounter = walk.mode === 'tower' ? 'clock' : walk.mode === 'downs' ? 'downs' : 'wake';
     newBattle();
     go('battle');
   }
@@ -1256,6 +1277,11 @@ function handleKey(k: string): void {
       break;
     case 'journey': {
       const out = journey.key(k);
+      // Chapter 9 begins when the company first comes up onto the Downs, at the Kilnhold.
+      if (!out && storyFlags.has('ch8') && !storyFlags.has('ch9') && journey.x === PLACES.kilnhold.x && journey.y === PLACES.kilnhold.y) {
+        startDowns();
+        break;
+      }
       if (out?.kind === 'leave') go('map');
       else if (out?.kind === 'shop') openShop(out.keeper, 'journey');
       else if (out?.kind === 'boss') {
@@ -4287,7 +4313,7 @@ if (debugHook) {
     storyFlags: () => storyFlags,
     saved: () => saved,
     scene: (id: string) => playScene(({ court: () => courtOffers(true), maud: maudAtHerWindow, aubel: aubelGoesOut, night: nightWithLinnet, tollhouse: () => tollhouseHall(true) } as Record<string, () => SceneSpec>)[id](), () => go('map')),
-    chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : n === 8 ? startReedways() : startChapterOne()),
+    chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : n === 8 ? startReedways() : n === 9 ? startDowns() : startChapterOne()),
     screen,
     state: () => ({ scene, phase: battle.phase, outcome: battle.outcome, awaiting: battle.awaiting, mapSel }),
   };

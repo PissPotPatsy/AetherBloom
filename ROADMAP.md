@@ -135,7 +135,7 @@ Build each when the first chapter that needs it is built, not before.
 - [ ] Chapters 16 to 19 in any order; Chapter 20 opens after any three reunions; Act IV opens only when every companion has been found.
 
 ### 2.6 Special sequences
-- [ ] **Timed theft** (Ch 9): Sera thins on screen each minute the lantern is gone while the party crosses the moor.
+- [x] **Timed theft** (Ch 9, built): Sera thins on screen each minute the lantern is gone while the party crosses the moor.
 - [ ] **The split** (Ch 12): play alternates between Sera breaking out of a glass cell and Linnet leading the others through the Stacks; two parties, two positions, one save.
 - [ ] **Menus with holes** (Ch 15): greyed skills, an empty party slot she can't remember filling, I— where Ilm's name was; the Lantern capped at half.
 - [ ] **Giving Ilm back** (Ch 17): each companion picks a memory of Ilm from scenes they actually saw; needs a "scenes seen" log kept from the start.
@@ -177,13 +177,13 @@ Wren and Tollen join. The road already crosses this country; each chapter turns 
 - [x] **Balance**: the Reedways' creatures were tier 2 (a company near 18) but a player leaves Act I near level 6. Built: each Act II country now stands at its own level, set by when the story arrives there (`REGION_LEVEL` in levels.ts: Reedways 7, river country 9, Downs 10, Saltmere 13, Orchard 15, Quire 17, Bellwold 19); creatures fight and pay experience at their country's level, and the three Act II bosses at their chapter's (`BOSS_AT`: Hesk 11, the Censor 18, the Concordance 21, adds moved with them). Benched with `bench.py countries`; tier-3 creatures met early carry a fitted dial (fewer hero skills that early). Still: the Kiln-golem on the Downs (0.9) and the Brine-eel (0.88, at its own tier too) win a little under the band.
 
 ### Chapter 9: The Ember Downs (5:25 to 6:55) · day, night raid, morning
-- [ ] **The Kilnhold**: standing stones pressed with ash-names, embers on the wind, a watchtower (a street by day). Hesk's case: burn the lantern in the Great Kiln and Vell is kept in ash forever.
-- [ ] **The raid**, at night: the Nameburnt attack (fights at the Kilnhold).
-- [ ] **Cinder's camp**: Cinder asks Odalys to burn her a new name; it flakes off by morning (the morning shown). Odalys's creed cracks.
-- [ ] **The theft**: Hesk takes the lantern while Sera sleeps; the timed crossing of the moor (2.6), Sera thinning.
-- [ ] **Boss: Hesk Fenn at the Great Kiln**, moved from the road into the chapter; Odalys chooses Sera; Hesk steps back into the smoke: "You'll come home when it's your own name burning."
-- [ ] **Left behind**: the Nameburnt follow the lantern to the river and stop; Odalys prises her own name-stone out of the circle and carries it (an item).
-- [ ] If Odalys left at the Ch 7 offer: write the chapter without her (Hesk's lines change; who carries the stone; who Hesk speaks to).
+- [x] **The Kilnhold** (built: `Walk.downs`, mode `downs`, street `kilnhold`; starts when the road first reaches the Kilnhold): standing stones pressed with ash-names, embers on the wind, a watchtower (a street by day). Hesk's case: burn the lantern in the Great Kiln and Vell is kept in ash forever.
+- [x] **The raid** (built: two fights at the Downs' level, encounter `downs`; two raiders know each other only in the lantern's light), at night: the Nameburnt attack (fights at the Kilnhold).
+- [x] **Cinder's camp** (built: "Ama Fenn" in ash on her hand; without Odalys, Linnet's ink):  Cinder asks Odalys to burn her a new name; it flakes off by morning (the morning shown). Odalys's creed cracks.
+- [x] **The theft** (built: the Lantern drains while Hesk has it and Sera thins; Hesk's ash-hounds on the way; about two thirds comes back with the lamp): Hesk takes the lantern while Sera sleeps; the timed crossing of the moor (2.6), Sera thinning.
+- [x] **Boss: Hesk Fenn at the Great Kiln** (built, level 11), moved from the road into the chapter; Odalys chooses Sera; Hesk steps back into the smoke: "You'll come home when it's your own name burning."
+- [x] **Left behind** (built; flag `namestone`): the Nameburnt follow the lantern to the river and stop; Odalys prises her own name-stone out of the circle and carries it (an item).
+- [x] If Odalys left at the Ch 7 offer (built): write the chapter without her (Hesk's lines change; who carries the stone; who Hesk speaks to).
 
 ### Chapter 10: Saltmere (6:55 to 7:50) · hard noon
 - [ ] Salt pans and brine-houses in hard noon light; the pans not drying; the preserved elders speaking slowly.

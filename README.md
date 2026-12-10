@@ -90,6 +90,10 @@ After Chapter 1 the act runs in order, and each street the party saves stays lit
 
 ![The Reedways: arriving by day, Tamsin Quill, Linnet's letter, the Tollhouse, the kiln-boats at night, the woman in ash-grey both ways, Tamsin's shop](docs/media/the-reedways.png)
 
+**Chapter 9: the Ember Downs.** Odalys's home moor. The road brings the company up to the Kilnhold, an Ashbinders' town among standing stones pressed with ash-names from the ground to as high as a woman can reach. Odalys shows you her mother's stone, and Hesk makes her case at the watchtower: put the lamp in the Great Kiln and Vell is kept in ash for good, and Sera with it, "the way ash is kept." That night the Nameburnt raid, people who burned their own names to escape the Choir, and two of them know each other only while they stand in the lantern's light. Out on the moor, Odalys writes a name in ash on the back of Cinder's hand; in the morning it has flaked off. Then Sera wakes and her hands are empty. Hesk has the lantern, and as you cross the moor to the Great Kiln the Lantern drains and Sera thins on screen. At the Kiln's mouth Odalys takes the lamp out of her sister's hands, and you fight Hesk. She steps back into the smoke: "You'll come home when it's your own name burning." The Nameburnt follow the lantern down to the river and stop at the water. Without Odalys the chapter is written around her absence: Linnet's ink runs off Cinder's hand, Bryn takes the lamp back, and Sera carries Odalys's name-stone "for when we find her."
+
+![The Ember Downs: the Kilnhold, the Fenn stone, Hesk's case, the raid, Cinder, the morning, Sera thinning, the Kiln, the lantern taken back, the smoke, the river](docs/media/the-ember-downs.png)
+
 ![The map of Vell: the Ferry Steps and the Oil Market lit, the Court of Names open](docs/media/act1-map.png)
 
 ![Lampwrights' Row: Ilm reading the houses up out of the water (rounds sped up)](docs/media/lampwrights-row.gif)
