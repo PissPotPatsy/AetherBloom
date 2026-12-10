@@ -4,7 +4,7 @@ import { KIN, KIN_TUNE, KIN_TUNE_ID, kinSize, registerKin } from './kin';
 import { BOSSES, BOSS_ORDER, BOSS_TUNE, BOSS_TUNE_ID, bossState, registerBosses } from './bosses';
 import { Journey, JourneySnap } from './journey';
 import { BOSS_IDS, CREATURE_IDS, Entry, bestiaryEntry } from './lore';
-import { benchBosses, benchCreatures, benchStory } from './sim';
+import { benchBosses, benchCountries, benchCreatures, benchStory } from './sim';
 import { ACT_LEVEL, Growth, LEARN, LEVEL_CAP, TOMES, award, xpToNext } from './levels';
 import { GLYPHS } from './font';
 import { LESSONS, lesson, tips } from './lessons';
@@ -1271,6 +1271,7 @@ function handleKey(k: string): void {
         roadSetup.lead = out.lead;
         roadSetup.place = out.place;
         roadSetup.names = out.names;
+        roadSetup.level = out.level;
         // What a fight on the road is worth: more, further from home.
         REWARD.road = out.foes.reduce((a, id) => a + 14 * (KIN[id]?.tier ?? 1), 0);
         encounter = 'road';
@@ -3172,7 +3173,7 @@ function commitWin(): void {
     for (const u of [...battle.party, ...battle.reserve]) inv.mana[u.def.id as Hero] = u.mp;
   }
   // Only whoever stood in the light during the fight learns from it.
-  growth = rehearsing ? [] : award(inv.levels, battle.foes.map((f) => f.def.id), [...battle.fought] as Hero[], COMPANY.filter((h) => battle.party.concat(battle.reserve).some((u) => u.def.id === h)), battle.released ? 1.25 : 1);
+  growth = rehearsing ? [] : award(inv.levels, battle.foes.map((f) => f.def.id), [...battle.fought] as Hero[], COMPANY.filter((h) => battle.party.concat(battle.reserve).some((u) => u.def.id === h)), battle.released ? 1.25 : 1, battle.foeLevel);
   if (growth.some((g) => g.to > g.from)) audio.sfx('confirm');
   // A street saved, a boss ended: the Lantern burns stronger for it.
   if (!rehearsing) {
@@ -4235,7 +4236,7 @@ if (debugHook) {
       registerBosses();
       return { kin: KIN_TUNE, boss: BOSS_TUNE };
     },
-    bench: (what: 'creatures' | 'bosses' | 'story', runs?: number, only?: string[]) => (what === 'story' ? benchStory(runs) : what === 'bosses' ? benchBosses(runs, only) : benchCreatures(runs, only)),
+    bench: (what: 'creatures' | 'bosses' | 'story' | 'countries', runs?: number, only?: string[]) => (what === 'story' ? benchStory(runs) : what === 'bosses' ? benchBosses(runs, only) : what === 'countries' ? benchCountries(runs, only) : benchCreatures(runs, only)),
     codexAt: (tab: number, idx: number) => {
       codexTab = tab;
       codexIdx = idx;

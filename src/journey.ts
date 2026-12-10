@@ -5,7 +5,7 @@ import { KIN } from './kin';
 import { NAMES, knows, learn } from './ledger';
 import { COLS, INK, ROWS, Screen } from './render';
 import { inv, lightBy, manaShare } from './shop';
-import { TIER_LEVEL } from './levels';
+import { REGION_LEVEL, TIER_LEVEL } from './levels';
 import { HAMLETS, PLACES, Region, Terrain, WORLD_H, WORLD_W, cellAt, climateOf, world } from './world';
 import { PRESETS, weather } from './weather';
 
@@ -183,6 +183,7 @@ export const ERRANDS: Errand[] = [
 
 /** How dangerous a country is, as a level: the level of the hardest thing that lives there. */
 export function dangerOf(region: Region): number {
+  if (REGION_LEVEL[region]) return REGION_LEVEL[region];
   return TIER_LEVEL[Math.max(1, ...kinFor(region).map((id) => KIN[id]?.tier ?? 1))];
 }
 
@@ -219,7 +220,7 @@ const MARK: Partial<Record<Terrain, [string, number, number]>> = {
   shallows: ['~', INK.dust, INK.panel], island: ['o', INK.bone, INK.slate], reef: ['*', INK.frost, INK.plum], inksea: ['~', INK.rose, INK.ink], edge: ['*', INK.paper, INK.lilac],
 };
 
-export type JourneyOut = { kind: 'fight'; foes: string[]; lead: string; place: string; names?: string[] } | { kind: 'boss'; id: string } | { kind: 'shop'; keeper: 'tamsin' } | { kind: 'leave' } | null;
+export type JourneyOut = { kind: 'fight'; foes: string[]; lead: string; place: string; names?: string[]; level?: number } | { kind: 'boss'; id: string } | { kind: 'shop'; keeper: 'tamsin' } | { kind: 'leave' } | null;
 
 /** Who waits at a place on the road, the first time the party comes to it. */
 export const ROAD_BOSSES: Record<string, { id: string; intro: Line[] }> = {
@@ -368,7 +369,7 @@ export class Journey {
         const fight = e.fight;
         this.say(e.arrive.map((t) => ['', t] as Line), () => {
           this.pending = e.id;
-          this.out = { kind: 'fight', foes: fight.foes, lead: fight.lead, place: e.place, names: fight.names };
+          this.out = { kind: 'fight', foes: fight.foes, lead: fight.lead, place: e.place, names: fight.names, level: REGION_LEVEL[to.region] };
         });
       } else this.say(e.arrive.map((t) => ['', t] as Line), () => this.finish(e));
       return null;
@@ -410,7 +411,7 @@ export class Journey {
     const n = 1 + Math.floor(this.rng() * (pool.length > 2 ? 3 : 2));
     const foes = Array.from({ length: n }, () => pool[Math.floor(this.rng() * pool.length)]);
     const first = KIN[foes[0]];
-    return { kind: 'fight', foes, lead: first ? `${first.name} on the road. ${first.tell}` : 'Something on the road.', place: to.name.toUpperCase() };
+    return { kind: 'fight', foes, lead: first ? `${first.name} on the road. ${first.tell}` : 'Something on the road.', place: to.name.toUpperCase(), level: REGION_LEVEL[to.region] };
   }
 
   private out: JourneyOut = null;

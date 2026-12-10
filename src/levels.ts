@@ -194,20 +194,37 @@ export function skillsAt(key: HeroKey, lv: number): Skill[] {
 
 /** The level things are, by how hard their country is (a creature's tier). */
 export const TIER_LEVEL = [0, 3, 18, 38, 57];
-const BOSS_LEVEL = [0, 5, 22, 42, 62];
+
+/**
+ * The level each country of Act II stands at, set by when the story brings the company there, so a
+ * player who doesn't grind meets each one near their own level and reaches about 20 by the Bell
+ * (docs/ROADMAP.md, Balance). Creatures fight at their country's level: the same Reed-wraith is
+ * gentler at the Reedways than in the river country. Countries not listed keep their creatures' tier.
+ * The world still doesn't level with the company; each country keeps its own danger.
+ */
+export const REGION_LEVEL: Record<string, number> = { reedways: 7, wilds: 9, downs: 10, saltmere: 13, orchard: 15, quire: 17, bellwold: 19 };
+
+/** The Act II bosses, by the chapter they stand in: Hesk at the Great Kiln (Ch 9), the Censor in the Stacks (Ch 12), the Concordance at the Bell (Ch 14). */
+export const BOSS_AT: Record<string, number> = { hesk: 11, censor: 18, concordance: 21 };
+
+/** How much a creature's strength moves when it stands at a level other than its tier's: as much as a hero's would. */
+export function levelScale(fromLv: number, toLv: number): number {
+  return strengthAt(toLv) / strengthAt(fromLv);
+}
+export const BOSS_LEVEL = [0, 5, 22, 42, 62];
 const DRAWN_LEVEL: Record<string, number> = { sentry: 2, wickman: 3, echo: 4, warden: 5, vespera1: 6, vespera2: 64 };
 
-export function foeLevel(id: string): number {
-  if (KIN[id]) return TIER_LEVEL[KIN[id].tier];
-  if (BOSSES[id]) return BOSS_LEVEL[BOSSES[id].actNo];
+export function foeLevel(id: string, at?: number): number {
+  if (KIN[id]) return at ?? TIER_LEVEL[KIN[id].tier];
+  if (BOSSES[id]) return BOSS_AT[id] ?? BOSS_LEVEL[BOSSES[id].actNo];
   return DRAWN_LEVEL[id] ?? 1;
 }
 
 const isBoss = (id: string): boolean => !!BOSSES[id] || ['warden', 'vespera1', 'vespera2'].includes(id);
 
 /** What one foe is worth to a hero of its own level: a creature about an eighth of a level, a boss most of one. */
-export function foeXp(id: string): number {
-  const lv = foeLevel(id);
+export function foeXp(id: string, at?: number): number {
+  const lv = foeLevel(id, at);
   return Math.round(xpToNext(lv) * (isBoss(id) ? 0.8 : 0.12));
 }
 
@@ -230,13 +247,13 @@ export interface Growth {
  * Experience for a won fight, to each hero who stood in the light during it; the ones who waited in
  * reserve the whole fight get nothing. Returns what each gained and became, the waiting included (at 0).
  */
-export function award(levels: Record<HeroKey, { lv: number; xp: number }>, foes: string[], fought: HeroKey[], company: HeroKey[], scale = 1): Growth[] {
+export function award(levels: Record<HeroKey, { lv: number; xp: number }>, foes: string[], fought: HeroKey[], company: HeroKey[], scale = 1, at?: number): Growth[] {
   return company.map((key) => {
     const rec = levels[key];
     const from = rec.lv;
     if (!fought.includes(key) || rec.lv >= LEVEL_CAP) return { key, gained: 0, from, to: from, learned: [] };
     let gained = 0;
-    for (const id of foes) gained += foeXp(id) * gapMult(foeLevel(id), rec.lv);
+    for (const id of foes) gained += foeXp(id, at) * gapMult(foeLevel(id, at), rec.lv);
     gained = Math.max(1, Math.round(gained * scale));
     rec.xp += gained;
     const learned: string[] = [];

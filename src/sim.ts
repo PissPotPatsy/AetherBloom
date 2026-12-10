@@ -1,6 +1,6 @@
 import type { Element, EncounterId, HeroKey, Skill } from './data';
 import { Action, Battle, Unit, belowSetup, bossSetup, partyLevel, roadSetup } from './game';
-import { ACT_LEVEL, TIER_LEVEL } from './levels';
+import { ACT_LEVEL, BOSS_AT, REGION_LEVEL, TIER_LEVEL } from './levels';
 import { KIN } from './kin';
 import { BOSSES, BOSS_ORDER } from './bosses';
 import { ledgerSnapshot, restoreLedger } from './ledger';
@@ -180,12 +180,41 @@ export function benchCreatures(runs = 24, only?: string[]): SimResult[] {
           roadSetup.lead = '';
           roadSetup.place = 'THE BENCH';
           roadSetup.names = undefined;
+          roadSetup.level = undefined;
         },
         TIER_LEVEL[k.tier],
         runs,
         k.tier >= 2 ? WITH_ILM : undefined,
       ),
     );
+}
+
+/** Each of Act II's countries, by its own creatures in pairs, fought at the country's level by a company of that level. */
+export function benchCountries(runs = 24, only?: string[]): SimResult[] {
+  const out: SimResult[] = [];
+  for (const [region, level] of Object.entries(REGION_LEVEL)) {
+    for (const k of Object.values(KIN)) {
+      if (!k.regions.includes(region as never) || (only && !only.includes(k.id) && !only.includes(region))) continue;
+      out.push(
+        bench(
+          `${region}:${k.id}`,
+          'road',
+          () => {
+            roadSetup.foes = [k.id, k.id];
+            roadSetup.lead = '';
+            roadSetup.place = 'THE BENCH';
+            roadSetup.names = undefined;
+            roadSetup.level = level;
+          },
+          level,
+          runs,
+          WITH_ILM,
+        ),
+      );
+    }
+  }
+  roadSetup.level = undefined;
+  return out;
 }
 
 /** Each boss, by a party at the level it should be by that act, as the codex rehearses it. */
@@ -198,7 +227,7 @@ export function benchBosses(runs = 16, only?: string[]): SimResult[] {
         bossSetup.id = d.id;
         bossSetup.back = 'codex';
       },
-      ACT_LEVEL[d.act],
+      BOSS_AT[d.id] ?? ACT_LEVEL[d.act],
       runs,
       d.act >= 2 ? WITH_ILM : undefined,
     ),

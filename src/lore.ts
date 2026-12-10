@@ -1,7 +1,8 @@
 import { CODEX_FOES, Element, FOES, StatusKind } from './data';
 import { BOSSES, BOSS_ORDER } from './bosses';
 import { KIN, Move } from './kin';
-import { foeLevel } from './levels';
+import { REGION_LEVEL, foeLevel } from './levels';
+import { bossAt, foeAt } from './game';
 
 /**
  * The full bestiary: for every foe in the world, what it is, why it is like that, what it does to you,
@@ -595,8 +596,12 @@ const WHERE_DRAWN: Record<string, string> = {
 /** One foe's whole page. */
 export function bestiaryEntry(id: string): Entry {
   const lore = LORE[id];
-  const st = FOES[id].stats;
-  const base = { id, level: foeLevel(id), hp: st.hp, def: st.def, res: st.res, spd: st.spd, what: lore?.what ?? '', why: lore?.why ?? '', armour: lore?.armour ?? '' };
+  // Shown as first met: a creature of Act II's countries at the lowest of their levels (levels.ts REGION_LEVEL), a boss at its chapter's.
+  const k0 = KIN[id];
+  const met = k0 ? Math.min(...k0.regions.map((r) => REGION_LEVEL[r] ?? Infinity)) : Infinity;
+  const level = Number.isFinite(met) ? met : foeLevel(id);
+  const st = (KIN[id] ? foeAt(id, level) : BOSSES[id] ? bossAt(id) : FOES[id]).stats;
+  const base = { id, level, hp: st.hp, def: st.def, res: st.res, spd: st.spd, what: lore?.what ?? '', why: lore?.why ?? '', armour: lore?.armour ?? '' };
   const k = KIN[id];
   if (k) {
     return {

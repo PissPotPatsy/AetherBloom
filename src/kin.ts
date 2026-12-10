@@ -431,8 +431,9 @@ export const KIN_TUNE = { hp: 1, atk: 1, mag: 1 };
 export const KIN_TUNE_ID: Record<string, { hp?: number; atk?: number; mag?: number }> = {};
 
 /** A unit's whole definition, for the battle: stats scaled by tier, moves as skills. */
-export function kinUnit(k: KinDef): UnitDef {
-  const m = TIER_MULT[k.tier];
+export function kinUnit(k: KinDef, scale = 1): UnitDef {
+  // At its country's level, a creature moves as far as a hero of that level would have (levels.ts levelScale).
+  const m = TIER_MULT[k.tier] * scale;
   const [hp, atk, def, mag, res, spd] = k.stats;
   // Guard grows gently with the country; force grows as fast as a hero's does, so a creature of a
   // hard country can still hurt a company grown to meet it.

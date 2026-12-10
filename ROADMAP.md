@@ -174,7 +174,7 @@ Wren and Tollen join. The road already crosses this country; each chapter turns 
 - [x] **Linnet's letter** (built; flag `letter`) to the Registrar, by the Ferrymen's post (a short scene; the flag matters in Ch 12).
 - [x] **Ends** (built, both ways: with Odalys gone, Hesk sees the wrappings Sera kept and asks where her sister is; she is 'a woman in ash-grey' until Odalys names her): kiln-boats tie up; a woman in ash-grey tries to buy the lantern from Pell; she sees Odalys: "Little sister. You've brought me Vell." (Hesk's portrait.)
 - [~] Music: the Reedways' theme (day) built, the hymn's opening turned to the major on flute and plucks. Still: the evening variant (the night is silent for now).
-- [ ] **Balance**: the Reedways' creatures are tier 2 (a company near 18) but a player leaves Act I near level 6. Give the first stretch of river a gentler band, or tier-1.5 creatures; bench it. Don't soften the tier-2 foes.
+- [x] **Balance**: the Reedways' creatures were tier 2 (a company near 18) but a player leaves Act I near level 6. Built: each Act II country now stands at its own level, set by when the story arrives there (`REGION_LEVEL` in levels.ts: Reedways 7, river country 9, Downs 10, Saltmere 13, Orchard 15, Quire 17, Bellwold 19); creatures fight and pay experience at their country's level, and the three Act II bosses at their chapter's (`BOSS_AT`: Hesk 11, the Censor 18, the Concordance 21, adds moved with them). Benched with `bench.py countries`; tier-3 creatures met early carry a fitted dial (fewer hero skills that early). Still: the Kiln-golem on the Downs (0.9) and the Brine-eel (0.88, at its own tier too) win a little under the band.
 
 ### Chapter 9: The Ember Downs (5:25 to 6:55) · day, night raid, morning
 - [ ] **The Kilnhold**: standing stones pressed with ash-names, embers on the wind, a watchtower (a street by day). Hesk's case: burn the lantern in the Great Kiln and Vell is kept in ash forever.
@@ -371,7 +371,7 @@ Hooks kept for later, nothing decided: **the Sea's Edge** and **the Unmade Sea**
 - [x] Chapter 1's Smoothfaces (level 1); the Clock Tower climb and the Hour-Keeper (level 5).
 - [ ] The Kept's tier (see Old Lethe).
 - [ ] Re-bench and refit after Wren, Tollen and Vespera join.
-- [ ] Check the level curve against the chapter times: will a player who doesn't grind reach about 20 by Ch 14, 40 by Ch 20 and 60 by Ch 24? If not, move the curve, not the bosses.
+- [~] Check the level curve against the chapter times: will a player who doesn't grind reach about 20 by Ch 14, 40 by Ch 20 and 60 by Ch 24? If not, move the curve, not the bosses. Built for Act II: countries' levels rise 7 to 19 in story order, so the road's own fights carry a player from Act I's 6 toward 20; check it with real XP once Chapters 9 to 14 have their story fights. Acts III and IV still use the creatures' tiers.
 - [ ] The First Name as the post-game wall (level 80 and up).
 
 ---

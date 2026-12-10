@@ -1,7 +1,8 @@
 import { DISTRICTS, EncounterId, FOES, HeroKey, ITEMS, Item, Skill, StatusKind, UnitDef, Element } from './data';
 import { Traits, equippedDef, inv, lightBy, traitsOf } from './shop';
 import { NAMES, fateOf, held as heldNames, learn, setFate } from './ledger';
-import { KIN, KinDef, Move, kinSize } from './kin';
+import { KIN, KinDef, Move, kinSize, kinUnit } from './kin';
+import { ACT_LEVEL, BOSS_AT, TIER_LEVEL, levelScale } from './levels';
 import { BOSSES, BossApi, bossState } from './bosses';
 import { DARK_BORN, FOE_NAMES, GIFT, GOAL_COST, GOAL_LABEL, Goal, HAZARD_LABEL, HAZARD_LEAD, Hazard, LANTERN_X, READ_LINE, pairName } from './tactics';
 
@@ -140,7 +141,46 @@ export const bossSetup: { id: string; back: 'road' | 'codex' | 'map' | 'walk' } 
 /** A level every hero fights at instead of their own (a codex rehearsal, the balance bench); 0 for their own. */
 export const partyLevel = { at: 0 };
 
-export const roadSetup: { foes: string[]; lead: string; place: string; names?: string[] } = { foes: ['smoothface'], lead: 'Something on the road.', place: 'THE ROAD' };
+export const roadSetup: { foes: string[]; lead: string; place: string; names?: string[]; level?: number } = { foes: ['smoothface'], lead: 'Something on the road.', place: 'THE ROAD' };
+
+/** A unit's strength moved by m, the way a creature's moves with its level: health fully, force and guard gently. */
+function scaleDef(def: UnitDef, m: number, fit = { hp: 1, atk: 1 }): UnitDef {
+  const st = def.stats;
+  const f = 0.6 + 0.4 * m;
+  const g = 0.75 + 0.25 * m;
+  return { ...def, stats: { ...st, hp: Math.round(st.hp * m * fit.hp), atk: Math.round(st.atk * f * fit.atk), mag: Math.round(st.mag * f * fit.atk), def: Math.round(st.def * g), res: Math.round(st.res * g) } };
+}
+
+/** Fitted on the boss bench for bosses met well below the act level they were balanced at: a company that early knows fewer skills. */
+const BOSS_FIT: Record<string, { hp: number; atk: number }> = { hesk: { hp: 0.95, atk: 0.9 }, censor: { hp: 1.08, atk: 1 } };
+
+/**
+ * A boss, or one of the things that come with it, at the chapter it stands in (levels.ts BOSS_AT):
+ * moved from the act level it was balanced at, its adds by the same amount so the fight keeps its shape.
+ */
+export function bossAt(id: string, boss = id): UnitDef {
+  const d = BOSSES[boss];
+  const at = BOSS_AT[boss];
+  if (!d || !at) return FOES[id];
+  return scaleDef(FOES[id], levelScale(ACT_LEVEL[d.actNo], at), id === boss ? BOSS_FIT[id] : undefined);
+}
+
+/** Fitted dials for creatures fought below their tier's level, by tier. */
+const DOWN_FIT: Record<number, { hp: number; atk: number }> = { 3: { hp: 0.8, atk: 0.82 } };
+
+/** A creature as it stands at a level: its country's, on the road, or its own tier's. */
+export function foeAt(id: string, level?: number): UnitDef {
+  const k = KIN[id];
+  if (!k || !level || level === TIER_LEVEL[k.tier]) return FOES[id];
+  const def = kinUnit(k, levelScale(TIER_LEVEL[k.tier], level));
+  // A company met below a creature's tier knows fewer skills than the one it was balanced against.
+  // Scaling by strength alone leaves the glass, ink and bell creatures (tier 3) hard at Act II's levels;
+  // this was fitted on the countries bench (bench.py countries). Tier 2 scales as it is.
+  const fit = DOWN_FIT[k.tier];
+  if (!fit || level > TIER_LEVEL[k.tier]) return def;
+  const st = def.stats;
+  return { ...def, stats: { ...st, hp: Math.round(st.hp * fit.hp), atk: Math.round(st.atk * fit.atk), mag: Math.round(st.mag * fit.atk) } };
+}
 
 /** Where a line of foes stands across the field: spaced by their widths, feet on the ground, flyers higher. */
 function lineUp(ids: string[]): Array<[number, number]> {
@@ -288,6 +328,8 @@ export class Battle {
   reserve: Unit[] = [];
   /** Every hero who stood in the light at some point in this fight: only they learn from it. */
   fought = new Set<string>();
+  /** The level the creatures here stand at (their country's, or the boss's), when it isn't their tier's. */
+  foeLevel: number | undefined = undefined;
   foes: Unit[];
   log: LogLine[] = [];
   turn = 0;
@@ -401,18 +443,19 @@ export class Battle {
     };
     if (encounter === 'boss') {
       const d = BOSSES[bossSetup.id];
+      this.foeLevel = BOSS_AT[d.id];
       // Alone, a boss stands in the middle of the field; with others, at the back of them.
-      const boss = makeUnit(FOES[d.id], 'foes', d.id, d.adds?.length ? 6 : Math.max(6, 46 - Math.floor(d.w / 2)), 37 - d.h);
+      const boss = makeUnit(bossAt(d.id), 'foes', d.id, d.adds?.length ? 6 : Math.max(6, 46 - Math.floor(d.w / 2)), 37 - d.h);
       const adds = d.adds ?? [];
       const sameKind = adds.every((a) => a === d.id);
       if (sameKind && adds.length) {
         // Linked parts of one boss stand side by side.
         const step = Math.floor(78 / (adds.length + 1));
         boss.x = 6;
-        this.foes = [boss, ...adds.map((id, i) => makeUnit(FOES[id], 'foes', `${id}${i + 1}`, 6 + step * (i + 1), 37 - d.h - (i % 2) * 2))];
+        this.foes = [boss, ...adds.map((id, i) => makeUnit(bossAt(id, d.id), 'foes', `${id}${i + 1}`, 6 + step * (i + 1), 37 - d.h - (i % 2) * 2))];
       } else {
         const spots = lineUp(adds);
-        this.foes = [boss, ...adds.map((id, i) => makeUnit(FOES[id], 'foes', `${id}${i}`, Math.max(d.w + 10, spots[i][0] + 20), spots[i][1]))];
+        this.foes = [boss, ...adds.map((id, i) => makeUnit(bossAt(id, d.id), 'foes', `${id}${i}`, Math.max(d.w + 10, spots[i][0] + 20), spots[i][1]))];
         if (adds.length) {
           // The adds stand in front of it, nearer the light.
           let x = boss.x + d.w + 2;
@@ -430,7 +473,8 @@ export class Battle {
       this.pushLog(d.lead, 'lilac');
     } else if (encounter === 'road') {
       const spots = lineUp(roadSetup.foes);
-      this.foes = roadSetup.foes.map((id, i) => makeUnit(FOES[id], 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
+      this.foeLevel = roadSetup.level;
+      this.foes = roadSetup.foes.map((id, i) => makeUnit(foeAt(id, this.foeLevel), 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
       this.pushLog(roadSetup.lead, 'lilac');
     } else if (encounter === 'under' || encounter === 'guild' || encounter === 'wake' || encounter === 'clock') {
       const spots: Array<[number, number]> = belowSetup.foes.length === 2 ? [[24, 19], [56, 17]] : [[16, 19], [40, 16], [64, 19]];
@@ -1743,7 +1787,7 @@ export class Battle {
       const alive = this.foes.filter((u) => u.hp > 0);
       const spot = spots.find(([x]) => !alive.some((u) => Math.abs(u.x - x) < 12));
       if (!spot) return;
-      const u = makeUnit(FOES[k.id], 'foes', `${k.id}${Math.floor(this.rng() * 9999)}`, spot[0], spot[1] - (k.hover ? 6 : 0));
+      const u = makeUnit(foeAt(k.id, this.foeLevel), 'foes', `${k.id}${Math.floor(this.rng() * 9999)}`, spot[0], spot[1] - (k.hover ? 6 : 0));
       actor.called = true;
       u.called = true;
       this.foes.push(u);
