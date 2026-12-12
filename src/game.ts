@@ -3,7 +3,7 @@ import { DISTRICTS, EncounterId, FOES, HeroKey, ITEMS, Item, Skill, StatusKind, 
 import { Traits, equippedDef, inv, lightBy, traitsOf } from './shop';
 import { NAMES, fateOf, held as heldNames, learn, setFate } from './ledger';
 import { KIN, KinDef, Move, kinSize, kinUnit } from './kin';
-import { ACT_LEVEL, BOSS_AT, TIER_LEVEL, levelScale } from './levels';
+import { ACT_LEVEL, BOSS_AT, TIER_LEVEL, foeLevel, levelScale } from './levels';
 import { BOSSES, BossApi, bossState } from './bosses';
 import { DARK_BORN, FOE_NAMES, GIFT, GOAL_COST, GOAL_LABEL, Goal, HAZARD_LABEL, HAZARD_LEAD, Hazard, LANTERN_X, READ_LINE, pairName } from './tactics';
 
@@ -197,6 +197,22 @@ const DOWN_FIT: Record<number, { hp: number; atk: number }> = { 3: { hp: 0.8, at
 /** A creature as it stands at a level: its country's, on the road, or its own tier's. */
 export function foeAt(id: string, level?: number): UnitDef {
   const k = KIN[id];
+  // The Choir's own (an Echo, a Warden) met later on the river: grown the way a creature grows with its country,
+  // force as fast as a hero's and guard more gently, from the level they were drawn at in Vell.
+  if (!k && level && FOES[id] && !BOSSES[id] && level > foeLevel(id)) {
+    const m = levelScale(foeLevel(id), level);
+    const g = 0.75 + m / 4;
+    const f = 0.6 + 0.4 * m;
+    // They were drawn against the Act I company, which had a skill or two each; the company that meets them on the
+    // river has many, so they carry more for every level they are met above where they were drawn
+    // (fitted on fightbench.py against the Glass Orchard's other fights).
+    // Up to ten levels' worth: past that, the river's own creatures are what is hard there.
+    const up = Math.min(10, level - foeLevel(id));
+    const hp = m * (1 + 0.06 * up);
+    const hit = f * (1 + 0.03 * up);
+    const st = FOES[id].stats;
+    return { ...FOES[id], stats: { ...st, hp: Math.round(st.hp * hp), atk: Math.round(st.atk * hit), mag: Math.round(st.mag * hit), def: Math.round(st.def * g), res: Math.round(st.res * g) } };
+  }
   if (!k || !level || level === TIER_LEVEL[k.tier]) return FOES[id];
   const def = kinUnit(k, levelScale(TIER_LEVEL[k.tier], level));
   // A company met below a creature's tier knows fewer skills than the one it was balanced against.
@@ -229,6 +245,7 @@ const E_STRIKE: Skill = { id: 'strike', name: 'Strike', cost: 0, element: 'none'
 const E_TOLL: Skill = { id: 'toll', name: 'Toll', cost: 0, element: 'umbral', target: 'foes', power: 0, kind: 'status', status: 'slow', turns: 3, desc: '', fx: 'toll' };
 const E_LAMENT: Skill = { id: 'lament', name: 'Lament', cost: 4, element: 'umbral', target: 'foe', power: 9, kind: 'mag', desc: '', fx: 'lament' };
 const E_HUSH: Skill = { id: 'hush', name: 'Hush', cost: 4, element: 'umbral', target: 'foe', power: 0, kind: 'status', status: 'silence', turns: 2, desc: '', fx: 'hush' };
+const E_PRUNE: Skill = { id: 'cutsBack', name: 'Cuts Back', cost: 4, element: 'none', target: 'foe', power: 14, kind: 'phys', status: 'slow', turns: 2, desc: '', fx: 'cutsBack' };
 const E_KEEN: Skill = { id: 'keen', name: 'Keen', cost: 4, element: 'none', target: 'allies', power: 0, kind: 'buff', status: 'haste', turns: 3, desc: '', fx: 'keen' };
 const E_REFRAIN: Skill = { id: 'refrain', name: 'Refrain', cost: 6, element: 'umbral', target: 'foe', power: 10, kind: 'mag', desc: '', fx: 'refrain' };
 const E_VEIL: Skill = { id: 'veilRend', name: 'Veil Rend', cost: 0, element: 'none', target: 'foe', power: 16, kind: 'phys', desc: '', fx: 'veilRend' };
@@ -420,7 +437,7 @@ export class Battle {
     if (encounter === 'wake') roster = roster.filter((k) => k === 'sera' || k === 'bryn' || k === 'linnet');
     this.rng = mulberry32(seed);
     this.encounter = encounter;
-    this.place = encounter === 'court' ? 'THE DROWNED COURT' : encounter === 'under' || encounter === 'guild' ? 'UNDER-VELL' : encounter === 'road' ? roadSetup.place : encounter === 'downs' ? 'THE EMBER DOWNS' : encounter === 'salt' ? 'SALTMERE' : encounter === 'old' ? (belowSetup.place ?? 'AN OLD PLACE') : encounter === 'boss' ? (BOSSES[bossSetup.id]?.where ?? 'THE DARK').toUpperCase() : DISTRICTS.find((d) => d.id === encounter)?.name ?? 'VELL';
+    this.place = encounter === 'court' ? 'THE DROWNED COURT' : encounter === 'under' || encounter === 'guild' ? 'UNDER-VELL' : encounter === 'road' ? roadSetup.place : encounter === 'downs' ? 'THE EMBER DOWNS' : encounter === 'salt' ? 'SALTMERE' : encounter === 'glass' ? 'THE GLASS ORCHARD' : encounter === 'old' ? (belowSetup.place ?? 'AN OLD PLACE') : encounter === 'boss' ? (BOSSES[bossSetup.id]?.where ?? 'THE DARK').toUpperCase() : DISTRICTS.find((d) => d.id === encounter)?.name ?? 'VELL';
     const units = roster.map((key, i) => {
       // Each hero comes in with what they carry and wear.
       const def = equippedDef(key, partyLevel.at || undefined);
@@ -502,7 +519,7 @@ export class Battle {
       this.foeLevel = roadSetup.level;
       this.foes = roadSetup.foes.map((id, i) => makeUnit(foeAt(id, this.foeLevel), 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
       this.pushLog(roadSetup.lead, 'lilac');
-    } else if (encounter === 'under' || encounter === 'guild' || encounter === 'wake' || encounter === 'clock' || encounter === 'downs' || encounter === 'old' || encounter === 'salt') {
+    } else if (encounter === 'under' || encounter === 'guild' || encounter === 'wake' || encounter === 'clock' || encounter === 'downs' || encounter === 'old' || encounter === 'salt' || encounter === 'glass') {
       const spots: Array<[number, number]> = belowSetup.foes.length === 2 ? [[24, 19], [56, 17]] : [[16, 19], [40, 16], [64, 19]];
       this.foeLevel = belowSetup.level;
       this.foes = belowSetup.foes.map((id, i) => makeUnit(foeAt(id, this.foeLevel), 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
@@ -1261,7 +1278,7 @@ export class Battle {
         this.emit({ kind: 'impact', target: f, element: ga.element !== 'none' ? ga.element : gb.element });
         addStatus(f, 'slow', 2);
         if (gifts.has('fire')) addStatus(f, 'burn', 3);
-        if (gifts.has('word') && f.def.id !== 'warden' && f.def.id !== 'vespera2') addStatus(f, 'silence', 2);
+        if (gifts.has('word') && f.def.id !== 'warden' && f.def.id !== 'pruner' && f.def.id !== 'vespera2') addStatus(f, 'silence', 2);
         if (gifts.has('light')) f.statuses = f.statuses.filter((st) => st.kind !== 'haste' && st.kind !== 'ward');
         if (gifts.has('guard')) f.charge -= 50;
         this.emit({ kind: 'buff', target: f, element: 'umbral' });
@@ -1370,7 +1387,7 @@ export class Battle {
     if (skill.kind === 'status') {
       for (const t of targets) {
         this.emit({ kind: 'impact', target: t, element: skill.element, spell: skill.id, fx: skill.fx });
-        if (skill.status === 'silence' && (t.def.id === 'warden' || t.def.id === 'vespera2')) {
+        if (skill.status === 'silence' && (t.def.id === 'warden' || t.def.id === 'pruner' || t.def.id === 'vespera2')) {
           this.pushLog(`${t.def.short} is a mouth, not a speaker. Unaffected.`, 'dust');
           this.emit({ kind: 'resist', target: t });
           continue;
@@ -1661,6 +1678,20 @@ export class Battle {
         actor.mp -= E_GUTTER.cost;
         return { kind: 'skill', skill: E_GUTTER, targets: [this.pick(this.targetPartyByTaunt())] };
       }
+      return { kind: 'attack', target: this.pick(this.targetPartyByTaunt()) };
+    }
+
+    if (actor.def.id === 'pruner') {
+      // It cuts back whatever has been grown on the company: the warded or hastened first, then whoever is nearest.
+      const casters = party.filter((u) => u.mp >= 8);
+      if (!actor.usedHush && casters.length) {
+        actor.usedHush = true;
+        return { kind: 'skill', skill: E_HUSH, targets: [this.pick(casters)] };
+      }
+      const grown = party.filter((u) => hasStatus(u, 'ward') || hasStatus(u, 'haste') || hasStatus(u, 'regen'));
+      if (grown.length && this.rng() < 0.7) return { kind: 'skill', skill: E_PRUNE, targets: [this.pick(grown)] };
+      if (this.rng() < 0.45) return { kind: 'skill', skill: E_PRUNE, targets: [this.pick(this.targetPartyByTaunt())] };
+      if (this.rng() < 0.5) return { kind: 'skill', skill: E_LAMENT, targets: [this.pick(this.targetPartyByTaunt())] };
       return { kind: 'attack', target: this.pick(this.targetPartyByTaunt()) };
     }
 

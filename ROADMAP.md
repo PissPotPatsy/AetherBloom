@@ -195,14 +195,14 @@ Wren and Tollen join. The road already crosses this country; each chapter turns 
 - [x] No boss here. Three fights at Saltmere's level (13), encounter `salt`: Pan-standers on the pans, the Brined out of their tanks with the tank-lamprey, Crystal-crabs on the jetty.
 
 ### Chapter 11: The Glass Orchard (7:50 to 9:20) · evening
-- [ ] Violet glass trees in low evening sun; the gardeners turning to glass from the fingertips in.
-- [ ] **Wren joins** (2.3). Her mother **Ysolde** in the Mother Pane; Wren speaks to her every evening.
-- [ ] The grafted voices saying please; no new tree in forty years.
-- [ ] **Vespera's second appearance**: "You're smaller, teacher." Wren hears the dead say yes.
-- [ ] **The choice**, both with a fight:
-  - Let her: the gardeners attack Vespera; the party defends the Unmaking (a battle where the party protects a foe, like the ward fight). The grove goes quiet; Wren's glass recedes an inch; those names are gone.
-  - Stop her: Vespera's Echoes and a Choir Warden, **the Pruner** (a Warden variant: needs its lore page and bestiary entry).
-  - Flag `grove`; changes Ch 18 and one line of every ending.
+- [x] Violet glass trees in low evening sun; the gardeners turning to glass from the fingertips in (built: `Walk.glassOrchard`, mode `glass`, streets `orchard` (the Violet Rows) and `motherpane` (the oldest grove); starts when the road first reaches the orchard after Chapter 10. Trees of cut-crystal lobes with faces in their panes; a grafter and **Hob Sallow** (portrait), glass to the shoulders; folk can be part glass, `FolkStyle.glass`).
+- [x] **Wren joins** (built: flag `wren`, at the company's level; sixth hero, support: Tend, Prune, Petalfall, eight skills learned 16 to 82, the Mother-Pane Shears on Tamsin's boat; her glass, `env.glass`, follows the grove's choice). Her mother **Ysolde** in the Mother Pane, humming four notes; Wren speaks to her every evening.
+- [x] The grafted voices saying please; no new tree in forty years (the empty bed).
+- [x] **Vespera's second appearance**: "You're smaller, teacher." Wren hears the dead say yes (most of them).
+- [x] **The choice**, both with a fight (encounter `glass`, the orchard's level, 15, fought in front of the grove itself):
+  - Let her: the grove's keepers (the Grafted and a Shardling) come up to stop the Unmaking and the party holds them off; the grove goes clear tree by tree, Ysolde last; Wren's glass recedes an inch; those names are gone; Ysolde in the ledger, LET GO.
+  - Stop her: Vespera's Echoes and **the Pruner**, a Choir Warden with glass shears (Cuts Back: physical, then Slow, at whoever is warded, hastened or mending first; immune to silence; lore page and bestiary entry). The Choir's drawn foes now grow with the level they are met at.
+  - Flags `grove:let` / `grove:kept`; still to do: Ch 18 and one line of every ending.
 
 ### Chapter 12: Quire, the Registry City (9:20 to 11:40) · day; the night of the taking; hours in the cell
 - [ ] The city of ink: glass-roofed canals, houses papered in census pages, scribes inked to the wrist (streets by day). Rooms for Quire exist in `rooms.ts`; check what they show.

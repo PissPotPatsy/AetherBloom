@@ -1,8 +1,8 @@
 export type Element = 'none' | 'ember' | 'frost' | 'storm' | 'radiant' | 'umbral' | 'verdant';
 export type StatusKind = 'burn' | 'slow' | 'haste' | 'silence' | 'ward' | 'regen';
 export type TargetKind = 'foe' | 'foes' | 'ally' | 'allies' | 'self';
-export type HeroKey = 'sera' | 'bryn' | 'linnet' | 'odalys' | 'ilm';
-export type FoeKey = 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo' | 'wickman';
+export type HeroKey = 'sera' | 'bryn' | 'linnet' | 'odalys' | 'ilm' | 'wren';
+export type FoeKey = 'sentry' | 'warden' | 'pruner' | 'vespera1' | 'vespera2' | 'echo' | 'wickman';
 
 export interface Stats {
   hp: number;
@@ -209,6 +209,47 @@ const ASHSTEP: Skill = {
   fx: 'haste',
 };
 
+// Wren Ashgraft, glass gardener of the Orchard: she tends, she prunes, and the trees' light comes off her hands.
+const TEND: Skill = {
+  id: 'tend',
+  name: 'Tend',
+  cost: 6,
+  element: 'verdant',
+  target: 'ally',
+  power: 40,
+  kind: 'heal',
+  status: 'regen',
+  turns: 2,
+  desc: 'The way she tends the grafted: heals 40, then Regen 2.',
+  fx: 'glintward',
+};
+
+const PRUNE: Skill = {
+  id: 'prune',
+  name: 'Prune',
+  cost: 4,
+  element: 'verdant',
+  target: 'foe',
+  power: 13,
+  kind: 'phys',
+  status: 'slow',
+  turns: 1,
+  desc: 'The pruning hook, close and quick, where it will grow back slower. Verdant, physical, then Slow 1.',
+  fx: 'strike',
+};
+
+const PETALFALL: Skill = {
+  id: 'petalfall',
+  name: 'Petalfall',
+  cost: 10,
+  element: 'radiant',
+  target: 'foes',
+  power: 8,
+  kind: 'mag',
+  desc: 'Glass petals off her sleeves, falling edge first on every foe. Radiant.',
+  fx: 'lumen',
+};
+
 const SALT_LINE: Skill = {
   id: 'saltLine',
   name: 'Salt Line',
@@ -343,6 +384,17 @@ export const HEROES: UnitDef[] = [
     skills: [EMBER_NOVA, CINDER, ASHSTEP],
     foe: false,
   },
+  {
+    id: 'wren',
+    name: 'Wren Ashgraft',
+    short: 'WREN',
+    role: 'Glass gardener',
+    sprite: 'wren',
+    stats: { hp: 96, mp: 48, atk: 24, def: 24, mag: 28, res: 28, spd: 22, lck: 15 },
+    affinities: {},
+    skills: [TEND, PRUNE, PETALFALL],
+    foe: false,
+  },
 ];
 
 export const FOES: Record<string, UnitDef> = {
@@ -364,6 +416,18 @@ export const FOES: Record<string, UnitDef> = {
     role: 'Veiled cantor',
     sprite: 'warden',
     stats: { hp: 200, mp: 24, atk: 20, def: 24, mag: 32, res: 28, spd: 18, lck: 8 },
+    affinities: { ember: 0.55, radiant: 1.6, umbral: 0.55 },
+    skills: [],
+    foe: true,
+  },
+  // Chapter 11: the Warden Vespera leaves in the Glass Orchard if she is stopped. Drawn at the orchard's level.
+  pruner: {
+    id: 'pruner',
+    name: 'The Pruner',
+    short: 'PRUNER',
+    role: 'A Choir Warden with shears',
+    sprite: 'pruner',
+    stats: { hp: 400, mp: 40, atk: 40, def: 34, mag: 52, res: 38, spd: 20, lck: 8 },
     affinities: { ember: 0.55, radiant: 1.6, umbral: 0.55 },
     skills: [],
     foe: true,
@@ -445,7 +509,7 @@ export const PROLOGUE: Array<{ kicker: string; title: string; body: string }> = 
   },
 ];
 
-export type EncounterId = 'oil' | 'ferry' | 'row' | 'clock' | 'court' | 'under' | 'guild' | 'road' | 'boss' | 'wake' | 'downs' | 'old' | 'salt';
+export type EncounterId = 'oil' | 'ferry' | 'row' | 'clock' | 'court' | 'under' | 'guild' | 'road' | 'boss' | 'wake' | 'downs' | 'old' | 'salt' | 'glass';
 
 /** Act I: the districts of Vell the party can still save, in the order the map lists them. */
 export const DISTRICTS: Array<{
@@ -554,6 +618,12 @@ export const CODEX_HEROES: Array<{ key: HeroKey; title: string; text: string; qu
     text: 'Shortest by three cells, widest stance at eight. Left arm wrapped to the elbow. The scarf trails five cells right in every pose, and always reads as its own shape.',
     quote: '"Everything burns. Some things just argue first."',
   },
+  {
+    key: 'wren',
+    title: 'WREN ASHGRAFT · GLASS GARDENER',
+    text: 'Tall and narrow, in a violet gardener’s smock with the sleeves rolled. Both arms glass from the fingertips to the elbows, clear, with the light going through them; she can’t feel her hands. A long pruning hook. She hears the grafted dead, and tends them.',
+    quote: '"They don’t want to be kept. They want to be remembered. It isn’t the same."',
+  },
 ];
 
 export const CODEX_FOES: Array<{ key: FoeKey; title: string; stats: string; tell: string; note: string }> = [
@@ -570,6 +640,13 @@ export const CODEX_FOES: Array<{ key: FoeKey; title: string; stats: string; tell
     stats: 'HP 120 · ATK 18 · DEF 24 · MAG 30 · RES 28 · SPD 18',
     tell: 'The censer rises before Hush; the veil stills before Lament.',
     note: 'Nine rows of veil fall and are replaced. Immune to silence - it is a mouth, not a speaker.',
+  },
+  {
+    key: 'pruner',
+    title: 'THE PRUNER',
+    stats: 'HP 400 · ATK 40 · DEF 34 · MAG 52 · RES 38 · SPD 20',
+    tell: 'The shears open wide before Cuts Back. The veil stills before Lament.',
+    note: 'A Choir Warden with long glass shears where its censer was. It cuts away what has been grown on you: wards and haste first. Immune to silence, like any Warden.',
   },
   {
     key: 'vespera1',

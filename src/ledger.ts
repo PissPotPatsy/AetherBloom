@@ -27,6 +27,13 @@ export interface NameDef {
 }
 
 export const NAMES: Record<string, NameDef> = {
+  // Chapter 11: Wren's mother, grafted into the Mother Pane. Only in the ledger if the grove was let go.
+  ysolde: {
+    name: 'Ysolde Ashgraft',
+    where: 'The Mother Pane, the Glass Orchard',
+    tag: 'YSOLDE ASHGRAFT \u00b7 GRAFTED \u00b7 THE YEAR WREN WAS BORN',
+    note: "Wren's mother, grafted into the first tree the year her daughter was born. She hummed four notes to her every evening for twenty-six years. When the grove was unmade she opened her eyes once, at Wren. Wren sings the four notes now, so they aren't lost.",
+  },
   // Chapter 10: the first who ever asked to go (walk.ts grandfatherSalt). Only in the ledger if he was let go.
   amos: {
     name: 'Amos Harrow',

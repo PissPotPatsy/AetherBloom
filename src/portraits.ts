@@ -7,7 +7,7 @@ import { Fine, fine } from './fine';
  * expression with the scene. Inserts are close-ups of things: a shade being cut, a lamp in two hands.
  */
 
-export type PortraitKey = 'sera' | 'aubel' | 'dace' | 'bryn' | 'linnet' | 'maud' | 'vespera' | 'baker' | 'odalys' | 'pell' | 'ilm' | 'tamsin' | 'hesk' | 'ashgrey' | 'cinder' | 'effie' | 'isk' | 'amos';
+export type PortraitKey = 'sera' | 'aubel' | 'dace' | 'bryn' | 'linnet' | 'maud' | 'vespera' | 'baker' | 'odalys' | 'pell' | 'ilm' | 'tamsin' | 'hesk' | 'ashgrey' | 'cinder' | 'effie' | 'isk' | 'amos' | 'wren' | 'sallow';
 export type Expr = 'calm' | 'smile' | 'sad' | 'shock' | 'sing' | 'blank';
 
 interface Look {
@@ -49,6 +49,10 @@ const LOOKS: Record<PortraitKey, Look> = {
   // Isk Marrow, the salt-midwife: old, a salt-white shawl, eyes the grey-green of brine.
   isk: { skin: INK.bone, shade: INK.dust, coat: INK.bone, coatLit: INK.paper, coatDark: INK.dust, hair: INK.paper, hairDark: INK.bone, eye: INK.teal, head: 'shawl', age: 2, collar: INK.frost },
   // Grandfather Salt: kept in brine for decades, his skin and hair gone white with it, crystal on his lashes.
+  // Wren Ashgraft: ash-fair hair tied back, teal eyes, the violet smock with a sage collar.
+  wren: { skin: INK.bone, shade: INK.dust, coat: INK.plum, coatLit: INK.lilac, coatDark: INK.panel, hair: INK.dust, hairDark: INK.slate, eye: INK.teal, head: 'bun', freckles: true, collar: INK.sage },
+  // Hob Sallow, the oldest gardener still walking: glass to both shoulders, a gardener's cap, sap-green eyes.
+  sallow: { skin: INK.bone, shade: INK.dust, coat: INK.sage, coatLit: INK.frost, coatDark: INK.teal, hair: INK.bone, hairDark: INK.dust, eye: INK.sage, head: 'cap', age: 2, collar: INK.frost },
   amos: { skin: INK.paper, shade: INK.frost, coat: INK.frost, coatLit: INK.paper, coatDark: INK.teal, hair: INK.paper, hairDark: INK.bone, eye: INK.teal, head: 'curls', age: 2, collar: INK.bone },
 };
 
@@ -71,6 +75,8 @@ const NAMES: Record<PortraitKey, string> = {
   effie: 'EFFIE HARROW',
   isk: 'ISK MARROW',
   amos: 'GRANDFATHER SALT',
+  wren: 'WREN ASHGRAFT',
+  sallow: 'HOB SALLOW',
 };
 
 function hash(x: number, y: number): number {
@@ -165,6 +171,15 @@ export function paintBust(f: Fine, cx: number, top: number, t: number, key: Port
     // Salt crusted on him: white grains on the brow and cheek, and crystal catching on the lashes.
     for (let i = 0; i < 16; i++) f.plot(cx - 16 + hash(i, 81) * 32, top + 20 + hash(i, 82) * 50, i % 3 ? INK.paper : INK.frost);
     for (let i = 0; i < 5; i++) if (Math.sin(t * 2 + i) > 0.4) f.plot(cx - 10 + i * 5, top + 50, INK.paper);
+  }
+  if (key === 'wren' || key === 'sallow') {
+    // A glass hand raised to the chin, clear, the light going through it in lilac and catching on the edges;
+    // Hob's glass runs on up the arm and over the shoulder.
+    const hx0 = cx - 20;
+    const hy0 = top + 78;
+    for (let i = 0; i < 4; i++) f.line(hx0 + i * 3, hy0 + 14, hx0 + 2 + i * 3, hy0 + 2 - (i === 1 || i === 2 ? 3 : 0), (x, y) => ((x + y) % 4 === 0 ? INK.paper : INK.frost));
+    f.poly([[hx0 - 1, hy0 + 12], [hx0 + 12, hy0 + 12], [hx0 + 10, hy0 + 30], [hx0 + 1, hy0 + 30]], (x, y) => ((x + y + Math.floor(t * 3)) % 6 === 0 ? INK.paper : (x + y) % 3 === 0 ? INK.lilac : INK.frost));
+    if (key === 'sallow') f.poly([[cx - 34, top + 86], [cx - 14, top + 84], [cx - 10, top + 128], [cx - 36, top + 128]], (x, y) => ((x * 2 + y) % 5 === 0 ? INK.paper : (x + y) % 3 === 0 ? INK.lilac : INK.frost));
   }
   if (key === 'odalys') {
     // Her left arm and shoulder wrapped in linen, a stranger's name coming up through it like a bruise.

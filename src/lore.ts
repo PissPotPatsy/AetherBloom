@@ -63,6 +63,17 @@ export const LORE: Record<string, Lore> = {
       a('Strike', 'PHYS · ONE', 'The censer, swung.'),
     ],
   },
+  pruner: {
+    what: 'A Choir Warden Vespera keeps for gardens. Where the censer was it holds a pair of long shears ground out of orchard glass, and it walks the rows behind her cutting back whatever she has been refused.',
+    why: 'Vespera does not ask twice. When a grove will not let her unmake it, she leaves the Pruner to do what gardeners do to a tree that has grown wrong: take off the new growth, a little at a time, until it is ready to be asked again.',
+    attacks: [
+      a('Hush', 'SILENCE 2T · ONE', 'Once a fight, at whoever has the most to cast. The veil lifts first.'),
+      a('Cuts Back', 'PHYS 14, SLOW 2T · ONE', 'At whoever is warded, hastened or mending first. The shears open wide before it.'),
+      a('Lament', 'UMBRAL 9 · ONE', 'A grief sung at one of you. The veil goes still first.'),
+      a('Strike', 'PHYS · ONE', 'The shears, closed, swung like a club.'),
+    ],
+    armour: 'Like any Warden, a mouth and no speaker: silence cannot touch it. Radiant burns it; umbral and ember barely do.',
+  },
   vespera1: {
     what: 'Vespera Vey as she first comes to you: a woman-shaped absence behind a long veil. The veil is her spell list. She does not want to hurt anyone; she wants to set the whole world down.',
     why: 'She heard the Choir’s secret: names hold pain as well as people, and the world is breaking under a thousand years of it. She unmade her own family to stop grieving them, and she is partly right.',
@@ -621,6 +632,7 @@ const WHERE_DRAWN: Record<string, string> = {
   wickman: 'Vell, the Oil Market',
   echo: 'Wherever the Choir sings',
   warden: 'The Drowned Court',
+  pruner: 'The Glass Orchard, if Vespera is stopped',
   vespera1: 'The Drowned Court',
   vespera2: 'The Drowned Choir',
 };
@@ -677,6 +689,6 @@ export function bestiaryEntry(id: string): Entry {
 }
 
 /** Every foe that is not a boss, the drawn ones first, then the bestiary by where it lives. */
-export const CREATURE_IDS: string[] = ['sentry', 'wickman', 'echo', ...Object.keys(KIN)];
+export const CREATURE_IDS: string[] = ['sentry', 'wickman', 'echo', 'pruner', ...Object.keys(KIN)];
 /** The sixteen bosses, in story order. */
 export const BOSS_IDS: string[] = BOSS_ORDER.map((b) => b.id);

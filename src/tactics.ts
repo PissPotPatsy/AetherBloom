@@ -105,6 +105,7 @@ export const GIFT: Record<HeroKey, { gift: Gift; element: Element; status: Statu
   linnet: { gift: 'mend', element: 'none', status: 'silence' },
   odalys: { gift: 'fire', element: 'ember', status: 'burn' },
   ilm: { gift: 'word', element: 'frost', status: 'slow' },
+  wren: { gift: 'mend', element: 'verdant', status: 'slow' },
 };
 
 /** The name a pair goes by when they act as one. */
@@ -119,6 +120,11 @@ const PAIR: Record<string, string> = {
   'linnet|odalys': 'Embers to Bed',
   'ilm|linnet': 'Lullaby',
   'ilm|odalys': 'Steam',
+  'sera|wren': 'Light Through Glass',
+  'bryn|wren': 'Salt and Sap',
+  'linnet|wren': 'Pressed Flowers',
+  'odalys|wren': 'The Glassblower',
+  'ilm|wren': 'Frost on the Pane',
 };
 
 export function pairName(a: HeroKey, b: HeroKey): string {

@@ -24,6 +24,7 @@ import {
   paintMoon,
   paintMoth,
   paintOdalys,
+  paintWren,
   paintReflections,
   paintRule,
   paintSentry,
@@ -122,6 +123,29 @@ export const ODALYS = sprite(
     '   ..    ..',
   ],
   { '#': INK.plum, '.': INK.bone, ':': INK.rose, '*': INK.gold, '~': INK.ember, o: INK.ember },
+);
+
+/** Wren Ashgraft in cells: tall and narrow, a long smock, glass forearms (the ':' cells) either side. */
+export const WREN = sprite(
+  [
+    '     .###.',
+    '    .#####.',
+    '    .#.#.#.',
+    '    .#####.',
+    '   .#######.',
+    '  :.###.###.:',
+    '  :.##...##.:',
+    '  :.##...##.:',
+    '   .#######.',
+    '   .##...##.',
+    '   .##...##.',
+    '   .#######.',
+    '   .#######.',
+    '   .#######.',
+    '    .##.##.',
+    '    ..  ..',
+  ],
+  { '#': INK.plum, '.': INK.bone, ':': INK.frost, '*': INK.gold, o: INK.teal, '|': INK.brass },
 );
 
 export const BRYN = sprite(
@@ -632,8 +656,10 @@ const FIGURE_NAME: Record<string, string> = {
   linnet: 'LINNET',
   odalys: 'ODALYS',
   ilm: 'ILM',
+  wren: 'WREN',
   sentry: 'TOLL',
   warden: 'CHOIR',
+  pruner: 'PRUNER',
   vespera1: 'VESPERA',
   vespera2: 'VESPERA',
   echo: 'ECHO',
@@ -648,7 +674,7 @@ function recoil(dir: number): void {
   });
 }
 
-const HERO_SEED: Record<HeroKey, number> = { sera: 1, ilm: 2, bryn: 3, linnet: 4, odalys: 5 };
+const HERO_SEED: Record<HeroKey, number> = { sera: 1, ilm: 2, bryn: 3, linnet: 4, odalys: 5, wren: 6 };
 
 export function drawHero(
   s: Screen,
@@ -718,6 +744,7 @@ function drawHeroBase(
     else if (key === 'ilm') paintIlm(fine, px, py, t, pose, b, opts.palms ?? 0);
     else if (key === 'bryn') paintBryn(fine, px, py, t, pose, b);
     else if (key === 'linnet') paintLinnet(fine, px, py, t, pose, b);
+    else if (key === 'wren') paintWren(fine, px, py, t, pose, b);
     else paintOdalys(fine, px, py, t, pose, b);
     // Breath, blinks and the weight moving: the party is alive between blows, less so on the move.
     if (opts.hurt && !opts.dying) recoil(1);
@@ -777,6 +804,9 @@ function drawHeroBase(
   } else if (key === 'linnet') {
     s.set(px + 5, py + 3, 'o', INK.gold);
     s.set(px + 7, py + 3, 'o', INK.gold);
+  } else if (key === 'wren') {
+    s.set(px + 6, py + 2, 'o', INK.teal);
+    s.set(px + 8, py + 2, 'o', INK.teal);
   } else {
     s.set(px + 6, py + 2, 'o', INK.ember);
     s.set(px + 8, py + 2, 'o', INK.ember);
@@ -839,6 +869,12 @@ function drawHeroBase(
       const a = t * 1.6;
       s.set(px + 7 + Math.round(Math.cos(a) * 4), py + 8 + Math.round(Math.sin(a) * 1.5), '.', Math.sin(a) > 0 ? INK.frost : INK.lilac);
     }
+  } else if (key === 'wren') {
+    // The pruning hook at her side, taller than she is, the blade curled toward the foes; glass catching light.
+    for (let r = -2; r < 16; r++) s.set(px + 12, py + r, '|', INK.brass);
+    s.set(px + 11, py - 3, '(', INK.bone);
+    s.set(px + 10, py - 2, '_', INK.paper);
+    if (Math.sin(t * 2.3) > 0.4) s.set(px + 2, py + 6, "'", INK.paper);
   } else {
     // Scarf trailing right, never still.
     for (let i = 0; i < 6; i++) {
@@ -1078,7 +1114,7 @@ export function drawVesperaTurn(s: Screen, x: number, y: number, t: number, k: n
 }
 
 /** How each foe dies: a bell shatters, wax melts, a robe empties, a voice unravels. */
-const FOE_DEATH: Record<string, DeathKind> = { sentry: 'shatter', wickman: 'melt', warden: 'fold', vespera1: 'unravel', vespera2: 'unravel', echo: 'unravel' };
+const FOE_DEATH: Record<string, DeathKind> = { sentry: 'shatter', wickman: 'melt', warden: 'fold', pruner: 'fold', vespera1: 'unravel', vespera2: 'unravel', echo: 'unravel' };
 
 /** A sprite dying in cell print: each cell of it moved by its death, at cell scale. */
 function cellDeath(s: Screen, art: Sprite, px: number, py: number, plate: number, kind: DeathKind, k: number, seed: number): void {
@@ -1138,7 +1174,7 @@ function drawFoeBase(
   if (s.fineOn && pose !== 'fallen') {
     // Fine print: every foe has its own dot plate, tells included.
     if (key === 'sentry') paintSentry(fine, px, py, t, hurt, pose);
-    else if (key === 'warden') paintWarden(fine, px, py, t, pose === 'cast' || pose === 'windup', hurt);
+    else if (key === 'warden' || key === 'pruner') paintWarden(fine, px, py, t, pose === 'cast' || pose === 'windup', hurt, key === 'pruner');
     else if (key === 'vespera1') paintVespera(fine, px, py, t, pose);
     else if (key === 'vespera2') paintChoir(fine, px, py, t, pose);
     else if (key === 'wickman') paintWickman(fine, px, py, t, pose, hurt);
@@ -1173,7 +1209,7 @@ function drawFoeBase(
     s.set(px + 5, py + 12, '.', INK.dust);
   }
 
-  if (key === 'warden') {
+  if (key === 'warden' || key === 'pruner') {
     // Nine rows of falling veil, replaced as they go, inside the 13-wide body.
     for (let i = 0; i < 9; i++) {
       const yy = py + 4 + ((i + Math.floor(t * 8)) % 14);
@@ -1363,7 +1399,7 @@ function lantern(s: Screen, x: number, y: number, t: number): void {
 }
 
 export function heroArt(key: HeroKey): Sprite {
-  return key === 'sera' ? SERA : key === 'ilm' ? ILM : key === 'bryn' ? BRYN : key === 'linnet' ? LINNET : ODALYS;
+  return key === 'sera' ? SERA : key === 'ilm' ? ILM : key === 'bryn' ? BRYN : key === 'linnet' ? LINNET : key === 'wren' ? WREN : ODALYS;
 }
 
 export function foeArt(key: string): Sprite {
@@ -1374,7 +1410,7 @@ export function foeArt(key: string): Sprite {
     const { w, h } = kinSize(k);
     return { rows: kinRows(k), map: { '#': k.look.body }, w, h };
   }
-  return key === 'sentry' ? SENTRY : key === 'warden' ? WARDEN : key === 'vespera1' ? VESPERA : key === 'vespera2' ? CHOIR : key === 'wickman' ? WICK : ECHO;
+  return key === 'sentry' ? SENTRY : key === 'warden' || key === 'pruner' ? WARDEN : key === 'vespera1' ? VESPERA : key === 'vespera2' ? CHOIR : key === 'wickman' ? WICK : ECHO;
 }
 
 // ---------------------------------------------------------------- the map of Vell (Act I)

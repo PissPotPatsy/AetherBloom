@@ -6,7 +6,7 @@ import { darker } from './written';
 export type TravelStyle = 'bolt' | 'orb' | 'lob' | 'chain' | 'scatter' | 'wave' | 'script' | 'strikeout' | 'sky' | 'rise' | 'ring' | 'shock' | 'none';
 
 /** What each weapon looks like when it swings. */
-export type SwingKind = 'blade' | 'hook' | 'pen' | 'brand' | 'book' | 'bell' | 'censer' | 'wick' | 'veil' | 'echo';
+export type SwingKind = 'blade' | 'hook' | 'pen' | 'brand' | 'book' | 'shears' | 'bell' | 'censer' | 'wick' | 'veil' | 'echo';
 
 interface Projectile {
   style: TravelStyle;
@@ -916,6 +916,14 @@ export class Fx {
         // The book snaps open: pages flap out, and frost after them.
         for (let i = 0; i < 10; i++) this.spawn(x, y - 2, dir * (6 + Math.random() * 10), (Math.random() - 0.7) * 10, 0.5, i % 2 ? '=' : '-', INK.bone, 4);
         for (let i = 0; i < 8; i++) this.spawn(x + dir * 3, y, dir * (3 + Math.random() * 8), (Math.random() - 0.5) * 6, 0.55, '*', aura ?? INK.frost, 0);
+        break;
+      case 'shears':
+        // The pruning hook comes down in one long curve, from high behind her to low in front, and
+        // what it cuts falls as glass: bright splinters, and a petal or two after them.
+        arc(9, -1.5, 0.6, 14, "(('`", INK.bone, 0.2, 1.5);
+        arc(8, -1.3, 0.5, 10, "'", aura ?? INK.frost, 0.26, 4);
+        for (let i = 0; i < 9; i++) this.spawn(x + dir * (4 + Math.random() * 4), y + 2, dir * (2 + Math.random() * 6), -3 - Math.random() * 5, 0.55, i % 3 ? '/' : "'", i % 2 ? INK.frost : INK.paper, 16);
+        for (let i = 0; i < 3; i++) this.spawn(x + dir * 5, y, dir * 2, -1, 1.1, ',', i % 2 ? INK.lilac : INK.rose, 3);
         break;
       case 'bell':
         // The bell swings and tolls: rings of sound.

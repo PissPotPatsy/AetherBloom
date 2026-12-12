@@ -54,6 +54,7 @@ export const GEAR: Gear[] = [
   { id: 'bryn0', name: 'Barge Hook', slot: 'weapon', who: 'bryn', price: 0, bonus: {}, desc: 'An iron hook worn smooth on salt sacks.' },
   { id: 'linnet0', name: "Clerk's Pen", slot: 'weapon', who: 'linnet', price: 0, bonus: {}, desc: 'A steel nib from the Registry, still inky.' },
   { id: 'odalys0', name: 'Pyre Brand', slot: 'weapon', who: 'odalys', price: 0, bonus: {}, desc: 'A torch of bound reeds, lit from the pyre.' },
+  { id: 'wren0', name: 'Pruning Hook', slot: 'weapon', who: 'wren', price: 0, bonus: {}, desc: 'A gardener’s long hook, its blade ground thin for glass. She holds it with hands she can’t feel.' },
   { id: 'ilm0', name: 'Book of Storms', slot: 'weapon', who: 'ilm', price: 0, bonus: {}, traits: { words: 0.25 }, desc: 'His own book. Fewer pages than it had. He pays for blows out of it.' },
   // Weapons.
   { id: 'sera1', name: 'Wick-Steel Blade', slot: 'weapon', who: 'sera', price: 320, bonus: { atk: 5 }, traits: { strike: 'radiant', blend: 0.6 }, desc: 'Steel quenched in lamp oil. It cuts with light, which the Choir cannot bear.' },
@@ -61,6 +62,7 @@ export const GEAR: Gear[] = [
   { id: 'bryn1', name: 'Salt-Iron Hook', slot: 'weapon', who: 'bryn', price: 200, bonus: { atk: 6, def: 2 }, traits: { onHit: { status: 'slow', chance: 0.3, turns: 2 } }, desc: 'Iron cured in brine. What it catches, it holds back.' },
   { id: 'linnet1', name: 'Registry Nib', slot: 'weapon', who: 'linnet', price: 220, bonus: { mag: 6, res: 2 }, traits: { onHit: { status: 'silence', chance: 0.2, turns: 2 }, mpTurn: 2 }, desc: 'A senior clerk’s nib. It writes before you finish thinking, and strikes out what it disagrees with.' },
   { id: 'odalys1', name: 'Merrin’s Brand', slot: 'weapon', who: 'odalys', price: 240, bonus: { mag: 7 }, traits: { power: { ember: 0.25 }, onHit: { status: 'burn', chance: 0.3, turns: 3 } }, desc: 'Merrin Fenn’s, fired on the Downs and handed down. It never quite goes out.' },
+  { id: 'wren1', name: 'Mother-Pane Shears', slot: 'weapon', who: 'wren', price: 680, bonus: { atk: 6, mag: 6 }, traits: { power: { verdant: 0.2, radiant: 0.15 }, onHit: { status: 'slow', chance: 0.25, turns: 1 } }, desc: 'Shears ground from a pane that fell off the oldest tree. They cut cleaner than steel, and the cut grows back slow.' },
   { id: 'ilm1', name: 'Annotated Book', slot: 'weapon', who: 'ilm', price: 260, bonus: { mag: 6, mp: 8 }, traits: { mpTurn: 3, power: { storm: 0.2 }, words: 0.35 }, desc: 'Someone else’s notes in the margins. They help.' },
   { id: 'ilm2', name: 'Rebound in Saltmere Leather', slot: 'weapon', who: 'ilm', price: 900, bonus: { mag: 12, mp: 20, res: 6 }, traits: { mpTurn: 4, power: { storm: 0.25 }, words: 0.45, start: [{ status: 'ward', turns: 2 }] }, desc: 'His book, sewn into salted leather by someone in Saltmere who did not ask what it was. Salt keeps things.' },
   { id: 'ilm3', name: 'A Cantor’s Hymnal', slot: 'weapon', who: 'ilm', price: 1600, bonus: { mag: 20, mp: 32, res: 10, def: 4 }, traits: { mpTurn: 5, power: { storm: 0.3 }, words: 0.55, immune: ['silence'] }, desc: 'A Choir hymnal, his old order’s, with every hymn crossed out and the weather written in over it.' },
@@ -119,7 +121,7 @@ export const ACT_ONE_STOCK = {
 
 /** Tamsin Quill's gear on the road: what people sold her that was too strange to keep. */
 export const TAMSIN_STOCK = {
-  weapons: ['ilm2', 'ilm3'],
+  weapons: ['ilm2', 'ilm3', 'wren1'],
   wear: ['stole', 'frosthem', 'veil', 'ribbon'],
 };
 
@@ -148,7 +150,7 @@ export function freshInventory(): Inventory {
   return {
     light: 60,
     levels: freshLevels(),
-    spells: { sera: [], bryn: [], linnet: [], odalys: [], ilm: [] },
+    spells: { sera: [], bryn: [], linnet: [], odalys: [], ilm: [], wren: [] },
     mana: {},
     marks: 60,
     items,
@@ -159,6 +161,7 @@ export function freshInventory(): Inventory {
       linnet: { weapon: 'linnet0', wear: null },
       odalys: { weapon: 'odalys0', wear: null },
       ilm: { weapon: 'ilm0', wear: null },
+      wren: { weapon: 'wren0', wear: null },
     },
   };
 }

@@ -58,6 +58,8 @@ const GROWTH: Record<HeroKey, Partial<Record<keyof Stats, number>>> = {
   bryn: { hp: 1.2, mp: 0.6, atk: 1.1, def: 1.15, mag: 0.6, res: 0.95, spd: 0.9 },
   linnet: { hp: 0.9, mp: 1.35, atk: 0.8, def: 0.9, mag: 1.15, res: 1.1, spd: 1.05 },
   odalys: { hp: 0.9, mp: 1.2, atk: 0.9, def: 0.9, mag: 1.2, res: 0.95, spd: 1.05 },
+  // Wren: even-handed, a little more mind than arm; the glass costs her nothing in a fight, only outside one.
+  wren: { hp: 0.95, mp: 1.1, atk: 1.0, def: 1.0, mag: 1.1, res: 1.05, spd: 1.0 },
   // Ilm is losing his words: his mana grows, his health never does.
   ilm: { hp: 0, mp: 1.5, atk: 0.75, def: 1.0, mag: 1.3, res: 1.35, spd: 0.95 },
 };
@@ -148,6 +150,17 @@ export const LEARN: Record<HeroKey, Array<[number, Skill]>> = {
     [55, sk('eyeOfIt', 'The Eye of It', 'buff', 'storm', 'allies', 0, 18, 'wardAll', 'He stands them in the quiet middle of the storm. Ward 3, everyone.', 'ward', 3)],
     [62, sk('lastThunder', 'Last Thunder', 'mag', 'storm', 'foes', 34, 34, 'stormfall', 'The last of his words for weather. Storm, every foe.')],
   ],
+  // Wren joins at the Orchard (Chapter 11), at the company's level: what she knows comes after.
+  wren: [
+    [16, sk('graft', 'Graft', 'buff', 'verdant', 'ally', 0, 8, 'wardAll', 'A wound bound shut with a sliver of living glass. Ward 3.', 'ward', 3)],
+    [21, sk('listen', 'Listen', 'status', 'verdant', 'foes', 0, 12, 'hush', 'She hears what the dead in them want, and so do they, and stop. Slow 2, every foe.', 'slow', 2)],
+    [27, sk('prism', 'Prism', 'mag', 'radiant', 'foe', 30, 14, 'lumen', 'The orchard’s light, gathered through her glass and let go in one line. Radiant.')],
+    [35, sk('motherPane', 'The Mother Pane', 'heal', 'verdant', 'allies', 30, 22, 'glintward', 'The oldest tree’s light, held over everyone. Heals everyone, then Regen 2.', 'regen', 2)],
+    [44, sk('shatter', 'Shatter', 'phys', 'radiant', 'foes', 22, 20, 'strike', 'She lets her own glass ring against the hook until something breaks. Radiant, physical, every foe.')],
+    [55, sk('oldestGrove', 'The Oldest Grove', 'mag', 'verdant', 'foes', 32, 28, 'emberNova', 'Every voice in the grove at once, saying please. Verdant, every foe.')],
+    [68, sk('toTheShoulder', 'Glass to the Shoulder', 'phys', 'radiant', 'foe', 80, 26, 'strike', 'What it costs her, spent all at once. Radiant, physical.')],
+    [82, sk('ysolde', 'What Ysolde Sang', 'heal', 'verdant', 'allies', 60, 34, 'glintward', 'Her mother’s evening song, the one the tree still hums. Heals everyone, then Regen 3.', 'regen', 3)],
+  ],
 };
 
 // ------------------------------------------------------------------ spells for sale
@@ -214,7 +227,7 @@ export function levelScale(fromLv: number, toLv: number): number {
   return strengthAt(toLv) / strengthAt(fromLv);
 }
 export const BOSS_LEVEL = [0, 5, 22, 42, 62];
-const DRAWN_LEVEL: Record<string, number> = { sentry: 2, wickman: 3, echo: 4, warden: 5, vespera1: 6, vespera2: 64 };
+const DRAWN_LEVEL: Record<string, number> = { sentry: 2, wickman: 3, echo: 4, warden: 5, pruner: 15, vespera1: 6, vespera2: 64 };
 
 export function foeLevel(id: string, at?: number): number {
   if (KIN[id]) return at ?? TIER_LEVEL[KIN[id].tier];
@@ -270,5 +283,5 @@ export function award(levels: Record<HeroKey, { lv: number; xp: number }>, foes:
 }
 
 export function freshLevels(): Record<HeroKey, { lv: number; xp: number }> {
-  return { sera: { lv: 1, xp: 0 }, bryn: { lv: 1, xp: 0 }, linnet: { lv: 1, xp: 0 }, odalys: { lv: 1, xp: 0 }, ilm: { lv: 1, xp: 0 } };
+  return { sera: { lv: 1, xp: 0 }, bryn: { lv: 1, xp: 0 }, linnet: { lv: 1, xp: 0 }, odalys: { lv: 1, xp: 0 }, ilm: { lv: 1, xp: 0 }, wren: { lv: 1, xp: 0 } };
 }

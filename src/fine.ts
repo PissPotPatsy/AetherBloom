@@ -28,7 +28,14 @@ const dither = (x: number, y: number, ratio: number): boolean => bayerAt(x, y) <
  * blows toward their back), `flare` is a power gust from their own casting, 0 to 1. Callers set it
  * before painting a figure; the painters move hems, robes, veils and hair by it.
  */
-export const env = { wind: 0, flare: 0, weapon: '' };
+export const env = { wind: 0, flare: 0, weapon: '', glass: 0.5 };
+/**
+ * How far the glass has climbed Wren's arms, as a share of the arm from the fingertips: 0.5 is to the elbows
+ * (where she starts), less if the grove was let go (it receded an inch), more if it was kept (past the elbows).
+ */
+export function wrenGlass(flags: { has(k: string): boolean }): number {
+  return flags.has('grove:let') ? 0.4 : flags.has('grove:kept') ? 0.66 : 0.5;
+}
 
 /** How far, in dots, cloth near the hem is pushed this instant: wind, a flutter that grows with it, a flare. */
 export function gust(t: number, phase = 0): number {
@@ -794,6 +801,132 @@ export function paintOdalys(f: Fine, cellX: number, cellY: number, t: number, po
   }
 }
 
+// ---------------------------------------------------------------- Wren, in fine print
+
+/**
+ * Wren Ashgraft, glass gardener: tall and narrow, a violet smock with the sleeves rolled, a sage apron, ash-fair
+ * hair tied back. Both arms are glass from the fingertips up (env.glass of the arm; to the elbows when she
+ * joins), clear, with the light going through and catching on the edges. She can't feel her hands. A long
+ * pruning hook, its blade ground thin: raised on the windup, swept down and across to strike; to cast she opens
+ * a glass hand and petals come off it.
+ */
+export function paintWren(f: Fine, cellX: number, cellY: number, t: number, pose: FinePose = 'idle', blend?: PoseBlend): void {
+  const ox = cellX * 2;
+  const oy = cellY * 4;
+  const P = (x: number, y: number): [number, number] => [ox + x, oy + y];
+  const wk = stride(pose, t);
+  // Her habit: she listens. Now and then her head tips a little, toward something only she can hear.
+  const tilt = pose === 'idle' && !blend ? habitK(t, 6, 14, 3) : 0;
+  const [stepF] = mixPose({ idle: [0], walk: [wk * 3], strike: [-2], windup: [1] }, pose, blend);
+  const step = Math.round(stepF);
+  const back = Math.round(-wk * 3);
+
+  // Legs under a long smock: only the boots show, and a little of the stride.
+  f.rect(ox + 6 + step, oy + 52, 6, 4, INK.slate);
+  f.rect(ox + 13 + back, oy + 52, 6, 4, INK.slate);
+  f.line(ox + 5 + step, oy + 56, ox + 11 + step, oy + 56, INK.dust);
+  f.line(ox + 13 + back, oy + 56, ox + 19 + back, oy + 56, INK.dust);
+
+  // The smock: lilac where the orchard's light falls on it, plum across, slate on the far side; long, the hem moving.
+  const coat = (x: number): number => (x < ox + 8 ? INK.lilac : x > ox + 16 ? INK.slate : INK.plum);
+  const hem = Math.round(gust(t, 4) * 0.8);
+  f.poly([P(7, 18), P(17, 18), P(20 + hem, 52), P(4 + hem, 52)], coat);
+  // The apron, sage, with a pocket full of glass offcuts that glint.
+  f.poly([P(8, 28), P(16, 28), P(17 + hem, 49), P(7 + hem, 49)], INK.sage);
+  f.rect(ox + 9, oy + 38, 6, 4, INK.teal);
+  if (Math.sin(t * 2.3) > 0.5) f.plot(ox + 11, oy + 38, INK.paper);
+  f.line(ox + 7, oy + 28, ox + 17, oy + 28, INK.teal);
+
+  // Head: ash-fair hair tied back, a bone face, teal eyes; it tips when she listens.
+  const hx = 12 + tilt * 1.5;
+  // Ash-fair hair: dust, lit bone along the crown where the orchard's light catches it.
+  f.ellipse(ox + hx, oy + 9, 4.5, 7.5, (x, y) => (y < oy + 5 && x < ox + hx + 1 ? INK.bone : x > ox + hx + 2 ? INK.slate : INK.dust));
+  f.ellipse(ox + hx - 0.5, oy + 11, 2.6, 4, INK.bone);
+  f.plot(ox + hx - 2, oy + 10, INK.teal);
+  f.plot(ox + hx + 1, oy + 10, INK.teal);
+  f.plot(ox + hx - 1, oy + 13, INK.rose);
+  // The tail of her hair, down her back, and the sage band holding it.
+  f.line(ox + hx + 4, oy + 6, ox + hx + 6, oy + 17 + hem * 0.3, INK.dust);
+  f.plot(ox + hx + 4, oy + 6, INK.sage);
+  f.plot(ox + hx + 4, oy + 7, INK.sage);
+
+  // An arm in two parts, cloth then glass: the glass runs from the hand up the arm as far as env.glass reaches.
+  const glassFrom = (ax: number, ay: number, ex: number, ey: number, hx2: number, hy2: number): void => {
+    const g = Math.max(0, Math.min(1, env.glass));
+    // Upper arm then forearm, each half the arm; glass covers the last g of it.
+    const segs: Array<[number, number, number, number, number, number]> = [
+      [ax, ay, ex, ey, 0, 0.5],
+      [ex, ey, hx2, hy2, 0.5, 1],
+    ];
+    for (const [x0, y0, x1, y1, k0, k1] of segs) {
+      const n = 10;
+      for (let i = 0; i < n; i++) {
+        const u0 = i / n;
+        const u1 = (i + 1) / n;
+        const k = k0 + (k1 - k0) * (u0 + u1) / 2;
+        const glass = k >= 1 - g;
+        const xa = x0 + (x1 - x0) * u0;
+        const ya = y0 + (y1 - y0) * u0;
+        const xb = x0 + (x1 - x0) * u1;
+        const yb = y0 + (y1 - y0) * u1;
+        // Glass: frost, with the light going through in lilac and a bright edge; cloth: the smock's colour.
+        thick(f, ox + xa, oy + ya, ox + xb, oy + yb, glass ? (x, y) => ((x + y + Math.floor(t * 3)) % 5 === 0 ? INK.paper : (x + y) % 3 === 0 ? INK.lilac : INK.frost) : coat);
+      }
+    }
+  };
+
+  // The far arm, glass to the elbow, resting on the hook's shaft.
+  glassFrom(17, 20, 20, 29, 19, 37);
+
+  // The near arm and the hook, by pose: [elbow x, elbow y, hand x, hand y, hook angle (0 up, +ve toward the foes)].
+  const arms: Record<string, [number, number, number, number, number]> = {
+    idle: [4, 28, 4, 36, -0.15],
+    walk: [4, 28, 4, 36, -0.15],
+    guard: [5, 27, 7, 33, -0.7],
+    windup: [6, 23, 10, 16, 0.4],
+    strike: [0, 26, -6, 30, -2.2],
+    cast: [1, 22, -4, 18, -0.9],
+  };
+  const [ex, ey, hx2, hy2, ang] = mixPose(arms, pose, blend);
+  glassFrom(7, 20, ex, ey, hx2, hy2);
+  // The hand itself, open in a cast: clear glass fingers.
+  if (pose === 'cast') for (let i = 0; i < 4; i++) f.line(ox + hx2, oy + hy2, ox + hx2 - 3 - i * 0.4, oy + hy2 - 3 + i * 1.5, i % 2 ? INK.frost : INK.paper);
+
+  f.outline(INK.ink);
+
+  // The pruning hook: a long shaft through the hand, the thin curved blade at the top.
+  if (pose !== 'cast') {
+    const len = 34;
+    const dx = Math.sin(-ang) * -1;
+    const dy = -Math.cos(ang);
+    const bx = ox + hx2 + dx * len * 0.7;
+    const by = oy + hy2 + dy * len * 0.7;
+    const tx = ox + hx2 - dx * len * 0.3;
+    const ty = oy + hy2 - dy * len * 0.3;
+    f.line(tx, ty, bx, by, INK.brass);
+    f.line(tx + 1, ty, bx + 1, by, INK.dust);
+    // The blade: a hook curving back toward the foes, ground bright along its edge.
+    for (let i = 0; i <= 8; i++) {
+      const a = ang - 1.2 + (i / 8) * 2.4;
+      const r = 5;
+      const px = bx + Math.sin(a) * -r - 4;
+      const py = by + -Math.cos(a) * r * 0.9;
+      f.plot(px, py, i < 2 ? INK.dust : env.weapon === 'wren1' ? INK.frost : INK.bone);
+      if (i > 3) f.plot(px + 1, py, INK.paper);
+    }
+  }
+
+  // Glass petals: a few always turning about her when she casts or strikes, the orchard's light in them.
+  const petals = pose === 'cast' ? 10 : pose === 'strike' ? 6 : 2;
+  for (let i = 0; i < petals; i++) {
+    const a = t * 1.7 + (i / petals) * Math.PI * 2;
+    const r = pose === 'cast' ? 6 + (i % 3) * 2 : 9;
+    const px = ox + (pose === 'cast' ? hx2 - 4 : 12) + Math.cos(a) * r;
+    const py = oy + (pose === 'cast' ? hy2 : 24) + Math.sin(a) * r * 0.6;
+    if (f.get(Math.round(px), Math.round(py)) === EMPTY) f.plot(px, py, [INK.lilac, INK.frost, INK.rose, INK.paper][i % 4]);
+  }
+}
+
 // ---------------------------------------------------------------- Bryn, in fine print
 
 /**
@@ -1034,6 +1167,8 @@ export interface FolkStyle {
   smooth?: 'blank' | 'mouth';
   /** Skin other than bone: the Nameburnt's charcoal. */
   skin?: number;
+  /** A gardener of the Glass Orchard: how far the glass has come up the arms, 0 none to 1 the shoulder. */
+  glass?: number;
 }
 
 /**
@@ -1065,6 +1200,13 @@ export function paintFolk(f: Fine, cellX: number, cellY: number, t: number, st: 
   f.poly([P(16, 21), P(19, 21), P(21, 38), P(18, 38)], INK.slate);
   f.plot(ox + nhx, oy + nhy + 1, INK.bone);
   f.plot(ox + 20, oy + 39, INK.bone);
+  if (st.glass) {
+    // Glass from the fingertips up as far as it has come: frost, the light through it, a bright edge.
+    const g = Math.min(1, st.glass);
+    const pane = (x: number, y: number): number => ((x + y + Math.floor(t * 3)) % 5 === 0 ? INK.paper : (x + y) % 3 === 0 ? INK.lilac : INK.frost);
+    thick(f, ox + nhx + (7 - nhx) * g, oy + nhy + (22 - nhy) * g, ox + nhx, oy + nhy + 2, pane, 2);
+    thick(f, ox + 20 - 2 * g, oy + 40 - 18 * g, ox + 20, oy + 40, pane, 2);
+  }
   if (st.prop === 'lamps') {
     for (const [lx, ly] of [[2, 42], [18, 40]] as Array<[number, number]>) {
       f.rect(ox + lx, oy + ly, 4, 6, INK.brass);
@@ -1214,7 +1356,7 @@ export function paintSentry(f: Fine, cellX: number, cellY: number, t: number, hu
  * A veiled cantor: a tall mitre, a veil over everything but the mouth (it is a mouth, not a speaker),
  * nine rows of veil falling and replaced, and a gold censer on a chain that rises before Hush.
  */
-export function paintWarden(f: Fine, cellX: number, cellY: number, t: number, raised: boolean, hurt: boolean): void {
+export function paintWarden(f: Fine, cellX: number, cellY: number, t: number, raised: boolean, hurt: boolean, shears = false): void {
   const ox = cellX * 2;
   const oy = cellY * 4;
   const P = (x: number, y: number): [number, number] => [ox + x, oy + y];
@@ -1252,6 +1394,31 @@ export function paintWarden(f: Fine, cellX: number, cellY: number, t: number, ra
     const x = ox + 6 + ((i * 5) % 14);
     f.plot(x, y, INK.plum);
     f.plot(x, y + 1, INK.plum);
+  }
+
+  if (shears) {
+    // The Pruner: no censer. Long glass shears held in the folded hands, the blades down along the robe toward the
+    // company, open a little at rest and wide before it cuts; glass cuttings falling off them.
+    const open = raised ? 0.55 : 0.12 + Math.sin(t * 1.4) * 0.05;
+    const hx = ox + 13;
+    const hy = oy + 44;
+    for (const side of [-1, 1]) {
+      const a = 0.9 + side * open;
+      const ex = hx + Math.cos(a) * 34;
+      const ey = hy + Math.sin(a) * 34;
+      thick(f, hx, hy, ex, ey, (x, y) => ((x + y + Math.floor(t * 4)) % 6 === 0 ? INK.paper : side < 0 ? INK.frost : INK.lilac), 2);
+      // The handle's loop, back toward the hands.
+      f.ellipse(hx - Math.cos(a) * 5, hy - Math.sin(a) * 5, 2.4, 2.4, INK.brass);
+    }
+    f.ellipse(hx, hy, 1.6, 1.6, INK.gold);
+    for (let i = 0; i < 4; i++) {
+      const life = (t * 0.4 + i / 4) % 1;
+      const x = hx + 22 + i * 3;
+      const y = hy + 22 + life * 30;
+      if (f.get(Math.round(x), Math.round(y)) === EMPTY) f.plot(x, y, i % 2 ? INK.frost : INK.paper);
+    }
+    f.outline(INK.ink);
+    return;
   }
 
   // The censer on its chain: it swings at rest and rises before Hush.

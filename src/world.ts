@@ -120,7 +120,7 @@ export const HAMLETS: Array<{ x: number; y: number; name: string; r: number }> =
 ];
 
 /** Where Act I's fights are. */
-export const ENCOUNTER_PLACE: Record<string, string> = { ferry: 'steps', row: 'row', oil: 'market', court: 'court', wake: 'row', clock: 'clock', downs: 'kilnhold', old: 'parish', salt: 'saltmere' };
+export const ENCOUNTER_PLACE: Record<string, string> = { ferry: 'steps', row: 'row', oil: 'market', court: 'court', wake: 'row', clock: 'clock', downs: 'kilnhold', old: 'parish', salt: 'saltmere', glass: 'orchard' };
 
 function hash(x: number, y: number, z = 0): number {
   let h = (x * 374761393 + y * 668265263 + z * 1442695041) | 0;

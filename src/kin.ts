@@ -249,7 +249,7 @@ export const KIN: Record<string, KinDef> = {
     stats: [228, 49, 22, 35, 18, 16], aff: { storm: 1.8, ember: 0.55 }, death: 'shatter',
     moves: [hit('Branch Cut', 10, 3), spell('Bleeds Light', 'radiant', 8, 1)],
     tell: 'The branch in its arm rings like a struck glass.',
-    names: [['kin_wren', 'Ash Wren', 'Wren’s cousin. She grafted her husband herself and then would not leave the tree.'], ['kin_lisle2', 'Tobit Lisle', 'Cut the first graft in the orchard, eighty years ago, and is most of a tree now.']],
+    names: [['kin_wren', 'Mabry Ashgraft', 'Wren’s cousin. She grafted her husband herself and then would not leave the tree.'], ['kin_lisle2', 'Tobit Lisle', 'Cut the first graft in the orchard, eighty years ago, and is most of a tree now.']],
   },
   prismmoth: {
     id: 'prismmoth', name: 'Prism-wing', short: 'PRISM', role: 'Splits light into seven colours, and one that hurts', regions: ['orchard'], plan: 'flyer',
@@ -403,7 +403,7 @@ export const KIN: Record<string, KinDef> = {
     stats: [177, 73, 26, 46, 22, 14], aff: { storm: 1.8, ember: 0.55 }, death: 'shatter',
     moves: [hit('Coral Cut', 13, 3), hex('Spores', 'burn', 3, 1, 'all', 'verdant')],
     tell: 'The coral opens like a hand.',
-    names: [['kin_wren2', 'Hob Wren', 'Grew roses on the glass, before. Still grows something.']],
+    names: [['kin_wren2', 'Tansy Holm', 'Grew roses on the glass, before. Still grows something.']],
   },
   unwritten: {
     id: 'unwritten', name: 'Unwritten', short: 'UNWRIT', role: 'An outline with nothing inside', regions: ['inksea', 'sea'], plan: 'heap',

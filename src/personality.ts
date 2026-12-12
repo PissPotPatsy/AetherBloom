@@ -2,7 +2,7 @@
  * Who everyone is when they talk: a voice (the blip their words make as they print), a pace, and the
  * short things they say in a fight and on the road. Sera is quiet and counts things; Bryn is blunt and
  * salt-dry; Linnet is precise, nervous and corrects herself in brackets; Odalys is rude, quick and
- * tired; Ilm is slow and formal, and loses words.
+ * tired; Ilm is slow and formal, and loses words; Wren listens first, talks to things, and never mentions her hands.
  */
 
 export interface Voice {
@@ -139,6 +139,24 @@ export const PERSONAS: Record<string, Persona> = {
       victory: ['Still… the right number of us.', 'Write it down before I forget it.'],
     },
   },
+  wren: {
+    style: 'Soft-spoken and plain, a gardener’s patience. Listens before she answers, and answers with what she has heard. Talks to things nobody else talks to. Can’t feel her hands and doesn’t mention it.',
+    voice: { wave: 'sine', pitch: 560, spread: 25, len: 0.05 },
+    pace: 0.85,
+    barks: {
+      start: ['Let me listen first.', 'Easy. Easy, now.', 'They’re frightened. So am I.'],
+      attack: ['Back.', 'Prune.', 'Sorry.'],
+      skill: ['Grow.', 'Hush, I’m here.', 'Take the light.'],
+      hurt: ['Didn’t feel it. Never do.', 'Glass holds.', 'Mm.'],
+      low: ['I can hear it cracking.', 'Not the hands. Not yet.'],
+      kill: ['Go on. You’re let go.', 'Remembered.', 'There. Quiet.'],
+      fall: ['Tell them… I listened…'],
+      friendFell: ['Stay rooted. Stay.', 'No— I’ve got you. I think I’ve got you.'],
+      switch: ['I’m here. Gloves off.', 'My turn to tend.'],
+      healed: ['Oh. I felt that.', 'Thank you. Truly.'],
+      victory: ['Everyone still green? Good.', 'Listen. It’s quiet.', 'We’ll mend.'],
+    },
+  },
   aubel: { style: 'Warm, gruff, a craftswoman’s sayings.', voice: { wave: 'triangle', pitch: 480, spread: 40, len: 0.04 }, pace: 0.9, barks: {} },
   dace: { style: 'Teasing, quick, fond.', voice: { wave: 'square', pitch: 560, spread: 70, len: 0.03 }, pace: 1.2, barks: {} },
   maud: { style: 'Soft, far away, polite.', voice: { wave: 'sine', pitch: 520, spread: 30, len: 0.05 }, pace: 0.8, barks: {} },
@@ -167,6 +185,8 @@ export const SPEAKER: Record<string, string> = {
   'NAN TOLLY': 'nan',
   ODALYS: 'odalys',
   ILM: 'ilm',
+  WREN: 'wren',
+  'WREN ASHGRAFT': 'wren',
   'HESPER VANE': 'hesper',
   'CORIN ASH': 'corin',
   'A VOICE': 'hesper',
@@ -249,15 +269,18 @@ export const REGION_TALK: Record<string, Array<[string, string]>> = {
     ['ilm', 'Listen. The trees are\u2026 asking for something.'],
     ['sera', 'They\u2019re beautiful. I don\u2019t think they want to be.'],
     ['linnet', 'Every tree is a person. I\u2019m going to be sick. (Quietly.)'],
+    ['wren', 'Mind the roots. They\u2019re someone\u2019s feet.'],
   ],
   quire: [
     ['linnet', 'Home. Everything here is written down. (It doesn\u2019t help.)'],
     ['odalys', 'A whole city of paper. Don\u2019t tempt me.'],
     ['ilm', 'I have\u2026 a page here. Somewhere. Don\u2019t look for it.'],
+    ['wren', 'They press flowers here. In books. I don\u2019t think I like it.'],
   ],
   bellwold: [
     ['bryn', 'Wax in the ears and shouting. Like a harbour on market day.'],
     ['ilm', 'The bells were the first\u2026 the first thing I loved. And the second.'],
     ['sera', 'Every name in the river, rung once a year. I\u2019d like to hear mine.'],
+    ['wren', 'The glass hums when they ring. Like it remembers being sand.'],
   ],
 };

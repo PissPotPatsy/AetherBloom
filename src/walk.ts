@@ -21,6 +21,9 @@ const ELDER: FolkStyle = { coat: INK.bone, trim: INK.frost, head: 'shawl', hair:
 /** Grandfather Salt, the oldest of them, Bryn's great-grandfather. */
 const GRANDFATHER: FolkStyle = { coat: INK.frost, trim: INK.paper, head: 'bare', hair: INK.paper, apron: INK.bone, prop: 'none', skin: INK.paper };
 /** Pan-standers before they move: salt, in the shape of someone who stood too long. */
+/** The Glass Orchard's gardeners: glass from the fingertips in, the longer they have tended the further. */
+const GRAFTER: FolkStyle = { coat: INK.plum, trim: INK.lilac, head: 'bun', hair: INK.dust, apron: INK.sage, prop: 'none', glass: 0.25 };
+const HOB: FolkStyle = { coat: INK.sage, trim: INK.frost, head: 'cap', hair: INK.bone, apron: INK.teal, prop: 'none', glass: 1 };
 const PAN_STANDER: FolkStyle = { coat: INK.paper, trim: INK.bone, head: 'bare', hair: INK.bone, prop: 'none', skin: INK.bone };
 /** Saltmere's people. */
 const EFFIE: FolkStyle = { coat: INK.sage, trim: INK.brass, head: 'cap', hair: INK.sage, apron: INK.bone, prop: 'none' };
@@ -56,6 +59,8 @@ const CLIMATE: Record<string, WeatherSet> = {
   ring: { wind: 0.45, rain: 0, fog: 0.08, carry: 'ash' },
   pans: { wind: 0.55, rain: 0, fog: 0.05 },
   cellars: { wind: 0, rain: 0, fog: 0.14 },
+  orchard: { wind: 0.25, rain: 0, fog: 0.04 },
+  motherpane: { wind: 0.05, rain: 0, fog: 0.1 },
   run: { wind: -0.85, rain: 0.95, fog: 0.2, storm: true },
   dawn: { wind: 0.2, rain: 0.1, fog: 0.35 },
 };
@@ -118,7 +123,7 @@ const PORTRAIT_OF: Record<string, PortraitKey> = {
  * the houses. The prologue is the first use: the city at dusk, the Reading in the Court, and the run.
  */
 
-export type StreetId = 'row' | 'market' | 'steps' | 'court' | 'tower' | 'reedways' | 'tollhouse' | 'kilnhold' | 'moor' | 'parish' | 'ring' | 'pans' | 'cellars';
+export type StreetId = 'row' | 'market' | 'steps' | 'court' | 'tower' | 'reedways' | 'tollhouse' | 'kilnhold' | 'moor' | 'parish' | 'ring' | 'pans' | 'cellars' | 'orchard' | 'motherpane';
 
 interface House {
   x: number;
@@ -299,6 +304,36 @@ const STREETS: Record<StreetId, Street> = {
       { id: 'door', x: 302, label: 'the Brine-House door' },
     ],
   },
+  // Chapter 11: the Violet Rows, the Glass Orchard's slope of grafted trees.
+  orchard: {
+    name: 'THE VIOLET ROWS',
+    width: 330,
+    houses: [],
+    lamps: [],
+    npcs: [
+      { id: 'grafter', name: 'a grafter', x: 70, style: GRAFTER },
+      { id: 'hob', name: 'Hob Sallow', x: 146, style: HOB },
+      { id: 'wren', name: 'Wren Ashgraft', x: 254, hero: 'wren' },
+    ],
+    spots: [
+      { id: 'tree', x: 104, label: 'a grafted tree' },
+      { id: 'bed', x: 200, label: 'the empty bed' },
+      { id: 'gate', x: 316, label: 'the path up' },
+    ],
+  },
+  // Chapter 11: the oldest grove, and the Mother Pane.
+  motherpane: {
+    name: 'THE OLDEST GROVE',
+    width: 260,
+    houses: [],
+    lamps: [],
+    npcs: [],
+    spots: [
+      { id: 'down', x: 14, label: 'the path down' },
+      { id: 'clouded', x: 66, label: 'the clouded trees' },
+      { id: 'pane', x: 196, label: 'the Mother Pane' },
+    ],
+  },
   // Chapter 10: under the Brine-House, where the dead are kept in brine.
   cellars: {
     name: 'THE BRINE-HOUSE',
@@ -459,7 +494,7 @@ export class Walk {
    * Chapter 1, The Last Lamp: waking in the Lamplighters' hall after the Reading, the Row under water to
    * the knee, nothing lit but the lantern. 'wake' plays it; 'prologue' is the walk to the Reading.
    */
-  mode: 'prologue' | 'wake' | 'tower' | 'leave' | 'fare' | 'scene' | 'reed' | 'downs' | 'old' | 'salt' = 'prologue';
+  mode: 'prologue' | 'wake' | 'tower' | 'leave' | 'fare' | 'scene' | 'reed' | 'downs' | 'old' | 'salt' | 'glass' = 'prologue';
   /** Chapter 7: 0 at the Court's doors, 1 Ilm, 2 the cost, 3 the Lamplighters, 4 the ferry, 5 on the water. */
   private leaveStage = 0;
   /** A quiet beat: no header, no hints. */
@@ -501,7 +536,7 @@ export class Walk {
   private closeup = -1;
   private water = 46;
 
-  constructor(mode: 'prologue' | 'wake' | 'tower' | 'leave' | 'fare' | 'scene' | 'reed' | 'downs' | 'old' | 'salt' = 'prologue') {
+  constructor(mode: 'prologue' | 'wake' | 'tower' | 'leave' | 'fare' | 'scene' | 'reed' | 'downs' | 'old' | 'salt' | 'glass' = 'prologue') {
     this.mode = mode;
     if (mode === 'wake') {
       this.wakeUp();
@@ -522,7 +557,7 @@ export class Walk {
     // A cutscene is filled in by Walk.scene, not here.
     if (mode === 'scene') return;
     // Chapter 8 is set up by Walk.reedways, which knows who is still in the company.
-    if (mode === 'reed' || mode === 'downs' || mode === 'old' || mode === 'salt') return;
+    if (mode === 'reed' || mode === 'downs' || mode === 'old' || mode === 'salt' || mode === 'glass') return;
     audio.music('dusk');
     this.intro = 0.0001;
     this.wait(5.2);
@@ -2316,6 +2351,10 @@ export class Walk {
       this.saltAfterFight();
       return;
     }
+    if (this.mode === 'glass') {
+      this.glassAfterFight();
+      return;
+    }
     if (this.mode === 'tower') {
       this.fight = null;
       if (this.towerStage === 0.5) {
@@ -2401,7 +2440,7 @@ export class Walk {
 
   private nearest(): { id: string; label: string; x: number } | null {
     // Chapter 1: the Row is empty; nobody is left on it to talk to.
-    if (this.mode !== 'prologue' && this.mode !== 'reed' && this.mode !== 'salt' && !(this.mode === 'downs' && this.downsStage === 0)) return null;
+    if (this.mode !== 'prologue' && this.mode !== 'reed' && this.mode !== 'salt' && this.mode !== 'glass' && !(this.mode === 'downs' && this.downsStage === 0)) return null;
     const st = STREETS[this.street];
     const cx = this.x + 7;
     let best: { id: string; label: string; x: number } | null = null;
@@ -2409,6 +2448,7 @@ export class Walk {
     for (const n of st.npcs) {
       if (n.id === 'linnet' && this.flags.has('linnet')) continue;
       if (n.id === 'bryn' && this.flags.has('bryn')) continue;
+      if (n.id === 'wren' && this.flags.has('wren')) continue;
       if (n.id === 'aubel' && this.street === 'row' && this.running) continue;
       if (this.running && n.id !== 'dace') continue;
       const d = Math.abs(n.x + 6 - cx);
@@ -2434,6 +2474,10 @@ export class Walk {
     }
     if (this.mode === 'salt') {
       this.saltTalk(id);
+      return;
+    }
+    if (this.mode === 'glass') {
+      this.glassTalk(id);
       return;
     }
     if (this.mode === 'reed') {
@@ -2773,6 +2817,7 @@ export class Walk {
     if (this.mode === 'reed') this.reedBeats();
     if (this.mode === 'downs') this.downsBeats(dt);
     if (this.mode === 'salt') this.saltBeats();
+    if (this.mode === 'glass') this.glassBeats();
     if (this.mode === 'old') this.oldBeats();
     if (this.mode === 'fare' && this.pellX > -30 && this.pellX < 122) this.pellX = Math.min(122, this.pellX + dt * 26);
     if (this.nightT > 0) this.nightT += dt;
@@ -2861,6 +2906,600 @@ export class Walk {
   private saltStage = 0;
 
   /** Chapter 10: Bryn's home. The pans won't dry; the elders are restless; Grandfather Salt asks to go. */
+  // ------------------------------------------------------------------ Chapter 11: the Glass Orchard
+
+  /** Chapter 11: 0 the Violet Rows at evening, 1 up in the oldest grove at night, 2 the choice made, 3 back down at dawn. */
+  private glassStage = 0;
+  /** The Unmaking going through the grove, if she was let: 0 not yet, rising past 1 as the trees go quiet. */
+  private unmaking = 0;
+  /** Where Vespera stands in the grove (off the street while she is not there). */
+  private vesperaX = -99;
+
+  static glassOrchard(withOdalys: boolean): Walk {
+    const w = new Walk('glass');
+    w.street = 'orchard';
+    w.light = 'dusk';
+    w.x = 24;
+    w.facing = 1;
+    w.named = true;
+    w.lantern = true;
+    w.flags.add('aubel');
+    w.flags.add('dace');
+    w.odalysAway = !withOdalys;
+    w.join('bryn');
+    w.join('linnet');
+    w.join('ilm');
+    if (withOdalys) w.join('odalys');
+    audio.music('orchard');
+    w.quiet = true;
+    w.say(undefined, `The Glass Orchard, at evening. The slope goes up in rows of trees, and every tree is glass: violet in the low sun, clear at the edges, the light going through them and coming out a colour it wasn’t.`);
+    w.wait(1.2);
+    w.say(undefined, `Each tree was someone. The gardeners graft the dead into the glass, and the glass keeps them. You can see faces in the facets, if you stand still.`);
+    w.say('ILM', `Listen. The trees are… asking for something.`, { left: 'ilm', right: 'sera' });
+    w.say('SERA', `They’re beautiful. I don’t think they want to be.`, { left: 'sera', exprL: 'sad', right: 'ilm' });
+    w.act(() => {
+      w.quiet = false;
+    });
+    return w;
+  }
+
+  /** The Violet Rows' people and trees, and the Mother Pane. */
+  private glassTalk(id: string): void {
+    switch (id) {
+      case 'grafter':
+        this.say('A GRAFTER', `Mind the bark. It’s sharp where it’s new. Not that any of it’s new.`);
+        this.say(undefined, `Her hands are glass to the second knuckle. She holds the knife the way you hold something you can’t feel, very carefully, with your eyes.`);
+        this.say('A GRAFTER', `It starts in the fingers. Everyone who tends them. You don’t notice till you drop a cup.`);
+        break;
+      case 'tree':
+        this.say(undefined, `A grafted tree, a man’s face in the lowest pane. His mouth moves. Close to, you can hear it, like a finger on the rim of a glass.`);
+        this.say(undefined, this.glassStage >= 2 && this.flags.has('grove:let') ? `It is clear glass now, and quiet. Nobody is in it.` : `“…please… please… please…”`);
+        if (this.glassStage < 2) this.say('LINNET', `Please what? (Please what?) Nobody’s asked him.`, { left: 'linnet', exprL: 'sad', right: 'sera' });
+        break;
+      case 'bed':
+        this.say(undefined, `A bed dug for a new tree, ringed with stones. The stake is grey with age. Nothing has ever grown in it.`);
+        this.say('HOB SALLOW', `Forty years that’s been ready. Graft takes, the glass comes up, a tree stands. Forty years since one did.`, { left: 'sallow', right: 'sera' });
+        this.say('HOB SALLOW', `They won’t take any more. The old ones are full.`, { left: 'sallow', right: 'sera' });
+        break;
+      case 'hob':
+        if (this.flags.has('hob')) {
+          this.say('HOB SALLOW', this.glassStage >= 3 ? `Go on. Look after her hands.` : `Wren’s at the top of the rows. She’ll be talking to someone. Let her finish.`, { left: 'sallow', right: 'sera' });
+          break;
+        }
+        this.say(undefined, `An old man sits on an upturned bucket between the rows. His arms are glass to the shoulder; he rests them on his knees like tools he has put down.`);
+        this.say('HOB SALLOW', `Lamplighter. Haven’t seen a lantern up the rows since my father’s day. Hob Sallow. I’d shake, but.`, { left: 'sallow', exprL: 'smile', right: 'sera' });
+        this.say('HOB SALLOW', `Sixty years I’ve tended. This is what tending costs. The trees take a little of you every time you touch them, and you keep touching them.`, { left: 'sallow', right: 'sera' });
+        this.say('BRYN', `Same as salt. You keep, and it keeps you.`, { left: 'bryn', right: 'sallow' });
+        this.say('HOB SALLOW', `The young one’s worse off than me, and she’s twenty-six. Wren Ashgraft. Talks to the trees every evening. They talk back.`, { left: 'sallow', exprL: 'sad', right: 'sera' });
+        this.act(() => this.flags.add('hob'));
+        break;
+      case 'wren':
+        if (!this.flags.has('shards')) {
+          this.say(undefined, `A young woman stands at a tree with her forehead against the glass and her eyes shut. Her hands are clear to the elbow. She doesn’t look round.`);
+          this.say('WREN', `Shh. She’s nearly finished.`, { left: 'wren', right: 'sera' });
+          break;
+        }
+        this.wrenJoins();
+        break;
+      case 'gate':
+        if (this.glassStage >= 3) {
+          this.say(undefined, `The path up to the grove. The light at the top of it is ${this.flags.has('grove:let') ? 'the ordinary colour of morning' : 'violet, and weeping'}.`);
+          break;
+        }
+        if (!this.flags.has('wren')) {
+          this.say('SERA', `Not without someone who knows the way.`, { left: 'sera', right: undefined });
+          break;
+        }
+        this.upToTheGrove();
+        break;
+      case 'clouded':
+        this.say(undefined, `The oldest trees have gone cloudy, like a glass left out in the rain. The faces in them are very small and very far in.`);
+        this.say('WREN', `The first gardeners. They were here before the orchard was an orchard. They don’t talk any more. They hum.`, { left: 'wren', right: 'sera' });
+        break;
+      case 'pane':
+        if (this.glassStage >= 2) {
+          this.say(undefined, this.flags.has('grove:let') ? `The Mother Pane is clear from root to crown. The light goes straight through it, the colour it came in.` : `The Mother Pane weeps light, slow drops of it, and Ysolde’s face in the heart of it hums.`);
+          break;
+        }
+        this.theMotherPane();
+        break;
+      case 'down':
+        if (this.glassStage < 2) {
+          this.say('WREN', `Not yet. Come and meet her first.`, { left: 'wren', right: 'sera' });
+          break;
+        }
+        this.downAtDawn();
+        break;
+    }
+  }
+
+  /** Wren, after the shardlings: she has heard who the company is, and has a thing to ask. */
+  private wrenJoins(): void {
+    const o = !this.odalysAway;
+    this.say('WREN', `Thank you. They don’t mean it, the little ones. They come off the trees looking for something warm.`, { left: 'wren', right: 'sera' });
+    this.say('WREN', `Wren Ashgraft. I keep the top rows. You’re the lantern from Vell.`, { left: 'wren', exprL: 'smile', right: 'sera' });
+    this.say('SERA', `Your hands.`, { left: 'sera', exprL: 'sad', right: 'wren' });
+    this.say('WREN', `To the elbow. I can’t feel them. I can hold a pruning hook all night and never know I’m holding it, so I look.`, { left: 'wren', right: 'sera' });
+    this.say('WREN', `Every evening I go up to the Mother Pane and talk to my mother. Ysolde. She was grafted the year I was born. She hums me the song she used to.`, { left: 'wren', right: 'sera' });
+    this.say('WREN', `And every evening it costs a little more of me.`, { left: 'wren', exprL: 'sad', right: 'sera' });
+    this.wait(1);
+    this.say('ILM', `There is… a way of letting them go. I have seen it done. I taught the one who does it.`, { left: 'ilm', right: 'wren' });
+    this.say('WREN', `I don’t want to let anyone go. I want to stop turning to glass. There must be a way to do both. Nobody here has looked.`, { left: 'wren', right: 'ilm' });
+    if (o) this.say('ODALYS', `There isn’t. There never is. But come and look with us anyway.`, { left: 'odalys', right: 'wren' });
+    else this.say('LINNET', `We’re looking for the same thing, I think. (For everyone.) Come with us.`, { left: 'linnet', right: 'wren' });
+    this.say('WREN', `Then come up to the grove first. Meet her. If I’m going, she ought to know.`, { left: 'wren', exprL: 'smile', right: 'sera' });
+    this.act(() => this.join('wren'));
+    this.say(undefined, `Wren Ashgraft walks with the company.`);
+  }
+
+  /** Up the slope into the oldest grove, at nightfall. */
+  private upToTheGrove(): void {
+    this.act(() => {
+      this.quiet = true;
+      this.fadeDir = 1;
+      this.pending = () => {
+        this.street = 'motherpane';
+        this.light = 'night';
+        this.glassStage = 1;
+        this.figures = [];
+        this.placeCompany(26, 1);
+      };
+    });
+    this.wait(1.2);
+    this.say(undefined, `Up the slope the rows close in. Night comes on, and the trees go on giving back light they took in the day, so that the oldest grove is never quite dark.`);
+    this.say(undefined, `At the top stands the Mother Pane, the first tree, taller than a house, and in the heart of its trunk a woman’s face with her eyes closed.`);
+    this.act(() => {
+      this.quiet = false;
+    });
+  }
+
+  /** Ysolde, and Vespera, and the choice. */
+  private theMotherPane(): void {
+    const o = !this.odalysAway;
+    this.act(() => this.placeCompany(178, 1));
+    this.say(undefined, `Wren puts her glass hand flat on the trunk, under her mother’s face.`);
+    this.say('WREN', `Evening. I’ve brought people. One of them’s a lantern.`, { left: 'wren', exprL: 'smile', right: undefined });
+    this.say(undefined, `The face in the glass doesn’t open its eyes. It hums: a little falling tune, four notes, over and over, the way you would to a child who won’t sleep.`);
+    this.wait(1.4);
+    this.act(() => {
+      this.vesperaX = 238;
+      audio.music('vespera');
+    });
+    this.say(undefined, `Someone is standing on the far side of the Mother Pane, veiled, her hands folded. Nobody saw her come.`);
+    this.say('VESPERA', `You’re smaller, teacher.`, { left: 'vespera', exprL: 'sing', right: 'ilm' });
+    this.say('ILM', `And you are… louder, child. I can hear you from Vell.`, { left: 'ilm', exprL: 'sad', right: 'vespera' });
+    this.say('VESPERA', `Every tree on this hill is begging. You can all hear it. Please, they say. Please. I’m the only one who ever asks what comes after.`, { left: 'vespera', exprL: 'sing', right: 'sera' });
+    this.say('VESPERA', `I can make them quiet. Every name on the hill, gone back into the river. Your gardener keeps her hands.`, { left: 'vespera', exprL: 'sing', right: 'wren' });
+    this.say(undefined, `Wren puts her forehead to the glass, the way she does to listen.`);
+    this.wait(1.2);
+    this.say('WREN', `…They’re saying yes. Not all of them. Most of them.`, { left: 'wren', exprL: 'sad', right: 'sera' });
+    this.say('WREN', `Mother isn’t saying anything. She’s just humming.`, { left: 'wren', exprL: 'sad', right: 'sera' });
+    this.wait(1);
+    this.say('WREN', `They don’t want to be kept. They want to be remembered. It isn’t the same.`, { left: 'wren', right: 'vespera' });
+    this.say('VESPERA', `No. It isn’t. Which do you think I’m offering?`, { left: 'vespera', exprL: 'sing', right: 'wren' });
+    if (o) this.say('ODALYS', `She’s not wrong. That’s the worst thing about her.`, { left: 'odalys', right: 'sera' });
+    this.say('BRYN', `We let Grandad go because he asked. These didn’t ask her.`, { left: 'bryn', right: 'sera' });
+    this.say('WREN', `Sera. It’s your lantern. I’ll go along with whatever you light.`, { left: 'wren', exprL: 'sad', right: 'sera' });
+    this.queue.push({
+      kind: 'choice',
+      text: 'Vespera has offered to unmake the grove.',
+      options: ['Let her', 'Stop her'],
+      on: (i) => {
+        if (i === 0) this.letHer();
+        else this.stopHer();
+      },
+    });
+  }
+
+  /** Let her: the grove's keepers come up out of the ground to stop it, and the company holds them off while she sings. */
+  private letHer(): void {
+    this.say(undefined, `Sera lowers the lantern. Vespera lifts her veil an inch, and begins.`);
+    this.say(undefined, `The ground breaks. The grafted come up out of the roots on glass feet, and the little shardlings off every branch, all of them for her.`);
+    this.say('WREN', `They’re keeping her off the trees. It’s what they were grafted for. Hold them. Gently, if you can.`, { left: 'wren', exprL: 'sad', right: 'sera' });
+    this.act(() => {
+      this.flags.add('grove:let');
+      this.glassStage = 2;
+      this.fight = { foes: ['grafted', 'shardling', 'grafted'], lead: 'The grove’s keepers come up out of the roots to stop the Unmaking. Hold them off while she sings.', level: REGION_LEVEL.orchard };
+    });
+  }
+
+  /** Stop her: she goes, and leaves her Pruner behind. */
+  private stopHer(): void {
+    this.say(undefined, `Sera lifts the lantern between Vespera and the tree.`);
+    this.say('VESPERA', `Then keep them, teacher’s friends. See how long you can stand it.`, { left: 'vespera', exprL: 'sing', right: 'sera' });
+    this.act(() => {
+      this.vesperaX = -99;
+      this.flags.add('grove:kept');
+      this.glassStage = 2;
+    });
+    this.say(undefined, `She goes the way she came, and leaves her Pruner on the path: a Choir Warden with shears in its veils, and two Echoes saying please in borrowed voices.`);
+    this.act(() => {
+      this.fight = { foes: ['echo', 'pruner', 'echo'], lead: 'The Pruner and two Echoes, between the company and the Mother Pane. Its shears open wide before it cuts.', level: REGION_LEVEL.orchard };
+    });
+  }
+
+  /** Down through the rows at dawn, to Hob, and away. */
+  private downAtDawn(): void {
+    this.act(() => {
+      this.quiet = true;
+      this.fadeDir = 1;
+      this.pending = () => {
+        this.street = 'orchard';
+        this.light = 'dawn';
+        this.glassStage = 3;
+        this.figures = [];
+        this.placeCompany(300, -1);
+      };
+    });
+    this.wait(1.2);
+    this.say(undefined, this.flags.has('grove:let') ? `They come down at dawn through rows of clear glass. Nothing hums. Somewhere a bird has landed in a tree for the first time in eighty years.` : `They come down at dawn through the violet rows. Every tree is weeping light, and every one of them is still saying please.`);
+    this.act(() => {
+      this.quiet = false;
+    });
+  }
+
+  /** Hob at the foot of the rows, and the road. */
+  private hobGoodbye(): void {
+    const let_ = this.flags.has('grove:let');
+    this.say('HOB SALLOW', let_ ? `Quiet. Never heard it quiet. I don’t know what I’ll tend.` : `Still singing up there. I heard it all night. I’ll be up the rows in an hour, same as ever.`, { left: 'sallow', exprL: 'sad', right: 'wren' });
+    this.say('HOB SALLOW', `Show me, girl.`, { left: 'sallow', right: 'wren' });
+    this.say(undefined, let_ ? `Wren holds up her hands. The glass has gone back an inch below the elbow, and the skin it left is pink and new.` : `Wren holds up her hands. The glass has come past her elbows in the night, and on up toward her shoulders.`);
+    if (let_) {
+      this.say('WREN', `I can feel the wind on that inch. Only that inch. I keep touching it.`, { left: 'wren', exprL: 'smile', right: 'sallow' });
+      this.say('WREN', `I can’t remember who was in the third tree on the left. I tended him for ten years. I can’t remember.`, { left: 'wren', exprL: 'sad', right: 'sallow' });
+      this.say('WREN', `But I’ve got her song. Four notes. I’ll sing it so it isn’t lost.`, { left: 'wren', right: 'sera' });
+    } else {
+      this.say('WREN', `She hummed all night. I listened to every bar. It was worth an inch.`, { left: 'wren', exprL: 'smile', right: 'sallow' });
+      this.say('WREN', `It’ll be worth the next inch too. That’s the trouble.`, { left: 'wren', exprL: 'sad', right: 'sera' });
+    }
+    this.say('HOB SALLOW', `Go on, then. Find your both-at-once. If anybody can, it’s someone who listens first.`, { left: 'sallow', right: 'wren' });
+    this.say(undefined, `Wren goes down the hill with the lantern.`);
+    this.act(() => {
+      this.done = true;
+      this.fadeDir = 1;
+      this.pending = () => this.onDone?.();
+    });
+  }
+
+  /** Between fights, Chapter 11 goes on. */
+  private glassAfterFight(): void {
+    this.fight = null;
+    if (this.glassStage === 0) {
+      this.say(undefined, `The shardlings break, and run back into the grass as sand.`);
+      this.say('WREN', `Oh, you poor things.`, { left: 'wren', exprL: 'sad', right: undefined });
+      this.say(undefined, `The young woman at the top of the rows has turned round at last. She is holding a long pruning hook in two hands she is watching very carefully.`);
+    } else if (this.glassStage === 1) {
+      this.flags.add('grafted');
+      this.say(undefined, `The grafted sink back into the roots. One of them says thank you before it goes.`);
+      this.say('WREN', `They aren’t angry. They never are. They’re asking.`, { left: 'wren', exprL: 'sad', right: 'sera' });
+    } else if (this.glassStage === 2 && this.flags.has('grove:let')) {
+      this.say(undefined, `The last of the keepers goes down into the roots, and Vespera’s song goes up into the grove unopposed.`);
+      this.act(() => {
+        this.quiet = true;
+        this.unmaking = 0.001;
+        audio.music('letting');
+      });
+      this.wait(4);
+      this.say(undefined, `It goes through the trees from the oldest down, one by one, the colour leaving each, and the face in it, and the humming. Ysolde last. She opens her eyes, once, at Wren.`);
+      this.say('VESPERA', `There. Remembered, if you like. Not kept.`, { left: 'vespera', exprL: 'sing', right: 'ilm' });
+      this.act(() => {
+        this.vesperaX = -99;
+        this.quiet = false;
+        audio.music('orchard');
+      });
+      this.say(undefined, `When they look again she has gone, and the Mother Pane is clear glass, and nobody is in it.`);
+      this.say('WREN', `…`, { left: 'wren', exprL: 'sad', right: undefined });
+    } else if (this.glassStage === 2) {
+      this.say(undefined, `The Pruner folds down into its veils. The Echoes go on saying please for a while after, and then stop.`);
+      this.say(undefined, `Behind them, the Mother Pane weeps light, and Ysolde hums.`);
+      this.say('WREN', `Thank you. I— thank you.`, { left: 'wren', exprL: 'smile', right: 'sera' });
+      this.say(undefined, `She puts both hands on the trunk and stays there until morning.`);
+    }
+  }
+
+  private glassBeats(): void {
+    if (this.busy || this.fadeDir !== 0 || this.fight || this.request) return;
+    if (this.glassStage === 0 && !this.flags.has('shards') && this.x + 7 > 214) {
+      this.flags.add('shards');
+      this.say(undefined, `Something comes off the nearest tree with a sound like a dropped glass: a shardling, glass seedlings on glass legs, and another, toward the lantern.`);
+      this.act(() => {
+        this.fight = { foes: ['shardling', 'shardling'], lead: 'Shardlings off the trees, coming for the lantern’s warmth.', level: REGION_LEVEL.orchard };
+      });
+    }
+    if (this.glassStage === 1 && !this.flags.has('grafted') && this.x + 7 > 108) {
+      this.flags.add('grafted');
+      this.say(undefined, `Between the clouded trees, two shapes step out of the roots: gardeners, or what the glass has made of them, their faces calm and their mouths saying please.`);
+      this.act(() => {
+        this.flags.delete('grafted');
+        this.fight = { foes: ['grafted', 'grafted'], lead: 'The grafted, out of the roots, saying please.', level: REGION_LEVEL.orchard };
+      });
+    }
+    if (this.glassStage === 3 && !this.flags.has('bye') && this.x + 7 < 170) {
+      this.flags.add('bye');
+      this.hobGoodbye();
+    }
+  }
+
+  private glassHint(): string {
+    if (this.glassStage === 0) return !this.flags.has('hob') ? 'An old gardener sits between the rows.' : !this.flags.has('wren') ? 'Wren Ashgraft, at the top of the rows.' : 'The path up to the oldest grove.';
+    if (this.glassStage === 1) return this.flags.has('grafted') ? 'The Mother Pane, at the top of the grove.' : '';
+    if (this.glassStage === 2) return 'The path down.';
+    return this.flags.has('bye') ? '' : 'Down the rows.';
+  }
+
+  /**
+   * A glass tree, in cells: a clear tapering trunk and a crown of crystal lobes, each lobe cut into four facets
+   * (lit violet and frost toward the light, plum and shadow away from it), a glint walking across them, and a face
+   * in the lowest lobe if it is near enough to see one. `quiet` is a tree the Unmaking has been through: clear glass,
+   * only its edges catching the light, the sky through it. `weep` lets it drip light.
+   */
+  private glassTree(s: Screen, cx: number, base: number, h: number, w: number, seed: number, t: number, o: { face?: boolean; quiet?: boolean; weep?: number; dawn?: boolean; far?: boolean; milky?: boolean }): void {
+    const quiet = !!o.quiet;
+    const crownH = Math.round(h * (o.far ? 0.7 : 0.66));
+    const trunkTop = base - h + crownH - 1;
+    // Old glass goes milky: bone and dust where the young trees are violet.
+    const lit = o.milky ? INK.dust : o.dawn ? INK.rose : INK.lilac;
+    const hi = o.milky ? INK.bone : INK.frost;
+    const low = o.milky ? INK.slate : INK.plum;
+    // The trunk: tapering, clear, a bright edge on the lit side.
+    for (let y = trunkTop; y <= base; y++) {
+      const k = (y - trunkTop) / Math.max(1, base - trunkTop);
+      const tw = o.far ? 1 : Math.max(2, Math.round(2 + k * (w > 16 ? 3 : 2)));
+      for (let d = 0; d < tw; d++) {
+        const x = cx - Math.floor(tw / 2) + d;
+        if (x < 0 || x >= COLS || y < 3) continue;
+        if (quiet) {
+          if (d === 0 || d === tw - 1) s.set(x, y, '|', d === 0 ? INK.paper : INK.bone);
+        } else s.set(x, y, d === 0 && !o.far ? '|' : ' ', INK.paper, d === 0 ? hi : d === tw - 1 ? low : lit);
+      }
+    }
+    // The lobes, back to front: left, right, the top, then the big one in front.
+    const top = base - h;
+    const j = (n: number): number => (hash(seed, n) - 0.5);
+    const lobes: Array<[number, number, number, number]> = o.far
+      ? [[0, top + crownH * 0.5, w / 2, crownH / 2]]
+      : [
+          [-w * (0.28 + j(1) * 0.1), top + crownH * (0.62 + j(2) * 0.1), w * 0.24, crownH * 0.3],
+          [w * (0.3 + j(3) * 0.1), top + crownH * (0.55 + j(4) * 0.1), w * 0.24, crownH * 0.32],
+          [w * j(5) * 0.2, top + crownH * 0.24, w * 0.22, crownH * 0.26],
+          // The first tree is grander: more of it, spread wider.
+          ...(w > 40
+            ? ([
+                [-w * 0.4, top + crownH * 0.78, w * 0.14, crownH * 0.2],
+                [w * 0.42, top + crownH * 0.74, w * 0.14, crownH * 0.22],
+                [-w * 0.16, top + crownH * 0.18, w * 0.14, crownH * 0.18],
+                [w * 0.2, top + crownH * 0.12, w * 0.12, crownH * 0.16],
+              ] as Array<[number, number, number, number]>)
+            : []),
+          [w * j(6) * 0.1, top + crownH * 0.56, w * 0.36, crownH * 0.42],
+        ];
+    const face: { at: [number, number] | null } = { at: null };
+    lobes.forEach(([lx0, ly, a, bb], li) => {
+      const lx = cx + Math.round(lx0);
+      for (let y = Math.floor(ly - bb); y <= Math.ceil(ly + bb); y++) {
+        if (y < 3) continue;
+        for (let x = Math.floor(lx - a); x <= Math.ceil(lx + a); x++) {
+          if (x < 0 || x >= COLS) continue;
+          const dx = (x - lx) / a;
+          const dy = (y - ly) / bb;
+          const r = Math.abs(dx) + Math.abs(dy);
+          if (r > 1) continue;
+          const rim = r > 0.82;
+          if (quiet) {
+            if (rim) s.set(x, y, (dx < 0) === (dy < 0) ? '/' : '\\', dx < 0 ? INK.paper : INK.bone);
+            continue;
+          }
+          // Four facets, lit from the upper left.
+          const facet = dy < 0 ? (dx < 0 ? hi : lit) : dx < 0 ? lit : low;
+          const glint = !o.far && Math.abs((((x - y) + t * 4 + seed * 9) % 30 + 30) % 30 - 15) < 0.55;
+          const seam = !o.far && (Math.abs(dx) < 0.06 || Math.abs(dy) < 0.08);
+          const ink = rim ? (dx < 0 && dy < 0 ? INK.paper : dx > 0 && dy > 0 ? INK.panel : facet) : facet;
+          s.set(x, y, seam ? (Math.abs(dx) < 0.06 ? '|' : '-') : rim && dx < 0 && dy < 0 ? '/' : ' ', INK.paper, glint ? INK.paper : ink);
+        }
+      }
+      if (li === lobes.length - 1) face.at = [lx, Math.round(ly + bb * 0.35)];
+    });
+    // A face in the front lobe: eyes, and a mouth that moves when it asks.
+    if (o.face && !quiet && !o.far && face.at) {
+      const [fx, fy] = face.at;
+      const asking = Math.sin(t * 2.2 + seed) > 0.2;
+      for (const [dx, dy, ch] of [[-2, 0, 'o'], [2, 0, 'o'], [0, 2, asking ? 'O' : '-']] as Array<[number, number, string]>) {
+        const x = fx + dx;
+        if (x >= 0 && x < COLS) s.set(x, fy + dy, ch, INK.panel);
+      }
+      // Now and then the asking can be read, very faint, beside it.
+      if (Math.sin(t * 0.7 + seed * 2.1) > 0.7) {
+        const word = 'please';
+        const x0 = fx + Math.round(w * 0.36) + 2;
+        for (let i = 0; i < word.length; i++) if (x0 + i >= 0 && x0 + i < COLS) s.set(x0 + i, fy + 1, word[i], INK.lilac);
+      }
+    }
+    // Weeping: slow drops of light falling off the underside of the crown.
+    if (o.weep && !quiet) {
+      const under = top + crownH;
+      for (let i = 0; i < o.weep; i++) {
+        const k = (t * 0.45 + hash(i, seed)) % 1;
+        const x = cx + Math.round((hash(i, seed + 3) - 0.5) * w * 0.7);
+        const y = Math.round(under - 2 + k * (base - under + 2));
+        if (x >= 0 && x < COLS && y < base) s.set(x, y, k < 0.8 ? ',' : '.', k < 0.5 ? INK.gold : INK.lilac);
+      }
+    }
+  }
+
+  /** The Violet Rows: the slope of glass trees at evening, the gardeners between them, the empty bed, the path up. */
+  private drawOrchard(s: Screen, t: number, cam: number): void {
+    const dawn = this.light === 'dawn';
+    const quiet = this.flags.has('grove:let') && this.glassStage >= 3;
+    this.bandSky(s, dawn ? [[8, INK.slate], [13, INK.lilac], [18, INK.rose], [22, INK.gold]] : [[7, INK.panel], [12, INK.plum], [17, INK.lilac], [22, INK.rose]]);
+    // A low sun behind the slope at evening; at dawn it comes up the other side.
+    const sx = (dawn ? 30 : 128) - Math.floor(cam * 0.04);
+    [2, 4, 5].forEach((half, r) => {
+      for (let c = -half; c <= half; c++) if (sx + c >= 0 && sx + c < COLS) s.set(sx + c, 18 + r, ' ', INK.ink, Math.abs(c) > half - 2 ? INK.gold : INK.paper);
+    });
+    // The slope: far rows going up the hill, small trees on the ridge catching the light.
+    this.hills(s, cam, 0.2, 21, 3, 0.03, dawn ? INK.dust : INK.plum, dawn ? INK.rose : INK.lilac, 4);
+    for (let i = 0; i < 24; i++) {
+      const wx = i * 13 + Math.floor(hash(i, 5) * 6);
+      const x = Math.round(wx - cam * 0.2);
+      if (x < -4 || x >= COLS + 4) continue;
+      const top = 21 - Math.round(3 * (0.6 * Math.sin((x + cam * 0.2) * 0.03 + 4) + 0.4 * Math.sin((x + cam * 0.2) * 0.069 + 8)));
+      this.glassTree(s, x, top + 2, 6, 4, i, t, { far: true, quiet, dawn });
+    }
+    this.hills(s, cam, 0.5, 27, 2, 0.05, dawn ? INK.plum : INK.slate, dawn ? INK.lilac : INK.plum, 6);
+    for (let i = 0; i < 18; i++) {
+      const wx = i * 24 + Math.floor(hash(i, 9) * 10);
+      const x = Math.round(wx - cam * 0.5);
+      if (x < -8 || x >= COLS + 8) continue;
+      this.glassTree(s, x, 31, 13, 11, i + 50, t, { quiet, dawn });
+    }
+    // The near ground: violet grass, glass grit in it catching light, the path along the row.
+    for (let y = 31; y < FEET - 1; y++) for (let x = 0; x < COLS; x++) {
+      const r = hash(x + cam, y + 70);
+      s.set(x, y, r > 0.93 ? "'" : r > 0.86 ? ',' : ' ', r > 0.93 ? INK.paper : INK.lilac, dawn ? INK.dust : INK.slate);
+    }
+    // The near trees, along the row, each someone.
+    for (const [tx0, h, w, seed] of [[30, 27, 26, 1], [104, 30, 28, 2], [170, 26, 24, 3], [270, 30, 28, 4]] as Array<[number, number, number, number]>) {
+      const tx = tx0 - cam;
+      if (tx < -12 || tx > COLS + 12) continue;
+      this.glassTree(s, tx, FEET - 1, h, w, seed, t, { face: true, quiet, weep: this.flags.has('grove:kept') ? 6 : 2, dawn });
+    }
+    // The empty bed: a ring of stones, a grey stake, nothing in it.
+    const bx = 200 - cam;
+    if (bx > -6 && bx < COLS + 6) {
+      for (let d = -4; d <= 4; d++) if (bx + d >= 0 && bx + d < COLS) s.set(bx + d, FEET - 1, Math.abs(d) === 4 || d % 2 === 0 ? 'o' : '_', INK.dust);
+      for (let y = FEET - 7; y < FEET - 1; y++) if (bx >= 0 && bx < COLS) s.set(bx, y, '|', INK.dust);
+    }
+    // The path up the slope at the end of the row.
+    const gx = 312 - cam;
+    for (let y = 31; y < FEET - 1; y++) {
+      const x = gx + Math.round((FEET - 1 - y) * 0.6);
+      if (x >= 0 && x < COLS) s.set(x, y, '/', INK.bone, INK.dust);
+    }
+    // The path itself, and glass petals coming down the slope on the wind.
+    for (let x = 0; x < COLS; x++) s.set(x, FEET - 1, hash(x + cam, 3) > 0.8 ? '.' : ' ', INK.lilac, dawn ? INK.lilac : INK.plum);
+    for (let x = 0; x < COLS; x++) for (let y = FEET; y <= FEET + 2; y++) s.set(x, y, hash(x + cam, y) > 0.85 ? ',' : ' ', INK.lilac, INK.panel);
+    if (!quiet) this.petals(s, t, 18);
+  }
+
+  /** Glass petals on the wind. */
+  private petals(s: Screen, t: number, n: number): void {
+    for (let i = 0; i < n; i++) {
+      const life = (t * (0.08 + hash(i, 91) * 0.07) + hash(i, 92)) % 1;
+      const x = Math.floor((hash(i, 93) * COLS + life * 60 + Math.sin(t + i) * 2) % COLS);
+      const y = Math.floor(6 + life * (FEET - 8));
+      if (y >= 4) s.set(x, y, Math.sin(t * 3 + i) > 0 ? "'" : ',', i % 3 === 0 ? INK.paper : i % 3 === 1 ? INK.frost : INK.rose);
+    }
+  }
+
+  /** The oldest grove, at night: clouded old trees, and the Mother Pane with Ysolde in its heart. */
+  private drawMotherPane(s: Screen, t: number, cam: number): void {
+    const quiet = this.flags.has('grove:let') && this.unmaking > 0;
+    this.bandSky(s, [[10, INK.ink], [18, INK.panel], [24, INK.slate]]);
+    for (let i = 0; i < 46; i++) {
+      const x = Math.floor(hash(i, 13) * 420 - cam * 0.05) % COLS;
+      if (x >= 0 && Math.sin(t * 0.7 + i) > -0.4) s.set(x, 4 + Math.floor(hash(i, 19) * 14), hash(i, 15) > 0.8 ? '+' : '.', hash(i, 15) > 0.8 ? INK.bone : INK.dust);
+    }
+    this.hills(s, cam, 0.3, 26, 2, 0.05, INK.panel, INK.slate, 9);
+    // The Unmaking goes through the grove from the oldest down: each tree goes quiet when it reaches it.
+    const reached = (wx: number): boolean => quiet && this.unmaking * 300 > 300 - wx;
+    for (let i = 0; i < 14; i++) {
+      const wx = i * 22 + Math.floor(hash(i, 21) * 8);
+      const x = Math.round(wx - cam * 0.5);
+      if (x < -8 || x >= COLS + 8) continue;
+      this.glassTree(s, x, 33, 14, 12, i + 80, t, { quiet: reached(wx * 2) });
+    }
+    for (let y = 33; y < FEET - 1; y++) for (let x = 0; x < COLS; x++) {
+      const r = hash(x + cam, y + 30);
+      s.set(x, y, r > 0.95 ? "'" : r > 0.9 ? '.' : ' ', INK.frost, INK.panel);
+    }
+    // The clouded trees: the first gardeners, gone milky with age.
+    for (const [tx0, h, w, seed] of [[56, 27, 24, 11], [122, 29, 26, 12]] as Array<[number, number, number, number]>) {
+      const tx = tx0 - cam;
+      if (tx < -12 || tx > COLS + 12) continue;
+      this.glassTree(s, tx, FEET - 1, h, w, seed, t, { face: true, quiet: reached(tx0), weep: 2, milky: true });
+      // Cloud in the glass.
+      if (!reached(tx0)) for (let i = 0; i < 24; i++) {
+        const x = tx + Math.round((hash(i, seed) - 0.5) * w * 0.8);
+        const y = FEET - 1 - Math.round(h * 0.45) - Math.round(hash(i, seed + 1) * h * 0.4);
+        if (x >= 0 && x < COLS) s.set(x, y, ':', INK.bone);
+      }
+    }
+    // The Mother Pane: taller than a house, a trunk wide enough to hold a woman, the crown filling the sky.
+    const mx = 212 - cam;
+    if (mx > -40 && mx < COLS + 40) {
+      const motherQuiet = quiet && this.unmaking > 0.95;
+      this.glassTree(s, mx, FEET - 1, 41, 56, 7, t, { quiet: motherQuiet, weep: this.flags.has('grove:kept') ? 14 : 5 });
+      // The trunk, wide, and the pane in its heart.
+      for (let y = FEET - 21; y < FEET - 1; y++) for (let d = -7; d <= 7; d++) {
+        const x = mx + d;
+        if (x < 0 || x >= COLS) continue;
+        const edge = Math.abs(d) === 7;
+        // Clear once she has gone: only its edges, and the night through it.
+        if (motherQuiet) {
+          if (edge) s.set(x, y, '|', d < 0 ? INK.paper : INK.bone);
+          continue;
+        }
+        s.set(x, y, edge ? '|' : ' ', INK.paper, edge ? INK.frost : d < 0 ? INK.lilac : INK.plum);
+      }
+      // Roots going out into the ground, glass too.
+      for (const dir of [-1, 1]) for (let k = 0; k < 10; k++) {
+        const x = mx + dir * (6 + k);
+        if (x >= 0 && x < COLS) s.set(x, FEET - 1 + (k > 5 ? 0 : 0), k % 3 === 0 ? (dir < 0 ? '/' : '\\') : '_', motherQuiet ? INK.dust : INK.frost);
+      }
+      // Ysolde's face, in fine print in the heart of the pane: eyes shut, humming; at the end, once, open.
+      if (!motherQuiet) {
+        const px = mx * 2;
+        const py = (FEET - 13) * 4;
+        // Her hair, long, down the glass either side of her face.
+        // The glass deep in the heart of the trunk, dark, so she shows in it.
+        fine.ellipse(px, py, 13, 26, INK.panel);
+        fine.ellipse(px, py - 2, 11, 23, (xx, yy) => (yy > py + 14 ? INK.panel : xx < px ? INK.slate : INK.plum));
+        fine.ellipse(px, py + 1, 8.5, 14, (xx) => (xx < px - 3 ? INK.paper : INK.frost));
+        fine.ellipse(px, py - 11, 9, 4.5, INK.slate);
+        const open = this.unmaking > 0.85;
+        for (const ex of [-4, 4]) {
+          if (open) {
+            fine.ellipse(px + ex, py - 2, 1.6, 1.2, INK.teal);
+            fine.plot(px + ex - 1, py - 3, INK.paper);
+          } else {
+            // Shut, the lids heavy: a curve with lashes under it.
+            fine.line(px + ex - 2, py - 2, px + ex + 2, py - 2, INK.slate);
+            fine.plot(px + ex - 1, py - 1, INK.dust);
+            fine.plot(px + ex + 1, py - 1, INK.dust);
+          }
+          fine.line(px + ex - 2, py - 6, px + ex + 2, py - 6, INK.dust);
+        }
+        fine.line(px, py, px - 1, py + 5, INK.dust);
+        fine.plot(px - 2, py + 5, INK.dust);
+        const hum = Math.sin(t * 3.1) > 0 ? 1 : 0;
+        fine.line(px - 3, py + 9, px + 3, py + 9, INK.rose);
+        if (hum) fine.line(px - 2, py + 10, px + 2, py + 10, INK.plum);
+        // Her humming, as four notes rising off the glass.
+        for (let i = 0; i < 4; i++) {
+          const k = (t * 0.35 + i / 4) % 1;
+          fine.plot(px + 9 + Math.sin(k * 6 + i) * 3, py - k * 30, [INK.lilac, INK.frost, INK.paper, INK.lilac][i]);
+        }
+        fine.resolve(s);
+      }
+    }
+    // Vespera, on the far side of the tree.
+    if (this.vesperaX > 0) {
+      const vx = this.vesperaX - cam;
+      if (vx > -16 && vx < COLS) drawFoe(s, 'vespera1', vx, FEET - 26, t, this.unmaking > 0 && this.unmaking < 1.2 ? 'cast' : 'idle');
+    }
+    // The Unmaking: notes going out through the grove, and the colour coming off the trees as dust.
+    if (this.unmaking > 0 && this.unmaking < 1.4) {
+      for (let i = 0; i < 40; i++) {
+        const k = (t * 0.6 + hash(i, 41)) % 1;
+        const x = Math.round(COLS - (this.unmaking * 300 - cam) + (hash(i, 42) - 0.5) * 40);
+        const y = Math.round(8 + hash(i, 43) * (FEET - 10) + k * 6);
+        if (x >= 0 && x < COLS && y < FEET) s.set(x, y, k < 0.5 ? toScript('abcdefgh'[i % 8]) : '.', k < 0.5 ? INK.lilac : INK.dust);
+      }
+    }
+    if (this.unmaking > 0 && this.unmaking < 3) this.unmaking += this.drawDt * 0.28;
+    if (!quiet) this.petals(s, t, 10);
+  }
+
   static saltmere(withOdalys: boolean): Walk {
     const w = new Walk('salt');
     w.street = 'pans';
@@ -3337,6 +3976,8 @@ export class Walk {
     else if (this.street === 'ring') this.drawRing(s, t, cam);
     else if (this.street === 'pans') this.drawPans(s, t, cam);
     else if (this.street === 'cellars') this.drawCellars(s, t, cam);
+    else if (this.street === 'orchard') this.drawOrchard(s, t, cam);
+    else if (this.street === 'motherpane') this.drawMotherPane(s, t, cam);
     else this.drawStreet(s, t, st, cam);
     const dy = FEET - BATTLE_FEET;
     for (let r = 0; r < ROWS - dy; r++) {
@@ -3375,14 +4016,16 @@ export class Walk {
     else if (this.street === 'ring') this.drawRing(s, t, cam);
     else if (this.street === 'pans') this.drawPans(s, t, cam);
     else if (this.street === 'cellars') this.drawCellars(s, t, cam);
+    else if (this.street === 'orchard') this.drawOrchard(s, t, cam);
+    else if (this.street === 'motherpane') this.drawMotherPane(s, t, cam);
     else this.drawStreet(s, t, st, cam);
     if (this.street !== 'court') weather.drawFogBack(s, 12, FEET + 2, cam);
     if (W) sceneSnap.take(s);
 
     // People, back to front: the people of the street, the followers, then Sera.
     for (const n of st.npcs) {
-      if (this.street === 'court' || (this.mode !== 'prologue' && this.mode !== 'reed' && this.mode !== 'salt' && !(this.mode === 'downs' && this.street === 'kilnhold' && this.downsStage < 2))) continue;
-      if ((n.id === 'linnet' || n.id === 'bryn') && this.flags.has(n.id)) continue;
+      if (this.street === 'court' || (this.mode !== 'prologue' && this.mode !== 'reed' && this.mode !== 'salt' && this.mode !== 'glass' && !(this.mode === 'downs' && this.street === 'kilnhold' && this.downsStage < 2))) continue;
+      if ((n.id === 'linnet' || n.id === 'bryn' || n.id === 'wren') && this.flags.has(n.id)) continue;
       if (this.running && n.id !== 'dace') continue;
       if (n.id === 'aubel' && this.running) continue;
       const sx = n.x - cam;
@@ -3396,7 +4039,7 @@ export class Walk {
     }
     if (this.mode === 'leave' && this.nightT <= 0) this.drawLeave(s, cam, t);
     if (this.mode === 'fare') this.drawFare(s, cam, t);
-    if (this.mode === 'scene' || this.mode === 'reed' || this.mode === 'downs' || this.mode === 'old' || this.mode === 'salt') this.drawFigures(s, cam, t);
+    if (this.mode === 'scene' || this.mode === 'reed' || this.mode === 'downs' || this.mode === 'old' || this.mode === 'salt' || this.mode === 'glass') this.drawFigures(s, cam, t);
     // In a testimony the company isn't there: it is someone else's memory.
     if (!(this.street === 'court' && this.courtStage > 0) && !this.past) {
       for (const f of this.followers) this.drawWalker(s, f.key, f.w.x - cam, f.w.facing, t, true);
@@ -4342,7 +4985,7 @@ export class Walk {
     s.text(8, 1, this.named ? 'SERA VELL' : '\u2014', this.named ? INK.gold : INK.bone);
     const title = this.nightT > 0 ? 'THE LETHE-VELL' : this.street === 'tower' ? TOWER_FLOORS[towerFloor(this.x)].name.replace('THE CLOCK TOWER \u00b7 ', '') : st.name;
     s.text(Math.floor((COLS - title.length) / 2), 1, title, INK.bone);
-    const right = this.quiet ? '' : this.mode === 'old' && this.old ? `AN OLD PLACE \u00b7 DANGER ${this.old.level}` : this.mode === 'downs' ? 'CHAPTER 9 \u00b7 THE EMBER DOWNS' : this.mode === 'salt' ? 'CHAPTER 10 \u00b7 SALTMERE' : this.mode === 'reed' ? 'CHAPTER 8 \u00b7 THE REEDWAYS' : this.mode === 'scene' ? this.sceneTitle : this.mode === 'fare' ? 'CHAPTER 2 \u00b7 THE FERRY STEPS' : this.mode === 'leave' ? 'CHAPTER 7 \u00b7 LEAVING VELL' : this.mode === 'tower' ? 'CHAPTER 5 \u00b7 THE CLOCK TOWER' : this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
+    const right = this.quiet ? '' : this.mode === 'old' && this.old ? `AN OLD PLACE \u00b7 DANGER ${this.old.level}` : this.mode === 'downs' ? 'CHAPTER 9 \u00b7 THE EMBER DOWNS' : this.mode === 'salt' ? 'CHAPTER 10 \u00b7 SALTMERE' : this.mode === 'glass' ? 'CHAPTER 11 \u00b7 THE GLASS ORCHARD' : this.mode === 'reed' ? 'CHAPTER 8 \u00b7 THE REEDWAYS' : this.mode === 'scene' ? this.sceneTitle : this.mode === 'fare' ? 'CHAPTER 2 \u00b7 THE FERRY STEPS' : this.mode === 'leave' ? 'CHAPTER 7 \u00b7 LEAVING VELL' : this.mode === 'tower' ? 'CHAPTER 5 \u00b7 THE CLOCK TOWER' : this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
     s.text(157 - right.length, 1, right, this.running ? INK.ember : INK.dust);
     s.hline(0, 2, COLS, '-', INK.slate);
   }
@@ -4406,6 +5049,7 @@ export class Walk {
     if (this.mode === 'old') return this.oldHint();
     if (this.mode === 'downs') return this.downsHint();
     if (this.mode === 'salt') return this.saltHint();
+    if (this.mode === 'glass') return this.glassHint();
     if (this.mode === 'reed') return this.reedStage < 1 ? 'Look round. Tamsin Quill, the Tollhouse, the Ferrymen\u2019s post.' : this.reedStage < 2 ? 'The far landing, when you\u2019re ready.' : '';
     if (this.mode === 'leave') return this.leaveStage < 4 ? 'The ferry is at the bottom of the Steps.' : '';
     if (this.mode === 'tower') return this.towerStage < 1 ? 'The gearworks are flooded. Keep to the light, and climb.' : this.towerStage < 2 ? 'The stair goes on up past the escapement.' : this.towerStage < 4 ? 'The great bell is at the top. Count its chimes.' : 'The view from the top.';

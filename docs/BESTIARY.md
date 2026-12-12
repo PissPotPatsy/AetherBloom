@@ -8,27 +8,27 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ## Contents
 
-- [Creatures](#creatures) (54)
+- [Creatures](#creatures) (55)
 - [Bosses](#bosses) (16)
 
 ## Creatures
 
 | | | | |
 |---|---|---|---|
-| [Hollow Sentry](#hollow-sentry) | [Wick-man](#wick-man) | [Echo](#echo) | [Smoothface](#smoothface) |
-| [Lamp-moth](#lamp-moth) | [Gutterlost](#gutterlost) | [Outrunner](#outrunner) | [Shade-cutter](#shade-cutter) |
-| [The Kept](#the-kept) | [Line-leech](#line-leech) | [Valve-wight](#valve-wight) | [Tag-swarm](#tag-swarm) |
-| [Fare-taker](#fare-taker) | [Reed-wraith](#reed-wraith) | [Eel of the Weir](#eel-of-the-weir) | [Mud-mourner](#mud-mourner) |
-| [Nameburnt](#nameburnt) | [Ash-hound](#ash-hound) | [Claystack](#claystack) | [Smokewife](#smokewife) |
-| [Ember-crow](#ember-crow) | [The Brined](#the-brined) | [Pan-stander](#pan-stander) | [Tank-lamprey](#tank-lamprey) |
-| [Crystal-crab](#crystal-crab) | [The Grafted](#the-grafted) | [Prism-wing](#prism-wing) | [Shardling](#shardling) |
-| [Glass-fox](#glass-fox) | [Shelfback](#shelfback) | [Ink-scribe](#ink-scribe) | [Censorling](#censorling) |
-| [Index-crawler](#index-crawler) | [Margin-ghost](#margin-ghost) | [Clapperjaw](#clapperjaw) | [The Deaf](#the-deaf) |
-| [Belfry-bat](#belfry-bat) | [Weightglass](#weightglass) | [Heron-thing](#heron-thing) | [Empty Boat](#empty-boat) |
-| [Hedge-mimic](#hedge-mimic) | [Toll-bandit](#toll-bandit) | [The Sunken](#the-sunken) | [Letterkin](#letterkin) |
-| [Bell-shard](#bell-shard) | [Coral-sewn](#coral-sewn) | [Unwritten](#unwritten) | [The Leviathan's brood](#the-leviathans-brood) |
-| [Hearth-sitter](#hearth-sitter) | [Dusk-voice](#dusk-voice) | [Footing](#footing) | [Windborne](#windborne) |
-| [Ring-stone](#ring-stone) | [Scatterer](#scatterer) |  |  |
+| [Hollow Sentry](#hollow-sentry) | [Wick-man](#wick-man) | [Echo](#echo) | [The Pruner](#the-pruner) |
+| [Smoothface](#smoothface) | [Lamp-moth](#lamp-moth) | [Gutterlost](#gutterlost) | [Outrunner](#outrunner) |
+| [Shade-cutter](#shade-cutter) | [The Kept](#the-kept) | [Line-leech](#line-leech) | [Valve-wight](#valve-wight) |
+| [Tag-swarm](#tag-swarm) | [Fare-taker](#fare-taker) | [Reed-wraith](#reed-wraith) | [Eel of the Weir](#eel-of-the-weir) |
+| [Mud-mourner](#mud-mourner) | [Nameburnt](#nameburnt) | [Ash-hound](#ash-hound) | [Claystack](#claystack) |
+| [Smokewife](#smokewife) | [Ember-crow](#ember-crow) | [The Brined](#the-brined) | [Pan-stander](#pan-stander) |
+| [Tank-lamprey](#tank-lamprey) | [Crystal-crab](#crystal-crab) | [The Grafted](#the-grafted) | [Prism-wing](#prism-wing) |
+| [Shardling](#shardling) | [Glass-fox](#glass-fox) | [Shelfback](#shelfback) | [Ink-scribe](#ink-scribe) |
+| [Censorling](#censorling) | [Index-crawler](#index-crawler) | [Margin-ghost](#margin-ghost) | [Clapperjaw](#clapperjaw) |
+| [The Deaf](#the-deaf) | [Belfry-bat](#belfry-bat) | [Weightglass](#weightglass) | [Heron-thing](#heron-thing) |
+| [Empty Boat](#empty-boat) | [Hedge-mimic](#hedge-mimic) | [Toll-bandit](#toll-bandit) | [The Sunken](#the-sunken) |
+| [Letterkin](#letterkin) | [Bell-shard](#bell-shard) | [Coral-sewn](#coral-sewn) | [Unwritten](#unwritten) |
+| [The Leviathan's brood](#the-leviathans-brood) | [Hearth-sitter](#hearth-sitter) | [Dusk-voice](#dusk-voice) | [Footing](#footing) |
+| [Windborne](#windborne) | [Ring-stone](#ring-stone) | [Scatterer](#scatterer) |  |
 
 ### Hollow Sentry
 
@@ -93,6 +93,31 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 **Armour.** A direct hit removes one outright; area damage leaves it at a sliver.
 
 **Tell.** It raises a hand to its mouth before Hollow Word.
+
+### The Pruner
+
+![The Pruner: idle, wind-up, strike, cast, hurt, death](media/bestiary/pruner.gif)
+
+*A Choir Warden with shears.* The Glass Orchard, if Vespera is stopped.
+
+| Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
+|---|---|---|---|---|---|
+| 15 | 400 | 34 | 38 | 20 | WEAK radiant ×1.6 · RESISTS ember ×0.55, umbral ×0.55 |
+
+**What it is.** A Choir Warden Vespera keeps for gardens. Where the censer was it holds a pair of long shears ground out of orchard glass, and it walks the rows behind her cutting back whatever she has been refused.
+
+**Why it is like this.** Vespera does not ask twice. When a grove will not let her unmake it, she leaves the Pruner to do what gardeners do to a tree that has grown wrong: take off the new growth, a little at a time, until it is ready to be asked again.
+
+**Attacks**
+
+- **Hush** (`SILENCE 2T · ONE`): Once a fight, at whoever has the most to cast. The veil lifts first.
+- **Cuts Back** (`PHYS 14, SLOW 2T · ONE`): At whoever is warded, hastened or mending first. The shears open wide before it.
+- **Lament** (`UMBRAL 9 · ONE`): A grief sung at one of you. The veil goes still first.
+- **Strike** (`PHYS · ONE`): The shears, closed, swung like a club.
+
+**Armour.** Like any Warden, a mouth and no speaker: silence cannot touch it. Radiant burns it; umbral and ember barely do.
+
+**Tell.** The shears open wide before Cuts Back. The veil stills before Lament.
 
 ### Smoothface
 
@@ -592,7 +617,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 **Tell.** The branch in its arm rings like a struck glass.
 
-**It was someone.** Ash Wren, Tobit Lisle: read the name off it in the light and say it back.
+**It was someone.** Mabry Ashgraft, Tobit Lisle: read the name off it in the light and say it back.
 
 ### Prism-wing
 
@@ -1024,7 +1049,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 **Tell.** The coral opens like a hand.
 
-**It was someone.** Hob Wren: read the name off it in the light and say it back.
+**It was someone.** Tansy Holm: read the name off it in the light and say it back.
 
 ### Unwritten
 
@@ -1147,7 +1172,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 **Attacks**
 
-- **Gust of Ash** (`STORM 4 · ALL`): A gust full of ash and embers, at everyone.
+- **Gust of Ash** (`STORM 3 · ALL`): A gust full of ash and embers, at everyone.
 - **In Your Eyes** (`SLOW 2T · ONE`): Ash in the eyes; it slows you.
 
 **Tell.** It draws in on itself, the way the wind does before it gusts.
@@ -1181,7 +1206,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 18 | 284 | 16 | 20 | 22 | WEAK umbral ×1.5 · RESISTS ember ×0.6 |
+| 18 | 258 | 16 | 20 | 22 | WEAK umbral ×1.5 · RESISTS ember ×0.6 |
 
 **What it is.** A hooded figure on the hilltop with its arms flung out, a fistful of ash leaving each hand and arcing away on the wind. When the handfuls are gone it reaches into its cloak for more.
 
