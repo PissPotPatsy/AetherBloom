@@ -55,6 +55,7 @@ export const GEAR: Gear[] = [
   { id: 'linnet0', name: "Clerk's Pen", slot: 'weapon', who: 'linnet', price: 0, bonus: {}, desc: 'A steel nib from the Registry, still inky.' },
   { id: 'odalys0', name: 'Pyre Brand', slot: 'weapon', who: 'odalys', price: 0, bonus: {}, desc: 'A torch of bound reeds, lit from the pyre.' },
   { id: 'wren0', name: 'Pruning Hook', slot: 'weapon', who: 'wren', price: 0, bonus: {}, desc: 'A gardener’s long hook, its blade ground thin for glass. She holds it with hands she can’t feel.' },
+  { id: 'tollen0', name: 'His Own Clapper', slot: 'weapon', who: 'tollen', price: 0, bonus: {}, desc: 'The iron tongue of his bell, worn bright where it strikes. It is also his voice.' },
   { id: 'ilm0', name: 'Book of Storms', slot: 'weapon', who: 'ilm', price: 0, bonus: {}, traits: { words: 0.25 }, desc: 'His own book. Fewer pages than it had. He pays for blows out of it.' },
   // Weapons.
   { id: 'sera1', name: 'Wick-Steel Blade', slot: 'weapon', who: 'sera', price: 320, bonus: { atk: 5 }, traits: { strike: 'radiant', blend: 0.6 }, desc: 'Steel quenched in lamp oil. It cuts with light, which the Choir cannot bear.' },
@@ -150,7 +151,7 @@ export function freshInventory(): Inventory {
   return {
     light: 60,
     levels: freshLevels(),
-    spells: { sera: [], bryn: [], linnet: [], odalys: [], ilm: [], wren: [] },
+    spells: { sera: [], bryn: [], linnet: [], odalys: [], ilm: [], wren: [], tollen: [] },
     mana: {},
     marks: 60,
     items,
@@ -162,6 +163,7 @@ export function freshInventory(): Inventory {
       odalys: { weapon: 'odalys0', wear: null },
       ilm: { weapon: 'ilm0', wear: null },
       wren: { weapon: 'wren0', wear: null },
+      tollen: { weapon: 'tollen0', wear: null },
     },
   };
 }
@@ -219,7 +221,10 @@ export function equippedDef(key: HeroKey, lv = levelOf(key)): UnitDef {
   const wear = gear(inv.equip[key].wear);
   // A tome can teach early what a hero learns later by level (Radiance): list it once.
   const skills = [...skillsAt(key, lv), ...tomeSkills(inv.spells?.[key] ?? [])].filter((sk, i, all) => all.findIndex((o) => o.id === sk.id) === i);
-  return { ...base, stats, skills, affinities: { ...base.affinities, ...(wear?.guard ?? {}) } };
+  // What is worn stacks with what the hero already shrugs off (Tollen and storm), rather than replacing it.
+  const affinities: Record<string, number> = { ...base.affinities };
+  for (const [el, v] of Object.entries(wear?.guard ?? {})) affinities[el] = (affinities[el] ?? 1) * (v as number);
+  return { ...base, stats, skills, affinities };
 }
 
 /** What putting a piece on a hero would change, stat by stat, against what they have on now. */

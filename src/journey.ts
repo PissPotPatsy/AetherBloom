@@ -105,7 +105,8 @@ interface Errand {
 
 const hamlet = (name: string): { x: number; y: number } => {
   const h = HAMLETS.find((v) => v.name === name)!;
-  return { x: Math.round(h.x), y: Math.round(h.y) };
+  // The cell the hamlet's middle is in (rounding up put four errands in the field beside their hamlet).
+  return { x: Math.floor(h.x), y: Math.floor(h.y) };
 };
 
 export const ERRANDS: Errand[] = [
@@ -189,8 +190,14 @@ export function dangerOf(region: Region): number {
 }
 
 /** The company's level, for comparing with a country's danger: the four who walk the road. */
+/** Who is on the road now. main.ts sets it from the roster, so the road counts Ilm, Wren and Tollen, and stops counting whoever has gone. */
+let roadCompany: HeroKey[] = ['sera', 'bryn', 'linnet', 'odalys'];
+export function setRoadCompany(keys: HeroKey[]): void {
+  if (keys.length) roadCompany = [...keys];
+}
+
 export function companyLevel(): number {
-  const keys: HeroKey[] = ['sera', 'bryn', 'linnet', 'odalys'];
+  const keys = roadCompany;
   return Math.round(keys.reduce((n, k) => n + (inv.levels[k]?.lv ?? 1), 0) / keys.length);
 }
 
@@ -199,7 +206,8 @@ const REGION_LABEL: Partial<Record<Region, string>> = { downs: 'the Ember Downs'
 /** What lives where: the creatures a fight in each region draws from. */
 function kinFor(region: Region): string[] {
   const list = Object.values(KIN)
-    .filter((k) => k.regions.includes(region))
+    // The drowned are the Flood's: before it, the river mouth has only what the river always had.
+    .filter((k) => k.regions.includes(region) && (k.tier < 4 || world.act >= 3))
     .map((k) => k.id);
   if (region === 'vell') list.push('wickman', 'sentry');
   if (region === 'mouth' || region === 'edge') list.push('echo');
@@ -334,6 +342,8 @@ export class Journey {
   private step(dx: number, dy: number): JourneyOut {
     const nx = Math.max(0, Math.min(WORLD_W - 1, this.x + dx));
     const ny = Math.max(0, Math.min(WORLD_H - 1, this.y + dy));
+    // Walking into the edge of the world is not a step: no day turns, and nothing comes.
+    if (nx === this.x && ny === this.y) return null;
     const to = cellAt(nx, ny, world.act);
     if (BLOCKED.includes(to.terrain)) {
       this.note = to.terrain === 'edge' ? 'Past here the world is not sung yet.' : 'Open water. There is no road across it.';
@@ -409,8 +419,10 @@ export class Journey {
       this.say([...errand.says.map((t) => [errand.who, t] as Line), ['', `Rumour noted: ${errand.rumour}`]]);
       return null;
     }
-    const talk = BANTER[to.region];
-    if (talk && roll < 0.5) {
+    // Only talk between people who are both still on the road.
+    const names: readonly string[] = ['sera', 'bryn', 'linnet', 'odalys', 'ilm', 'wren', 'tollen'];
+    const talk = BANTER[to.region]?.filter((lines) => lines.every(([who]) => !names.includes(who) || (roadCompany as string[]).includes(who)));
+    if (talk?.length && roll < 0.5) {
       this.say(talk[Math.floor(this.rng() * talk.length)]);
       return null;
     }
@@ -551,7 +563,7 @@ export class Journey {
     s.text(134, 13, 'DANGER', INK.slate);
     s.text(141, 13, String(danger), danger >= lv + 5 ? INK.ember : danger > lv ? INK.brass : INK.sage);
     s.text(145, 13, `PARTY LV ${lv}`, INK.slate);
-    const mana = manaShare(['sera', 'bryn', 'linnet', 'odalys']);
+    const mana = manaShare(roadCompany);
     s.text(134, 14, 'MANA', INK.slate);
     s.bar(141, 14, 15, mana, mana < 0.35 ? INK.ember : INK.teal, INK.dust);
     s.text(134, 15, `step ${this.steps}`, INK.dust);
@@ -580,7 +592,7 @@ export class Journey {
     if (this.note) s.paragraph(2, 41, 128, this.note, INK.dust, 1);
     s.text(2, 43, '@ the party    ? a place not yet seen    @ seen    ! an errand    O an old place    ~ water    " moor    & woods    m hamlets    : roads', INK.dust);
     if (this.mode === 'map') {
-      s.text(2, 47, this.atTamsin() ? "ARROWS  walk     Z  Tamsin Quill's boat     X  back to the map of Vell" : 'ARROWS  walk     Z  look around     X  back to the map of Vell', this.atTamsin() ? INK.gold : INK.slate);
+      s.text(2, 47, this.atTamsin() ? "ARROWS  walk     Z  Tamsin Quill's boat     X  menu: save, map of Vell" : 'ARROWS  walk     Z  look around     X  menu: save, map of Vell', this.atTamsin() ? INK.gold : INK.slate);
       s.paragraph(2, 50, 128, 'Every step turns the day a little. Out here there are fights with what lives in each country, people with rumours worth following, and places worth stopping for.', INK.dust, 3);
     }
   }

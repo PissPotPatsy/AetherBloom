@@ -7,7 +7,7 @@ import { Fine, fine } from './fine';
  * expression with the scene. Inserts are close-ups of things: a shade being cut, a lamp in two hands.
  */
 
-export type PortraitKey = 'sera' | 'aubel' | 'dace' | 'bryn' | 'linnet' | 'maud' | 'vespera' | 'baker' | 'odalys' | 'pell' | 'ilm' | 'tamsin' | 'hesk' | 'ashgrey' | 'cinder' | 'effie' | 'isk' | 'amos' | 'wren' | 'sallow' | 'ottilie';
+export type PortraitKey = 'sera' | 'aubel' | 'dace' | 'bryn' | 'linnet' | 'maud' | 'vespera' | 'baker' | 'odalys' | 'pell' | 'ilm' | 'tamsin' | 'hesk' | 'ashgrey' | 'cinder' | 'effie' | 'isk' | 'amos' | 'wren' | 'sallow' | 'ottilie' | 'tollen';
 export type Expr = 'calm' | 'smile' | 'sad' | 'shock' | 'sing' | 'blank';
 
 interface Look {
@@ -55,6 +55,8 @@ const LOOKS: Record<PortraitKey, Look> = {
   sallow: { skin: INK.bone, shade: INK.dust, coat: INK.sage, coatLit: INK.frost, coatDark: INK.teal, hair: INK.bone, hairDark: INK.dust, eye: INK.sage, head: 'cap', age: 2, collar: INK.frost },
   // Ottilie Quaire, the Registrar: grey hair in a clerk's bun, spectacles, slate eyes, plum and gold, ink to the wrist.
   ottilie: { skin: INK.bone, shade: INK.dust, coat: INK.plum, coatLit: INK.lilac, coatDark: INK.panel, hair: INK.dust, hairDark: INK.slate, eye: INK.slate, head: 'bun', age: 1, spectacles: true, collar: INK.gold },
+  // Tollen: a bell where the face was, a warm eye in the slit, the ringer's scarf at the neck.
+  tollen: { skin: INK.brass, shade: INK.dust, coat: INK.slate, coatLit: INK.dust, coatDark: INK.panel, hair: INK.brass, hairDark: INK.dust, eye: INK.gold, head: 'cap', collar: INK.ember },
   amos: { skin: INK.paper, shade: INK.frost, coat: INK.frost, coatLit: INK.paper, coatDark: INK.teal, hair: INK.paper, hairDark: INK.bone, eye: INK.teal, head: 'curls', age: 2, collar: INK.bone },
 };
 
@@ -80,6 +82,7 @@ const NAMES: Record<PortraitKey, string> = {
   wren: 'WREN ASHGRAFT',
   sallow: 'HOB SALLOW',
   ottilie: 'OTTILIE QUAIRE',
+  tollen: 'TOLLEN',
 };
 
 function hash(x: number, y: number): number {
@@ -98,10 +101,62 @@ export interface PortraitState {
 }
 
 /**
+ * Tollen: not a face. A bell where the head was, one slit of an eye that is warm, the clapper that is his voice,
+ * and a ringer's scarf still knotted round the neck of the urn.
+ */
+function paintBellBust(f: Fine, cx: number, top: number, t: number, st: PortraitState): void {
+  // He rings a little when he speaks: the bell rocks on its neck and the clapper swings under it.
+  const swing = st.talking ? Math.sin(t * 9) * 2.2 : Math.sin(t * 1.3) * 0.6;
+  const by = top + 26;
+  const sx = (y: number): number => (swing * (62 - (y - by))) / 62;
+  // The dome and the flared lip, gold where the light from the left rakes it, dust on the far side.
+  for (let y = 0; y <= 58; y++) {
+    const half = y < 26 ? Math.sqrt(Math.max(0, 1 - ((26 - y) / 26) ** 2)) * 21 : 21 + ((y - 26) / 32) * 9;
+    const mid = cx + sx(by + y);
+    for (let x = Math.ceil(mid - half); x <= Math.floor(mid + half); x++) {
+      const u = (x - (mid - half)) / (2 * half);
+      f.plot(x, by + y, u < 0.2 ? INK.gold : u > 0.8 ? INK.dust : u > 0.62 && (x + y) % 2 === 0 ? INK.dust : INK.brass);
+    }
+  }
+  // The crown it hung by, and two worn bands.
+  f.rect(cx - 3 + Math.round(sx(by - 4)), by - 5, 7, 6, INK.dust);
+  f.line(cx - 18 + sx(by + 18), by + 18, cx + 18 + sx(by + 18), by + 18, INK.dust);
+  f.line(cx - 29 + sx(by + 57), by + 57, cx + 29 + sx(by + 57), by + 57, INK.gold);
+  f.line(cx - 30 + sx(by + 58), by + 58, cx + 30 + sx(by + 58), by + 58, INK.gold);
+  // The slit: narrower when he is sad, wide open when he is startled, shut on a blank.
+  const eh = st.expr === 'blank' ? 0 : st.expr === 'sad' ? 2 : st.expr === 'shock' ? 6 : 4;
+  const ex = cx - 12 + Math.round(sx(by + 30));
+  f.rect(ex - 1, by + 28, 26, 8, INK.ink);
+  if (eh) f.rect(ex + 1, by + 32 - Math.ceil(eh / 2), 22, eh, st.expr === 'shock' ? INK.paper : INK.gold);
+  if (eh && st.expr !== 'sad') f.rect(ex + 9, by + 32 - Math.ceil(eh / 2), 5, eh, INK.paper);
+  // The clapper, which is his voice.
+  const clap = cx + (st.talking ? Math.sin(t * 9 + 1.2) * 7 : Math.sin(t * 1.3 + 1) * 1.5);
+  f.line(cx + sx(by + 58), by + 59, clap, by + 66, INK.dust);
+  f.ellipse(clap, by + 68, 3.5, 3.5, INK.brass);
+  f.ellipse(clap - 1, by + 67, 1.2, 1.2, INK.gold);
+  // The neck of the urn, and the scarf knotted on it, its ends hanging.
+  f.rect(cx - 5, by + 74, 10, 10, INK.brass);
+  f.line(cx - 5, by + 74, cx - 5, by + 83, INK.gold);
+  const shell = (x: number): number => (x < cx - 22 ? INK.lilac : x > cx + 18 ? INK.slate : INK.dust);
+  f.poly([[cx - 36, top + 128], [cx - 33, top + 104], [cx - 20, top + 94], [cx + 20, top + 94], [cx + 33, top + 104], [cx + 36, top + 128]], shell);
+  f.line(cx - 34, top + 112, cx + 34, top + 112, INK.brass);
+  f.line(cx - 34, top + 113, cx + 34, top + 113, INK.brass);
+  for (let x = cx - 30; x <= cx + 30; x += 6) f.plot(x, top + 112, INK.gold);
+  f.rect(cx - 12, by + 78, 24, 6, INK.ember);
+  f.line(cx - 12, by + 78, cx + 11, by + 78, INK.rose);
+  f.poly([[cx + 4, by + 84], [cx + 10, by + 84], [cx + 13, by + 100], [cx + 7, by + 100]], INK.ember);
+  f.poly([[cx + 9, by + 84], [cx + 14, by + 84], [cx + 20, by + 96], [cx + 15, by + 97]], INK.rose);
+}
+
+/**
  * One head and shoulders, painted into the dot layer with its centre-top at (cx, top) in dots.
  * The figure faces right of frame (toward the middle of the page) when facing = 1, left when -1.
  */
 export function paintBust(f: Fine, cx: number, top: number, t: number, key: PortraitKey, st: PortraitState, facing: 1 | -1 = 1): void {
+  if (key === 'tollen') {
+    paintBellBust(f, cx, top, t, st);
+    return;
+  }
   const L = LOOKS[key];
   const hx = cx;
   const hy = top + 52;
@@ -435,6 +490,16 @@ export function drawPortrait(s: Screen, x: number, y: number, w: number, h: numb
     const L = LOOKS[key];
     const mx = Math.floor(x + w / 2);
     const my = y + Math.floor(h / 2) - 2;
+    if (key === 'tollen') {
+      // A bell, one slit, a clapper, a scarf.
+      s.fill(mx - 9, my + 9, 18, h - (my + 9 - y) - 1, INK.dust);
+      s.fill(mx - 5, my - 8, 10, 3, INK.brass);
+      s.fill(mx - 7, my - 5, 14, 8, INK.brass);
+      s.fill(mx - 9, my + 3, 18, 2, INK.gold);
+      if (st.expr !== 'blank') s.fill(mx - 4, my - 1, 8, 1, st.expr === 'shock' ? INK.paper : INK.gold);
+      s.set(mx + (st.talking && Math.sin(t * 9) > 0 ? 1 : 0), my + 5, 'o', INK.slate, INK.ink);
+      s.fill(mx - 4, my + 7, 8, 2, INK.ember);
+    } else {
     s.fill(mx - 9, my + 8, 18, h - (my + 8 - y) - 1, L.coat);
     s.fill(mx - 7, my - 9, 14, 6, L.head === 'veil' || L.head === 'hood' || L.head === 'shawl' ? L.coat : L.hair);
     s.fill(mx - 5, my - 4, 10, 11, L.head === 'veil' ? INK.dust : INK.bone);
@@ -443,6 +508,7 @@ export function drawPortrait(s: Screen, x: number, y: number, w: number, h: numb
       s.set(mx + 2, my, 'o', INK.ink, INK.bone);
     }
     s.set(mx, my + 4, st.talking && Math.sin(t * 19) > 0 ? 'o' : '-', INK.rose, INK.bone);
+    }
   }
   const name = NAMES[key];
   s.fill(x + 1, y + h - 2, w - 2, 1, INK.ink);

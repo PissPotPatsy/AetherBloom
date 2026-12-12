@@ -505,7 +505,7 @@ for (const k of Object.values(KIN)) {
   if (!k.names) continue;
   FOE_NAMES[k.id] = k.names.map(([id]) => ({ id }));
   for (const [id, name, note] of k.names) {
-    if (!NAMES[id]) NAMES[id] = { name, where: `Read off ${k.name.toLowerCase().startsWith('the ') ? k.name.toLowerCase() : `a ${k.name.toLowerCase()}`}, in a fight`, tag: name.toUpperCase(), note };
+    if (!NAMES[id]) NAMES[id] = { name, where: `Read off ${k.name.toLowerCase().startsWith('the ') ? k.name.toLowerCase() : `${/^[aeiou]/i.test(k.name) ? 'an' : 'a'} ${k.name.toLowerCase()}`}, in a fight`, tag: name.toUpperCase(), note };
   }
 }
 

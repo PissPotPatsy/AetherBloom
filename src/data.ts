@@ -1,7 +1,7 @@
 export type Element = 'none' | 'ember' | 'frost' | 'storm' | 'radiant' | 'umbral' | 'verdant';
 export type StatusKind = 'burn' | 'slow' | 'haste' | 'silence' | 'ward' | 'regen';
 export type TargetKind = 'foe' | 'foes' | 'ally' | 'allies' | 'self';
-export type HeroKey = 'sera' | 'bryn' | 'linnet' | 'odalys' | 'ilm' | 'wren';
+export type HeroKey = 'sera' | 'bryn' | 'linnet' | 'odalys' | 'ilm' | 'wren' | 'tollen';
 export type FoeKey = 'sentry' | 'warden' | 'pruner' | 'vespera1' | 'vespera2' | 'echo' | 'wickman';
 
 export interface Stats {
@@ -250,6 +250,49 @@ const PETALFALL: Skill = {
   fx: 'lumen',
 };
 
+// Tollen, a Hollow Sentry who remembers being a man: the clapper is his voice, and he rings to stay himself.
+const TOLL: Skill = {
+  id: 'clapper',
+  name: 'Toll',
+  cost: 4,
+  element: 'storm',
+  target: 'foe',
+  power: 16,
+  kind: 'phys',
+  status: 'slow',
+  turns: 1,
+  desc: 'The clapper swung through, and the whole bell after it. Storm, physical, then Slow 1.',
+  fx: 'strike',
+};
+
+const DAMPEN: Skill = {
+  id: 'dampen',
+  name: 'Dampen',
+  cost: 12,
+  element: 'none',
+  target: 'allies',
+  power: 0,
+  kind: 'buff',
+  status: 'ward',
+  turns: 2,
+  desc: 'He stills his own bell mid-swing, and every blow on the company lands dull. Ward 2, everyone.',
+  fx: 'wardAll',
+};
+
+const OWN_NAME: Skill = {
+  id: 'ringName',
+  name: 'Rings His Name',
+  cost: 6,
+  element: 'radiant',
+  target: 'self',
+  power: 34,
+  kind: 'heal',
+  status: 'regen',
+  turns: 2,
+  desc: 'TOL-LEN, twice, to stay himself. Heals him, then Regen 2, and everything turns toward the sound.',
+  fx: 'glintward',
+};
+
 const SALT_LINE: Skill = {
   id: 'saltLine',
   name: 'Salt Line',
@@ -395,6 +438,17 @@ export const HEROES: UnitDef[] = [
     skills: [TEND, PRUNE, PETALFALL],
     foe: false,
   },
+  {
+    id: 'tollen',
+    name: 'Tollen',
+    short: 'TOLLEN',
+    role: 'Hollow ringer',
+    sprite: 'tollen',
+    stats: { hp: 142, mp: 30, atk: 30, def: 34, mag: 14, res: 22, spd: 12, lck: 10 },
+    affinities: { storm: 0.7 },
+    skills: [TOLL, DAMPEN, OWN_NAME],
+    foe: false,
+  },
 ];
 
 export const FOES: Record<string, UnitDef> = {
@@ -509,7 +563,7 @@ export const PROLOGUE: Array<{ kicker: string; title: string; body: string }> = 
   },
 ];
 
-export type EncounterId = 'oil' | 'ferry' | 'row' | 'clock' | 'court' | 'under' | 'guild' | 'road' | 'boss' | 'wake' | 'downs' | 'old' | 'salt' | 'glass' | 'quire';
+export type EncounterId = 'oil' | 'ferry' | 'row' | 'clock' | 'court' | 'under' | 'guild' | 'road' | 'boss' | 'wake' | 'downs' | 'old' | 'salt' | 'glass' | 'quire' | 'bell';
 
 /** Act I: the districts of Vell the party can still save, in the order the map lists them. */
 export const DISTRICTS: Array<{
@@ -623,6 +677,12 @@ export const CODEX_HEROES: Array<{ key: HeroKey; title: string; text: string; qu
     title: 'WREN ASHGRAFT · GLASS GARDENER',
     text: 'Tall and narrow, in a violet gardener’s smock with the sleeves rolled. Both arms glass from the fingertips to the elbows, clear, with the light going through them; she can’t feel her hands. A long pruning hook. She hears the grafted dead, and tends them.',
     quote: '"They don’t want to be kept. They want to be remembered. It isn’t the same."',
+  },
+  {
+    key: 'tollen',
+    title: 'TOLLEN · A RINGER, WORN INTO HIS BELL',
+    text: 'A Hollow Sentry who remembers being a man: a bell with no legs, hovering a hand above its own shadow, a ringer’s scarf still knotted where his neck was. His voice comes from the clapper. He rings his own name every dawn to stay himself, and slowly, heavily, he will stand in front of anything.',
+    quote: '"TOL-LEN. TOL-LEN. …Still here. Good."',
   },
 ];
 

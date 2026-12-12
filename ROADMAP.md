@@ -17,7 +17,7 @@ How to read it:
 
 Built and playable: the prologue in full (Vell at dusk on foot, the Reading, Backwards, the run); Act I's Ferry Steps, Lampwrights' Row (the ward fight), the Oil Market (the Wick-mother) and the Drowned Court (the Warden, Vespera the Veil, the glimpse); Under-Vell (The Long Feed) with the ledger; the first halls of Old Lethe (the Letting Gallery, the Sounding Hall explored, the Kept, the round door); the road across the whole 64×36 world with fights, banter, rumours and first sightings; all sixty-three foes and all sixteen bosses (the late ones only from the codex or the road); levels to 99 with 39 skills; Nan Tolly's and Tamsin Quill's shops with spells; mana on the road and Waystones; the guide (sixteen lessons); weight on every blow; recorded sound; phone play and install.
 
-Not built: the chapters of Acts II, III and IV as story (their places, foes and bosses exist; their people, scenes and choices don't); Wren, Tollen and Vespera as party members; the Quiet and the sea; the offers; the endings; six of the seven side stories.
+Not built: Chapter 14 on (the places, foes and bosses of Acts III and IV exist; their people, scenes and choices don't); Vespera as a guest in the party; the Quiet and the sea; the offers; the endings; six of the seven side stories.
 
 ---
 
@@ -83,7 +83,7 @@ Not built: the chapters of Acts II, III and IV as story (their places, foes and 
 - [x] Test `test_leaving.py` plays both ways; `play_act1c`/`play_act1w` skip to the card.
 - [ ] Sera's hand drawn see-through (the sprite's left hand, from this chapter on, fading further as streets are lost).
 - [ ] Odalys's absence felt everywhere: the shop, the codex and the party talk should not list her; she is found in the Still (Chapter 21).
-- [ ] The Waystone night for Act I (see 2.8).
+- [x] The Waystone nights for Act I (see 2.8): Linnet's tallies at the foot of the tower after Chapter 5, and Ilm reading aloud on the water in Chapter 7, before the voice comes (flag `night:ilm`).
 
 ### Side chapter: Under-Vell, The Long Feed
 - [x] Built and playable, with the ledger, the Letting, Hesper and both choices.
@@ -104,7 +104,7 @@ Build each when the first chapter that needs it is built, not before.
 ### 2.1 Story scenes
 - [ ] **A scripted-street runner.** Chapters 1 and 5 hard-code their beats in `Walk` (`wakeBeats`, `towerBeats`). Turn them into data: a list of beats with a trigger (x past, fight won, line done), lines, a fight, and a stage change, so each chapter's streets are a table, not code. Do it before Chapter 7's dawn street.
 - [x] **Cutscenes from anywhere**: `src/scenes.ts` (data) played by `Walk.scene`, with figures (heroes, townsfolk, a fire, sleepers) and a drowned Court. Used for the Court's offers, Maud, Aubel and the first Waystone night.
-- [ ] **Portraits** for everyone who speaks in a cutscene. Missing: Odalys, Ilm, Pell, Nan Tolly, Hesper Vane, Tamsin Quill, Hesk Fenn, Cinder, Isk Marrow, Grandfather Salt, Bryn's sister, Wren, Ysolde, Ottilie Quaire, Tollen, Vespera unveiled (Act IV), the Keeper of the Still. Each needs a look, its expressions (calm, smile, sad, shock, sing, blank) and a voice in `personality.ts`.
+- [~] **Portraits** for everyone who speaks in a cutscene. Built: Sera, Bryn, Linnet, Odalys, Ilm, Wren, Aubel, Dace, Maud, the baker, Vespera, Pell, Tamsin, Hesk, Cinder, the woman in ash-grey, Effie, Isk, Grandfather Salt, Hob Sallow, Ottilie, Tollen (a bell). Missing: Nan Tolly, Hesper Vane, Ysolde (she is in the Mother Pane's glass, in fine print, for now), Vespera unveiled (Act IV), the Keeper of the Still.
 - [ ] **The story-flag registry.** Every choice the endings remember, written down in one place (`src/story.ts`), saved, shown in a debug hook: `wick` (Maud), `lines` (Under-Vell), `offer_odalys`, `offer_ilm`, `offer_tollen`, `offer_sera`, `salt` (Grandfather Salt), `grove` (the Glass Orchard), `ilm_name` (read into the lantern), the held and let-go counts, which memories were given to Ilm, Cinder's name, the seedlings carried.
 - [ ] **Save version 2.** The save is `v: 1`; story flags, chapter, roster changes (someone left), the sea, the Quiet's position. Old saves load into v2 with defaults.
 - [ ] **Chapter select for testing** (`?chapter=8`), building a plausible save for that point: level, roster, flags, inventory.
@@ -116,8 +116,8 @@ Build each when the first chapter that needs it is built, not before.
 - [ ] Every consequence listed under the chapters and endings wired to the flag.
 
 ### 2.3 The party grows to seven
-- [ ] **Wren Ashgraft** (joins Ch 11): hero def, sprite in fine print with glass to the elbows (creeping with the story), weapon kind (glass shears), skills by level, growth shape (between the fighters and the casters), personality and voice, death, Together gifts, shop weapons and wearables, lessons. Glass hands carry the lantern without burning (Act IV).
-- [ ] **Tollen** (joins Ch 13): a Hollow Sentry who remembers being a man; the bell is his body, the voice from the clapper; rings his own name at dawn. Hero def, sprite, weapon (the clapper), skills (rings, tolls, dampening), growth (slow, heavy, high health), voice, death that is not a death until Ch 14's crack.
+- [x] **Wren Ashgraft** (joins Ch 11, built): hero def, fine-print sprite with glass to the elbows following the grove's choice, the pruning hook (swing `shears`), eleven skills by level, growth between the fighters and the casters, voice and barks, death in glass, Together gifts, the Mother-Pane Shears. Still: a lesson if any of her moves needs one; glass hands carry the lantern without burning (Act IV).
+- [x] **Tollen** (joins Ch 13, built): a Hollow Sentry who remembers being a man; the bell is his body, the voice from the clapper; rings his own name at dawn. Hero def, fine-print figure (the Sentry with a warm eye and a ringer's scarf) and a bell for a portrait, His Own Clapper, eleven skills by level (Rings His Name draws every blow to him), growth slow and heavy, voice and barks, Together gifts (he guards, as Bryn does). Still: a death that is not a death until Ch 14's crack; a tome and a second weapon of his own; walk chatter.
 - [ ] **Vespera, guest** (Ch 22 to 24): fights beside them, not commanded (or commanded with a reduced menu). Decide which, then build.
 - [ ] Switch, the party window and the bench with seven: three in the light, four waiting. Check every screen that lists heroes fits seven.
 - [ ] Skills: the level table has 39 skills for five heroes; add Wren's and Tollen's, and the story-beat skills (Last Rite in Ch 16).
@@ -137,7 +137,7 @@ Build each when the first chapter that needs it is built, not before.
 
 ### 2.6 Special sequences
 - [x] **Timed theft** (Ch 9, built): Sera thins on screen each minute the lantern is gone while the party crosses the moor.
-- [ ] **The split** (Ch 12): play alternates between Sera breaking out of a glass cell and Linnet leading the others through the Stacks; two parties, two positions, one save.
+- [x] **The split** (Ch 12, built): play alternates between Sera breaking out of a glass cell and Linnet leading the others through the Stacks; two parties, two positions, one save.
 - [ ] **Menus with holes** (Ch 15): greyed skills, an empty party slot she can't remember filling, I— where Ilm's name was; the Lantern capped at half.
 - [ ] **Giving Ilm back** (Ch 17): each companion picks a memory of Ilm from scenes they actually saw; needs a "scenes seen" log kept from the start.
 - [ ] **Taking a turn at the rope** (Ch 19) and **Vespera's name passed one syllable each** (Ch 22): a shared beat, one input per party member, no gap.
@@ -156,7 +156,7 @@ The craft guide's rules, as work. Every beat in this roadmap also passes the bea
 - [x] **Names end fights quietly.** No victory music and no victory bark when the last foe goes by name: the hymn's first phrase on one bell (`given`), and the page reads GIVEN BACK with the names (Aubel, Hesk Fenn, Ottilie Quaire for the bosses that go by another name).
 - [~] **The hymn as the one melody.** Built: the hymn written as three lines (`HYMN` in audio.ts); the Reading sings the first two and stops on the leading note; Backwards is the same notes last to first (`backwardsOf`); the title's music box plays it; the dusk waltz already opens on its first line; the quiet name ending plays its first phrase; the whole hymn, last line and all, is the `hymn` track waiting for the Bloom. Built since: Vespera's theme (the hymn's first lines sung backwards over a drone), Sera's (flute, in the hymn's key), Ilm's (the hymn on a bell with a cantor line), the Reedways' quote in the major. Still: each other place's quote, Hold's loop and Release's lullaby. Write the hymn as a melody (from the Reading's voice line), then rebuild the tracks from it: Backwards as the hymn reversed (computed from the same notes), Vespera's theme, Sera's (its first line), Ilm's (a cantor line under it), each place's quote of it in its own instrument. The prologue's Reading stops before the last line; the full hymn is played only at the end of the Bloom; Hold loops it short of the end; Release has a lullaby instead.
 - [ ] **Trim the wick** as the gesture of the game: the prologue's prompt (built), Tobin's lamp (built as a line; make it the same prompt), Chapter 7's oldest flame, the Bloom's last prompt.
-- [~] **Waystone nights.** Built: the first, after Chapter 5 (Linnet's tallies by the fire; flag `night:linnet`). Still: one per chapter from Chapter 8, and the log Chapter 17 reads. After each chapter's last fight, a short night scene at a Waystone with one companion doing something ordinary. Keep a log of which nights the player saw (Chapter 17 offers them as memories of Ilm; the Bloom recalls them). From Chapter 8 on, one per chapter; Act I gets one at the Clock Tower's foot after Chapter 5 and one on the water in Chapter 7.
+- [x] **Waystone nights.** Built: after each chapter's last fight, a short night by a Waystone with one companion doing something ordinary (`NIGHTS` in scenes.ts, played by `restAtWaystone` in main.ts): Linnet's tallies (Ch 5), Ilm reading on the water (Ch 7), Bryn teaching Linnet a barge hitch (Ch 8), Odalys rewrapping her arm, or Ilm warming his frost hands if she has gone (Ch 9), Bryn salting the stew (Ch 10), Wren talking to her glass (Ch 11), Linnet counting again without her ring (Ch 12). Each sets `night:<id>` in the order seen; `nightsSeen()` is the log Chapter 17 will read. Every chapter from here gets one.
 - [ ] **The held-back colour.** A sixteenth ink, a living green, unused anywhere until the aetherblooms.
 - [ ] **The player's credits.** The ledger keeps the order names were read; every ending's credits list them with what became of each.
 
@@ -214,14 +214,17 @@ Wren and Tollen join. The road already crosses this country; each chapter turns 
 - [x] **The split** (2.6): played in turns. Sera in the glass case, the soot of her lamp going up the pipe, thinning (the room shows through her); Linnet leading the others through the drowned Stacks by the clerks' stair, fighting without Sera (the roster drops her while `taken` and not `freed`). Sera gets out by reading a junior clerk, Tam Ivers, his own name off his cuff.
 - [x] **Boss: the Censor**, moved from the road into the drowned Stacks: fought by the whole company once Sera is out (flag `freed`), in front of the Stacks themselves.
 - [x] Linnet's clerk's ring left on the Registrar's desk; the escape down the glass canals, the Registry's barges following toward the Bellwold.
-- [ ] Still to do: a Waystone night after the chapter; Sera's thinning carrying into the fight (she starts it worn).
+- [x] Sera's thinning carries into the Censor fight: she starts it with health and mana taken by the case, a line in the log, and drawn see-through (`battle.seraWorn`). Solid again after.
+- [x] The chapter's Waystone night: Linnet counting again below Quire, without her ring.
 
 ### Chapter 13: The Bellwold (11:40 to 13:10) · dawn and dusk
-- [ ] Hill towns crowded with bell towers; wax in ears; shouting; the Hollow Sentries as worn-down ringers.
-- [ ] **Tollen joins** (2.3): rings his own name at dawn (seen at dawn).
-- [ ] **The weight-glass** in the Ever-Bell's tower; cellars full of black water; "Vespera was not lying."
-- [ ] **Ilm's confession** at the bell (a long cutscene; Ilm's portrait): Vespera his student, her family, his refusal, his desertion, the storms over services.
-- [ ] **The key**: the reversed song stops only for a whole name sung forward without a gap; Ilm has no whole name left.
+- [x] Hill towns crowded with bell towers; wax in ears; shouting; the Hollow Sentries as worn-down ringers. Built as `Walk.bellwold` (streets `belltown`, `evertower`): dusk with the towers pealing, then dawn, then the tower by day. The Deaf are the first fight; Clapperjaws on the road up; Belfry-bats, then a Weightglass and a bat on the stair. All at the Bellwold's level (19).
+- [x] **Tollen joins** (2.3): rings his own name at dawn (seen at dawn), at the level of the three most seasoned of the company, and stands second in the line until the chapter ends.
+- [x] **The weight-glass** in the Ever-Bell's tower; cellars full of black water; "Vespera was not lying." (Ilm says it.)
+- [x] **Ilm's confession** at the bell: Vespera his student, her family, his refusal, his desertion, the storms over services. He loses one word (the good one); the sentence he said to her comes out whole, in silence.
+- [x] **The key**: one whole name sung forward without a gap; Ilm has one syllable left. Sera says it.
+- [x] The chapter's Waystone night: Tollen keeping the hours, ringing three very softly.
+- Knowing departure: rule 7 of the craft guide says dusk means Vell. The Bellwold opens at dusk because The Story has its names rung at dawn and dusk, and the chapter needs both.
 
 ### Chapter 14: The Breaking of the Bell (13:10 to 14:10) · day going black
 - [ ] Ottilie arrives with the Registry barges and **the Concordance**. Linnet calls her Ottilie for the first time.

@@ -106,6 +106,7 @@ export const GIFT: Record<HeroKey, { gift: Gift; element: Element; status: Statu
   odalys: { gift: 'fire', element: 'ember', status: 'burn' },
   ilm: { gift: 'word', element: 'frost', status: 'slow' },
   wren: { gift: 'mend', element: 'verdant', status: 'slow' },
+  tollen: { gift: 'guard', element: 'storm', status: 'slow' },
 };
 
 /** The name a pair goes by when they act as one. */
@@ -125,6 +126,12 @@ const PAIR: Record<string, string> = {
   'linnet|wren': 'Pressed Flowers',
   'odalys|wren': 'The Glassblower',
   'ilm|wren': 'Frost on the Pane',
+  'sera|tollen': 'Dawn Bell',
+  'bryn|tollen': 'Anchor and Bell',
+  'linnet|tollen': 'The Hours',
+  'odalys|tollen': 'Warm Bronze',
+  'ilm|tollen': 'The Cantor’s Bell',
+  'tollen|wren': 'Glass Chime',
 };
 
 export function pairName(a: HeroKey, b: HeroKey): string {
@@ -142,7 +149,7 @@ const GIFT_DOES: Record<Goal, Record<Gift, string>> = {
   },
   shield: {
     light: 'turns the lantern up',
-    guard: 'Bryn draws every blow',
+    guard: 'whoever guards draws every blow',
     mend: 'mends a little each turn',
     fire: 'burns whoever strikes',
     word: 'clears silence',

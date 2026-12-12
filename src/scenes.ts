@@ -1,4 +1,5 @@
-import type { SceneSpec } from './walk';
+import type { Figure, SceneSpec } from './walk';
+import type { HeroKey } from './data';
 import { INK } from './render';
 
 /**
@@ -19,7 +20,7 @@ export function courtOffers(withOdalys: boolean): SceneSpec {
     drowned: true,
     lines: [
       { quiet: true },
-      { text: 'The Court of Names. The pews where you sat at the Reading are under the water now, and every lamp on the walls is dark.' },
+      { text: 'The Court of Names. The pews where Sera sat at the Reading are under the water now, and every lamp on the walls is dark.' },
       { wait: 1.6 },
       { text: 'Vespera stands at the altar. She does not attack. She looks at each of them in turn, as if she were reading what they carry.' },
       { who: 'VESPERA', text: 'You were named an hour before the end. You don’t owe this city a lifetime.', shot: { left: 'sera', right: 'vespera' } },
@@ -143,6 +144,201 @@ export function nightWithLinnet(): SceneSpec {
       { who: 'SERA', text: 'Nothing. The Lamplighters’ girl.', shot: { left: 'sera', right: 'linnet' } },
       { who: 'LINNET', text: 'Then I’ll write that down too. Somebody should.', shot: { left: 'sera', right: 'linnet', exprR: 'smile' } },
       { text: 'She writes it in the margin of the ledger, small, beside SERA.' },
+    ],
+  };
+}
+
+// ------------------------------------------------------------------ the Waystone nights
+
+/**
+ * The Waystone nights (docs/CRAFT.md, rule 6): after each chapter's last fight, the company rests by a lit lamp and
+ * one companion does something ordinary. Nothing happens in them, and they are kept: each sets a story flag
+ * `night:<id>`, in the order seen, for Chapter 17 to offer back as memories of Ilm and the Bloom to recall.
+ */
+export const NIGHTS: Array<{ id: string; chapter: number; who: HeroKey; what: string }> = [
+  { id: 'linnet', chapter: 5, who: 'linnet', what: 'Linnet counting at the foot of the tower, and writing down what Sera was called before.' },
+  { id: 'ilm', chapter: 7, who: 'ilm', what: 'Ilm reading aloud on the water, losing a word, reading on.' },
+  { id: 'knot', chapter: 8, who: 'bryn', what: 'Bryn teaching Linnet a barge hitch on the Reedways’ jetty. Eleven tries.' },
+  { id: 'arm', chapter: 9, who: 'odalys', what: 'Odalys rewrapping her arm by the fire below the Kilnhold, Sera holding the end.' },
+  { id: 'hands', chapter: 9, who: 'ilm', what: 'Ilm holding his hands to the fire below the Kilnhold, with the frost on the stones where he sat.' },
+  { id: 'stew', chapter: 10, who: 'bryn', what: 'Bryn salting the stew on the pans at Saltmere. One for the pot.' },
+  { id: 'glass', chapter: 11, who: 'wren', what: 'Wren talking to her glass hands in the rows, the fire violet through them.' },
+  { id: 'tallies', chapter: 12, who: 'linnet', what: 'Linnet counting again below Quire, without her ring.' },
+  { id: 'bell', chapter: 13, who: 'tollen', what: 'Tollen keeping the hours in the bell towns, ringing three very softly.' },
+];
+
+/**
+ * The camp: the fire just to Sera's left as she faces it, the sleepers either side, turn about, clear of whoever is
+ * awake with her (`awake`: how many of the company are up, standing to her right).
+ */
+const camp = (x: number, keys: HeroKey[], awake = 1): Figure[] => [
+  { kind: 'fire' as const, x: x - 12 },
+  ...keys.map((k, i) => ({ kind: 'sleeper' as const, x: i % 2 === 0 ? x - 30 - (i >> 1) * 15 : x + 18 + awake * 14 + (i >> 1) * 15, ink: SLEEPER[k] ?? INK.slate })),
+];
+const SLEEPER: Partial<Record<HeroKey, number>> = { sera: INK.slate, bryn: INK.brass, linnet: INK.slate, odalys: INK.plum, ilm: INK.frost, wren: INK.lilac, tollen: INK.brass };
+
+/** After Chapter 8, on the Reedways' jetty: Bryn teaches Linnet a knot. Feeling: warmth. */
+export function nightKnot(company: HeroKey[]): SceneSpec {
+  const sleeping = company.filter((k) => k !== 'bryn' && k !== 'linnet');
+  return {
+    street: 'reedways',
+    light: 'night',
+    x: 120,
+    facing: -1,
+    party: ['bryn', 'linnet'],
+    title: 'A NIGHT AT THE WAYSTONE',
+    music: 'sera',
+    figures: camp(120, sleeping, 2),
+    lines: [
+      { quiet: true },
+      { text: 'They stop for the night on the jetty at the end of the Reedways, by the Waystone lamp, with the river going by underneath. Bryn has a length of rope. Linnet has asked a question she regrets.' },
+      { wait: 1.2 },
+      { who: 'BRYN', text: 'Over, under, round the post, back through. Barge hitch.', shot: { left: 'bryn', right: 'linnet' } },
+      { who: 'LINNET', text: 'Over, under… round… (Which post?)', shot: { left: 'bryn', right: 'linnet' } },
+      { wait: 1.4 },
+      { who: 'BRYN', text: 'There’s only one post, Linnet.', shot: { left: 'bryn', right: 'linnet' } },
+      { text: 'It takes her eleven tries. Bryn doesn’t laugh until the ninth.' },
+      { who: 'LINNET', text: 'It holds.', shot: { left: 'bryn', right: 'linnet', exprR: 'smile' } },
+      { who: 'BRYN', text: 'Course it holds. It’s a knot.', shot: { left: 'bryn', exprL: 'smile', right: 'linnet' } },
+    ],
+  };
+}
+
+/** After Chapter 9, under the Kilnhold's stones: Odalys rewraps her arm, or (if she has gone) Ilm warms his hands. Feeling: quiet. */
+export function nightArm(company: HeroKey[]): SceneSpec {
+  const odalys = company.includes('odalys');
+  const who: HeroKey = odalys ? 'odalys' : 'ilm';
+  const sleeping = company.filter((k) => k !== who);
+  return {
+    street: 'kilnhold',
+    light: 'night',
+    x: 96,
+    facing: -1,
+    party: [who],
+    title: 'A NIGHT AT THE WAYSTONE',
+    music: 'sera',
+    figures: camp(96, sleeping),
+    lines: odalys
+      ? [
+          { quiet: true },
+          { text: 'They make camp where the last of the standing stones come down to the river, out of the wind, by a Waystone with an ash-name on it. The others are asleep. Odalys is unwinding the linen from her arm, a turn at a time.' },
+          { text: 'Names come up through the skin underneath, faint as bruises. Strangers’. She doesn’t read them.' },
+          { who: 'SERA', text: 'Does it hurt?', shot: { left: 'sera', right: 'odalys' } },
+          { wait: 1.4 },
+          { who: 'ODALYS', text: 'Only when I look.', shot: { left: 'sera', right: 'odalys', exprR: 'sad' } },
+          { who: 'ODALYS', text: 'Hold this end. No. Tighter. There.', shot: { left: 'sera', right: 'odalys' } },
+          { text: 'Sera holds the end while she winds it back, the same way, every turn, until the names are under the linen again.' },
+          { who: 'ODALYS', text: 'Fine. Thanks.', shot: { left: 'sera', right: 'odalys' } },
+        ]
+      : [
+          { quiet: true },
+          { text: 'They make camp where the last of the standing stones come down to the river, out of the wind, by a Waystone with an ash-name on it. The others are asleep. Ilm sits nearest the fire, holding his hands to it.' },
+          { who: 'SERA', text: 'Are you cold?', shot: { left: 'sera', right: 'ilm' } },
+          { who: 'ILM', text: 'No. I never am. I… like to see them warm.', shot: { left: 'sera', right: 'ilm' } },
+          { wait: 1.6 },
+          { text: 'There is frost on the stones where he sits, as there always is. The fire doesn’t touch it. He holds his hands out anyway, until it is nearly out.' },
+        ],
+  };
+}
+
+/** After Chapter 10, on the pans at night: Bryn salts the stew. Feeling: home. */
+export function nightStew(company: HeroKey[]): SceneSpec {
+  const sleeping = company.filter((k) => k !== 'bryn' && k !== 'linnet');
+  return {
+    street: 'pans',
+    light: 'night',
+    x: 132,
+    facing: -1,
+    party: ['bryn', 'linnet'],
+    title: 'A NIGHT AT THE WAYSTONE',
+    music: 'sera',
+    figures: camp(132, sleeping, 2),
+    lines: [
+      { quiet: true },
+      { text: 'They eat on the pans by the Waystone at the head of the jetty, the water on every pan black and full of stars. Bryn has made the stew, and is salting it, which takes a while.' },
+      { who: 'BRYN', text: 'Pinch. Pinch. And one for the pot.', shot: { left: 'bryn', right: 'linnet' } },
+      { who: 'LINNET', text: 'Is that a recipe or a superstition?', shot: { left: 'bryn', right: 'linnet' } },
+      { who: 'BRYN', text: 'Yes.', shot: { left: 'bryn', right: 'linnet' } },
+      { wait: 1.6 },
+      { text: 'She tastes it, and adds one more, and puts the lid back on.' },
+      { who: 'BRYN', text: 'Now it’s right.', shot: { left: 'bryn', exprL: 'smile', right: 'sera' } },
+    ],
+  };
+}
+
+/** After Chapter 11, in the rows at night: Wren talks to her glass. Feeling: tenderness. */
+export function nightGlass(company: HeroKey[], kept: boolean): SceneSpec {
+  const sleeping = company.filter((k) => k !== 'wren');
+  return {
+    street: 'orchard',
+    flags: [kept ? 'grove:kept' : 'grove:let'],
+    light: 'night',
+    x: 120,
+    facing: -1,
+    party: ['wren'],
+    title: 'A NIGHT AT THE WAYSTONE',
+    music: 'sera',
+    figures: camp(120, sleeping),
+    lines: [
+      { quiet: true },
+      { text: 'They sleep in the rows, by a Waystone the gardeners keep lit. Wren sits up with her back to a tree that isn’t anyone, and talks to her hands.' },
+      { who: 'WREN', text: kept ? 'You’re higher tonight, left. Right, you’re sulking.' : 'You gave an inch back, left. Right, you’re sulking.', shot: { left: 'sera', right: 'wren' } },
+      { who: 'SERA', text: 'Do they answer?', shot: { left: 'sera', right: 'wren' } },
+      { who: 'WREN', text: 'No. That’s how I know they’re mine.', shot: { left: 'sera', right: 'wren', exprR: 'smile' } },
+      { wait: 1.6 },
+      { text: 'She holds them up and looks at the fire through them, and it comes out violet.' },
+    ],
+  };
+}
+
+/** After Chapter 12, below Quire: Linnet counts again, without her ring. Feeling: steadiness. */
+export function nightTallies(company: HeroKey[]): SceneSpec {
+  const sleeping = company.filter((k) => k !== 'linnet');
+  const n = company.length + 1;
+  const words = ['', '', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'][n] ?? String(n);
+  return {
+    street: 'canal',
+    light: 'night',
+    x: 60,
+    facing: -1,
+    party: ['linnet'],
+    title: 'A NIGHT AT THE WAYSTONE',
+    music: 'sera',
+    figures: camp(60, sleeping),
+    lines: [
+      { quiet: true },
+      { text: 'They tie up below the last of the glass, by a Waystone the boatmen keep. Everyone is asleep but Linnet, and Sera, who is still a little see-through and can’t.' },
+      { who: 'LINNET', text: `${words} of us. One lamp. No ring.`, shot: { left: 'sera', right: 'linnet' } },
+      { wait: 1.4 },
+      { who: 'LINNET', text: 'If I count it, it’s still there when I look up.', shot: { left: 'sera', right: 'linnet' } },
+      { who: 'SERA', text: 'Is it?', shot: { left: 'sera', right: 'linnet' } },
+      { who: 'LINNET', text: '(Yes.) (Mostly.)', shot: { left: 'sera', right: 'linnet', exprR: 'smile' } },
+      { text: 'She rubs the pale band on her finger where the ring was, and writes the tally down anyway, small, in the margin.' },
+    ],
+  };
+}
+
+/** After Chapter 13, in the bell towns at night: Tollen rings, very softly, so as not to wake anyone. Feeling: peace. */
+export function nightBell(company: HeroKey[]): SceneSpec {
+  const sleeping = company.filter((k) => k !== 'tollen');
+  return {
+    street: 'belltown',
+    light: 'night',
+    x: 140,
+    facing: -1,
+    party: ['tollen'],
+    title: 'A NIGHT AT THE WAYSTONE',
+    music: null,
+    figures: camp(140, sleeping),
+    lines: [
+      { quiet: true },
+      { text: 'They sleep by the Waystone at the foot of the bell towns. Every tower is still. Everyone has their wax in but Sera, who wanted to hear the quiet.' },
+      { wait: 1.6 },
+      { text: 'In the middle of the night Tollen rings. Not his name. Something very soft, so as not to wake anyone.' },
+      { who: 'SERA', text: 'What is it?', shot: { left: 'sera', right: 'tollen' } },
+      { who: 'TOLLEN', text: 'The hours. I keep them. I don’t sleep.', shot: { left: 'sera', right: 'tollen' } },
+      { wait: 1.6 },
+      { text: 'He rings three, very quietly, and the fire settles, and it is three.' },
     ],
   };
 }

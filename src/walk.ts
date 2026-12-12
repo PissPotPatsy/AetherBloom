@@ -21,6 +21,10 @@ const ELDER: FolkStyle = { coat: INK.bone, trim: INK.frost, head: 'shawl', hair:
 /** Grandfather Salt, the oldest of them, Bryn's great-grandfather. */
 const GRANDFATHER: FolkStyle = { coat: INK.frost, trim: INK.paper, head: 'bare', hair: INK.paper, apron: INK.bone, prop: 'none', skin: INK.paper };
 /** Pan-standers before they move: salt, in the shape of someone who stood too long. */
+/** The Bellwold's people: wax in their ears, shouting; the wardens of the bell. */
+const WAX_WOMAN: FolkStyle = { coat: INK.plum, trim: INK.rose, head: 'shawl', hair: INK.dust, apron: INK.bone, prop: 'none', wax: true };
+const WAX_GIRL: FolkStyle = { coat: INK.sage, trim: INK.bone, head: 'bare', hair: INK.brass, prop: 'none', wax: true };
+const BELL_WARDEN: FolkStyle = { coat: INK.slate, trim: INK.brass, head: 'hood', prop: 'lamps', wax: true };
 /** Quire's people: scribes and clerks inked to the wrist, the further the longer they have written; Vell's survivors. */
 const SCRIBE: FolkStyle = { coat: INK.slate, trim: INK.frost, head: 'bun', hair: INK.dust, apron: INK.bone, prop: 'none', inked: 0.35 };
 const DOORCLERK: FolkStyle = { coat: INK.slate, trim: INK.gold, head: 'cap', hair: INK.plum, prop: 'none', inked: 0.25 };
@@ -73,6 +77,8 @@ const CLIMATE: Record<string, WeatherSet> = {
   registry: { wind: 0, rain: 0, fog: 0.05 },
   stacks: { wind: 0, rain: 0, fog: 0.16 },
   lanternroom: { wind: 0, rain: 0, fog: 0.06 },
+  belltown: { wind: 0.35, rain: 0, fog: 0.04 },
+  evertower: { wind: 0, rain: 0, fog: 0.1 },
   run: { wind: -0.85, rain: 0.95, fog: 0.2, storm: true },
   dawn: { wind: 0.2, rain: 0.1, fog: 0.35 },
 };
@@ -128,6 +134,13 @@ const PORTRAIT_OF: Record<string, PortraitKey> = {
   'A WOMAN IN ASH-GREY': 'ashgrey',
   CINDER: 'cinder',
   HESK: 'hesk',
+  WREN: 'wren',
+  TOLLEN: 'tollen',
+  'OTTILIE QUAIRE': 'ottilie',
+  'HOB SALLOW': 'sallow',
+  'EFFIE HARROW': 'effie',
+  'ISK MARROW': 'isk',
+  'GRANDFATHER SALT': 'amos',
 };
 
 /**
@@ -135,7 +148,7 @@ const PORTRAIT_OF: Record<string, PortraitKey> = {
  * the houses. The prologue is the first use: the city at dusk, the Reading in the Court, and the run.
  */
 
-export type StreetId = 'row' | 'market' | 'steps' | 'court' | 'tower' | 'reedways' | 'tollhouse' | 'kilnhold' | 'moor' | 'parish' | 'ring' | 'pans' | 'cellars' | 'orchard' | 'motherpane' | 'canal' | 'registry' | 'stacks' | 'lanternroom';
+export type StreetId = 'row' | 'market' | 'steps' | 'court' | 'tower' | 'reedways' | 'tollhouse' | 'kilnhold' | 'moor' | 'parish' | 'ring' | 'pans' | 'cellars' | 'orchard' | 'motherpane' | 'canal' | 'registry' | 'stacks' | 'lanternroom' | 'belltown' | 'evertower';
 
 interface House {
   x: number;
@@ -316,6 +329,36 @@ const STREETS: Record<StreetId, Street> = {
       { id: 'door', x: 302, label: 'the Brine-House door' },
     ],
   },
+  // Chapter 13: the Bellwold. The bell towns, and the Ever-Bell's tower.
+  belltown: {
+    name: 'THE BELL TOWNS',
+    width: 330,
+    houses: [],
+    lamps: [],
+    npcs: [
+      { id: 'shouter', name: 'a woman with wax in her ears', x: 44, style: WAX_WOMAN },
+      { id: 'child', name: 'a girl', x: 194, style: WAX_GIRL },
+      { id: 'tollen', name: 'a Sentry ringing', x: 274, hero: 'tollen' },
+    ],
+    spots: [
+      { id: 'belfry', x: 86, label: 'a bell tower' },
+      { id: 'ringer', x: 110, label: 'a still Sentry' },
+      { id: 'inn', x: 240, label: 'the inn' },
+      { id: 'gate', x: 312, label: 'the road up' },
+    ],
+  },
+  evertower: {
+    name: 'THE EVER-BELL',
+    width: 300,
+    houses: [],
+    lamps: [],
+    npcs: [],
+    spots: [
+      { id: 'cellar', x: 30, label: 'the cellar steps' },
+      { id: 'weightglass', x: 146, label: 'the weight-glass' },
+      { id: 'bell', x: 288, label: 'the stair to the bell' },
+    ],
+  },
   // Chapter 12: Quire. Ledger Canal under its glass roof; the Registry; the Stacks; the Lantern Room.
   canal: {
     name: 'LEDGER CANAL',
@@ -467,6 +510,16 @@ function hash(x: number, y: number): number {
 }
 
 /** 'MOTHER AUBEL' as 'Mother Aubel', 'THE BAKER' as 'the baker'. */
+/**
+ * The row a hero's figure starts on so that it stands on the street. They are not all one height: Bryn is short,
+ * Odalys a little shorter than Sera, and Tollen hangs over the road with his shadow on it.
+ */
+const STANDS_LOWER: Partial<Record<HeroKey, number>> = { bryn: 2, odalys: 1, tollen: 3 };
+const heroTop = (key: HeroKey): number => FEET - 18 + (STANDS_LOWER[key] ?? 0);
+
+/** How far apart the company walks: closer once six follow, so the last of them is still on the page. */
+const followGap = (n: number): number => (n >= 6 ? 11 : n >= 5 ? 12 : 14);
+
 function titled(name: string): string {
   return name
     .toLowerCase()
@@ -480,7 +533,7 @@ export type Light = 'dusk' | 'dawn' | 'day' | 'night';
 
 /** Someone or something standing in a cutscene: a hero, a foe, a townsperson, or a fire to sit by. */
 export interface Figure {
-  kind: 'hero' | 'folk' | 'fire' | 'sleeper';
+  kind: 'hero' | 'folk' | 'fire' | 'sleeper' | 'sentry';
   /** A sleeper's coat. */
   ink?: number;
   x: number;
@@ -494,6 +547,8 @@ export interface Figure {
 
 /** A cutscene from anywhere: a street, its light, who is there, and what is said. */
 export interface SceneSpec {
+  /** Story flags the street should be drawn by. */
+  flags?: string[];
   street: StreetId;
   light: Light;
   x: number;
@@ -561,7 +616,7 @@ export class Walk {
    * Chapter 1, The Last Lamp: waking in the Lamplighters' hall after the Reading, the Row under water to
    * the knee, nothing lit but the lantern. 'wake' plays it; 'prologue' is the walk to the Reading.
    */
-  mode: 'prologue' | 'wake' | 'tower' | 'leave' | 'fare' | 'scene' | 'reed' | 'downs' | 'old' | 'salt' | 'glass' | 'quire' = 'prologue';
+  mode: 'prologue' | 'wake' | 'tower' | 'leave' | 'fare' | 'scene' | 'reed' | 'downs' | 'old' | 'salt' | 'glass' | 'quire' | 'bell' = 'prologue';
   /** Chapter 7: 0 at the Court's doors, 1 Ilm, 2 the cost, 3 the Lamplighters, 4 the ferry, 5 on the water. */
   private leaveStage = 0;
   /** A quiet beat: no header, no hints. */
@@ -603,7 +658,7 @@ export class Walk {
   private closeup = -1;
   private water = 46;
 
-  constructor(mode: 'prologue' | 'wake' | 'tower' | 'leave' | 'fare' | 'scene' | 'reed' | 'downs' | 'old' | 'salt' | 'glass' | 'quire' = 'prologue') {
+  constructor(mode: 'prologue' | 'wake' | 'tower' | 'leave' | 'fare' | 'scene' | 'reed' | 'downs' | 'old' | 'salt' | 'glass' | 'quire' | 'bell' = 'prologue') {
     this.mode = mode;
     if (mode === 'wake') {
       this.wakeUp();
@@ -624,7 +679,7 @@ export class Walk {
     // A cutscene is filled in by Walk.scene, not here.
     if (mode === 'scene') return;
     // Chapter 8 is set up by Walk.reedways, which knows who is still in the company.
-    if (mode === 'reed' || mode === 'downs' || mode === 'old' || mode === 'salt' || mode === 'glass' || mode === 'quire') return;
+    if (mode === 'reed' || mode === 'downs' || mode === 'old' || mode === 'salt' || mode === 'glass' || mode === 'quire' || mode === 'bell') return;
     audio.music('dusk');
     this.intro = 0.0001;
     this.wait(5.2);
@@ -1164,7 +1219,7 @@ export class Walk {
     this.x = x;
     this.facing = facing;
     this.followers.forEach((f, i) => {
-      f.w.x = x - facing * 14 * (i + 1);
+      f.w.x = x - facing * followGap(this.followers.length) * (i + 1);
       f.w.facing = facing;
     });
   }
@@ -1311,9 +1366,9 @@ export class Walk {
       this.say('ODALYS', 'I’m not coming home, Hesk.', { left: 'odalys', right: 'hesk', exprR: 'sad' });
       this.say(undefined, 'She gives the lantern back to Sera.');
     } else {
-      this.say(undefined, 'Bryn gets there first. He doesn’t ask. He takes the lantern by the bottom and pulls, and it comes out of her hands.');
+      this.say(undefined, 'Bryn gets there first. She doesn’t ask. She takes the lantern by the bottom and pulls, and it comes out of Hesk’s hands.');
       this.say('BRYN', 'Not today.', { left: 'bryn', right: 'hesk' });
-      this.say(undefined, 'He gives it back to Sera.');
+      this.say(undefined, 'She gives it back to Sera.');
     }
     this.act(() => {
       this.lantern = true;
@@ -1749,7 +1804,7 @@ export class Walk {
           this.x = 254;
           this.facing = 1;
           this.followers.forEach((f, i) => {
-            f.w.x = this.x - 14 * (i + 1);
+            f.w.x = this.x - followGap(this.followers.length) * (i + 1);
             f.w.facing = 1;
           });
           this.figures = [
@@ -2039,6 +2094,9 @@ export class Walk {
     w.flags.add('dace');
     for (const k of spec.party) w.join(k);
     w.figures = spec.figures ?? [];
+    // What the place has become since the company walked it (the Glass Orchard, let or kept).
+    for (const f of spec.flags ?? []) w.flags.add(f);
+    if (w.flags.has('grove:let')) w.glassStage = 3;
     w.sceneTitle = spec.title;
     if (spec.drowned) {
       w.drowned = true;
@@ -2076,8 +2134,9 @@ export class Walk {
     for (const f of this.figures) {
       const x = f.x - cam;
       if (x < -20 || x > COLS + 4) continue;
-      if (f.kind === 'hero' && f.key) drawHero(s, f.key, x, FEET - 18, t, f.asleep ? 'fallen' : 'idle', 0, { flip: !!f.flip });
+      if (f.kind === 'hero' && f.key) drawHero(s, f.key, x, heroTop(f.key), t, f.asleep ? 'fallen' : 'idle', 0, { flip: !!f.flip });
       else if (f.kind === 'folk' && f.style) drawFolk(s, x, FEET - FOLK_H, t, f.style, !!f.flip, f.name ?? '');
+      else if (f.kind === 'sentry') drawFoe(s, 'sentry', x, FEET - 16, t, 'idle');
       else if (f.kind === 'sleeper') {
         // Someone asleep under their coat, drawn in the dot layer so it sits in the street's own light.
         const px = (x + 6) * 2;
@@ -2089,6 +2148,14 @@ export class Walk {
         // Resolve now: a hero drawn after this mirrors whatever dots are still pending.
         fine.resolve(s);
       } else if (f.kind === 'fire') {
+        // The warm round the fire, on the ground and whoever is near it.
+        for (let yy = FEET - 7; yy <= FEET + 1; yy++) for (let d = -14; d <= 14; d++) {
+          const cx2 = x + d;
+          if (cx2 < 0 || cx2 >= COLS) continue;
+          const k = (d / 14) ** 2 + ((yy - FEET) / 6) ** 2 + bayerAt(cx2, yy) * 0.3;
+          const i2 = yy * COLS + cx2;
+          if (k < 1 && (s.bg[i2] === INK.ink || s.bg[i2] === INK.panel || s.bg[i2] === INK.slate)) s.bg[i2] = k < 0.45 ? INK.plum : INK.panel;
+        }
         // A small fire in the dot layer: embers rising, a ring of stones.
         const px = x * 2;
         const py = FEET * 4;
@@ -2158,7 +2225,7 @@ export class Walk {
   private drawFare(s: Screen, cam: number, t: number): void {
     if (!this.flags.has('odalys')) {
       const ox = 142 - cam;
-      if (ox > -16 && ox < COLS) drawHero(s, 'odalys', ox, FEET - 18, t, 'idle', 0, { flip: true });
+      if (ox > -16 && ox < COLS) drawHero(s, 'odalys', ox, heroTop('odalys'), t, 'idle', 0, { flip: true });
     }
     // The pyre on the barge, still burning.
     for (let i = 0; i < 14; i++) {
@@ -2271,11 +2338,21 @@ export class Walk {
       this.wait(1.2);
       this.say(undefined, 'Pell poles them out. Behind them the lit Row is a single line of light on a black page, and then the river bends, and it is gone.');
       this.wait(2.2);
+      // The Waystone night on the water (docs/CRAFT.md rule 6): Ilm reads aloud, before the voice comes.
+      this.act(() => audio.music('sera'));
+      this.say(undefined, 'Ilm has his book open on his knees, and is reading aloud to whoever is still awake. It is Sera.');
+      this.say('ILM', '“…and the river kept the lamp, and the lamp kept the river, and neither of them…” Mm. Neither of them…', { left: 'sera', right: 'ilm' });
+      this.wait(1.6);
+      this.say('ILM', 'There was a word there. It was a good one.', { left: 'sera', right: 'ilm', exprR: 'sad' });
+      this.say('SERA', 'Read the next bit.', { left: 'sera', right: 'ilm' });
+      this.say(undefined, 'He does. His voice goes on a while after his eyes have closed.');
       this.act(() => {
+        this.flags.add('night:ilm');
         this.leaveStage = 5;
         audio.music(null);
       });
-      this.say(undefined, 'Night again, on the water. The others are asleep in the bottom of the boat. Pell poles and says nothing.');
+      this.wait(1.6);
+      this.say(undefined, 'Later. The others are asleep in the bottom of the boat, Ilm too, his book shut on his chest. Pell poles and says nothing.');
       this.wait(2.6);
       this.act(() => audio.music('vespera'));
       this.say(undefined, 'A voice comes over the water, very soft. It is speaking to Odalys.');
@@ -2389,7 +2466,8 @@ export class Walk {
     }
     // The sleepers, heaped under their coats along the bottom of the boat.
     const sleepers: Array<[number, number]> = [[bx + 4, INK.brass], [bx + 11, INK.slate], [bx + 18, INK.teal]];
-    if (this.flags.has('ilm')) sleepers.push([bx + 31, INK.sage]);
+    // Ilm is sitting up reading until his eyes close.
+    if (this.flags.has('ilm') && this.leaveStage >= 5) sleepers.push([bx + 31, INK.sage]);
     for (const [x, ink] of sleepers) for (let dx = 0; dx < 6; dx++) s.set(x + dx, by - 4, dx === 0 ? '(' : dx === 5 ? ')' : '~', ink, INK.ink);
     // The lantern, low, by Sera.
     s.set(bx + 3, by - 5, Math.sin(t * 5) > -0.3 ? '*' : 'o', INK.gold, INK.ink);
@@ -2424,6 +2502,10 @@ export class Walk {
     }
     if (this.mode === 'quire') {
       this.quireAfterFight();
+      return;
+    }
+    if (this.mode === 'bell') {
+      this.bellAfterFight();
       return;
     }
     if (this.mode === 'tower') {
@@ -2473,6 +2555,7 @@ export class Walk {
   static restore(snap: WalkSnap): Walk {
     const w = new Walk();
     w.queue.length = 0;
+    w.intro = 0;
     w.street = snap.street;
     w.x = snap.x;
     w.facing = snap.facing;
@@ -2509,31 +2592,31 @@ export class Walk {
     return this.queue.length > 0 || this.fadeDir !== 0;
   }
 
-  private nearest(): { id: string; label: string; x: number } | null {
+  private nearest(): { id: string; label: string; x: number; spot?: boolean } | null {
     // Chapter 1: the Row is empty; nobody is left on it to talk to.
-    if (this.mode !== 'prologue' && this.mode !== 'reed' && this.mode !== 'salt' && this.mode !== 'glass' && this.mode !== 'quire' && !(this.mode === 'downs' && this.downsStage === 0)) return null;
+    if (this.mode !== 'prologue' && this.mode !== 'reed' && this.mode !== 'salt' && this.mode !== 'glass' && this.mode !== 'quire' && this.mode !== 'bell' && !(this.mode === 'downs' && this.downsStage === 0)) return null;
     const st = STREETS[this.street];
     const cx = this.x + 7;
-    let best: { id: string; label: string; x: number } | null = null;
+    let best: { id: string; label: string; x: number; spot?: boolean } | null = null;
     let bd = 12;
     for (const n of st.npcs) {
       if (n.id === 'linnet' && this.flags.has('linnet')) continue;
       if (n.id === 'bryn' && this.flags.has('bryn')) continue;
       if (n.id === 'wren' && this.flags.has('wren')) continue;
-      if (this.quireGone(n.id)) continue;
+      if (this.quireGone(n.id) || this.bellGone(n.id)) continue;
       if (n.id === 'aubel' && this.street === 'row' && this.running) continue;
       if (this.running && n.id !== 'dace') continue;
       const d = Math.abs(n.x + 6 - cx);
       if (d < bd) {
         bd = d;
-        best = { id: n.id, label: titled(n.name), x: n.x };
+        best = { id: n.id, label: n.name === n.name.toUpperCase() ? titled(n.name) : n.name, x: n.x };
       }
     }
     for (const sp of this.running ? [] : st.spots) {
       const d = Math.abs(sp.x - cx);
       if (d < bd) {
         bd = d;
-        best = { id: sp.id, label: sp.label, x: sp.x };
+        best = { id: sp.id, label: sp.label, x: sp.x, spot: true };
       }
     }
     return best;
@@ -2554,6 +2637,10 @@ export class Walk {
     }
     if (this.mode === 'quire') {
       this.quireTalk(id);
+      return;
+    }
+    if (this.mode === 'bell') {
+      this.bellTalk(id);
       return;
     }
     if (this.mode === 'reed') {
@@ -2674,7 +2761,7 @@ export class Walk {
       this.x = at;
       this.facing = facing;
       this.followers.forEach((f, i) => {
-        f.w.x = at - facing * 14 * (i + 1);
+        f.w.x = at - facing * followGap(this.followers.length) * (i + 1);
         f.w.facing = facing;
       });
       if (this.running) {
@@ -2793,6 +2880,7 @@ export class Walk {
   // ------------------------------------------------------------------ update
 
   update(dt: number, held: { left: boolean; right: boolean }): void {
+    this.dt = dt;
     if (this.fadeDir !== 0) {
       this.fade += this.fadeDir * dt * 4;
       if (this.fade >= 1 && this.fadeDir > 0) {
@@ -2895,6 +2983,7 @@ export class Walk {
     if (this.mode === 'salt') this.saltBeats();
     if (this.mode === 'glass') this.glassBeats();
     if (this.mode === 'quire') this.quireBeats();
+    if (this.mode === 'bell') this.bellBeats();
     if (this.mode === 'old') this.oldBeats();
     if (this.mode === 'fare' && this.pellX > -30 && this.pellX < 122) this.pellX = Math.min(122, this.pellX + dt * 26);
     if (this.nightT > 0) this.nightT += dt;
@@ -2927,13 +3016,13 @@ export class Walk {
     }
     if (this.mode !== 'prologue' && this.x < 4) this.x = 4;
     if (this.mode === 'tower' && this.towerStage < 2.5 && this.x > 300) this.x = 300;
-    if (this.street === 'court' && this.courtStage === 0) this.x = Math.max(14, Math.min(128, this.x));
+    if (this.street === 'court' && this.courtStage === 0) this.x = Math.max(14, Math.min(132, this.x));
     if (this.inCell) this.x = Math.max(58, Math.min(94, this.x));
 
     // Followers keep a few paces behind.
     this.followers.forEach((f, i) => {
       if (this.street === 'court' && this.courtStage > 0) return;
-      const target = this.x - this.facing * 14 * (i + 1);
+      const target = this.x - this.facing * followGap(this.followers.length) * (i + 1);
       const d = target - f.w.x;
       if (Math.abs(d) > 1) {
         f.w.x += Math.sign(d) * Math.min(Math.abs(d), dt * (this.running ? SPEED * 1.25 : SPEED * 1.1));
@@ -2984,6 +3073,426 @@ export class Walk {
   private saltStage = 0;
 
   /** Chapter 10: Bryn's home. The pans won't dry; the elders are restless; Grandfather Salt asks to go. */
+  // ------------------------------------------------------------------ Chapter 13: the Bellwold
+
+  /** Chapter 13: 0 the bell towns at dusk, 1 at dawn (Tollen), 2 the Ever-Bell's tower, 3 at the bell. */
+  private bellStage = 0;
+  /** Ringing: the dusk and dawn peals, 0 quiet; it fades on its own. */
+  private peal = 0;
+
+  static bellwold(withOdalys: boolean, withWren: boolean): Walk {
+    const w = new Walk('bell');
+    w.street = 'belltown';
+    w.light = 'dusk';
+    w.x = 20;
+    w.facing = 1;
+    w.named = true;
+    w.lantern = true;
+    w.flags.add('aubel');
+    w.flags.add('dace');
+    w.odalysAway = !withOdalys;
+    w.join('bryn');
+    w.join('linnet');
+    w.join('ilm');
+    if (withOdalys) w.join('odalys');
+    if (withWren) w.join('wren');
+    w.figures = [{ kind: 'sentry', x: 104 }];
+    audio.music('bellwold');
+    w.quiet = true;
+    w.peal = 1;
+    w.say(undefined, `The Bellwold, at dusk, and every bell in it ringing. Hill towns stacked up the slopes, a tower on every roof, and every tower going at once.`);
+    w.wait(1.2);
+    w.say(undefined, `They are ringing names. Every name in the hills, twice a day, at dawn and at dusk. The people of the towns have wax in their ears, and shout.`);
+    w.say('BRYN', `WHAT?`, { left: 'bryn', right: 'sera' });
+    w.say('SERA', `I said it’s loud.`, { left: 'sera', right: 'bryn' });
+    w.act(() => {
+      w.quiet = false;
+    });
+    return w;
+  }
+
+  private bellTalk(id: string): void {
+    const o = !this.odalysAway;
+    switch (id) {
+      case 'shouter':
+        this.say('A WOMAN WITH WAX IN HER EARS', `WHAT? NAMES! EVERY NAME IN THE HILLS! TWICE A DAY! YOU GET USED TO IT!`);
+        this.say('A WOMAN WITH WAX IN HER EARS', `I CAN’T HEAR MY OWN ANY MORE! IT’S BEING RUNG, ISN’T IT?`);
+        break;
+      case 'ringer':
+        this.say(undefined, `A Hollow Sentry in a tower doorway, quite still, its bell swaying in the noise from the others. There is a rope-burn on the lintel at the height a man’s hands would be.`);
+        this.say('LINNET', `It was a ringer. (Is a ringer?) (Nobody wrote it down.)`, { left: 'linnet', exprL: 'sad', right: 'sera' });
+        break;
+      case 'child':
+        if (this.bellStage === 1) {
+          this.say('A GIRL', `That one rings himself. Every morning. Mam says don’t stare.`);
+          break;
+        }
+        this.say(undefined, `A girl on a doorstep has taken the wax out of one ear, and is listening hard, with her eyes shut.`);
+        this.say('A GIRL', `There. That one. That’s me. They ring me at the end of the second street.`);
+        this.say('A GIRL', `Mam says I’ll go deaf. But you have to hear your own name sometimes. Or how do you know?`);
+        break;
+      case 'belfry':
+        if (this.bellStage === 1) this.say(undefined, `A tower over a baker’s. The bell hangs still, and there is flour on everything.`);
+        else this.say(undefined, `A tower over a baker’s, the bell in it going so hard the whole roof shakes. Flour comes down off the eaves like snow.`);
+        break;
+      case 'inn':
+        if (this.bellStage === 0 && this.flags.has('deaf')) this.toDawn();
+        else if (this.bellStage === 0) this.say('ILM', `Not yet. Something in the street does not… like voices.`, { left: 'ilm', right: 'sera' });
+        else this.say(undefined, `The inn, its shutters stuffed with wax.`);
+        break;
+      case 'tollen':
+        if (this.bellStage === 1 && !this.flags.has('tollen')) this.tollenJoins();
+        break;
+      case 'gate':
+        if (this.bellStage === 1 && this.flags.has('clappers')) this.upToTheBell();
+        else this.say(undefined, `The road up to the Ever-Bell, steep, between towers.`);
+        break;
+      case 'cellar':
+        this.say(undefined, `Steps down under the tower. Six steps, and then black water, still as ink, as far down as the lantern reaches. The cellars were dry a year ago, the warden says. They are full now, and filling.`);
+        this.wait(2);
+        this.say('ILM', `Vespera was not lying.`, { left: 'ilm', exprL: 'sad', right: 'sera' });
+        this.act(() => this.flags.add('cellar'));
+        break;
+      case 'warden':
+      case 'weightglass':
+        this.say('A WARDEN OF THE BELL', `The weight-glass. It measures the aether under the hills. Where the remembering is heaviest, it rises.`);
+        this.say(undefined, `A column of glass taller than a man, black liquid in it to the brim, and a brass line on the wall where it stood forty years ago, at the warden’s hip.`);
+        this.say('A WARDEN OF THE BELL', `We ring the most names in the river country. We are sinking fastest. Every year the Ever-Bell rings them all, and every year it’s heavier to ring.`);
+        this.act(() => this.flags.add('weight'));
+        break;
+      case 'bell':
+        if (!this.flags.has('weight') || !this.flags.has('cellar')) {
+          this.say('ILM', `Not yet. Look at what they keep down here first. Then the bell.`, { left: 'ilm', right: 'sera' });
+          break;
+        }
+        if (this.flags.has('golem')) this.theConfession();
+        break;
+    }
+  }
+
+  /** The night at the inn, and the dawn peal. */
+  private toDawn(): void {
+    this.act(() => {
+      this.quiet = true;
+      this.fadeDir = 1;
+      this.pending = () => {
+        this.light = 'dawn';
+        this.bellStage = 1;
+        this.figures = [{ kind: 'sentry', x: 104 }];
+        this.placeCompany(214, 1);
+        this.peal = 1;
+      };
+    });
+    this.wait(1.2);
+    this.say(undefined, `They sleep with wax in their ears, like everyone. At dawn every bell in the hills begins again.`);
+    this.wait(1.6);
+    this.act(() => {
+      this.peal = 0;
+    });
+    this.say(undefined, `And then they stop, all of them, the way they do between the names. In the gap, from the top of the street, one bell goes on by itself.`);
+    this.wait(2);
+    this.say(undefined, `“TOL-LEN. TOL-LEN. TOL-LEN.”`);
+    this.act(() => {
+      this.quiet = false;
+    });
+  }
+
+  /** Tollen: a Sentry that remembers being a man. */
+  private tollenJoins(): void {
+    this.say(undefined, `A Hollow Sentry hangs a hand above the cobbles at the top of the street, ringing its own name. There is a ringer’s scarf knotted where its neck would be, and its eye is warm.`);
+    this.say('TOLLEN', `TOL-LEN. …Still here. Good.`, { left: 'tollen', right: 'sera' });
+    this.say('SERA', `You’re—`, { left: 'sera', exprL: 'shock', right: 'tollen' });
+    this.say('TOLLEN', `A Sentry. Yes. I was a ringer. Thirty years on the dusk bell. You ring a thing long enough and it rings you.`, { left: 'tollen', right: 'sera' });
+    this.say('TOLLEN', `Every dawn, my own name. So I stay me. Some mornings the second part takes longer.`, { left: 'tollen', exprL: 'sad', right: 'sera' });
+    this.wait(1.4);
+    this.say('TOLLEN', `I’m going up to the Ever-Bell. Once a year it rings every name in the river country.`, { left: 'tollen', right: 'sera' });
+    this.wait(2);
+    this.say('TOLLEN', `I want to hear if it still rings mine.`, { left: 'tollen', exprL: 'sad', right: 'sera' });
+    this.wait(1.2);
+    this.say('ILM', `Then walk with us. We are going up as well. I have… something to say under it.`, { left: 'ilm', right: 'tollen' });
+    this.act(() => this.join('tollen'));
+    this.say(undefined, `Tollen goes with the company. He doesn’t walk. He hangs over the road and comes along it, and his shadow keeps up.`);
+  }
+
+  private upToTheBell(): void {
+    this.act(() => {
+      this.quiet = true;
+      this.fadeDir = 1;
+      this.pending = () => {
+        this.street = 'evertower';
+        this.light = 'day';
+        this.bellStage = 2;
+        this.figures = [{ kind: 'folk', x: 152, style: BELL_WARDEN, name: '', flip: true }];
+        this.placeCompany(60, 1);
+        this.peal = 0;
+      };
+    });
+    this.wait(1.2);
+    this.say(undefined, `The Ever-Bell’s tower stands on the highest hill, older than the towns. Inside, a stair goes up and round into the dark where the bell hangs, and down under it to the wardens’ rooms.`);
+    this.act(() => {
+      this.quiet = false;
+    });
+  }
+
+  /** At the bell: Ilm tells all of it. */
+  private theConfession(): void {
+    this.act(() => {
+      this.quiet = true;
+      this.fadeDir = 1;
+      this.pending = () => {
+        this.placeCompany(250, 1);
+        audio.music('ilm');
+      };
+    });
+    this.wait(1.2);
+    this.say(undefined, `Under the Ever-Bell. It is the size of a house, and so still that the dust lies on its lip. Tollen hangs beneath the rim of it, a small bell under a great one, and does not ring. Ilm stands under it for a long time with his book shut.`);
+    this.wait(2);
+    this.say('ILM', `She called me teacher. You heard her.`, { left: 'ilm', exprL: 'sad', right: 'sera' });
+    this.say('ILM', `At fifteen she sang the year’s names at the Reading in Vell. I stood behind her and was… There was a word there.`, { left: 'ilm', right: 'sera' });
+    this.say('ILM', `Then the fever came through her street. Her mother. Her father. Her brothers.`, { left: 'ilm', exprL: 'sad', right: 'sera' });
+    this.say('ILM', `At the next Reading their names were hers to sing. She begged me to let her stop. Only theirs.`, { left: 'ilm', exprL: 'sad', right: 'sera' });
+    this.act(() => audio.music(null));
+    this.wait(2.4);
+    this.say('ILM', `“A cantor does not choose which names to carry.”`, { left: 'ilm', right: 'sera' });
+    this.wait(2);
+    this.say('ILM', `I said that to a girl whose mother was a year dead.`, { left: 'ilm', exprL: 'sad', right: 'sera' });
+    this.wait(1.6);
+    this.say('ILM', `I have had a long time to hear it.`, { left: 'ilm', exprL: 'sad', right: 'sera' });
+    this.wait(2);
+    this.say('ILM', `When the Choir began to follow her, I left. Wherever they sang, I called a storm over the service.`, { left: 'ilm', right: 'sera' });
+    this.say('ILM', `Thunder drowns a song.`, { left: 'ilm', right: 'sera' });
+    this.wait(2.4);
+    this.say('ILM', `What she sings can be stopped. One whole name, sung forward. Every syllable. No gap.`, { left: 'ilm', right: 'sera' });
+    this.say('ILM', `They unsang mine for it. I have one syllable left.`, { left: 'ilm', exprL: 'sad', right: 'sera' });
+    this.wait(2.4);
+    this.say('SERA', `Ilm.`, { left: 'sera', right: 'ilm' });
+    this.wait(1.6);
+    this.act(() => {
+      this.flags.add('confession');
+      this.done = true;
+      this.fadeDir = 1;
+      this.pending = () => this.onDone?.();
+    });
+  }
+
+  private bellAfterFight(): void {
+    this.fight = null;
+    if (this.bellStage === 0) {
+      this.flags.add('deaf');
+      this.say(undefined, `The Deaf sit down in the street where they are, and put their hands over their ears, and are quiet.`);
+      this.say('BRYN', `Right. Quietly, then.`, { left: 'bryn', right: 'sera' });
+    } else if (this.bellStage === 1) {
+      this.flags.add('clappers');
+      this.say(undefined, `The Clapperjaws fall in a heap of iron that rings, and rings, and stops.`);
+      this.say('TOLLEN', `Clappers that got loose. They go looking for a bell.`, { left: 'tollen', right: 'sera' });
+      this.wait(1.2);
+      this.say('TOLLEN', `Not this one.`, { left: 'tollen', right: 'sera' });
+    } else if (this.bellStage === 2 && !this.flags.has('golem')) {
+      if (this.flags.has('bats')) {
+        this.flags.add('golem');
+        this.say(undefined, `The Weightglass sets down on the stair as if it were finally allowed to, and is only the weight of a stone.`);
+      } else {
+        this.flags.add('bats');
+        this.say(undefined, `The Belfry-bats go back up into the dark under the bell, shrieking the hour.`);
+      }
+    }
+  }
+
+  private bellBeats(): void {
+    if (this.busy || this.fadeDir !== 0 || this.fight || this.request) return;
+    if (this.bellStage === 0 && !this.flags.has('deaf') && this.x + 7 > 150) {
+      this.flags.add('deaf');
+      this.say(undefined, `Two townsfolk turn round in the street, wax to the brim of both ears. They are looking at Bryn’s mouth.`);
+      this.act(() => {
+        this.flags.delete('deaf');
+        this.fight = { foes: ['thedeaf', 'thedeaf'], lead: 'The Deaf, who fight anything that speaks. Say nothing you can help.', level: REGION_LEVEL.bellwold };
+      });
+    }
+    if (this.bellStage === 1 && this.flags.has('tollen') && !this.flags.has('clappers') && this.x + 7 > 290) {
+      this.flags.add('clappers');
+      this.say(undefined, `On the road up, iron clappers come running on legs, ringing as they run, looking for a bell to be in.`);
+      this.say('TOLLEN', `Behind me.`, { left: 'tollen', right: 'sera' });
+      this.act(() => {
+        this.flags.delete('clappers');
+        this.fight = { foes: ['clapperhound', 'clapperhound'], lead: 'Clapperjaws on the road up to the Ever-Bell.', level: REGION_LEVEL.bellwold };
+      });
+    }
+    if (this.bellStage === 2 && !this.flags.has('bats') && this.x + 7 > 80) {
+      this.flags.add('bats');
+      this.say(undefined, `Something in the stairwell shrieks the hour. It isn’t the hour.`);
+      this.act(() => {
+        this.flags.delete('bats');
+        this.fight = { foes: ['belfrybat', 'belfrybat'], lead: 'Belfry-bats in the Ever-Bell’s tower.', level: REGION_LEVEL.bellwold };
+      });
+    }
+    if (this.bellStage === 2 && this.flags.has('bats') && !this.flags.has('golem') && this.x + 7 > 210) {
+      this.flags.add('golem');
+      this.say(undefined, `On the stair up to the bell, something has grown out of the weight in the air: a shape of black glass, too heavy for what it is, and everything near it goes slow. One of the bats comes back down round it, shrieking.`);
+      this.say('TOLLEN', `Something heavy on the stair. Behind me.`, { left: 'tollen', right: 'sera' });
+      this.act(() => {
+        this.flags.delete('golem');
+        this.fight = { foes: ['belfrybat', 'weightgolem'], lead: 'A Weightglass on the stair: the weight of remembering, grown a shape. A bat comes back down round it.', level: REGION_LEVEL.bellwold };
+      });
+    }
+  }
+
+  private bellHint(): string {
+    if (this.bellStage === 0) return this.flags.has('deaf') ? 'The inn, up the street.' : '';
+    if (this.bellStage === 1) return !this.flags.has('tollen') ? 'The bell at the top of the street, ringing a name.' : 'The road up to the Ever-Bell.';
+    if (!this.flags.has('weight')) return 'The wardens’ weight-glass.';
+    if (!this.flags.has('cellar')) return 'The cellar steps.';
+    return 'The stair up to the bell.';
+  }
+
+  /** The Bellwold's people and places that are not there any more: Tollen until dawn and after he joins. */
+  private bellGone(id: string): boolean {
+    if (this.mode !== 'bell') return false;
+    if (id === 'tollen') return this.bellStage !== 1 || this.flags.has('tollen');
+    return false;
+  }
+
+  /** A bell tower on a roof: belfry, the bell swinging (hard while the peal is on), and the sound going off it. */
+  private bellTower(s: Screen, x: number, top: number, w: number, t: number, seed: number, dark: boolean, lit: number): void {
+    const swing = Math.sin(t * (this.peal > 0.2 ? 5 + (seed % 3) : 0.6) + seed) * (this.peal > 0.2 ? 1.4 : 0.3);
+    for (let y = top; y < top + 9; y++) for (let d = 0; d < w; d++) {
+      const xx = x + d;
+      if (xx < 0 || xx >= COLS || y < 3) continue;
+      const roof = y < top + 3;
+      const inset = roof ? top + 3 - y : 0;
+      if (d < inset || d >= w - inset) continue;
+      const opening = !roof && y < top + 7 && d > 1 && d < w - 2;
+      s.set(xx, y, roof ? '/' : opening ? ' ' : '|', dark ? INK.slate : INK.dust, roof ? (dark ? INK.ink : INK.plum) : opening ? INK.ink : dark ? INK.panel : lit);
+    }
+    // The bell.
+    const bx = x + Math.round(w / 2 + swing);
+    for (let r = 0; r < 3; r++) for (let d = -1 - r; d <= 1 + r; d++) {
+      const xx = bx + d;
+      if (xx >= 0 && xx < COLS && top + 4 + r >= 3) s.set(xx, top + 4 + r, r === 2 ? '-' : ' ', INK.gold, dark ? INK.brass : INK.gold);
+    }
+    // Sound going off it while the peal is on.
+    if (this.peal > 0.2) for (let k = 0; k < 3; k++) {
+      const r = ((t * 6 + k * 3 + seed) % 9) + 2;
+      for (const sd of [-1, 1]) {
+        const xx = bx + sd * Math.round(r);
+        const yy = top + 4 - Math.round(r / 3);
+        if (xx >= 0 && xx < COLS && yy >= 3) s.set(xx, yy, sd < 0 ? '(' : ')', r < 6 ? INK.bone : INK.dust);
+      }
+    }
+  }
+
+  /** The bell towns: steep streets of tall narrow houses, a bell tower on every roof, the hills going up behind with more. */
+  private drawBelltown(s: Screen, t: number, cam: number): void {
+    const night = this.light === 'night';
+    // At night the towns read the way they do at dawn, darker: the plaster grey, the windows black.
+    const dawn = this.light === 'dawn' || night;
+    this.bandSky(s, night ? [[11, INK.ink], [17, INK.panel], [22, INK.slate]] : dawn ? [[8, INK.slate], [13, INK.lilac], [17, INK.rose], [21, INK.gold]] : [[7, INK.panel], [11, INK.plum], [15, INK.rose], [19, INK.ember], [22, INK.gold]]);
+    if (night) for (let i = 0; i < 40; i++) {
+      const x = Math.floor(hash(i, 41) * 400 - cam * 0.05) % COLS;
+      if (x >= 0 && Math.sin(t + i) > -0.3) s.set(x, 4 + Math.floor(hash(i, 43) * 10), hash(i, 47) > 0.85 ? '+' : '.', hash(i, 47) > 0.85 ? INK.bone : INK.dust);
+    }
+    // Hills behind, with far towers on them.
+    this.hills(s, cam, 0.2, 18, 3, 0.04, dawn ? INK.dust : INK.plum, dawn ? INK.lilac : INK.rose, 3);
+    for (let i = 0; i < 22; i++) {
+      const x = Math.round(i * 19 + hash(i, 3) * 8 - cam * 0.2);
+      if (x < -4 || x >= COLS + 4) continue;
+      const top = 15 - Math.round(3 * Math.sin((x + cam * 0.2) * 0.04 + 3)) - Math.floor(hash(i, 5) * 3);
+      for (let y = top; y < top + 5; y++) if (x >= 0 && x < COLS) s.set(x, y, y === top ? '^' : '|', INK.slate, dawn ? INK.dust : INK.plum);
+      if (this.peal > 0.2 && Math.sin(t * 6 + i) > 0.3 && x + 1 < COLS && x >= 0) s.set(x + 1, top + 1, ')', INK.bone);
+    }
+    this.hills(s, cam, 0.45, 25, 2, 0.06, dawn ? INK.slate : INK.panel, dawn ? INK.dust : INK.plum, 8);
+    // The street's houses: tall and narrow, plaster lit warm, shutters stuffed with wax, a tower on each.
+    for (let i = 0; i < 18; i++) {
+      const hx = Math.round(i * 22 - cam * 0.85);
+      const w = 16 + Math.floor(hash(i, 11) * 4);
+      const top = 16 + Math.floor(hash(i, 13) * 5);
+      if (hx > COLS || hx + w < 0) continue;
+      const lit = night ? INK.slate : dawn ? INK.bone : INK.rose;
+      for (let y = top + 9; y < FEET - 1; y++) for (let d = 0; d < w; d++) {
+        const x = hx + d;
+        if (x < 0 || x >= COLS) continue;
+        const win = (y - top) % 5 === 2 && d % 5 === 2;
+        const wax = win && hash(i * 9 + d, y) > 0.5;
+        s.set(x, y, win ? (wax ? 'o' : ' ') : d === 0 ? '|' : ' ', wax ? INK.bone : INK.dust, win ? (dawn ? INK.slate : INK.ink) : d < 2 ? lit : dawn ? INK.dust : INK.plum);
+      }
+      this.bellTower(s, hx + Math.floor((w - 8) / 2), top, 8, t, i, false, lit);
+    }
+    // The cobbles, steep: the street climbs to the right.
+    for (let y = FEET - 1; y <= FEET + 2; y++) for (let x = 0; x < COLS; x++) {
+      const wx = x + cam;
+      s.set(x, y, (wx + y * 2) % 4 === 0 ? 'o' : '.', INK.slate, dawn ? INK.dust : INK.panel);
+    }
+  }
+
+  /** The Ever-Bell's tower: the wardens' room with the weight-glass, the cellar steps into black water, the stair up, the bell. */
+  private drawEvertower(s: Screen, t: number, cam: number): void {
+    for (let y = 3; y <= FEET + 2; y++) for (let x = 0; x < COLS; x++) {
+      const wx = x + cam;
+      const stone = ((wx + (Math.floor(y / 2) % 2) * 3) % 6 === 0 || y % 2 === 0) && hash(wx, y) > 0.5;
+      // Old stone, lighter where the day comes in at the slits, dark up in the well of the tower.
+      const slant = (y - 8) * 0.6;
+      const near = Math.min(Math.abs(wx - 70 - slant), Math.abs(wx - 180 - slant));
+      s.set(x, y, stone ? (y % 2 === 0 ? '_' : '|') : ' ', INK.slate, y < 9 ? INK.ink : near < 10 + bayerAt(x, y) * 8 && y > 9 ? INK.slate : INK.panel);
+    }
+    // Two window slits, and the day coming down through them in bars.
+    for (const lx0 of [70, 180]) {
+      const lx = lx0 - cam;
+      for (let y = 8; y < 16; y++) for (let d = 0; d < 2; d++) if (lx + d >= 0 && lx + d < COLS) s.set(lx + d, y, ' ', INK.ink, INK.bone);
+      for (let y = 16; y < FEET - 1; y++) {
+        const x = lx + Math.round((y - 12) * 0.6);
+        for (let d = 0; d < 4; d++) if (x + d >= 0 && x + d < COLS && hash(x + d, y) > 0.3) s.set(x + d, y, hash(x + d, y + 1) > 0.5 ? "'" : '.', INK.paper);
+      }
+    }
+    // The great bell above, filling the top of the tower: dark bronze, dust on its lip.
+    const bx = 260 - cam;
+    for (let y = 3; y < 18; y++) {
+      const k = (y - 3) / 15;
+      const half = Math.round(8 + k * k * 22);
+      for (let d = -half; d <= half; d++) {
+        const x = bx + d;
+        if (x < 0 || x >= COLS) continue;
+        const edge = Math.abs(d) === half;
+        s.set(x, y, y === 17 ? '=' : edge ? (d < 0 ? '/' : '\\') : ' ', y === 17 ? INK.bone : INK.gold, d < -half * 0.4 ? INK.brass : d > half * 0.5 ? INK.panel : INK.dust);
+      }
+    }
+    // The stair going up and round to the bell.
+    for (let y = 18; y < FEET - 1; y++) {
+      const x = 196 + Math.round((FEET - 1 - y) * 2.4) - cam;
+      for (let d = 0; d < 6; d++) if (x + d >= 0 && x + d < COLS) s.set(x + d, y, d === 0 ? '/' : '_', INK.dust, INK.slate);
+    }
+    // The weight-glass: a column of glass taller than a man, brass-collared, black in it to the brim and moving a
+    // little at the top; on the wall beside it, the brass line where it stood forty years ago, at the knee.
+    const gx = 138 - cam;
+    if (gx > -10 && gx < COLS + 2) {
+      for (let y = 13; y < FEET - 1; y++) for (let d = 0; d < 8; d++) {
+        const x = gx + d;
+        if (x < 0 || x >= COLS) continue;
+        const glass = d === 0 || d === 7;
+        const collar = y === 13 || y === FEET - 2 || y === 28;
+        const surface = y === 15;
+        if (collar) s.set(x, y, '=', INK.gold, INK.brass);
+        else if (glass) s.set(x, y, '|', INK.paper, INK.frost);
+        else if (y < 15) s.set(x, y, ' ', INK.ink, INK.frost);
+        else s.set(x, y, surface ? (Math.sin(t * 2 + d) > 0 ? '~' : '-') : d === 1 && y % 3 === 0 ? "'" : ' ', surface ? INK.lilac : INK.slate, INK.ink);
+      }
+      for (let d = -6; d < 0; d++) if (gx + d >= 0 && gx + d < COLS) s.set(gx + d, FEET - 9, d === -6 ? '>' : '-', INK.gold);
+      for (let d = 8; d < 12; d++) if (gx + d >= 0 && gx + d < COLS) s.set(gx + d, 15, d === 11 ? '<' : '-', INK.ember);
+    }
+    // The cellar steps, going down into black water.
+    const cx = 18 - cam;
+    for (let y = FEET - 6; y <= FEET + 2; y++) for (let d = 0; d < 20; d++) {
+      const x = cx + d;
+      if (x < 0 || x >= COLS) continue;
+      const water = y > FEET - 2;
+      s.set(x, y, water ? (Math.sin(d * 0.8 + t) > 0.9 ? '~' : ' ') : (d + y) % 4 === 0 ? '_' : ' ', water ? INK.slate : INK.dust, water ? INK.ink : INK.slate);
+    }
+    // The floor.
+    for (let y = FEET - 1; y <= FEET + 2; y++) for (let x = 0; x < COLS; x++) {
+      const wx = x + cam;
+      if (wx >= 18 && wx < 38) continue;
+      s.set(x, y, wx % 5 === 0 ? '|' : '_', INK.dust, INK.slate);
+    }
+  }
+
   // ------------------------------------------------------------------ Chapter 12: Quire
 
   /**
@@ -2996,6 +3505,10 @@ export class Walk {
   lead: HeroKey = 'sera';
   /** How far Sera has thinned in the cell, 0 to 1: her lamp burning into the collector, a little of her with it. */
   private thin = 0;
+  /** How thin Sera was when she came out of the case: she fights the Censor that way (main.ts). */
+  worn = 0;
+  /** The frame's length, for the things that wear by the clock (Sera in the case). */
+  private dt = 0;
   /** Everyone who walks with Sera, kept while the company is split. */
   private whole: HeroKey[] = [];
 
@@ -3058,7 +3571,7 @@ export class Walk {
     const o = !this.odalysAway;
     switch (id) {
       case 'scribe':
-        this.say(undefined, `A scribe at a desk on the quay, inked to the wrist, as all Quire's scribes are. She writes without looking up.`);
+        this.say(undefined, `A scribe at a desk on the quay, inked to the wrist, as all Quire’s scribes are. She writes without looking up.`);
         this.say('A SCRIBE', `Name, parish, lamp. Next. Name, parish, lamp. You’re from Vell too? Join the line, love. Everyone gets written.`);
         break;
       case 'vellwoman':
@@ -3137,13 +3650,13 @@ export class Walk {
         this.say('SERA', `One. Two. Three…`, { left: 'sera', exprL: 'sad', right: undefined });
         this.say(undefined, `Every time she breathes out, there is a little less of her to breathe.`);
         this.act(() => this.flags.add('hood'));
-        if (this.flags.has('glass')) this.toLinnet(6);
+        if (this.quireStage === 5 && this.flags.has('glass')) this.toLinnet(6);
         break;
       case 'glass':
         this.say(undefined, `Glass on every side, clean as water. Outside it the scribes of the Lantern Room write, and write, in a black so deep it shines.`);
         this.say(undefined, `Sera counts the panes. Forty-one. She counts them again, and it keeps being forty-one.`);
         this.act(() => this.flags.add('glass'));
-        if (this.flags.has('hood')) this.toLinnet(6);
+        if (this.quireStage === 5 && this.flags.has('hood')) this.toLinnet(6);
         break;
       case 'tam':
         if (this.quireStage === 7) this.theJuniorClerk();
@@ -3394,6 +3907,8 @@ export class Walk {
         this.light = 'night';
         this.quireStage = 10;
         this.figures = [];
+        // She comes out as thin as the case left her, and fights the Censor that way.
+        this.worn = Math.max(0.3, this.thin);
         this.thin = 0;
         this.flags.add('freed');
         this.setCompany('sera', this.whole, 276, -1);
@@ -3470,7 +3985,9 @@ export class Walk {
       this.say(undefined, `The margin-note stops arguing in the middle of a word. The card files fold up and float.`);
       this.say('LINNET', `Up. The clerks’ stair. Now.`, { left: 'linnet', right: 'bryn' });
     } else if (this.quireStage === 10) {
+      this.worn = 0;
       this.say(undefined, `The Censor comes apart into the flood, and the words it cut drift back up through the water to where they were.`);
+      this.say(undefined, `Sera’s hand is solid again on the lantern’s handle. Mostly. She doesn’t look at it for long.`);
       this.act(() => {
         this.quiet = true;
         this.fadeDir = 1;
@@ -3520,7 +4037,7 @@ export class Walk {
       this.theEscape();
     }
     // Sera thins while she is in the case, a little all the time.
-    if (this.inCell && this.thin < 0.85) this.thin += 0.0004;
+    if (this.inCell && this.thin < 0.85) this.thin += this.dt * 0.024;
   }
 
   private quireHint(): string {
@@ -3830,8 +4347,8 @@ export class Walk {
     for (let y = 3; y <= FEET + 2; y++) for (let x = 0; x < COLS; x++) {
       // The round wall going up into the well, lit by whatever burns in the room: the founding lamp, and at night Sera's.
       const wx = x + cam;
-      const pool = (lx: number, r: number): number => Math.hypot((wx - lx) / r, (y - (FEET - 10)) / (r * 0.45));
-      const k = Math.min(pool(152, 70), occupied0 ? pool(82, 60) : 9) + bayerAt(x, y) * 0.25;
+      const dy = y - (FEET - 10);
+      const k = Math.min(Math.hypot((wx - 152) / 70, dy / 31.5), occupied0 ? Math.hypot((wx - 82) / 60, dy / 27) : 9) + bayerAt(x, y) * 0.25;
       const bg = k < 0.55 ? (night ? INK.plum : INK.lilac) : k < 0.9 ? (night ? INK.panel : INK.plum) : k < 1.3 ? INK.panel : INK.ink;
       const rib = wx % 16 === 0 && y < FEET - 1;
       s.set(x, y, rib ? '|' : ' ', k < 0.9 ? INK.slate : INK.panel, bg);
@@ -3891,11 +4408,14 @@ export class Walk {
   private glassStage = 0;
   /** The Unmaking going through the grove, if she was let: 0 not yet, rising past 1 as the trees go quiet. */
   private unmaking = 0;
+  /** What was chosen for Grandfather Salt in Saltmere, for what Bryn says in the grove. */
+  private amosKept = false;
   /** Where Vespera stands in the grove (off the street while she is not there). */
   private vesperaX = -99;
 
-  static glassOrchard(withOdalys: boolean): Walk {
+  static glassOrchard(withOdalys: boolean, amosKept = false): Walk {
     const w = new Walk('glass');
+    w.amosKept = amosKept;
     w.street = 'orchard';
     w.light = 'dusk';
     w.x = 24;
@@ -4057,7 +4577,7 @@ export class Walk {
     this.say('WREN', `They don’t want to be kept. They want to be remembered. It isn’t the same.`, { left: 'wren', right: 'vespera' });
     this.say('VESPERA', `No. It isn’t. Which do you think I’m offering?`, { left: 'vespera', exprL: 'sing', right: 'wren' });
     if (o) this.say('ODALYS', `She’s not wrong. That’s the worst thing about her.`, { left: 'odalys', right: 'sera' });
-    this.say('BRYN', `We let Grandad go because he asked. These didn’t ask her.`, { left: 'bryn', right: 'sera' });
+    this.say('BRYN', this.amosKept ? `Grandad asked for one more spring, and we gave it. Nobody asked these.` : `We let Grandad go because he asked. These didn’t ask her.`, { left: 'bryn', right: 'sera' });
     this.say('WREN', `Sera. It’s your lantern. I’ll go along with whatever you light.`, { left: 'wren', exprL: 'sad', right: 'sera' });
     this.queue.push({
       kind: 'choice',
@@ -4178,7 +4698,7 @@ export class Walk {
 
   private glassBeats(): void {
     if (this.busy || this.fadeDir !== 0 || this.fight || this.request) return;
-    if (this.glassStage === 0 && !this.flags.has('shards') && this.x + 7 > 214) {
+    if (this.glassStage === 0 && !this.flags.has('shards') && this.x + 7 > 250) {
       this.flags.add('shards');
       this.say(undefined, `Something comes off the nearest tree with a sound like a dropped glass: a shardling, glass seedlings on glass legs, and another, toward the lantern.`);
       this.act(() => {
@@ -4308,11 +4828,12 @@ export class Walk {
   /** The Violet Rows: the slope of glass trees at evening, the gardeners between them, the empty bed, the path up. */
   private drawOrchard(s: Screen, t: number, cam: number): void {
     const dawn = this.light === 'dawn';
+    const night = this.light === 'night';
     const quiet = this.flags.has('grove:let') && this.glassStage >= 3;
-    this.bandSky(s, dawn ? [[8, INK.slate], [13, INK.lilac], [18, INK.rose], [22, INK.gold]] : [[7, INK.panel], [12, INK.plum], [17, INK.lilac], [22, INK.rose]]);
+    this.bandSky(s, night ? [[10, INK.ink], [16, INK.panel], [22, INK.slate]] : dawn ? [[8, INK.slate], [13, INK.lilac], [18, INK.rose], [22, INK.gold]] : [[7, INK.panel], [12, INK.plum], [17, INK.lilac], [22, INK.rose]]);
     // A low sun behind the slope at evening; at dawn it comes up the other side.
     const sx = (dawn ? 30 : 128) - Math.floor(cam * 0.04);
-    [2, 4, 5].forEach((half, r) => {
+    if (!night) [2, 4, 5].forEach((half, r) => {
       for (let c = -half; c <= half; c++) if (sx + c >= 0 && sx + c < COLS) s.set(sx + c, 18 + r, ' ', INK.ink, Math.abs(c) > half - 2 ? INK.gold : INK.paper);
     });
     // The slope: far rows going up the hill, small trees on the ridge catching the light.
@@ -4549,6 +5070,10 @@ export class Walk {
         this.act(() => this.flags.add('isk'));
         break;
       case 'door':
+        if (this.saltStage >= 2) {
+          this.say(undefined, `The Brine-House door. Isk has shut it for the night.`);
+          break;
+        }
         if (!this.flags.has('isk')) {
           this.say('BRYN', `Isk first. She’ll be out on the pans. She always wants to see you before anyone else does.`, { left: 'bryn', right: 'sera' });
           break;
@@ -4682,7 +5207,7 @@ export class Walk {
         this.light = 'dusk';
         this.saltStage = 2;
         this.figures = [];
-        this.placeCompany(150, -1);
+        this.placeCompany(170, -1);
       };
     });
     this.wait(1.2);
@@ -4715,7 +5240,7 @@ export class Walk {
     if (this.saltStage === 0) {
       this.figures = [];
       this.say(undefined, `The pan-standers go back to salt where they fell, two white crusts on the water, the shape of someone long gone.`);
-      this.say('BRYN', `Old Tam, that was. Stood out there every morning for sixty years. I used to wave.`, { left: 'bryn', exprL: 'sad', right: 'sera' });
+      this.say('BRYN', `Old Garrow, that was. Stood out there every morning for sixty years. I used to wave.`, { left: 'bryn', exprL: 'sad', right: 'sera' });
     } else if (this.saltStage === 1) {
       this.figures = [];
       this.flags.add('putback');
@@ -4763,12 +5288,18 @@ export class Walk {
 
   /** The White Pans: a big sky, the pans holding water that won't dry, the wind-pump, the Brine-Houses, the jetty. */
   private drawPans(s: Screen, t: number, cam: number): void {
-    const dusk = this.light === 'dusk';
-    this.bandSky(s, dusk ? [[8, INK.plum], [13, INK.rose], [17, INK.ember], [21, INK.gold]] : [[9, INK.lilac], [15, INK.frost], [21, INK.bone]]);
+    const night = this.light === 'night';
+    // At night the pans hold the stars and the dark, and read the way they do at dusk otherwise.
+    const dusk = this.light === 'dusk' || night;
+    this.bandSky(s, night ? [[11, INK.ink], [17, INK.panel], [21, INK.slate]] : dusk ? [[8, INK.plum], [13, INK.rose], [17, INK.ember], [21, INK.gold]] : [[9, INK.lilac], [15, INK.frost], [21, INK.bone]]);
+    if (night) for (let i = 0; i < 40; i++) {
+      const x = Math.floor(hash(i, 23) * 400 - cam * 0.05) % COLS;
+      if (x >= 0 && Math.sin(t + i) > -0.3) s.set(x, 4 + Math.floor(hash(i, 29) * 14), hash(i, 31) > 0.85 ? '+' : '.', hash(i, 31) > 0.85 ? INK.bone : INK.dust);
+    }
     // The sea, far off, flat as a line, catching the light.
     for (let x = 0; x < COLS; x++) {
-      s.set(x, 21, hash(x + Math.floor(cam * 0.1), 21) > 0.85 ? '-' : ' ', dusk ? INK.gold : INK.paper, dusk ? INK.ember : INK.frost);
-      s.set(x, 22, ' ', INK.ink, dusk ? INK.plum : INK.lilac);
+      s.set(x, 21, hash(x + Math.floor(cam * 0.1), 21) > 0.85 ? '-' : ' ', night ? INK.dust : dusk ? INK.gold : INK.paper, night ? INK.slate : dusk ? INK.ember : INK.frost);
+      s.set(x, 22, ' ', INK.ink, night ? INK.panel : dusk ? INK.plum : INK.lilac);
     }
     // Low far shore, and the Brine-Houses' roofs along it, whitewashed with salt, vents breathing.
     for (const [hx0, w] of [[150, 30], [196, 40]] as Array<[number, number]>) {
@@ -4811,13 +5342,13 @@ export class Walk {
     const horizon = 22;
     const ground = FEET + 2;
     const rowsAt = [23, 24, 26, 29, 33, 38, 44];
-    const sky = dusk ? [INK.gold, INK.ember, INK.rose, INK.plum] : [INK.paper, INK.frost, INK.frost, INK.lilac];
+    const sky = night ? [INK.slate, INK.panel, INK.panel, INK.ink] : dusk ? [INK.gold, INK.ember, INK.rose, INK.plum] : [INK.paper, INK.frost, INK.frost, INK.lilac];
     for (let y = 23; y <= ground; y++) {
       const z = (y - horizon) / (ground - horizon);
       const walkRow = rowsAt.includes(y);
       // The walks between pans: thin, pale, raised; across the view in rows, and running away from you in lines
       // that lean in toward the middle of the horizon (a single stroke each, so the water stays the picture).
-      const walk = dusk ? (z > 0.55 ? INK.bone : INK.rose) : z > 0.55 ? INK.paper : INK.bone;
+      const walk = night ? (z > 0.55 ? INK.dust : INK.slate) : dusk ? (z > 0.55 ? INK.bone : INK.rose) : z > 0.55 ? INK.paper : INK.bone;
       const ink = sky[Math.min(3, Math.floor((1 - z) * 4))];
       const prevBx = (-1 - COLS / 2) / Math.max(0.08, z) + COLS / 2 + cam;
       let last = Math.floor(prevBx / 44);
@@ -4836,7 +5367,7 @@ export class Walk {
         }
         // Still water a finger deep: the sky upside down in it, a ripple now and then.
         const ripple = Math.sin(bx * 0.3 + t * 0.8 + y * 2) > 0.95;
-        s.set(x, y, ripple ? '~' : ' ', dusk ? INK.gold : INK.paper, ink);
+        s.set(x, y, ripple ? '~' : ' ', night ? INK.dust : dusk ? INK.gold : INK.paper, ink);
       }
     }
     // The near Brine-House at the end of the pans, whitewashed with salt, its door the one they go down by.
@@ -4961,6 +5492,8 @@ export class Walk {
     else if (this.street === 'registry') this.drawRegistry(s, t, cam);
     else if (this.street === 'stacks') this.drawStacks(s, t, cam);
     else if (this.street === 'lanternroom') this.drawLanternRoom(s, t, cam);
+    else if (this.street === 'belltown') this.drawBelltown(s, t, cam);
+    else if (this.street === 'evertower') this.drawEvertower(s, t, cam);
     else this.drawStreet(s, t, st, cam);
     const dy = FEET - BATTLE_FEET;
     for (let r = 0; r < ROWS - dy; r++) {
@@ -5005,20 +5538,18 @@ export class Walk {
     else if (this.street === 'registry') this.drawRegistry(s, t, cam);
     else if (this.street === 'stacks') this.drawStacks(s, t, cam);
     else if (this.street === 'lanternroom') this.drawLanternRoom(s, t, cam);
+    else if (this.street === 'belltown') this.drawBelltown(s, t, cam);
+    else if (this.street === 'evertower') this.drawEvertower(s, t, cam);
     else this.drawStreet(s, t, st, cam);
     if (this.street !== 'court') weather.drawFogBack(s, 12, FEET + 2, cam);
     if (W) sceneSnap.take(s);
 
     // People, back to front: the people of the street, the followers, then Sera.
     for (const n of st.npcs) {
-      if (this.street === 'court' || (this.mode !== 'prologue' && this.mode !== 'reed' && this.mode !== 'salt' && this.mode !== 'glass' && this.mode !== 'quire' && !(this.mode === 'downs' && this.street === 'kilnhold' && this.downsStage < 2))) continue;
-      if ((n.id === 'linnet' || n.id === 'bryn' || n.id === 'wren') && this.flags.has(n.id)) continue;
-      if (this.quireGone(n.id)) continue;
-      if (this.running && n.id !== 'dace') continue;
-      if (n.id === 'aubel' && this.running) continue;
+      if (!this.npcHere(n)) continue;
       const sx = n.x - cam;
       if (sx < -16 || sx > COLS) continue;
-      if (n.hero) drawHero(s, n.hero, sx, FEET - 18 + (n.hero === 'bryn' ? 2 : 0), t, 'idle', 0, { flip: false });
+      if (n.hero) drawHero(s, n.hero, sx, heroTop(n.hero), t, 'idle', 0, { flip: false });
       else if (n.style) {
         const style = n.id === 'dace' && this.running ? { ...n.style, smooth: 'mouth' as const, prop: 'none' as const } : n.style;
         drawFolk(s, sx, FEET - FOLK_H, t, style, false, n.name.replace(/^(THE|A|AN|MOTHER) /, ''));
@@ -5027,7 +5558,7 @@ export class Walk {
     }
     if (this.mode === 'leave' && this.nightT <= 0) this.drawLeave(s, cam, t);
     if (this.mode === 'fare') this.drawFare(s, cam, t);
-    if (this.mode === 'scene' || this.mode === 'reed' || this.mode === 'downs' || this.mode === 'old' || this.mode === 'salt' || this.mode === 'glass' || this.mode === 'quire') this.drawFigures(s, cam, t);
+    if (this.mode === 'scene' || this.mode === 'reed' || this.mode === 'downs' || this.mode === 'old' || this.mode === 'salt' || this.mode === 'glass' || this.mode === 'quire' || this.mode === 'bell') this.drawFigures(s, cam, t);
     // In a testimony the company isn't there: it is someone else's memory.
     if (!(this.street === 'court' && this.courtStage > 0) && !this.past) {
       for (const f of this.followers) this.drawWalker(s, f.key, f.w.x - cam, f.w.facing, t, true);
@@ -5376,6 +5907,17 @@ export class Walk {
     }
   }
 
+  /** Whether one of a street's people is standing on it now: for drawing them and for writing their names over them. */
+  private npcHere(n: Npc): boolean {
+    const m = this.mode;
+    if (this.street === 'court') return false;
+    // By night on the Downs the townsfolk are indoors (the raid is fought in an empty street).
+    if (m !== 'prologue' && m !== 'reed' && m !== 'salt' && m !== 'glass' && m !== 'quire' && m !== 'bell' && !(m === 'downs' && this.street === 'kilnhold' && this.downsStage < 1)) return false;
+    if ((n.id === 'linnet' || n.id === 'bryn' || n.id === 'wren') && this.flags.has(n.id)) return false;
+    if (this.quireGone(n.id) || this.bellGone(n.id)) return false;
+    return !this.running || n.id === 'dace';
+  }
+
   /** Chapter 12's people who are not there any more: the quay's at night, Ottilie after dusk. */
   private quireGone(id: string): boolean {
     if (this.mode !== 'quire') return false;
@@ -5387,7 +5929,7 @@ export class Walk {
   private drawWalker(s: Screen, key: HeroKey, sx: number, facing: number, t: number, moving: boolean): void {
     if (sx < -16 || sx > COLS) return;
     const walking = moving && this.moving;
-    drawHero(s, key, Math.round(sx), FEET - 18 + (key === 'bryn' ? 2 : 0), t + (key === 'bryn' ? 0.13 : 0.27), walking ? 'walk' : 'idle', 0, { flip: facing > 0 });
+    drawHero(s, key, Math.round(sx), heroTop(key), t + (key === 'bryn' ? 0.13 : 0.27), walking ? 'walk' : 'idle', 0, { flip: facing > 0 });
   }
 
   private bubble(s: Screen, x: number, y: number, text: string): void {
@@ -5534,7 +6076,7 @@ export class Walk {
           } else s.set(x, y, c === peak - half ? '/' : c === peak + half ? '\\' : ' ', INK.dust, INK.slate);
         }
       }
-      s.fill(Math.max(0, sx), top, Math.min(h.w, COLS - Math.max(0, sx) - Math.max(0, -sx)), h.h, h.ink);
+      s.fill(sx, top, h.w, h.h, h.ink);
       if (W) {
         // The walls are written with the names of the people inside, a line at a time.
         const idx = st.houses.indexOf(h);
@@ -5585,7 +6127,7 @@ export class Walk {
       if (h.sign) {
         const tx = sx + Math.floor((h.w - h.sign.length) / 2);
         const ty = top + 1;
-        s.fill(Math.max(0, tx - 1), ty, h.sign.length + 2, 1, INK.slate);
+        s.fill(tx - 1, ty, h.sign.length + 2, 1, INK.slate);
         // Signs are in Vellish. Standing near one reads it, and English sweeps through; walk on and it fades back.
         const key = `${this.street}:${h.x}`;
         const near = Math.abs(this.x + 7 - (h.x + h.w / 2)) < h.w / 2 + 6;
@@ -5752,8 +6294,7 @@ export class Walk {
     // Names, written in the air over the people of the street, as clear as the light they stand in.
     if (!this.busy) {
       for (const n of st.npcs) {
-        if ((n.id === 'linnet' || n.id === 'bryn') && this.flags.has(n.id)) continue;
-        if (this.running) continue;
+        if (!this.npcHere(n) || this.running) continue;
         const nx = n.x - cam + 7;
         if (nx < 0 || nx > COLS) continue;
         nameOver(s, nx, FEET - (n.hero ? 21 : FOLK_H + 2), titled(n.name).toLowerCase(), INK.bone);
@@ -6000,7 +6541,7 @@ export class Walk {
     s.text(8, 1, this.named ? 'SERA VELL' : '\u2014', this.named ? INK.gold : INK.bone);
     const title = this.nightT > 0 ? 'THE LETHE-VELL' : this.street === 'tower' ? TOWER_FLOORS[towerFloor(this.x)].name.replace('THE CLOCK TOWER \u00b7 ', '') : st.name;
     s.text(Math.floor((COLS - title.length) / 2), 1, title, INK.bone);
-    const right = this.quiet ? '' : this.mode === 'old' && this.old ? `AN OLD PLACE \u00b7 DANGER ${this.old.level}` : this.mode === 'downs' ? 'CHAPTER 9 \u00b7 THE EMBER DOWNS' : this.mode === 'salt' ? 'CHAPTER 10 \u00b7 SALTMERE' : this.mode === 'glass' ? 'CHAPTER 11 \u00b7 THE GLASS ORCHARD' : this.mode === 'quire' ? 'CHAPTER 12 \u00b7 QUIRE' : this.mode === 'reed' ? 'CHAPTER 8 \u00b7 THE REEDWAYS' : this.mode === 'scene' ? this.sceneTitle : this.mode === 'fare' ? 'CHAPTER 2 \u00b7 THE FERRY STEPS' : this.mode === 'leave' ? 'CHAPTER 7 \u00b7 LEAVING VELL' : this.mode === 'tower' ? 'CHAPTER 5 \u00b7 THE CLOCK TOWER' : this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
+    const right = this.quiet ? '' : this.mode === 'old' && this.old ? `AN OLD PLACE \u00b7 DANGER ${this.old.level}` : this.mode === 'downs' ? 'CHAPTER 9 \u00b7 THE EMBER DOWNS' : this.mode === 'salt' ? 'CHAPTER 10 \u00b7 SALTMERE' : this.mode === 'glass' ? 'CHAPTER 11 \u00b7 THE GLASS ORCHARD' : this.mode === 'quire' ? 'CHAPTER 12 \u00b7 QUIRE' : this.mode === 'bell' ? 'CHAPTER 13 \u00b7 THE BELLWOLD' : this.mode === 'reed' ? 'CHAPTER 8 \u00b7 THE REEDWAYS' : this.mode === 'scene' ? this.sceneTitle : this.mode === 'fare' ? 'CHAPTER 2 \u00b7 THE FERRY STEPS' : this.mode === 'leave' ? 'CHAPTER 7 \u00b7 LEAVING VELL' : this.mode === 'tower' ? 'CHAPTER 5 \u00b7 THE CLOCK TOWER' : this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
     s.text(157 - right.length, 1, right, this.running ? INK.ember : INK.dust);
     s.hline(0, 2, COLS, '-', INK.slate);
   }
@@ -6055,7 +6596,7 @@ export class Walk {
     if (this.running) s.text(5, 50, 'RUN.  The hall is at the far end of the Row.', Math.sin(t * 6) > -0.2 ? INK.ember : INK.plum);
     else if (this.street === 'court') s.text(5, 50, 'The whole city is here. Take your place at the altar when you are ready.', INK.slate);
     else s.text(5, 50, this.hint(), INK.slate);
-    if (n) s.text(5, 54, `Z  ${n.id === 'altar' ? 'take your place at the altar' : n.id === 'tollhouse' ? 'go into the Tollhouse' : ['hall', 'bakerLamp', 'ferry', 'court', 'ilm', 'post'].includes(n.id) ? `look at ${n.label}` : `talk to ${n.label}`}`, INK.ink);
+    if (n) s.text(5, 54, `Z  ${n.id === 'altar' ? 'take your place at the altar' : n.id === 'tollhouse' ? 'go into the Tollhouse' : ['hall', 'bakerLamp', 'ferry', 'court', 'ilm', 'post'].includes(n.id) || (n.spot && this.mode !== 'prologue' && this.mode !== 'reed' && !['hesk', 'amos', 'tam', 'tank', 'ottilie'].includes(n.id)) ? `look at ${n.label}` : `talk to ${n.label}`}`, INK.ink);
     s.text(120, 56, 'ARROWS  walk', INK.dust);
   }
 
@@ -6066,6 +6607,7 @@ export class Walk {
     if (this.mode === 'salt') return this.saltHint();
     if (this.mode === 'glass') return this.glassHint();
     if (this.mode === 'quire') return this.quireHint();
+    if (this.mode === 'bell') return this.bellHint();
     if (this.mode === 'reed') return this.reedStage < 1 ? 'Look round. Tamsin Quill, the Tollhouse, the Ferrymen\u2019s post.' : this.reedStage < 2 ? 'The far landing, when you\u2019re ready.' : '';
     if (this.mode === 'leave') return this.leaveStage < 4 ? 'The ferry is at the bottom of the Steps.' : '';
     if (this.mode === 'tower') return this.towerStage < 1 ? 'The gearworks are flooded. Keep to the light, and climb.' : this.towerStage < 2 ? 'The stair goes on up past the escapement.' : this.towerStage < 4 ? 'The great bell is at the top. Count its chimes.' : 'The view from the top.';

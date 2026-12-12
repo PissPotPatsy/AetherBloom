@@ -198,8 +198,8 @@ export const SENTRY = sprite(
   [
     '    .----.',
     '   /      \\',
-    '  |  o  o  |',
-    '  |   --   |',
+    '  |        |',
+    '  | oooooo |',
     '   \\______/',
     '     |  |',
     '     |__|',
@@ -218,6 +218,38 @@ export const SENTRY = sprite(
     '|': INK.brass,
     '-': INK.brass,
     'o': INK.ember,
+    '.': INK.dust,
+    '#': INK.slate,
+    '`': INK.dust,
+    "'": INK.dust,
+  },
+);
+
+/** Tollen in cells: a Sentry with a warm eye and a ringer's scarf. */
+export const TOLLEN = sprite(
+  [
+    '    .----.',
+    '   /      \\',
+    '  |        |',
+    '  | oooooo |',
+    '   \\______/',
+    '     |  |',
+    '     |__|',
+    '   .######.',
+    '  /########\\',
+    ' |##########|',
+    ' |##########|',
+    '  \\########/',
+    "   `######'",
+    '    ......',
+  ],
+  {
+    _: INK.brass,
+    '/': INK.brass,
+    '\\': INK.brass,
+    '|': INK.brass,
+    '-': INK.brass,
+    'o': INK.gold,
     '.': INK.dust,
     '#': INK.slate,
     '`': INK.dust,
@@ -657,6 +689,7 @@ const FIGURE_NAME: Record<string, string> = {
   odalys: 'ODALYS',
   ilm: 'ILM',
   wren: 'WREN',
+  tollen: 'TOLLEN',
   sentry: 'TOLL',
   warden: 'CHOIR',
   pruner: 'PRUNER',
@@ -674,7 +707,7 @@ function recoil(dir: number): void {
   });
 }
 
-const HERO_SEED: Record<HeroKey, number> = { sera: 1, ilm: 2, bryn: 3, linnet: 4, odalys: 5, wren: 6 };
+const HERO_SEED: Record<HeroKey, number> = { sera: 1, ilm: 2, bryn: 3, linnet: 4, odalys: 5, wren: 6, tollen: 7 };
 
 export function drawHero(
   s: Screen,
@@ -745,6 +778,7 @@ function drawHeroBase(
     else if (key === 'bryn') paintBryn(fine, px, py, t, pose, b);
     else if (key === 'linnet') paintLinnet(fine, px, py, t, pose, b);
     else if (key === 'wren') paintWren(fine, px, py, t, pose, b);
+    else if (key === 'tollen') paintSentry(fine, px, py, t, !!opts.hurt, pose === 'cast' ? 'cast' : pose === 'strike' ? 'strike' : pose === 'windup' ? 'windup' : 'idle', true);
     else paintOdalys(fine, px, py, t, pose, b);
     // Breath, blinks and the weight moving: the party is alive between blows, less so on the move.
     if (opts.hurt && !opts.dying) recoil(1);
@@ -807,6 +841,8 @@ function drawHeroBase(
   } else if (key === 'wren') {
     s.set(px + 6, py + 2, 'o', INK.teal);
     s.set(px + 8, py + 2, 'o', INK.teal);
+  } else if (key === 'tollen') {
+    // His one eye is in the sprite itself: a slit, and it is warm.
   } else {
     s.set(px + 6, py + 2, 'o', INK.ember);
     s.set(px + 8, py + 2, 'o', INK.ember);
@@ -875,6 +911,12 @@ function drawHeroBase(
     s.set(px + 11, py - 3, '(', INK.bone);
     s.set(px + 10, py - 2, '_', INK.paper);
     if (Math.sin(t * 2.3) > 0.4) s.set(px + 2, py + 6, "'", INK.paper);
+  } else if (key === 'tollen') {
+    // A ringer's scarf knotted where a neck would be: two short ends, barely stirring.
+    const sway = Math.round(Math.sin(t * 1.6) * 0.6);
+    s.set(px + 6, py + 6, '~', INK.rose);
+    s.set(px + 7, py + 6, 'o', INK.rose);
+    s.set(px + 8 + sway, py + 7, ',', INK.rose);
   } else {
     // Scarf trailing right, never still.
     for (let i = 0; i < 6; i++) {
@@ -891,7 +933,7 @@ function drawHeroBase(
   if (pose === 'guard') {
     for (let i = -2; i <= 2; i++) s.set(px + 7 + i, py + 18, 'o', INK.gold);
   }
-  if (pose === 'cast' && !fineArt && key !== 'ilm') {
+  if (pose === 'cast' && !fineArt && key !== 'ilm' && key !== 'tollen') {
     const hand = px + 3;
     s.set(hand, py + 1, '*', INK.gold);
     s.set(hand, py, 'o', INK.gold);
@@ -1052,7 +1094,7 @@ export function drawFoe(
     const a = foeArt(key);
     figureBegin(s, x - 4, y - 4, a.w + 8, a.h + 10);
     drawFoeBase(s, key, x, y, t, pose, hurt);
-    figureEnd(s, pose === 'fallen' ? '' : FIGURE_NAME[key]);
+    figureEnd(s, pose === 'fallen' ? '' : (FIGURE_NAME[key] ?? KIN[key]?.short ?? ''));
     return;
   }
   drawFoeBase(s, key, x, y, t, pose, hurt, dying);
@@ -1399,7 +1441,7 @@ function lantern(s: Screen, x: number, y: number, t: number): void {
 }
 
 export function heroArt(key: HeroKey): Sprite {
-  return key === 'sera' ? SERA : key === 'ilm' ? ILM : key === 'bryn' ? BRYN : key === 'linnet' ? LINNET : key === 'wren' ? WREN : ODALYS;
+  return key === 'sera' ? SERA : key === 'ilm' ? ILM : key === 'bryn' ? BRYN : key === 'linnet' ? LINNET : key === 'wren' ? WREN : key === 'tollen' ? TOLLEN : ODALYS;
 }
 
 export function foeArt(key: string): Sprite {

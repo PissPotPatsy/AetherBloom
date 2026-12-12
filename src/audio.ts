@@ -632,7 +632,8 @@ class AudioEngine {
   /** Browsers only allow sound after a key or a click: call on the first one. */
   unlock(): void {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      // 'interrupted' as well as 'suspended': a phone call or a switch of apps leaves it so on iOS.
+      if (this.ctx.state !== 'running') this.ctx.resume().catch(() => undefined);
       return;
     }
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -785,7 +786,9 @@ class AudioEngine {
       thump(crit ? 140 : 120, crit ? 0.16 : 0.12, crit ? 0.2 : 0.14, crit ? 45 : 50);
       return;
     }
-    // Nothing recorded: the drawn blow, as it always was.
+    // Nothing recorded: the drawn blow, as it always was. (This call has just stamped the key; clear it, or the
+    // drawn blow throttles itself out and a plain hit is silent wherever the takes cannot be loaded.)
+    this.lastSfx.delete(crit ? 'crit' : 'hit');
     this.sfx(crit ? 'crit' : 'hit');
   }
 
@@ -929,6 +932,12 @@ class AudioEngine {
     const tr = TRACKS[cur.id];
     const stepDur = 60 / tr.bpm / tr.steps;
     const longest = Math.max(...cur.tokens.map((t) => t.length));
+    // Fallen behind (a stall, a throttled timer in a hidden tab): skip what was missed, not play it all at once.
+    if (cur.next < ctx.currentTime - 0.25) {
+      const skip = Math.ceil((ctx.currentTime - cur.next) / stepDur);
+      cur.step += skip;
+      cur.next += skip * stepDur;
+    }
     while (cur.next < ctx.currentTime + 0.18) {
       if (!tr.loop && cur.step >= longest) {
         this.current = null;

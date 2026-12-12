@@ -1,0 +1,113 @@
+# The full review (December 2026)
+
+Every line of `src` was read (36,000 lines in eight parts), every finding was checked against the code before
+anything was changed, and the suite was run on the result. This page is the record: what was fixed, and what was
+found and left, with the reason. The left list is the to-do list for the next polish pass.
+
+## Fixed
+
+### Things that could lose or break a game
+- **Closing the codex while walking started a new prologue and wiped the game.** It goes back to the same walk now.
+- **The Keeper's door under Vell could not be reached on foot.** The only tile beside it was oil channel. There is a
+  plank there now. (The test had been placing Sera on the channel.)
+- **A codex rehearsal replaced the fight in hand**, and its results page then ran the real fight's ending (it could
+  skip Act I to Chapter 7, or pay a road boss's reward). A rehearsal is refused while a fight is in hand, and it now
+  leaves purse, pack and ledger exactly as they were.
+- **Loading a save inside Chapters 11 to 13** copied that chapter's flags into the loaded game during the fade (Sera
+  could go missing from every fight).
+- **The rehearsal of Vespera, the Choir never ended** once she fell.
+- **From Chapter 8 on, the road could not be saved on.** X on the road opens the menu: save, load, or back to the
+  map of Vell.
+- **A new game in the same sitting kept the old road** (position, rumours, beaten bosses).
+- **The Court and the Clock Tower could be re-entered once lit**, replaying their chapters and moving the story back.
+- In the written world with fine print off, any creature drawn in the open crashed the frame.
+
+### Battle rules
+- **Defend never guarded.** The guard was dropped at the end of the same action that raised it, so nothing was ever
+  halved, the tide never spared anyone, and the Concordance's "every guard dampens it a tone" could not happen.
+- A boss or hero burned down at the start of a turn was stood up again by Regen; the fallen now keep no statuses.
+- A dead boss could be healed back (the Overgraft through its own graft) and still took its round.
+- The Wick-mother relit wick-men who had been given their names back.
+- Hesk stepping back into the smoke was scored as her name given back ("GIVEN BACK: HESK FENN", bonus experience).
+- Silenced creatures went on casting if they had any physical move at all.
+- Together > Shield put the taunt on the wrong hero when Tollen was the guard.
+- Luck made its owner easier to crit. It is the striker's luck now.
+- Worn guards replaced a hero's own resistance (Tollen in the Frost-Hem took more storm); they stack.
+- The Overfed Kiln crumbled the same third again and again, and it and the Censor could miss a threshold.
+- Under-Vell and hall fights were fought at the level of the last chapter fight until the page was reloaded.
+- Drawn foes met in a later country paid experience as if they were level 4.
+- Auto battle aimed self-only heals at other people.
+- Standing again after losing to the Censor gave Sera her full health back; an Old Place retry was a rested one.
+- Tollen's Toll and the Hollow Sentry's Toll shared an id, so every Sentry's Toll was drawn with Tollen's look.
+- Attack after backing out of Name or Together said the name, or did the team move.
+- Two keys in one frame could run a results page twice (a skipped fight, a reward paid twice).
+
+### The world
+- Each Kept group in the halls of Lethe was fought twice in a row.
+- The names panel behind the round door never said its two closing lines.
+- Four errands stood in the field beside their hamlet; walking into the world's edge counted as a step; before the
+  Flood the river mouth drew the Flood's own drowned at level 57.
+- The road counted only Sera, Bryn, Linnet and Odalys (after she had gone) for its level, mana and talk.
+- Tags, the board, the tallies and both doors under Vell were drawn as blank wall.
+
+### Sound and the shell
+- Plain hits were silent wherever the recorded takes could not load (older iPhones, a first offline start).
+- Sound is now unlocked on lifting a finger, which is what a phone's browser accepts, and resumes after a call.
+- Rain piled up unseen on the road map, the shop and the codex (hundreds of thousands of drops in an hour), then
+  hitched the next fight. Wind-borne leaves were spawned sixty a second and culled before they crossed a tenth of
+  the page; they cross it now.
+- Music skips what it missed after a stall instead of playing it all at once.
+- The offline cache: the game now opens with no signal after one visit, not two; a bad page can no longer be kept as
+  the start page; old bundles are dropped; recorded sound and icons are refreshed in the background.
+- A phone had no way to open the ledger. The pad has an L.
+- Tamsin's boat swapped a chapter's music for the map's until the chapter ended.
+- Nine named speakers printed in the narrator's voice. They have their own.
+
+### Words and pictures
+- Bryn was "he" in the Hesk scene. Things are looked at and people talked to. Names keep their own capitals.
+- Portraits lit up for Wren, Tollen, Ottilie, Hob Sallow, Effie, Isk and Grandfather Salt when they speak.
+- Odalys stood a row above the street, and Tollen three; they stand on it.
+- Seven heroes fit the results page; the sixth follower stays on the page; the ledger scrolls past eleven names.
+- What Bryn says in the grove follows what was chosen for Grandfather Salt; Wren can be spoken to before the
+  shardlings come.
+- Per-frame waste removed in the turn-order strip, the ink ramps, the world map's cell cache, foe sprites and two
+  streets.
+
+## Found and left
+
+These change how the game plays or looks, or are bigger than a fix. Each wants a decision.
+
+**Rules**
+- A blow's rider still lands when the blow is turned aside, misses in the dark, or the target is immune.
+- The Censor's cut commands bind the menu only: auto battle and the bench ignore them. Fixing it moves the
+  Censor's balance.
+- Silence does nothing to the thirteen named bosses (they act before the check), though the log says it took.
+- Anything a unit casts on itself loses a turn at once (Vow's Ward 3 is 2).
+- A name kept in a Waystone lamp, given back or let go cannot be said, so the Leviathan's armour can be impossible
+  to take off, and Aubel or Benedek can be unsayable on a retry.
+- Names given back to a boss stay "held" and go on weighing.
+- Under Vell, ambushes roll as if the tunnels were always lit (Sera's own lantern counts as a lamp).
+
+**Under Vell and the halls**
+- Both forget everything each time the party climbs out: the opening replays, lit Waystones are dead, the Keeper's
+  choice can be made again. They need their flags kept in the save.
+- The drowned Keeper stands at her wheel while the text says she went up.
+- The name pickers show four or five names and silently drop the rest.
+
+**Pictures** (each needs to be looked at first)
+- Pattern paints get unrounded dots, so some glass, ink and bandage textures come out flat.
+- Townsfolk twitch a little as the camera scrolls; bare-headed folk have no hair.
+- The Kept is drawn without the letters its page says it is crusted with; the Everkept's six phase attacks have no
+  look of their own.
+
+**Sound**
+- Three tracks have parts that do not divide each other and drift (the Reedways, the Old Places, the letting).
+
+**Text**
+- The Echo's page states a rule the battle does not have; a few bestiary tags (a magic move tagged PHYS, "It mends
+  18", the Old Places' creatures' blank "where" line).
+- Save labels count lit streets wrong and say ACT I in Act II.
+- No tome can be learned by Wren or Tollen.
+
+**Dead code** (about 600 lines, safe to remove in one pass): 21 unreachable cases in `Fx.cast`, `drawProps` in
+backdrops.ts, the open-book drawing in book.ts, `REGION_TALK`, and the smaller items each reviewer listed.

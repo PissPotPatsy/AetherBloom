@@ -625,7 +625,7 @@ export const BOSSES: Record<string, BossDef> = {
     },
     act(api, me) {
       const wicks = api.b.foes.filter((f) => f.def.id === 'wickman');
-      const down = wicks.find((w) => w.hp <= 0);
+      const down = wicks.find((w) => w.hp <= 0 && !w.gone);
       const hurt = wicks.some((w) => w.hp > 0 && w.hp < w.def.stats.hp * 0.6);
       if ((down || hurt) && api.rng() < 0.5) return self(me, move('Lights the Wicks', 'buff', 'ember', 0, 'self', 'relight'));
       if (api.rng() < 0.35) return all(api, move('Cuts the Air', 'mag', 'umbral', 9, 'foes'));
@@ -686,7 +686,6 @@ export const BOSSES: Record<string, BossDef> = {
       const m = by.def.id === 'odalys' ? 2 : 1;
       if (me.hp - amount * m <= me.def.stats.hp * 0.25 && !st(me).gone) {
         st(me).gone = 1;
-        me.hp = Math.max(1, Math.round(me.def.stats.hp * 0.25));
         api.log('Hesk steps back into the smoke. "You’ll come home when it’s your own name burning."', 'ember');
         api.end('The lantern lies in the heather where she dropped it. It is still lit.');
         return 0;
@@ -707,10 +706,13 @@ export const BOSSES: Record<string, BossDef> = {
       void s;
       return one(api, move('Drowns in Ink', 'mag', 'umbral', 15, 'foe', 'none', 'silence', 1));
     },
-    struck(api, me, by, amount, element) {
-      const before = Math.ceil((me.hp / me.def.stats.hp) * 4);
-      const after = Math.ceil(((me.hp - amount) / me.def.stats.hp) * 4);
-      if ((after < before || element === 'radiant') && api.b.erased.size) {
+    struck(api, me, _by, amount, element) {
+      // The quarter it has been brought to is remembered, so a line crossed by a burn or a turned blow still counts.
+      const s = st(me);
+      const tier = Math.max(0, Math.ceil(((me.hp - amount) / me.def.stats.hp) * 4));
+      const crossed = tier < (s.tier ?? 4);
+      if (crossed) s.tier = tier;
+      if ((crossed || element === 'radiant') && api.b.erased.size) {
         const word = [...api.b.erased][0];
         api.b.erased.delete(word);
         api.log(`The word comes back: ${word.toUpperCase()}.`, 'gold');
@@ -768,12 +770,14 @@ export const BOSSES: Record<string, BossDef> = {
       return one(api, move('Kiln-stamp', 'phys', 'none', 18, 'foe'));
     },
     struck(api, me, _by, amount) {
-      const before = Math.ceil((me.hp / me.def.stats.hp) * 3);
-      const after = Math.ceil(((me.hp - amount) / me.def.stats.hp) * 3);
-      if (after < before && after > 0) {
-        st(me).crumble = (st(me).crumble ?? 0) + 1;
+      // Each third crumbles once, however often it swallows its way back over the line.
+      const s = st(me);
+      const tier = Math.ceil(((me.hp - amount) / me.def.stats.hp) * 3);
+      if (tier > 0 && tier < (s.tier ?? 3)) {
+        s.tier = tier;
+        s.crumble = 3 - tier;
         api.log('A third of it crumbles away into ash-letters. What is left moves faster.', 'ember');
-        me.statuses = me.statuses.filter((x) => x.kind !== 'slow');
+        me.statuses = me.statuses.filter((x) => x.kind !== 'slow' && x.kind !== 'haste');
         me.statuses.push({ kind: 'haste', turns: 9 });
       }
       return amount;

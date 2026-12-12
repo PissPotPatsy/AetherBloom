@@ -1171,6 +1171,8 @@ export interface FolkStyle {
   glass?: number;
   /** A scribe of Quire: how far the ink has come up the arms, the same way. */
   inked?: number;
+  /** The Bellwold: wax in the ears. */
+  wax?: boolean;
 }
 
 /**
@@ -1249,6 +1251,11 @@ export function paintFolk(f: Fine, cellX: number, cellY: number, t: number, st: 
       f.ellipse(ox + 16, oy + 4, 2.2, 2.5, hair);
     }
   }
+  if (st.wax) {
+    // Wax in both ears, bone-white, a plug each side of the head.
+    f.rect(ox + 7, oy + 11, 2, 2, INK.bone);
+    f.rect(ox + 16, oy + 11, 2, 2, INK.bone);
+  }
   const lit = st.head === 'hood';
   if (!st.smooth) {
     // Charcoal skin takes ember eyes: the last of the fire they burned their names in.
@@ -1306,7 +1313,7 @@ export function paintCloseFace(f: Fine, cx: number, cy: number, t: number, level
  * A bell-headed automaton that never touches the ground. The bell swings on its neck, the slit eye
  * burns ember (bone when struck), and its shadow sits a cell below the hover.
  */
-export function paintSentry(f: Fine, cellX: number, cellY: number, t: number, hurt: boolean, pose: FinePose = 'idle'): void {
+export function paintSentry(f: Fine, cellX: number, cellY: number, t: number, hurt: boolean, pose: FinePose = 'idle', ringer = false): void {
   const ox = cellX * 2;
   const oy = cellY * 4;
   // The bell swings hard before Toll.
@@ -1326,7 +1333,8 @@ export function paintSentry(f: Fine, cellX: number, cellY: number, t: number, hu
   f.line(ox + 6 + sx(6), oy + 6, ox + 20 + sx(6), oy + 6, INK.dust);
   // The slit eye: an ink slot exactly one print row tall, so the ember burns at full strength.
   // The slit eye brightens before Strike.
-  const eye = hurt || pose === 'strike' ? INK.bone : pose === 'windup' ? INK.gold : INK.ember;
+  // Tollen's eye is warm, not ember: whoever is in there is still looking out.
+  const eye = hurt || pose === 'strike' ? INK.bone : pose === 'windup' || ringer ? INK.gold : INK.ember;
   const ex = ox + 8 + Math.round(sx(10) / 2) * 2;
   f.rect(ex, oy + 8, 10, 4, INK.ink);
   f.rect(ex + 1, oy + 9, 8, 2, eye);
@@ -1345,6 +1353,14 @@ export function paintSentry(f: Fine, cellX: number, cellY: number, t: number, hu
   f.line(ox + 13, oy + 29, ox + 13, oy + 35, INK.slate);
   f.line(ox + 13, oy + 40, ox + 13, oy + 50, INK.slate);
 
+  if (ringer) {
+    // A ringer's scarf, still knotted where his neck was, the ends lifting in whatever wind there is.
+    const lift = gust(t, 7) * 2;
+    f.rect(ox + 9, oy + 25, 9, 3, INK.ember);
+    f.line(ox + 9, oy + 25, ox + 17, oy + 25, INK.rose);
+    for (let i = 0; i < 9; i++) f.plot(ox + 18 + i, oy + 26 + i * 0.6 - lift * (i / 9), i % 3 ? INK.ember : INK.plum);
+    for (let i = 0; i < 7; i++) f.plot(ox + 19 + i, oy + 28 + i * 0.7 - lift * (i / 7), INK.plum);
+  }
   f.outline(INK.ink);
 
   // Its shadow, a cell below the hover: a soft pool on the water, wider when the bell is still.

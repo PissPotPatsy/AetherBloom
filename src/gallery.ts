@@ -1034,7 +1034,8 @@ export class Gallery {
         this.read[k] = 999;
         this.flags.add(`${this.hall.id}:read:${k}`);
         if (R <= 0.5) audio.sfx('confirm');
-        if (R <= 0.5) for (const l of p.after ?? []) this.say(l.who, l.text);
+        // Behind the round door the names are read long after the bloom, when the hall is all light.
+        if (R <= 0.5 || p.behind) for (const l of p.after ?? []) this.say(l.who, l.text);
         if (this.hall.panels.every((q, j) => q.behind || this.read[j] >= 999)) this.finish();
       }
     });
@@ -1042,7 +1043,8 @@ export class Gallery {
 
   /** Places that do something when the company reaches them: the overlook, a Kept in the way. */
   private triggers(): void {
-    if (this.busy) return;
+    // A fight already handed to main.ts is not queued a second time behind it.
+    if (this.busy || this.fight) return;
     const cx = this.x + 7;
     for (const o of this.features('overlook')) {
       if (cx < o.x0 + 30 || cx > o.x1 || this.flags.has(`${this.hall.id}:looked`)) continue;

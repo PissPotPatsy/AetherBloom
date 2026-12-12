@@ -120,7 +120,7 @@ export const HAMLETS: Array<{ x: number; y: number; name: string; r: number }> =
 ];
 
 /** Where Act I's fights are. */
-export const ENCOUNTER_PLACE: Record<string, string> = { ferry: 'steps', row: 'row', oil: 'market', court: 'court', wake: 'row', clock: 'clock', downs: 'kilnhold', old: 'parish', salt: 'saltmere', glass: 'orchard', quire: 'quire' };
+export const ENCOUNTER_PLACE: Record<string, string> = { ferry: 'steps', row: 'row', oil: 'market', court: 'court', wake: 'row', clock: 'clock', downs: 'kilnhold', old: 'parish', salt: 'saltmere', glass: 'orchard', quire: 'quire', bell: 'bellwold' };
 
 function hash(x: number, y: number, z = 0): number {
   let h = (x * 374761393 + y * 668265263 + z * 1442695041) | 0;
@@ -311,13 +311,13 @@ function nameAt(x: number, y: number, region: Region, terrain: Terrain): string 
   return names[Math.floor(hash(Math.floor(x / 4), Math.floor(y / 3), 11 + region.length) * names.length)];
 }
 
-const cache = new Map<string, Cell>();
+const cache = new Map<number, Cell>();
 
 /** A cell as it stands in a given act: from Act III the Flood has taken everything low. */
 export function cellAt(x: number, y: number, act = 1): Cell {
   x = Math.max(0, Math.min(WORLD_W - 1, Math.floor(x)));
   y = Math.max(0, Math.min(WORLD_H - 1, Math.floor(y)));
-  const key = `${x},${y},${act >= 3 ? 'f' : 'd'}`;
+  const key = (act >= 3 ? WORLD_W * WORLD_H : 0) + y * WORLD_W + x;
   const hit = cache.get(key);
   if (hit) return hit;
   const place = Object.entries(PLACES).find(([, p]) => p.x === x && p.y === y);

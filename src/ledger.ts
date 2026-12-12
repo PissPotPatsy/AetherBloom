@@ -202,8 +202,14 @@ export function drawLedger(s: Screen, sel: number): void {
   if (!ids.length) {
     s.paragraph(9, 12, 60, 'No names yet. They are on the walls, on the lines, on the lamps. Read them in the light.', INK.slate, 4);
   }
-  ids.forEach((id, i) => {
-    const y = 12 + i * 3;
+  // Eleven fit the page: past that, the list scrolls with the cursor.
+  const SHOWN = 11;
+  const from = Math.max(0, Math.min(ids.length - SHOWN, sel - 5));
+  if (from > 0) s.text(34, 11, '^ more', INK.dust);
+  if (from + SHOWN < ids.length) s.text(34, 44, 'v more', INK.dust);
+  ids.slice(from, from + SHOWN).forEach((id, k) => {
+    const i = from + k;
+    const y = 12 + k * 3;
     const on = i === sel;
     const fate = ledger.fates[id];
     if (on) s.set(8, y, '>', INK.gold);

@@ -103,6 +103,12 @@ class Weather {
       this.wind = set.wind;
       this.rain = set.rain;
       this.fog = set.fog;
+      // Arriving somewhere dry and still: nothing blows in after them from the last place.
+      if (set.rain <= 0) {
+        this.drops.length = 0;
+        this.splashes.length = 0;
+      }
+      if (!set.storm) this.flash = 0;
     }
   }
 
@@ -144,16 +150,21 @@ class Weather {
       const far = Math.random() < 0.45;
       this.drops.push({ x: Math.random() * (COLS + 40) - 20 - w * 20, y: 2 + Math.random() * 3, vy: far ? 30 : 46 + Math.random() * 10, far });
     }
+    // A drop that has fallen off the page is gone, whether or not this scene draws the rain (the road map,
+    // the shop and the codex do not, and the drops used to pile up there by the hundred thousand).
+    let live = 0;
     for (const d of this.drops) {
       d.y += d.vy * dt;
       d.x += w * (d.far ? 14 : 24) * dt;
+      if (d.y < ROWS + 2) this.drops[live++] = d;
     }
+    this.drops.length = live;
     for (const sp of this.splashes) sp.life -= dt;
     this.splashes = this.splashes.filter((sp) => sp.life > 0);
 
     // Still air: dust that hangs in the light and barely drifts, rising and settling. It doesn't blow in; it is
     // already there, everywhere at once, catching the moon.
-    if (this.base.carry === 'still' && this.motes.length < 70 && Math.random() < dt * 30) {
+    if (this.base.carry === 'still' && this.motes.length < 60 && Math.random() < dt * 30) {
       this.motes.push({
         x: Math.random() * COLS,
         y: 6 + Math.random() * 32,
@@ -166,8 +177,11 @@ class Weather {
     }
     // Things carried on the wind: leaves, paper, ash, loose letters.
     if (Math.abs(w) > 0.25) {
-      const n = (Math.abs(w) - 0.2) * 14 * dt;
-      for (let i = 0; i < n || Math.random() < n - i; i++) {
+      // A few a second, by the wind's strength (n is a fraction of one per frame: the loop used to take it for a
+      // whole one, sixty a second, and the cap then killed each before it had crossed a tenth of the page).
+      const n = (Math.abs(w) - 0.2) * 14 * dt * (this.base.carry === 'ash' ? 3 : 1);
+      const count = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
+      for (let i = 0; i < count; i++) {
         const kind = Math.random();
         if (this.base.carry === 'ash') {
           // Ash, mostly grey and pale, an ember still lit in one of every eight; more of it, and quicker.
@@ -180,7 +194,6 @@ class Weather {
             ink: kind < 0.12 ? INK.ember : kind < 0.55 ? INK.dust : INK.bone,
             life: 9,
           });
-          if (i > 12) break;
           continue;
         }
         const leaf = kind < 0.45;
@@ -194,7 +207,6 @@ class Weather {
           ink: leaf ? [INK.sage, INK.brass, INK.ember][Math.floor(Math.random() * 3)] : paper ? INK.bone : INK.dust,
           life: 9,
         });
-        if (i > 6) break;
       }
     }
     for (const m of this.motes) {

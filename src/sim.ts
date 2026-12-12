@@ -84,8 +84,8 @@ export function plainTurn(b: Battle, actor: Unit): Action {
   if (low && tonic && b.canUseItems(actor)) return { kind: 'item', item: tonic.item, targets: [low] };
   // A healing skill for anyone under half.
   const hurt = party.filter((u) => u.hp < u.def.stats.hp * 0.5).sort((x, y) => x.hp / x.def.stats.hp - y.hp / y.def.stats.hp)[0];
-  const heal = actor.def.skills.find((sk) => sk.kind === 'heal' && b.canUseSkill(actor, sk));
-  if (hurt && heal) return { kind: 'skill', skill: heal, targets: heal.target === 'allies' ? b.living('party') : [hurt] };
+  const heal = actor.def.skills.find((sk) => sk.kind === 'heal' && b.canUseSkill(actor, sk) && (sk.target !== 'self' || hurt === actor));
+  if (hurt && heal) return { kind: 'skill', skill: heal, targets: heal.target === 'allies' ? b.living('party') : heal.target === 'self' ? [actor] : [hurt] };
   // Otherwise the hardest blow it has, at whatever it hurts most (finishing anything it can).
   let best: Action = { kind: 'attack', target: foes[0] };
   let bestScore = -Infinity;

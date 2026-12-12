@@ -133,6 +133,18 @@ const PARTY: Record<string, Look> = {
   oldestGrove: L('bloom', lilac, '/', sage, true),
   toTheShoulder: L('thrust', frost, '=', paper, true),
   ysolde: L('song', lilac, ',', frost, true),
+  // Tollen: the bell, the clapper, the hours.
+  clapper: L('slam', brass, 'O', gold),
+  dampen: L('shell', brass, '-', dust),
+  ringName: L('song', gold, 'O', bone),
+  peal: L('song', brass, ')', gold, true),
+  muffle: L('veil', dust, '-', brass),
+  undertone: L('rally', brass, '_', gold),
+  noonBell: L('flare', gold, 'O', brass, true),
+  carillon: L('rake', brass, '!', gold),
+  everyHour: L('shell', brass, 'O', gold, true),
+  rungHome: L('mend', gold, 'O', bone, true),
+  lastToll: L('nova', brass, 'O', gold, true),
   // Bought and found.
   lampblack: L('spray', slate, ':', panel),
   borrowed: L('rally', rose, '^', gold),

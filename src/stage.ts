@@ -101,9 +101,9 @@ function put(s: Screen, x: number, y: number, ch: string, fg: number, bg?: numbe
   s.set(x, y, ch, fg, bg);
 }
 
+const DARKER: Partial<Record<number, number>> = { [INK.bone]: INK.dust, [INK.dust]: INK.slate, [INK.slate]: INK.panel, [INK.panel]: INK.ink, [INK.plum]: INK.panel, [INK.teal]: INK.slate, [INK.lilac]: INK.plum, [INK.brass]: INK.plum, [INK.sage]: INK.teal };
 function darker(ink: number): number {
-  const d: Partial<Record<number, number>> = { [INK.bone]: INK.dust, [INK.dust]: INK.slate, [INK.slate]: INK.panel, [INK.panel]: INK.ink, [INK.plum]: INK.panel, [INK.teal]: INK.slate, [INK.lilac]: INK.plum, [INK.brass]: INK.plum, [INK.sage]: INK.teal };
-  return d[ink] ?? INK.ink;
+  return DARKER[ink] ?? INK.ink;
 }
 
 function fire(s: Screen, x: number, y: number, w: number, t: number, size = 1): void {

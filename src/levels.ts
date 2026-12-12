@@ -60,6 +60,7 @@ const GROWTH: Record<HeroKey, Partial<Record<keyof Stats, number>>> = {
   odalys: { hp: 0.9, mp: 1.2, atk: 0.9, def: 0.9, mag: 1.2, res: 0.95, spd: 1.05 },
   // Wren: even-handed, a little more mind than arm; the glass costs her nothing in a fight, only outside one.
   wren: { hp: 0.95, mp: 1.1, atk: 1.0, def: 1.0, mag: 1.1, res: 1.05, spd: 1.0 },
+  tollen: { hp: 1.2, mp: 0.8, atk: 1.05, def: 1.2, mag: 0.8, res: 1.0, spd: 0.8 },
   // Ilm is losing his words: his mana grows, his health never does.
   ilm: { hp: 0, mp: 1.5, atk: 0.75, def: 1.0, mag: 1.3, res: 1.35, spd: 0.95 },
 };
@@ -161,6 +162,16 @@ export const LEARN: Record<HeroKey, Array<[number, Skill]>> = {
     [68, sk('toTheShoulder', 'Glass to the Shoulder', 'phys', 'radiant', 'foe', 80, 26, 'strike', 'What it costs her, spent all at once. Radiant, physical.')],
     [82, sk('ysolde', 'What Ysolde Sang', 'heal', 'verdant', 'allies', 60, 34, 'glintward', 'Her mother’s evening song, the one the tree still hums. Heals everyone, then Regen 3.', 'regen', 3)],
   ],
+  tollen: [
+    [20, sk('peal', 'Peal', 'phys', 'storm', 'foes', 10, 10, 'strike', 'Every bell he ever rang, at once, out of one mouth. Storm, physical, every foe.')],
+    [26, sk('muffle', 'Muffle', 'status', 'none', 'foe', 0, 8, 'hush', 'One flat note laid over a foe’s voice until it goes dull. Silence 2. The Choir is immune.', 'silence', 2)],
+    [32, sk('undertone', 'The Tenor', 'buff', 'storm', 'allies', 0, 14, 'haste', 'The heaviest bell, the one you feel in your feet and walk in time to. Haste 2, everyone.', 'haste', 2)],
+    [40, sk('noonBell', 'The Noon Bell', 'phys', 'storm', 'foes', 22, 20, 'strike', 'Brother Harl’s bell, the one he asked to be let off. Storm, physical, every foe.')],
+    [50, sk('carillon', 'Carillon', 'phys', 'storm', 'foe', 46, 16, 'strike', 'Struck once for every name in his town. Storm, physical.')],
+    [62, sk('everyHour', 'Every Hour', 'heal', 'radiant', 'allies', 24, 22, 'wardAll', 'He keeps the hours over them. Heals everyone, then Ward 3.', 'ward', 3)],
+    [75, sk('rungHome', 'Rung Home', 'heal', 'radiant', 'allies', 64, 26, 'glintward', 'The bell at dusk that called everyone in off the hills. Heals everyone.')],
+    [88, sk('lastToll', 'Full Circle', 'phys', 'storm', 'foes', 60, 32, 'strike', 'Rung full circle, the way the old ringers did it. Storm, physical, every foe.')],
+  ],
 };
 
 // ------------------------------------------------------------------ spells for sale
@@ -232,10 +243,12 @@ const DRAWN_LEVEL: Record<string, number> = { sentry: 2, wickman: 3, echo: 4, wa
 export function foeLevel(id: string, at?: number): number {
   if (KIN[id]) return at ?? TIER_LEVEL[KIN[id].tier];
   if (BOSSES[id]) return BOSS_AT[id] ?? BOSS_LEVEL[BOSSES[id].actNo];
-  return DRAWN_LEVEL[id] ?? 1;
+  // A drawn foe met in a later country is scaled up to it (foeAt), and is worth what it was fought as.
+  const drawn = DRAWN_LEVEL[id] ?? 1;
+  return at && at > drawn ? at : drawn;
 }
 
-const isBoss = (id: string): boolean => !!BOSSES[id] || ['warden', 'vespera1', 'vespera2'].includes(id);
+const isBoss = (id: string): boolean => !!BOSSES[id] || ['warden', 'pruner', 'vespera1', 'vespera2'].includes(id);
 
 /** What one foe is worth to a hero of its own level: a creature about an eighth of a level, a boss most of one. */
 export function foeXp(id: string, at?: number): number {
@@ -283,5 +296,5 @@ export function award(levels: Record<HeroKey, { lv: number; xp: number }>, foes:
 }
 
 export function freshLevels(): Record<HeroKey, { lv: number; xp: number }> {
-  return { sera: { lv: 1, xp: 0 }, bryn: { lv: 1, xp: 0 }, linnet: { lv: 1, xp: 0 }, odalys: { lv: 1, xp: 0 }, ilm: { lv: 1, xp: 0 }, wren: { lv: 1, xp: 0 } };
+  return { sera: { lv: 1, xp: 0 }, bryn: { lv: 1, xp: 0 }, linnet: { lv: 1, xp: 0 }, odalys: { lv: 1, xp: 0 }, ilm: { lv: 1, xp: 0 }, wren: { lv: 1, xp: 0 }, tollen: { lv: 1, xp: 0 } };
 }

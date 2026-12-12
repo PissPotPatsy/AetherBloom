@@ -3,7 +3,7 @@ import { MarkStyle, bleed, chip, drawFlyers, drawMarks, light, reveal as revealP
 import { MapNode, drawBackdrop, drawFoe, drawVesperaTurn, drawFolk, drawHero, drawQuay, drawTitlePlate, drawVellMap, foeArt, heroArt, Sprite } from './art';
 import { KIN, KIN_TUNE, KIN_TUNE_ID, kinSize, registerKin } from './kin';
 import { BOSSES, BOSS_ORDER, BOSS_TUNE, BOSS_TUNE_ID, bossState, registerBosses } from './bosses';
-import { Journey, JourneySnap, companyLevel } from './journey';
+import { Journey, JourneySnap, companyLevel, setRoadCompany } from './journey';
 import { OLD_PLACES, OldPlace, oldPlaceAt } from './oldplaces';
 import { BOSS_IDS, CREATURE_IDS, Entry, bestiaryEntry } from './lore';
 import { bench, benchBosses, benchCountries, benchCreatures, benchStory, plainTurn } from './sim';
@@ -29,7 +29,7 @@ import { Walk } from './walk';
 import { Gallery } from './gallery';
 import { bookAt, drawReadingBook } from './book';
 import { drawInsert } from './portraits';
-import { aubelGoesOut, tollhouseHall, courtOffers, maudAtHerWindow, nightWithLinnet } from './scenes';
+import { aubelGoesOut, tollhouseHall, courtOffers, maudAtHerWindow, nightArm, nightGlass, nightKnot, nightStew, nightTallies, nightWithLinnet, nightBell } from './scenes';
 import type { SceneSpec } from './walk';
 import { Explore, UnderState } from './explore';
 import { NAMES, fateOf, learn, ledgerSnapshot, restoreLedger, setFate } from './ledger';
@@ -92,6 +92,10 @@ let journey = new Journey();
 let pendingStage: string | null = null;
 /** A fight started from the codex, which goes back there when it ends. */
 let rehearsing = false;
+/** The fight the field was last set out for, so coming back to it from the codex does not set it out again. */
+let placedFor: Battle | null = null;
+/** What the company had before a rehearsal, put back after it: a rehearsal changes nothing. */
+let beforeRehearsal: { inv: string; ledger: ReturnType<typeof ledgerSnapshot> } | null = null;
 /** The place being explored on foot, below the streets. */
 let explore: Explore | null = null;
 /** A carved gallery under the world, walked side-on; Under-Vell waits above it. */
@@ -111,7 +115,7 @@ function backToHall(won: boolean): boolean {
 }
 const below = (): boolean => battle.encounter === 'under' || battle.encounter === 'guild';
 /** A fight started from a chapter's street, which goes back to the street when it ends. */
-const fromWalk = (): boolean => !rehearsing && (battle.encounter === 'wake' || battle.encounter === 'clock' || battle.encounter === 'downs' || battle.encounter === 'salt' || battle.encounter === 'glass' || battle.encounter === 'quire' || battle.encounter === 'old' || (battle.encounter === 'boss' && bossSetup.back === 'walk'));
+const fromWalk = (): boolean => !rehearsing && (battle.encounter === 'wake' || battle.encounter === 'clock' || battle.encounter === 'downs' || battle.encounter === 'salt' || battle.encounter === 'glass' || battle.encounter === 'quire' || battle.encounter === 'bell' || battle.encounter === 'old' || (battle.encounter === 'boss' && bossSetup.back === 'walk'));
 
 /** Go down into Under-Vell: dry in Act I, drowned in Act III. */
 function startUnder(state: UnderState): void {
@@ -287,6 +291,9 @@ function mapKey(k: string): string | null {
       return null;
   }
 }
+
+// A finger's pointerdown is not a gesture a phone's browser will start sound on; lifting it is.
+for (const ev of ['pointerup', 'touchend', 'click'] as const) window.addEventListener(ev, () => audio.unlock(), { passive: true });
 
 canvas.tabIndex = 0;
 canvas.addEventListener('pointerdown', () => {
@@ -711,10 +718,24 @@ function rosterNow(): Hero[] {
   const roster: Hero[] = storyFlags.has('ilm') ? [...COMPANY_ROSTER] : [...ACT_ONE_ROSTER];
   // Wren, from the Glass Orchard on (Chapter 11).
   if (storyFlags.has('wren')) roster.push('wren');
+  // Tollen, from the Bellwold on (Chapter 13).
+  if (storyFlags.has('tollen')) roster.push('tollen');
   // In Quire, while the clerks have Sera, the others fight without her (Chapter 12).
   if (storyFlags.has('taken') && !storyFlags.has('freed')) return roster.filter((k) => k !== 'sera' && !(k === 'odalys' && storyFlags.has('offer_odalys')));
+  // In the Bellwold, Tollen goes in front: it is his road, and he says so.
+  if (!storyFlags.has('ch13') && roster.includes('tollen')) {
+    roster.splice(roster.indexOf('tollen'), 1);
+    roster.splice(1, 0, 'tollen');
+  }
   // Whoever took Vespera's offer is gone from the company.
   return storyFlags.has('offer_odalys') ? roster.filter((k) => k !== 'odalys') : roster;
+}
+
+function standAgain(): void {
+  newBattle();
+  if (battle.encounter === 'old') applyRun(battle);
+  if (walk.mode === 'quire' && walk.worn > 0) wornFromTheCase(walk.worn);
+  go('battle');
 }
 
 function newBattle(): void {
@@ -748,7 +769,7 @@ function sceneMusic(to: Scene): TrackId | null | undefined {
   if (to === 'title') return 'title';
   if (to === 'prologue') return 'title';
   if (to === 'map') return 'map';
-  if (to === 'shop') return 'map';
+  if (to === 'shop') return shopBack === 'walk' ? undefined : 'map';
   if (to === 'atlas') return 'map';
   if (to === 'plate') return 'map';
   if (to === 'battle') return encounter === 'court' || encounter === 'guild' || encounter === 'boss' || encounter === 'oil' ? 'boss' : 'battle';
@@ -873,10 +894,12 @@ function applyScene(to: Scene): void {
   audio.setRoom(roomFor(to));
   audio.surface = to === 'explore' ? 'wet' : 'stone';
   // The company draws as the fight opens (a beat in, once the screen has turned).
-  if (to === 'battle') window.setTimeout(() => audio.sfx('draw'), 260);
+  const fresh = to === 'battle' && placedFor !== battle;
+  if (fresh) window.setTimeout(() => audio.sfx('draw'), 260);
   document.body.classList.toggle('inbattle', to === 'battle');
   if (isTouch()) fitSoon();
-  if (to === 'battle') {
+  if (fresh) {
+    placedFor = battle;
     placeBattle();
     if (pendingStage) {
       battle.rehearseVeil(pendingStage === 'vespera2');
@@ -892,6 +915,7 @@ function applyScene(to: Scene): void {
   keys.length = 0;
   const m = sceneMusic(to);
   if (m !== undefined) audio.music(m);
+  if (to === 'journey') setRoadCompany(rosterNow());
   if (to === 'walk' && (keepWalk || nextWalk)) {
     // Chapter 1, or coming back to it after its fight: the same walk goes on.
     if (nextWalk) walk = nextWalk;
@@ -910,6 +934,9 @@ function applyScene(to: Scene): void {
       storyFlags = new Set();
       setInventory(undefined);
       restoreLedger(undefined);
+      journey = new Journey();
+      explore = null;
+      gallery = null;
     }
     mapSel = 0;
   }
@@ -1006,6 +1033,7 @@ function startLeaving(): void {
   w.onDone = () => {
     storyFlags.add('ilm');
     if (w.flags.has('oldest')) storyFlags.add('oldest');
+    if (w.flags.has('night:ilm')) storyFlags.add('night:ilm');
     // Let her sleep, and she answers the voice: she leaves the company, to be found again in the Still.
     if (w.flags.has('offerGone')) storyFlags.add('offer_odalys');
     openPlate('actEnd', 'court');
@@ -1026,7 +1054,8 @@ function startReedways(): void {
     journey.x = PLACES.reedways.x;
     journey.y = PLACES.reedways.y;
     journey.seen.add('reedways');
-    go('journey');
+    // The chapter's Waystone night (docs/CRAFT.md rule 6), then the road.
+    restAtWaystone('knot', nightKnot(waking()));
   };
   nextWalk = w;
   go('walk');
@@ -1047,7 +1076,8 @@ function startDowns(): void {
     journey.seen.add('kilnhold');
     journey.seen.add('greatkiln');
     journey.mode = 'map';
-    go('journey');
+    // The chapter's Waystone night (docs/CRAFT.md rule 6), then the road.
+    restAtWaystone((waking().includes('odalys') ? 'arm' : 'hands'), nightArm(waking()));
   };
   nextWalk = w;
   go('walk');
@@ -1069,7 +1099,8 @@ function startSaltmere(): void {
     journey.seen.add('saltmere');
     journey.seen.add('brinehouses');
     journey.mode = 'map';
-    go('journey');
+    // The chapter's Waystone night (docs/CRAFT.md rule 6), then the road.
+    restAtWaystone('stew', nightStew(waking()));
   };
   nextWalk = w;
   go('walk');
@@ -1077,7 +1108,7 @@ function startSaltmere(): void {
 
 /** Chapter 11: the Glass Orchard, where the dead are grafted into glass and the gardeners turn to it; Wren joins. */
 function startGlassOrchard(): void {
-  const w = Walk.glassOrchard(!storyFlags.has('offer_odalys'));
+  const w = Walk.glassOrchard(!storyFlags.has('offer_odalys'), storyFlags.has('amos:kept'));
   w.onDone = () => {
     storyFlags.add('ch11');
     for (const f of ['grove:let', 'grove:kept']) if (w.flags.has(f)) storyFlags.add(f);
@@ -1091,10 +1122,41 @@ function startGlassOrchard(): void {
     journey.seen.add('orchard');
     journey.seen.add('motherpane');
     journey.mode = 'map';
-    go('journey');
+    // The chapter's Waystone night (docs/CRAFT.md rule 6), then the road.
+    restAtWaystone('glass', nightGlass(waking(), storyFlags.has('grove:kept')));
   };
   nextWalk = w;
   go('walk');
+}
+
+/** Chapter 13: the Bellwold, where every name is rung; Tollen joins; Ilm tells it all under the Ever-Bell. */
+function startBellwold(): void {
+  const w = Walk.bellwold(!storyFlags.has('offer_odalys'), storyFlags.has('wren'));
+  w.onDone = () => {
+    storyFlags.add('ch13');
+    for (const f of ['tollen', 'confession']) if (w.flags.has(f)) storyFlags.add(f);
+    journey.x = PLACES.bellwold.x;
+    journey.y = PLACES.bellwold.y;
+    for (const p of ['bellwold', 'everbell']) journey.seen.add(p);
+    journey.mode = 'map';
+    // The chapter's Waystone night (docs/CRAFT.md rule 6), then the road.
+    restAtWaystone('bell', nightBell(waking()));
+  };
+  nextWalk = w;
+  go('walk');
+}
+
+/** The level someone new joins at: the mean of the three most seasoned of the company they are joining. */
+function joiningLevel(who: Hero): number {
+  const top = rosterNow().filter((k) => k !== who).map((k) => inv.levels[k]?.lv ?? 1).sort((a, b) => b - a).slice(0, 3);
+  return Math.max(1, Math.round(top.reduce((n, v) => n + v, 0) / Math.max(1, top.length)));
+}
+
+/** Tollen walks with Sera from the moment he joins at dawn, at the company's level. */
+function tollenJoining(): void {
+  if (storyFlags.has('tollen') || scene !== 'walk' || walk.mode !== 'bell' || !walk.flags.has('tollen')) return;
+  storyFlags.add('tollen');
+  inv.levels.tollen = { lv: Math.max(inv.levels.tollen?.lv ?? 1, joiningLevel('tollen')), xp: 0 };
 }
 
 /** Chapter 12: Quire, the Registry City. Linnet comes home; the Stacks; the Perpetual Register; Sera taken and the company split. */
@@ -1107,10 +1169,52 @@ function startQuire(): void {
     journey.y = PLACES.quire.y;
     for (const p of ['quire', 'stacks', 'lanternroom']) journey.seen.add(p);
     journey.mode = 'map';
-    go('journey');
+    // The chapter's Waystone night (docs/CRAFT.md rule 6), then the road.
+    restAtWaystone('tallies', nightTallies(waking()));
   };
   nextWalk = w;
   go('walk');
+}
+
+/** Sera drawn as thin as the case left her: the field behind showing through, most at her edges. */
+function drawWorn(x: number, y: number, w: number, h: number, worn: number): void {
+  for (let r = y; r < y + h; r++) for (let c = x; c < x + w; c++) {
+    if (c < 0 || c >= 160 || r < 0 || r >= 60) continue;
+    const edge = Math.abs(c - x - w / 2) / (w / 2);
+    const k = Math.sin(c * 12.9898 + r * 78.233 + Math.floor(t * 2) * 3.1) * 43758.5453;
+    if (k - Math.floor(k) < worn * (0.25 + edge * 0.45)) {
+      screen.g[r * 160 + c] = 0;
+      // The field just beside her, standing in for what is behind her.
+      const behind = screen.bg[r * 160 + Math.max(0, x - 1)];
+      screen.set(c, r, (k * 7) % 1 > 0.6 ? '.' : ' ', INK.dust, behind);
+    }
+  }
+}
+
+/** Sera starts the fight thinned: health taken by the case, a lantern lower, and the battle drawing her see-through. */
+function wornFromTheCase(worn: number): void {
+  battle.seraWorn = worn;
+  const sera = [...battle.party, ...battle.reserve].find((u) => u.def.id === 'sera');
+  if (!sera) return;
+  sera.hp = Math.max(1, Math.round(sera.def.stats.hp * (1 - worn * 0.6)));
+  sera.mp = Math.round(sera.mp * (1 - worn * 0.5));
+  battle.pushLog('Sera is thin from the case. The lantern shows through her hand.', 'lilac');
+}
+
+/** Everyone walking with Sera now, for a night scene: awake or asleep by the fire. */
+function waking(): Hero[] {
+  return rosterNow().filter((k) => k !== 'sera');
+}
+
+/** A Waystone night after a chapter: kept as `night:<id>`, in the order seen, then the road. */
+function restAtWaystone(id: string, spec: SceneSpec): void {
+  storyFlags.add(`night:${id}`);
+  playScene(spec, () => go('journey'));
+}
+
+/** The Waystone nights seen, in the order the company had them (Chapter 17 offers them back). */
+export function nightsSeen(): string[] {
+  return [...storyFlags].filter((f) => f.startsWith('night:')).map((f) => f.slice(6));
 }
 
 /** While the clerks have Sera, the company fights without her; it ends the moment she is out. */
@@ -1123,7 +1227,7 @@ function quireSplit(): void {
 function wrenJoining(): void {
   if (storyFlags.has('wren') || scene !== 'walk' || walk.mode !== 'glass' || !walk.flags.has('wren')) return;
   storyFlags.add('wren');
-  const lv = Math.max(inv.levels.wren?.lv ?? 1, companyLevel());
+  const lv = Math.max(inv.levels.wren?.lv ?? 1, joiningLevel('wren'));
   inv.levels.wren = { lv, xp: 0 };
 }
 
@@ -1136,6 +1240,7 @@ function startOldPlace(op: OldPlace): void {
   if (storyFlags.has('ilm')) company.push('ilm');
   if (!storyFlags.has('offer_odalys')) company.push('odalys');
   if (storyFlags.has('wren')) company.push('wren');
+  if (storyFlags.has('tollen')) company.push('tollen');
   const w = Walk.oldPlace(op, { first: !storyFlags.has(`testimony:${op.id}`), partyLevel: companyLevel(), company });
   // Found: it stays on the map from now on. Its fights are fought on its own ground.
   journey.seen.add(op.place);
@@ -1264,6 +1369,7 @@ function update(dt: number): void {
   const input = keys.splice(0);
   let anyKey = false;
   for (const k of input) {
+    if (tr) break;
     if (k === 'still' && scene !== 'atlas') {
       still = !still;
       continue;
@@ -1329,20 +1435,24 @@ function update(dt: number): void {
       bossSetup.id = walk.fight.boss;
       bossSetup.back = 'walk';
       encounter = 'boss';
-    } else encounter = walk.mode === 'tower' ? 'clock' : walk.mode === 'downs' ? 'downs' : walk.mode === 'salt' ? 'salt' : walk.mode === 'glass' ? 'glass' : walk.mode === 'quire' ? 'quire' : walk.mode === 'old' ? 'old' : 'wake';
+    } else encounter = walk.mode === 'tower' ? 'clock' : walk.mode === 'downs' ? 'downs' : walk.mode === 'salt' ? 'salt' : walk.mode === 'glass' ? 'glass' : walk.mode === 'quire' ? 'quire' : walk.mode === 'bell' ? 'bell' : walk.mode === 'old' ? 'old' : 'wake';
     // Marks by the level fought at, like the road's; an Old Place pays half again, for the grind it asks.
-    if ((encounter === 'downs' || encounter === 'salt' || encounter === 'glass' || encounter === 'quire' || encounter === 'old') && walk.fight.level) {
+    if ((encounter === 'downs' || encounter === 'salt' || encounter === 'glass' || encounter === 'quire' || encounter === 'bell' || encounter === 'old') && walk.fight.level) {
       REWARD[encounter] = Math.round(walk.fight.foes.length * (10 + 1.5 * walk.fight.level) * (encounter === 'old' ? 1.5 : 1));
     }
     newBattle();
     // An Old Place keeps you: each of its fights begins where the last one left the company.
     if (encounter === 'old') applyRun(battle);
+    // Out of the glass case in Quire, Sera fights the Censor as thin as it left her.
+    if (walk.mode === 'quire' && walk.worn > 0) wornFromTheCase(walk.worn);
     go('battle');
   }
   if (scene === 'explore' && explore && !tr) {
     explore.update(still || overlay ? 0 : dt, overlay ? { left: false, right: false, up: false, down: false } : held);
     if (explore.battle) {
       belowSetup.foes = explore.battle.foes;
+      belowSetup.level = undefined;
+      belowSetup.place = undefined;
       belowSetup.lead = explore.battle.lead;
       encounter = explore.battle.kind;
       explore.battle = null;
@@ -1368,6 +1478,8 @@ function update(dt: number): void {
       const f = gallery.fight;
       gallery.fight = null;
       belowSetup.foes = f.foes;
+      belowSetup.level = undefined;
+      belowSetup.place = undefined;
       belowSetup.lead = f.lead;
       battleHall = { id: f.id, x: gallery.x + 40 };
       encounter = 'under';
@@ -1386,7 +1498,7 @@ function update(dt: number): void {
 
   if (scene === 'battle') {
     // Auto battle: a breath on each turn so the fight can be watched, then the plain player's choice.
-    if (autoBattle.on && battle.awaiting && battle.active?.side === 'party' && !battle.outcome && !battle.runner && !overlay && !tr && !rehearsing) {
+    if (autoBattle.on && battle.awaiting && battle.active?.side === 'party' && !battle.outcome && !battle.runner && !overlay && !tr) {
       autoT += dt;
       if (autoT > 0.5) {
         autoT = 0;
@@ -1457,6 +1569,11 @@ function handleKey(k: string): void {
         startDowns();
         break;
       }
+      // Chapter 13 begins when the company first comes up into the Bellwold.
+      if (!out && storyFlags.has('ch12') && !storyFlags.has('ch13') && journey.x === PLACES.bellwold.x && journey.y === PLACES.bellwold.y) {
+        startBellwold();
+        break;
+      }
       // Chapter 12 begins when the company first comes into Quire.
       if (!out && storyFlags.has('ch11') && !storyFlags.has('ch12') && journey.x === PLACES.quire.x && journey.y === PLACES.quire.y) {
         startQuire();
@@ -1472,7 +1589,7 @@ function handleKey(k: string): void {
         startSaltmere();
         break;
       }
-      if (out?.kind === 'leave') go('map');
+      if (out?.kind === 'leave') overlay = { kind: 'pause', sel: 0 };
       else if (out?.kind === 'shop') openShop(out.keeper, 'journey');
       else if (out?.kind === 'boss') {
         bossSetup.id = out.id;
@@ -1548,6 +1665,11 @@ function handleKey(k: string): void {
       if (k === 'confirm') {
         const d = DISTRICTS[mapSel];
         if (districtState(d.id) === 'locked') break;
+        if (districtState(d.id) === 'lit' && (d.id === 'court' || d.id === 'clock')) {
+          audio.sfx('deny');
+          toast(d.id === 'court' ? 'The Court is lit. There is nothing left to read there tonight.' : 'The tower keeps the hour again.');
+          break;
+        }
         if (d.id === 'oil' && districtState('oil') === 'lit') {
           startUnder('dry');
           break;
@@ -1587,7 +1709,10 @@ function handleKey(k: string): void {
       if (k === 'cancel' && (plate === 'district' || plate === 'court' || plate === 'rowEnd' || plate === 'oilEnd')) go('map');
       break;
     case 'codex':
-      if (k === 'cancel') go(codexPrev);
+      if (k === 'cancel') {
+        if (codexPrev === 'walk') keepWalk = true;
+        go(codexPrev);
+      }
       if (k === 'left') {
         codexTab = (codexTab + CODEX_TABS.length - 1) % CODEX_TABS.length;
         codexIdx = Math.min(codexIdx, tabLength() - 1);
@@ -1604,7 +1729,7 @@ function handleKey(k: string): void {
     case 'results':
       if (k === 'up' || k === 'down') optSel = (optSel + 1) % 2;
       if (rehearsing && (k === 'cancel' || k === 'confirm')) {
-        rehearsing = false;
+        endRehearsal();
         go('codex');
         break;
       }
@@ -1659,7 +1784,7 @@ function handleKey(k: string): void {
       // A chapter's fight has one way on (stand again); an Old Place and the road have two.
       if ((k === 'up' || k === 'down') && !(fromWalk() && battle.encounter !== 'old')) optSel = (optSel + 1) % 2;
       if (rehearsing && (k === 'cancel' || (k === 'confirm' && optSel === 1))) {
-        rehearsing = false;
+        endRehearsal();
         go('codex');
         break;
       }
@@ -1678,9 +1803,7 @@ function handleKey(k: string): void {
       if (fromWalk() && (k === 'cancel' || k === 'confirm')) {
         // A chapter's fight has nowhere to retreat to: the lantern steadies, and they stand again. In an Old
         // Place, trying again is the same fight as they came to it, not a rested one.
-        newBattle();
-        if (battle.encounter === 'old') applyRun(battle);
-        go('battle');
+        standAgain();
         break;
       }
       if (battle.encounter === 'road' && (k === 'cancel' || (k === 'confirm' && optSel === 1))) {
@@ -1712,8 +1835,11 @@ function handleKey(k: string): void {
         } else go('map');
       }
       if (k === 'retry') {
-        newBattle();
-        go('battle');
+        if (fromWalk()) standAgain();
+        else {
+          newBattle();
+          go('battle');
+        }
       }
       break;
     case 'battle':
@@ -1741,10 +1867,11 @@ function titleConfirm(): void {
 }
 
 function pauseOptions(): Array<{ label: string; ok: boolean }> {
-  const canSave = scene === 'map' || (scene === 'walk' && walk.canSave) || (scene === 'explore' && !!explore?.canSave);
+  const canSave = scene === 'map' || scene === 'journey' || (scene === 'walk' && walk.canSave) || (scene === 'explore' && !!explore?.canSave);
   return [
     { label: 'RESUME', ok: true },
     ...(scene === 'map' ? [{ label: "NAN TOLLY'S STALL", ok: true }] : []),
+    ...(scene === 'journey' ? [{ label: 'MAP OF VELL', ok: true }] : []),
     { label: 'SAVE', ok: canSave },
     { label: 'LOAD', ok: true },
     { label: audio.muted ? 'SOUND: OFF' : 'SOUND: ON', ok: true },
@@ -1778,7 +1905,7 @@ function overlayKey(k: string): void {
     const pick = opts[overlay.sel];
     if (!pick.ok) {
       audio.sfx('deny');
-      toast('You can save while walking freely, and on the map.');
+      toast('You can save on the road, on the map, and while walking freely.');
       return;
     }
     audio.sfx('confirm');
@@ -1786,6 +1913,10 @@ function overlayKey(k: string): void {
     else if (pick.label.startsWith('NAN')) {
       overlay = null;
       openShop();
+    }
+    else if (pick.label === 'MAP OF VELL') {
+      overlay = null;
+      go('map');
     }
     else if (pick.label === 'SAVE') overlay = { kind: 'slots', mode: 'save', sel: Math.max(0, latestSlot()), back: 'pause' };
     else if (pick.label === 'LOAD') overlay = { kind: 'slots', mode: 'load', sel: Math.max(0, latestSlot()), back: 'pause' };
@@ -2144,6 +2275,9 @@ function handleBattleKey(k: string): void {
     if (cmd === 'attack') {
       pendingSkill = null;
       pendingItem = null;
+      pendingPartner = null;
+      pendingGoal = null;
+      pendingName = null;
       targetSide = 'foes';
       targetIdx = 0;
       menu = 'target';
@@ -2201,8 +2335,14 @@ function submit(action: Action): void {
 
 // ------------------------------------------------------------------ fx
 
+/** A foe's cell mask is built string by string: built once per foe, not several times a frame. */
+const foeSprites = new Map<string, Sprite>();
 function spriteFor(u: Unit): Sprite {
-  return u.side === 'party' ? heroArt(u.def.sprite as HeroKey) : foeArt(u.def.sprite as 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo' | 'wickman');
+  if (u.side === 'party') return heroArt(u.def.sprite as HeroKey);
+  const key = u.def.sprite as string;
+  let a = foeSprites.get(key);
+  if (!a) foeSprites.set(key, (a = foeArt(key as 'sentry' | 'warden' | 'vespera1' | 'vespera2' | 'echo' | 'wickman')));
+  return a;
 }
 
 function bounds(u: Unit): { x: number; y: number; w: number; h: number } {
@@ -2281,6 +2421,7 @@ const SWING: Record<string, SwingKind> = {
   odalys: 'brand',
   ilm: 'book',
   wren: 'shears',
+  tollen: 'bell',
   sentry: 'bell',
   warden: 'censer',
   pruner: 'censer',
@@ -2337,6 +2478,13 @@ function deathMarks(u: Unit, b: { x: number; y: number; w: number; h: number }):
       break;
     case 'odalys':
       many(18, () => fx.mote(cx + (R() - 0.5) * b.w, b.y + R() * b.h, (R() - 0.5) * 4, -5 - R() * 5, 1.2, R() > 0.5 ? '`' : '.', R() > 0.6 ? INK.ember : INK.dust, -1));
+      break;
+    case 'tollen':
+      // Not a death: the bell rings once, and stops, and the shimmer of the note goes out over everyone.
+      fx.ring(cx, cy - 2, INK.gold, 3, 16, 'o');
+      fx.ring(cx, cy - 2, INK.dust, 7, 22, '.');
+      many(6, () => fx.mote(cx + (R() - 0.5) * 8, cy, (R() - 0.5) * 6, 3 + R() * 2, 1.4, "'", INK.brass, 10));
+      audio.sfx('name');
       break;
     case 'wren':
       // Glass: a fall of bright splinters and a few petals turning down after them.
@@ -2910,7 +3058,7 @@ let victoryLine: { who: string; text: string } | null = null;
 /** What each of the company gained from the last fight won, and what they became. */
 let growth: Growth[] = [];
 /** Everyone who walks with Sera; of them, only those who took the field learn from a fight. */
-const COMPANY: Hero[] = ['sera', 'bryn', 'linnet', 'odalys', 'ilm', 'wren'];
+const COMPANY: Hero[] = ['sera', 'bryn', 'linnet', 'odalys', 'ilm', 'wren', 'tollen'];
 const pendingBarks: Array<{ at: number; uid: string; kind: BarkKind }> = [];
 
 /** Someone in the party says something in their own way, if the moment calls for it. */
@@ -3022,7 +3170,7 @@ function drawBattle(): void {
   if (battleVista) {
     if (battleHall && gallery) gallery.backdrop(screen, t, battleHall.x);
     // An Old Place's fights, and the Glass Orchard's, are fought in the street itself.
-    else if (((encounter === 'old' && oldHere) || encounter === 'glass' || encounter === 'quire' || (encounter === 'boss' && bossSetup.back === 'walk' && walk.mode === 'quire')) && walkFightOn) walk.backdrop(screen, t);
+    else if (((encounter === 'old' && oldHere) || encounter === 'glass' || encounter === 'quire' || encounter === 'bell' || (encounter === 'boss' && bossSetup.back === 'walk' && walk.mode === 'quire')) && walkFightOn) walk.backdrop(screen, t);
     else drawVista(screen, battleVista, t);
     drawFooting(screen, battleVista, t);
   } else {
@@ -3134,6 +3282,7 @@ function drawBattle(): void {
       }),
     );
     if (p.def.id === 'ilm') drawBook(p);
+    if (p.def.id === 'sera' && battle.seraWorn > 0 && p.hp > 0) drawWorn(p.x + ox + kx, p.y + oy, pa.w, pa.h, battle.seraWorn);
   }
   if (battle.ward) drawWard(battle.ward, ox, oy);
   drawAuras();
@@ -3183,7 +3332,7 @@ function drawBattle(): void {
     if (battleMarkClock > 0.22) {
       battleMarkClock = 0;
       battleMarkSeed += 1;
-      const styles: Record<string, MarkStyle> = { sera: 'light', bryn: 'salt', linnet: 'ink', odalys: 'ember', ilm: 'frost', wren: 'chip' };
+      const styles: Record<string, MarkStyle> = { sera: 'light', bryn: 'salt', linnet: 'ink', odalys: 'ember', ilm: 'frost', wren: 'chip', tollen: 'dash' };
       for (const p of battle.party) {
         if (p.hp <= 0) continue;
         const b = bounds(p);
@@ -3333,6 +3482,7 @@ function drawResults(win: boolean): void {
   const salt = battle.encounter === 'salt';
   const glass = battle.encounter === 'glass';
   const quire = battle.encounter === 'quire';
+  const bell = battle.encounter === 'bell';
   if (win) {
     const road = battle.encounter === 'road';
     if (battle.endedByName && battle.givenBack.length) {
@@ -3340,7 +3490,7 @@ function drawResults(win: boolean): void {
       const names = battle.givenBack.slice(-3).join(', ').toUpperCase();
       screen.tracked(30, 16, names.length > 48 ? names.slice(0, 48) : names, INK.gold, 1);
       screen.text(30, 19, 'They remembered, and went.', INK.ink);
-    } else screen.tracked(30, 16, road ? 'THE ROAD GOES ON' : old ? 'STILL AGAIN' : court || downs || salt || glass || quire || below() ? 'THE LANTERN STILL LIT' : 'THE STREET STAYS LIT', INK.gold, 1);
+    } else screen.tracked(30, 16, road ? 'THE ROAD GOES ON' : old ? 'STILL AGAIN' : court || downs || salt || glass || quire || bell || below() ? 'THE LANTERN STILL LIT' : 'THE STREET STAYS LIT', INK.gold, 1);
     if (!battle.endedByName)
       screen.text(
         30,
@@ -3355,6 +3505,8 @@ function drawResults(win: boolean): void {
               ? 'The orchard rings, and settles.'
             : quire
               ? 'The Stacks are in order again.'
+            : bell
+              ? 'The bells go on ringing names. The hills are still.'
             : court
               ? 'Vespera is quiet. The water lets go of Vell.'
               : below()
@@ -3369,10 +3521,10 @@ function drawResults(win: boolean): void {
       ['ITEMS', String(battle.itemsUsed)],
       ...(battle.released ? [['LET GO BY NAME', String(battle.released)] as [string, string]] : []),
       ...(battle.parries ? [['GUARDED IN TIME', String(battle.parries)] as [string, string]] : []),
-      ['STANDING', [...battle.party, ...battle.reserve].filter((p) => p.hp > 0).map((p) => p.def.short).join('  ') || 'none'],
+      ['STANDING', ((up) => up.join(up.length > 5 ? ' ' : '  '))([...battle.party, ...battle.reserve].filter((p) => p.hp > 0).map((p) => p.def.short)) || 'none'],
     ];
     screen.text(90, 25, 'MARKS', INK.slate);
-    screen.text(100, 25, `+${REWARD[battle.encounter] ?? 0}`, INK.brass);
+    screen.text(100, 25, `+${rehearsing ? 0 : REWARD[battle.encounter] ?? 0}`, INK.brass);
     screen.text(90, 27, 'PURSE', INK.slate);
     screen.text(100, 27, `${inv.marks}`, INK.ink);
     if (victoryLine) {
@@ -3401,6 +3553,8 @@ function drawResults(win: boolean): void {
                 ? 'Glass goes back to sand in the grass, and the tree it came off goes on asking.'
               : quire
                 ? 'Ink goes back to ink, and the page it stood up from is a little whiter.'
+              : bell
+                ? 'Somewhere a bell rings a name it has rung every day for years. It does not notice the gap.'
           : battle.encounter === 'road'
             ? battle.released
               ? 'Some of what you met out here was someone once, and went home with their name.'
@@ -3423,7 +3577,7 @@ function drawResults(win: boolean): void {
     const advice =
       old
         ? `Something here is older than the company and stronger.${weak()} Retreat to the road and come back when you have grown: the country around it is gentler.`
-        : downs || salt || glass || quire || battle.encounter === 'road' || battle.encounter === 'wake' || battle.encounter === 'clock'
+        : downs || salt || glass || quire || bell || battle.encounter === 'road' || battle.encounter === 'boss' || battle.encounter === 'wake' || battle.encounter === 'clock'
           ? `Keep the lantern up and guard as the blows land.${weak()}`
           : below()
         ? 'They come sooner for someone carrying names. Cut a name into a dead lamp to rest by it, or let one go at the drain.'
@@ -3431,6 +3585,8 @@ function drawResults(win: boolean): void {
         ? 'Light hurts them and fire does nothing. Ward Salt gives back what Gutter unwrites.'
         : battle.encounter === 'ferry'
           ? 'Bring Odalys in with Switch. Brine Hook slows the bells; Salt Line gives back what the wick unwrites.'
+          : battle.encounter === 'row'
+            ? 'Keep Ilm standing while he reads. He can be healed like anyone in the party.'
           : battle.phase === 1
             ? 'The Warden hastes its bells: Errata strikes the haste out. Ward before the Lament.'
             : 'Ward before Refrain. Veil Rend follows the drop of her veil. Salt Line answers Unmake.';
@@ -3461,9 +3617,10 @@ function drawGrowth(x: number, y: number): void {
   if (!growth.length) return;
   screen.text(x, y, 'THE COMPANY', INK.gold);
   const news: string[] = [];
+  const per = growth.length > 6 ? 4 : 3;
   growth.forEach((g, i) => {
-    const cx = x + (i % 3) * 34;
-    const cy = y + 2 + Math.floor(i / 3) * 3;
+    const cx = x + (i % per) * (per === 4 ? 26 : 34);
+    const cy = y + 2 + Math.floor(i / per) * 3;
     const rec = inv.levels[g.key];
     const up = g.to > g.from;
     screen.text(cx, cy, g.key.toUpperCase(), up ? INK.gold : g.gained ? INK.ink : INK.dust);
@@ -3483,8 +3640,10 @@ function commitWin(): void {
   const text = who ? bark(who.def.id, 'victory') : null;
   // A fight ended with a name gets no cheer from anyone.
   victoryLine = who && text && !battle.endedByName ? { who: who.def.short, text } : null;
-  for (const st of battle.items) inv.items[st.item.id] = st.count;
-  inv.marks += REWARD[battle.encounter] ?? 0;
+  if (!rehearsing) {
+    for (const st of battle.items) inv.items[st.item.id] = st.count;
+    inv.marks += REWARD[battle.encounter] ?? 0;
+  }
   // What the company learned from it. A rehearsal is only a rehearsal: it teaches nothing.
   // On the road, what mana they spent stays spent until a Waystone.
   if (!rehearsing && (battle.encounter === 'road' || (battle.encounter === 'boss' && bossSetup.back === 'road'))) {
@@ -4040,8 +4199,7 @@ function drawPlate(): void {
   } else if (plate === 'rowEnd' || plate === 'oilEnd') {
     screen.text(18, 42, 'Z  BACK TO THE MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   } else {
-    screen.text(18, 42, 'TO BE CONTINUED DOWNRIVER', INK.brass);
-    screen.text(52, 42, 'Z  TITLE', INK.dust);
+    screen.text(18, 42, 'Z  GO ON DOWNRIVER', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   }
 }
 
@@ -4362,7 +4520,22 @@ function drawEntry(e: Entry, x: number, w: number): number {
 let entryBottom = 0;
 
 /** Fight any boss from the codex, at the strength the party would have by then. */
+function endRehearsal(): void {
+  rehearsing = false;
+  if (beforeRehearsal) {
+    Object.assign(inv, JSON.parse(beforeRehearsal.inv));
+    restoreLedger(beforeRehearsal.ledger);
+    beforeRehearsal = null;
+  }
+}
+
 function rehearse(id: string): void {
+  if (codexPrev === 'battle' || codexPrev === 'results' || codexPrev === 'defeat') {
+    audio.sfx('deny');
+    toast('Finish the fight in hand first.');
+    return;
+  }
+  beforeRehearsal = { inv: JSON.stringify(inv), ledger: ledgerSnapshot() };
   const act = BOSS_ORDER.find((b) => b.id === id)?.act ?? 1;
   rehearsing = true;
   rehearseLevel = ACT_LEVEL[act];
@@ -4489,10 +4662,10 @@ function drawCodexPlates(): void {
 
   screen.text(10, 35, 'MOTION STUDY · IDLE · THE PARTY ON PAPER', INK.dust);
   screen.fill(8, 36, 144, 18, INK.ink);
-  const study: HeroKey[] = ['sera', 'bryn', 'linnet', 'odalys', 'ilm', 'wren'];
+  const study: HeroKey[] = ['sera', 'bryn', 'linnet', 'odalys', 'ilm', 'wren', 'tollen'];
   study.forEach((key, i) => {
     const art = heroArt(key);
-    drawHero(screen, key, 12 + i * 24 + Math.floor((16 - art.w) / 2), 54 - art.h, t, 'idle');
+    drawHero(screen, key, 10 + i * 21 + Math.floor((16 - art.w) / 2), 54 - art.h, t, 'idle');
   });
 }
 
@@ -4504,8 +4677,11 @@ function frame(now: number): void {
   const dt = Number.isFinite(raw) ? Math.max(0, Math.min(0.05, raw)) : 0;
   last = now;
   update(dt);
-  wrenJoining();
-  quireSplit();
+  if (!tr) {
+    wrenJoining();
+    quireSplit();
+    tollenJoining();
+  }
   // How far the glass has climbed Wren's arms, by what was chosen in the Glass Orchard (and, in it, as it is chosen).
   env.glass = wrenGlass({ has: (k: string) => storyFlags.has(k) || (scene === 'walk' && walk.mode === 'glass' && walk.flags.has(k)) });
   render();
@@ -4610,6 +4786,7 @@ if (debugHook) {
     /** What became of a name, as the ledger has it. */
     fate: (id: string) => fateOf(id),
     rosterNow: () => rosterNow(),
+    nightsSeen: () => nightsSeen(),
     rehearse: (id: string) => rehearse(id),
     fightRoad: (foes: string[]) => {
       roadSetup.foes = foes;
@@ -4650,8 +4827,8 @@ if (debugHook) {
     audio,
     storyFlags: () => storyFlags,
     saved: () => saved,
-    scene: (id: string) => playScene(({ court: () => courtOffers(true), maud: maudAtHerWindow, aubel: aubelGoesOut, night: nightWithLinnet, tollhouse: () => tollhouseHall(true) } as Record<string, () => SceneSpec>)[id](), () => go('map')),
-    chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : n === 8 ? startReedways() : n === 9 ? startDowns() : n === 10 ? startSaltmere() : n === 11 ? startGlassOrchard() : n === 12 ? startQuire() : startChapterOne()),
+    scene: (id: string) => playScene(({ court: () => courtOffers(true), maud: maudAtHerWindow, aubel: aubelGoesOut, night: nightWithLinnet, knot: () => nightKnot(['bryn', 'linnet', 'ilm', 'odalys']), arm: () => nightArm(['bryn', 'linnet', 'ilm', 'odalys']), hands: () => nightArm(['bryn', 'linnet', 'ilm']), stew: () => nightStew(['bryn', 'linnet', 'ilm', 'odalys']), glass: () => nightGlass(['bryn', 'linnet', 'ilm', 'odalys', 'wren'], !storyFlags.has('grove:let')), tallies: () => nightTallies(['bryn', 'linnet', 'ilm', 'odalys', 'wren']), bell: () => nightBell(['bryn', 'linnet', 'ilm', 'odalys', 'wren', 'tollen']), tollhouse: () => tollhouseHall(true) } as Record<string, () => SceneSpec>)[id](), () => go('map')),
+    chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : n === 8 ? startReedways() : n === 9 ? startDowns() : n === 10 ? startSaltmere() : n === 11 ? startGlassOrchard() : n === 12 ? startQuire() : n === 13 ? startBellwold() : startChapterOne()),
     screen,
     state: () => ({ scene, phase: battle.phase, outcome: battle.outcome, awaiting: battle.awaiting, mapSel }),
   };

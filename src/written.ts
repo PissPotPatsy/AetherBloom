@@ -23,14 +23,18 @@ const RANK: number[] = [];
 ORDER.forEach((ink, r) => (RANK[ink] = r));
 
 /** The ink n steps darker (or lighter, if n is negative) by brightness, staying in the cool family. */
+// Walk the cool ramp for blues and greys; warm inks fall into the warm ramp, then into the dark.
+// (Built once: darker() runs for thousands of cells a frame when the field dims behind a move.)
+const RAMPS: number[][] = [
+  [INK.ink, INK.panel, INK.slate, INK.dust, INK.lilac, INK.frost, INK.bone, INK.paper],
+  [INK.ink, INK.panel, INK.plum, INK.ember, INK.brass, INK.gold, INK.bone, INK.paper],
+  [INK.ink, INK.panel, INK.slate, INK.teal, INK.sage, INK.frost, INK.bone, INK.paper],
+  [INK.ink, INK.panel, INK.plum, INK.rose, INK.ember, INK.gold, INK.bone, INK.paper],
+];
+
 export function darker(ink: number, n = 1): number {
   if (ink === NO_BG || ink >= 15) return ink;
-  // Walk the cool ramp for blues and greys; warm inks fall into the warm ramp, then into the dark.
-  const cool: number[] = [INK.ink, INK.panel, INK.slate, INK.dust, INK.lilac, INK.frost, INK.bone, INK.paper];
-  const warm: number[] = [INK.ink, INK.panel, INK.plum, INK.ember, INK.brass, INK.gold, INK.bone, INK.paper];
-  const green: number[] = [INK.ink, INK.panel, INK.slate, INK.teal, INK.sage, INK.frost, INK.bone, INK.paper];
-  const rose: number[] = [INK.ink, INK.panel, INK.plum, INK.rose, INK.ember, INK.gold, INK.bone, INK.paper];
-  for (const ramp of [cool, warm, green, rose]) {
+  for (const ramp of RAMPS) {
     const i = ramp.indexOf(ink);
     if (i >= 0) return ramp[Math.max(0, Math.min(ramp.length - 1, i - n))];
   }
@@ -389,7 +393,7 @@ export function figureBegin(s: Screen, x: number, y: number, w: number, h: numbe
  * than the cloth, so a figure in cell print is its name made into a shape.
  */
 export function figureEnd(s: Screen, name: string): void {
-  const letters = name.replace(/[^A-Za-z]/g, '').toUpperCase();
+  const letters = (name ?? '').replace(/[^A-Za-z]/g, '').toUpperCase();
   if (!letters) return;
   const { x, y, w, h } = figBox;
   let k = 0;

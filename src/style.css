@@ -248,11 +248,11 @@ body.touch #pad {
 #pad .keys {
   position: fixed;
   display: flex;
-  gap: 6px;
+  gap: 5px;
 }
 
 #pad .keys button {
-  width: 38px;
+  width: 34px;
   height: 32px;
   border-radius: 4px;
   font-size: 12px;
