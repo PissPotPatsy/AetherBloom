@@ -5,6 +5,7 @@ import type { HeroKey } from './data';
 import type { OldPlace } from './oldplaces';
 import { audio } from './audio';
 import { inv, lightBy } from './shop';
+import { REGION_LEVEL } from './levels';
 import type { TrackId } from './audio';
 import type { WalkSnap } from './save';
 import { Expr, PortraitKey, drawInsert, drawPortrait } from './portraits';
@@ -15,8 +16,6 @@ import { NARRATOR, PERSONAS, personaOf } from './personality';
 const ASH_GREY: FolkStyle = { coat: INK.dust, trim: INK.ember, head: 'bun', hair: INK.dust, apron: INK.slate, prop: 'none' };
 /** The Nameburnt: charcoal for skin, embers where the names were. */
 const NAMEBURNT: FolkStyle = { coat: INK.panel, trim: INK.ember, head: 'bare', hair: INK.ink, prop: 'none', skin: INK.slate };
-/** The Downs' level (levels.ts REGION_LEVEL), for the chapter's own fights. */
-const REGION_LEVEL_DOWNS = 10;
 
 /** Each street's weather. The run is a storm off the river, blowing the way she runs. */
 const CLIMATE: Record<string, WeatherSet> = {
@@ -669,6 +668,13 @@ export class Walk {
     return w;
   }
 
+  /** Beaten in an Old Place: back out to the road (it is still there, and so are they). */
+  leaveOld(): void {
+    this.fight = null;
+    this.done = true;
+    this.onDone?.();
+  }
+
   private oldHint(): string {
     if (!this.old) return '';
     if (this.oldFight < this.old.fights.length) return 'Keep to the lantern. Something lives here.';
@@ -854,7 +860,8 @@ export class Walk {
       w.say('HESK', 'You came anyway. Good. Come in out of the wind. I want you to see what she gave up.', { left: 'sera', right: 'hesk' });
     }
     w.act(() => {
-      w.figures = [];
+      // Hesk goes ahead to the watchtower, and waits there to make her case.
+      w.figures = [{ kind: 'folk', x: 284, style: ASH_GREY, name: '', flip: true }];
       w.quiet = false;
     });
     return w;
@@ -915,6 +922,7 @@ export class Walk {
       this.pending = () => {
         this.light = 'night';
         this.downsStage = 1;
+        this.figures = [];
         audio.music(null);
         this.placeCompany(196, 1);
       };
@@ -927,7 +935,7 @@ export class Walk {
     this.say('BRYN', 'They’re going for the stones!', { left: 'bryn', right: undefined });
     this.act(() => {
       this.quiet = false;
-      this.fight = { foes: ['nameburnt', 'nameburnt'], lead: 'The Nameburnt come over the stones toward the lantern, grabbing at the names in the light.', level: REGION_LEVEL_DOWNS };
+      this.fight = { foes: ['nameburnt', 'nameburnt'], lead: 'The Nameburnt come over the stones toward the lantern, grabbing at the names in the light.', level: REGION_LEVEL.downs };
     });
   }
 
@@ -949,7 +957,7 @@ export class Walk {
       this.downsStage = 1.5;
       this.say(undefined, 'More of them, at the foot of the watchtower.');
       this.act(() => {
-        this.fight = { foes: ['nameburnt', 'nameburnt', 'nameburnt'], lead: 'Three more come down from the moor. They don’t call to each other. They don’t know each other’s names.', level: REGION_LEVEL_DOWNS };
+        this.fight = { foes: ['nameburnt', 'nameburnt', 'nameburnt'], lead: 'Three more come down from the moor. They don’t call to each other. They don’t know each other’s names.', level: REGION_LEVEL.downs };
       });
     } else if (this.downsStage === 1.5) {
       this.downsStage = 2;
@@ -987,7 +995,7 @@ export class Walk {
       });
       this.wait(1.2);
       this.campfire();
-    } else if (this.downsStage === 3) {
+    } else if (this.downsStage === 3.1) {
       this.downsStage = 3.5;
       this.say(undefined, 'The hounds go down into the heather and don’t get up. Across the moor, the smoke over the Kiln is thicker.');
     } else if (this.downsStage === 4) {
@@ -1092,6 +1100,7 @@ export class Walk {
       // What was spent while it was gone mostly comes back with it. Not all.
       lightBy(Math.round(this.stolenLost * 0.65));
     });
+    if (this.stolenLost > 3) this.say(undefined, 'The lantern is in Sera’s hands again, and most of her comes back with it. Not all.', { left: 'sera', exprL: 'sad' });
     this.say('HESK', o ? 'Then I’ll take it from both of you.' : 'Then I’ll take it the hard way.', { left: 'sera', right: 'hesk' });
     this.act(() => {
       this.quiet = false;
@@ -1163,14 +1172,12 @@ export class Walk {
         this.stolenLost++;
       }
       if (this.downsStage === 3 && this.x > 150) {
-        this.downsStage = 3.2;
+        // Hesk's dogs, once, halfway across; after them the stage is 3.5 (downsAfterFight).
+        this.downsStage = 3.1;
         this.say(undefined, 'Two ash-hounds come up out of the heather: Hesk’s dogs, left to keep the way.');
         this.act(() => {
-          this.fight = { foes: ['ashhound', 'ashhound'], lead: 'Two ash-hounds, set to keep the way to the Kiln. Without the lantern, Sera’s light is only her own.', level: REGION_LEVEL_DOWNS };
-          this.downsStage = 3;
+          this.fight = { foes: ['ashhound', 'ashhound'], lead: 'Two ash-hounds, set to keep the way to the Kiln. Without the lantern, Sera’s light is only her own.', level: REGION_LEVEL.downs };
         });
-        // Only once: the next pass over x 150 is past the hounds.
-        this.flags.add('hounds');
       }
       if (this.downsStage === 3.5 && this.x > 220) this.atTheKiln();
     }
@@ -1459,6 +1466,12 @@ export class Walk {
         break;
       case 'ferryman':
         this.say('A FERRYMAN', 'The Tollhouse is open to anyone. Go in if you like. We don’t read them.');
+        if (!this.flags.has('old:parish')) {
+          // The right person: one of the Old Places, heard of in town.
+          this.say('A FERRYMAN', 'If you go up into the river country, mind the fold north-east of here. There’s a town in it with no names on any door. We don’t pole past it after dark.');
+          this.say(undefined, 'Rumour noted: an unwritten town in a fold of the river country, north-east of the Reedways.');
+          this.act(() => this.flags.add('old:parish'));
+        }
         break;
       case 'tamsin':
         if (!this.flags.has('tamsin')) {
@@ -1481,7 +1494,7 @@ export class Walk {
         this.say(undefined, 'The Ferrymen’s post: a box on a pole over the water, and a bell to ring for the boat.');
         this.say('LINNET', 'I have to send a report. It’s my post. A clerk of the Registry reports, whatever happens.', { left: 'sera', right: 'linnet' });
         this.say(undefined, 'She writes it standing up, the ledger for a desk. Vell is gone. Its last name is alive, and carrying a lamp.', { left: 'sera', right: 'linnet' });
-        this.say('LINNET', 'There. She’ll know we’re alive. (She’ll be glad.) (She was always kind to me.)', { left: 'sera', right: 'linnet', exprR: 'smile' });
+        this.say('LINNET', 'There. She’ll know we’re alive. She’ll be glad. She was always kind to me.', { left: 'sera', right: 'linnet', exprR: 'smile' });
         this.act(() => {
           this.flags.add('letter');
           audio.sfx('pageTurn');

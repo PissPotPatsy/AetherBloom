@@ -32,6 +32,12 @@ export interface OldPlace {
   intro: string[];
   /** Said on the way in, after. */
   again: string;
+  /**
+   * How a player hears of it without stumbling on it: the right person on the road in these countries
+   * (a chance, now and then, like an errand), and the rumour as it reads in the road's panel. Hearing it
+   * marks it on the map.
+   */
+  rumour: { who: string; regions: string[]; says: string[]; note: string };
 }
 
 export const OLD_PLACES: Record<string, OldPlace> = {
@@ -52,6 +58,15 @@ export const OLD_PLACES: Record<string, OldPlace> = {
       'The Registry calls these blank parishes, and won’t map them.',
     ],
     again: 'The Blank Parish. Something in it still keeps the place.',
+    rumour: {
+      who: 'A REGISTRY SURVEYOR',
+      regions: ['reedways', 'wilds'],
+      says: [
+        'I map the river country for the Registry. There\u2019s a town north-east of the Reedways I\u2019m told to leave off the map. Not a name on any door. They call it a blank parish.',
+        'Something lives in it. It sang at me from a doorway, and for a week after I couldn\u2019t remember how to tie my boots.',
+      ],
+      note: 'An unwritten town in a fold of the river country, north-east of the Reedways.',
+    },
     testimony: {
       title: 'What Ysel sang',
       who: 'Ysel, of the Blank Parish, a thousand years ago',

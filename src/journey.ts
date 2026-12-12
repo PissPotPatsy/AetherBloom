@@ -6,6 +6,7 @@ import { NAMES, knows, learn } from './ledger';
 import { COLS, INK, ROWS, Screen } from './render';
 import { inv, lightBy, manaShare } from './shop';
 import { REGION_LEVEL, TIER_LEVEL } from './levels';
+import { OLD_PLACES } from './oldplaces';
 import { HAMLETS, PLACES, Region, Terrain, WORLD_H, WORLD_W, cellAt, climateOf, world } from './world';
 import { PRESETS, weather } from './weather';
 
@@ -395,6 +396,13 @@ export class Journey {
     const quiet = to.terrain === 'road' ? 0.07 : to.terrain === 'hamlet' ? 0.05 : to.landmark ? 0.03 : 0.12;
     if (this.rng() > quiet + (this.light === 'night' ? 0.04 : 0)) return null;
     const roll = this.rng();
+    // The right person on the road, now and then, who knows of an Old Place nearby.
+    const old = Object.values(OLD_PLACES).find((o) => o.rumour.regions.includes(to.region) && !this.heard.has(`old:${o.id}`) && !this.seen.has(o.place));
+    if (old && roll < 0.12) {
+      this.heard.add(`old:${old.id}`);
+      this.say([...old.rumour.says.map((t) => [old.rumour.who, t] as Line), ['', `Rumour noted: ${old.rumour.note}`]]);
+      return null;
+    }
     const errand = ERRANDS.find((v) => v.regions.includes(to.region) && !this.heard.has(v.id));
     if (errand && roll < 0.3) {
       this.heard.add(errand.id);
@@ -501,6 +509,13 @@ export class Journey {
         else if ((x + y) % 2 === 0) s.set(sx + 1, sy, ch, far ? INK.slate : fg);
       }
     }
+    // The Old Places, once heard of or found: lilac, and a '?' until someone has been in.
+    for (const o of Object.values(OLD_PLACES)) {
+      const p = PLACES[o.place];
+      const found = this.seen.has(o.place);
+      if (!p || (!found && !this.heard.has(`old:${o.id}`))) continue;
+      if (found || Math.sin(t * 3) > -0.3) s.set(OX + p.x * 2 + 1, OY + p.y, found ? 'O' : '?', INK.paper, INK.plum);
+    }
     // Errands heard and not done, marked where they lead.
     for (const e of ERRANDS) {
       if (!this.heard.has(e.id) || this.done.has(e.id)) continue;
@@ -546,9 +561,16 @@ export class Journey {
     s.text(134, 18, 'RUMOURS', INK.gold);
     let y = 20;
     const open = ERRANDS.filter((e) => this.heard.has(e.id) && !this.done.has(e.id));
-    if (!open.length) s.paragraph(134, y, 24, 'Nothing yet. People on the road talk.', INK.dust, 2);
+    const olds = Object.values(OLD_PLACES).filter((o) => this.heard.has(`old:${o.id}`) && !this.seen.has(o.place));
+    if (!open.length && !olds.length) s.paragraph(134, y, 24, 'Nothing yet. People on the road talk.', INK.dust, 2);
+    for (const o of olds) {
+      const lines = s.wrap(`? ${o.rumour.note}`, 23).slice(0, 4);
+      if (y + lines.length > 35) break;
+      lines.forEach((ln, i) => s.text(134, y + i, ln, i === 0 ? INK.lilac : INK.slate));
+      y += lines.length + 1;
+    }
     for (const e of open) {
-      const lines = s.wrap(`! ${e.rumour}`, 24).slice(0, 3);
+      const lines = s.wrap(`! ${e.rumour}`, 23).slice(0, 3);
       if (y + lines.length > 35) break;
       lines.forEach((ln, i) => s.text(134, y + i, ln, i === 0 ? INK.ink : INK.slate));
       y += lines.length + 1;
@@ -556,7 +578,7 @@ export class Journey {
     const doneN = ERRANDS.filter((e) => this.done.has(e.id)).length;
     if (doneN) s.text(134, 37, `${doneN} errand${doneN > 1 ? 's' : ''} done`, INK.sage);
     if (this.note) s.paragraph(2, 41, 128, this.note, INK.dust, 1);
-    s.text(2, 43, '@ the party    ? a place not yet seen    @ seen    ! an errand    ~ water    " moor    & woods    m hamlets    : roads', INK.dust);
+    s.text(2, 43, '@ the party    ? a place not yet seen    @ seen    ! an errand    O an old place    ~ water    " moor    & woods    m hamlets    : roads', INK.dust);
     if (this.mode === 'map') {
       s.text(2, 47, this.atTamsin() ? "ARROWS  walk     Z  Tamsin Quill's boat     X  back to the map of Vell" : 'ARROWS  walk     Z  look around     X  back to the map of Vell', this.atTamsin() ? INK.gold : INK.slate);
       s.paragraph(2, 50, 128, 'Every step turns the day a little. Out here there are fights with what lives in each country, people with rumours worth following, and places worth stopping for.', INK.dust, 3);

@@ -358,7 +358,8 @@ sleeves' direction (2026-12-09): regions throughout that are harder on purpose, 
 - [x] The system (`oldplaces.ts`, `Walk.oldPlace`): stepping onto one from the road goes in; a company far below it is asked at the door; fights at the place's level every visit; the first time, the testimony (the place as it was, told by someone who was there) and gear no shop sells; a Testimonies tab in the codex; music `oldplace` and `letting`; `bench.py countries` benches each place's creatures at its level.
 - [x] **The Blank Parish** (river country, level 16): Hearth-sitter, Dusk-voice, Footing; Ysel's testimony (singing her mother out, the Long Letting); the Dusk Shawl.
 - [ ] One in each country, about 6 to 8 levels above the story there, three new creatures each, a testimony and one piece of gear (a weapon, a wearable or a tome) each. Testimonies planned: Hesk at twelve pressing their father's stone (a Dusk-stone ring on the Downs); a Ferryman the night they were asked for their names (a Choir-road under the Reedways); young Ottilie the night the flood lifted Benedek's name (Quire); a salt-wife of Saltmere; a gardener in the Orchard; a ringer in the Bellwold; Vespera before she was the Choir (a Singing Well, down into Old Lethe).
-- [ ] Rumours on the road that point to each one, and a mark on the map once heard.
+- [x] Found by walking onto it, or heard of from the right person (built for the Blank Parish: a Registry surveyor on the road in the Reedways and river country, and the Ferryman in the Reedways); heard of, it is marked on the road's map with a '?', and with an 'O' once found.
+- [x] Beaten in an Old Place: the closing page offers BACK TO THE ROAD; it waits for them. Its fights pay marks by its level, half again for the grind.
 
 ## 8. Art, sound and music
 

@@ -1788,7 +1788,7 @@ export class Battle {
       const alive = this.foes.filter((u) => u.hp > 0);
       const spot = spots.find(([x]) => !alive.some((u) => Math.abs(u.x - x) < 12));
       if (!spot) return;
-      const u = makeUnit(foeAt(k.id, this.foeLevel), 'foes', `${k.id}${Math.floor(this.rng() * 9999)}`, spot[0], spot[1] - (k.hover ? 6 : 0));
+      const u = makeUnit(this.encounter === 'boss' ? bossAt(k.id, bossSetup.id) : foeAt(k.id, this.foeLevel), 'foes', `${k.id}${Math.floor(this.rng() * 9999)}`, spot[0], spot[1] - (k.hover ? 6 : 0));
       actor.called = true;
       u.called = true;
       this.foes.push(u);

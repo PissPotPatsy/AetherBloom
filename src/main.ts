@@ -1004,6 +1004,8 @@ function startReedways(): void {
   w.onDone = () => {
     storyFlags.add('ch8');
     for (const f of ['letter', 'tamsin', 'hesk', 'eel', 'rumour:veils', 'rumour:downs', 'rumour:quire']) if (w.flags.has(f)) storyFlags.add(f);
+    // An Old Place heard of in town is marked on the road's map.
+    for (const f of w.flags) if (f.startsWith('old:')) journey.heard.add(f);
     // The river map opens here: the road starts at the Reedways landing.
     journey.x = PLACES.reedways.x;
     journey.y = PLACES.reedways.y;
@@ -1040,6 +1042,8 @@ function startOldPlace(op: OldPlace): void {
   if (storyFlags.has('ilm')) company.push('ilm');
   if (!storyFlags.has('offer_odalys')) company.push('odalys');
   const w = Walk.oldPlace(op, { first: !storyFlags.has(`testimony:${op.id}`), partyLevel: companyLevel(), company });
+  // Found: it stays on the map from now on.
+  journey.seen.add(op.place);
   w.onDone = () => {
     if (w.flags.has(`testimony:${op.id}`)) storyFlags.add(`testimony:${op.id}`);
     if (w.flags.has(`loot:${op.id}`) && !storyFlags.has(`loot:${op.id}`)) {
@@ -1221,6 +1225,10 @@ function update(dt: number): void {
       bossSetup.back = 'walk';
       encounter = 'boss';
     } else encounter = walk.mode === 'tower' ? 'clock' : walk.mode === 'downs' ? 'downs' : walk.mode === 'old' ? 'old' : 'wake';
+    // Marks by the level fought at, like the road's; an Old Place pays half again, for the grind it asks.
+    if ((encounter === 'downs' || encounter === 'old') && walk.fight.level) {
+      REWARD[encounter] = Math.round(walk.fight.foes.length * (10 + 1.5 * walk.fight.level) * (encounter === 'old' ? 1.5 : 1));
+    }
     newBattle();
     go('battle');
   }
@@ -1525,7 +1533,8 @@ function handleKey(k: string): void {
       }
       break;
     case 'defeat':
-      if (k === 'up' || k === 'down') optSel = (optSel + 1) % 2;
+      // A chapter's fight has one way on (stand again); an Old Place and the road have two.
+      if ((k === 'up' || k === 'down') && !(fromWalk() && battle.encounter !== 'old')) optSel = (optSel + 1) % 2;
       if (rehearsing && (k === 'cancel' || (k === 'confirm' && optSel === 1))) {
         rehearsing = false;
         go('codex');
@@ -1534,6 +1543,13 @@ function handleKey(k: string): void {
       if (battle.encounter === 'boss' && !rehearsing && bossSetup.back === 'road' && (k === 'cancel' || (k === 'confirm' && optSel === 1))) {
         journey.afterBoss(bossSetup.id, false);
         go('journey');
+        break;
+      }
+      if (battle.encounter === 'old' && fromWalk() && (k === 'cancel' || (k === 'confirm' && optSel === 1))) {
+        // Out of an Old Place, beaten: they come to on the road outside, rested, and it waits for them.
+        inv.mana = {};
+        walkFightOn = false;
+        walk.leaveOld();
         break;
       }
       if (fromWalk() && (k === 'cancel' || k === 'confirm')) {
@@ -3154,6 +3170,8 @@ function drawResults(win: boolean): void {
   const court = battle.encounter === 'court';
   const district = DISTRICTS.find((d) => d.id === battle.encounter);
 
+  const old = battle.encounter === 'old';
+  const downs = battle.encounter === 'downs';
   if (win) {
     const road = battle.encounter === 'road';
     if (battle.endedByName && battle.givenBack.length) {
@@ -3161,8 +3179,22 @@ function drawResults(win: boolean): void {
       const names = battle.givenBack.slice(-3).join(', ').toUpperCase();
       screen.tracked(30, 16, names.length > 48 ? names.slice(0, 48) : names, INK.gold, 1);
       screen.text(30, 19, 'They remembered, and went.', INK.ink);
-    } else screen.tracked(30, 16, road ? 'THE ROAD GOES ON' : court ? 'THE LANTERN STILL LIT' : below() ? 'THE LANTERN STILL LIT' : 'THE STREET STAYS LIT', INK.gold, 1);
-    if (!battle.endedByName) screen.text(30, 19, road ? `${battle.place.charAt(0)}${battle.place.slice(1).toLowerCase()} is quiet again.` : court ? 'Vespera is quiet. The water lets go of Vell.' : below() ? 'The tunnel is quiet again, apart from the valves.' : `${district?.name ?? 'The street'} holds its light.`, INK.ink);
+    } else screen.tracked(30, 16, road ? 'THE ROAD GOES ON' : old ? 'STILL AGAIN' : court || downs || below() ? 'THE LANTERN STILL LIT' : 'THE STREET STAYS LIT', INK.gold, 1);
+    if (!battle.endedByName)
+      screen.text(
+        30,
+        19,
+        road || old
+          ? `${battle.place.charAt(0)}${battle.place.slice(1).toLowerCase()} is quiet again.`
+          : downs
+            ? 'The ash settles on the Downs.'
+            : court
+              ? 'Vespera is quiet. The water lets go of Vell.'
+              : below()
+                ? 'The tunnel is quiet again, apart from the valves.'
+                : `${district?.name ?? 'The street'} holds its light.`,
+        INK.ink,
+      );
     screen.hline(30, 22, 100, '-', INK.slate);
     const rows: Array<[string, string]> = [
       ['TURNS', String(battle.turnsTaken)],
@@ -3192,6 +3224,10 @@ function drawResults(win: boolean): void {
         ? 'The guild who stayed down here are wax on the cistern floor. Nobody cut their lines either.'
         : below()
           ? 'Whatever came along the pipes has gone back to the dark.'
+          : old
+            ? 'Older than any name, and nothing to read on it. It goes back to keeping the place.'
+            : downs
+              ? 'Nothing that was burned comes back. What is left goes back to the dark of the moor.'
           : battle.encounter === 'road'
             ? battle.released
               ? 'Some of what you met out here was someone once, and went home with their name.'
@@ -3204,8 +3240,19 @@ function drawResults(win: boolean): void {
     screen.tracked(30, 16, 'THE LANTERN GUTTERS', INK.ember, 1);
     screen.text(30, 19, 'The Choir keeps the page.', INK.ink);
     screen.hline(30, 22, 100, '-', INK.slate);
+    // What breaks them: the element the foes here are weakest to, read off them, for fights without their own advice.
+    const weak = (): string => {
+      const tally: Record<string, number> = {};
+      for (const u of battle.foes) for (const [el, v] of Object.entries(u.def.affinities ?? {})) if ((v as number) > 1.2) tally[el] = (tally[el] ?? 0) + (v as number);
+      const best = Object.entries(tally).sort((a, b) => b[1] - a[1])[0];
+      return best ? ` They break to ${best[0]}.` : '';
+    };
     const advice =
-      below()
+      old
+        ? `Something here is older than the company and stronger.${weak()} Retreat to the road and come back when you have grown: the country around it is gentler.`
+        : downs || battle.encounter === 'road' || battle.encounter === 'wake' || battle.encounter === 'clock'
+          ? `Keep the lantern up and guard as the blows land.${weak()}`
+          : below()
         ? 'They come sooner for someone carrying names. Cut a name into a dead lamp to rest by it, or let one go at the drain.'
         : battle.encounter === 'oil'
         ? 'Light hurts them and fire does nothing. Ward Salt gives back what Gutter unwrites.'
@@ -3217,7 +3264,8 @@ function drawResults(win: boolean): void {
     screen.paragraph(30, 25, 100, advice, INK.slate, 4);
   }
 
-  const options = win ? ['CONTINUE', 'CODEX'] : ['RETRY', below() ? 'BACK TO THE LAMP' : 'MAP'];
+  // A chapter's fight has nowhere to go but up again; an Old Place and the road can be left.
+  const options = win ? ['CONTINUE', 'CODEX'] : old || battle.encounter === 'road' ? ['RETRY', 'BACK TO THE ROAD'] : fromWalk() ? ['STAND AGAIN'] : ['RETRY', below() ? 'BACK TO THE LAMP' : 'MAP'];
   options.forEach((label, i) => {
     const y = 46 + i * 2;
     const active = i === optSel;
@@ -3227,7 +3275,7 @@ function drawResults(win: boolean): void {
     }
     screen.text(31, y, label, active ? INK.paper : INK.slate);
   });
-  screen.text(56, 48, win ? 'Z  choose     X  map' : 'Z  choose     X  map     R  retry', INK.dust);
+  screen.text(56, 48, win ? 'Z  choose     X  map' : old || battle.encounter === 'road' ? 'Z  choose     X  the road' : fromWalk() ? 'Z  stand again' : 'Z  choose     X  map     R  retry', INK.dust);
   screen.text(105, 48, 'fifteen inks · one page', INK.dust);
 }
 
