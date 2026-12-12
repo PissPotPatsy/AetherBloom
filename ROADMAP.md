@@ -205,15 +205,16 @@ Wren and Tollen join. The road already crosses this country; each chapter turns 
   - Flags `grove:let` / `grove:kept`; still to do: Ch 18 and one line of every ending.
 
 ### Chapter 12: Quire, the Registry City (9:20 to 11:40) · day; the night of the taking; hours in the cell
-- [ ] The city of ink: glass-roofed canals, houses papered in census pages, scribes inked to the wrist (streets by day). Rooms for Quire exist in `rooms.ts`; check what they show.
-- [ ] **Ottilie Quaire** (portrait): receives Linnet warmly, thanks her for the letter, asks to meet the girl with the lamp. Linnet understands too late.
-- [ ] **The Stacks**, the biggest dungeon so far: flooded archive levels, shelf-golems, the Choir's deserter records ("Ilm—, Cantor. Deserted. Unsung by order."). Tunnels or halls, several floors.
-- [ ] Ilm admits he was a cantor, no more.
-- [ ] **Ottilie's diary**: Benedek's name lifted off his register page by a flood (a found page, read in the lantern).
-- [ ] **The Perpetual Register**: the request, Sera's no; that night Linnet is ordered to bring Sera; she doesn't; the clerks take Sera anyway.
-- [ ] **The split** (2.6): Sera in a glass cell, the lamp burning into a soot-collector, light moving across the floor as she thins; Linnet leading the others by clerks' stairs.
-- [ ] **Boss: the Censor**, moved from the road into the Stacks.
-- [ ] **Escape down the glass canals**: barges sent after them toward the Bellwold; Linnet leaves her clerk's ring on the Registrar's desk.
+- [x] The city of ink: glass-roofed canals, houses papered in census pages, scribes inked to the wrist (built: `Walk.quire`, mode `quire`, streets `canal` (Ledger Canal), `registry`, `stacks`, `lanternroom`; starts when the road first reaches Quire after Chapter 11; scribes and clerks inked to the wrist with `FolkStyle.inked`; Vell's survivors queueing to be written).
+- [x] **Ottilie Quaire** (portrait): receives Linnet warmly, thanks her for the letter, asks to meet the girl with the lamp. Linnet understands too late.
+- [x] **The Stacks**: galleries of registers going down under the canal; Shelfbacks by day; the drowned lower levels at night, knee-deep, Ink-scribes, a Margin-ghost and an Index-crawler; the Choir's deserter records ("Ilm—, Cantor. Deserted. Unsung by order.").
+- [x] Ilm admits he was a cantor, no more (flag `ilm_cantor`).
+- [x] **Ottilie's diary**: Benedek's name lifted off his register page by a flood ("I cannot picture his face").
+- [x] **The Perpetual Register**: the Lantern Room at dusk, the founding lamp guttering, the empty glass case and its soot-hood; the request, Sera's no; that night the order Linnet doesn't carry out; the clerks take Sera anyway (flag `taken`).
+- [x] **The split** (2.6): played in turns. Sera in the glass case, the soot of her lamp going up the pipe, thinning (the room shows through her); Linnet leading the others through the drowned Stacks by the clerks' stair, fighting without Sera (the roster drops her while `taken` and not `freed`). Sera gets out by reading a junior clerk, Tam Ivers, his own name off his cuff.
+- [x] **Boss: the Censor**, moved from the road into the drowned Stacks: fought by the whole company once Sera is out (flag `freed`), in front of the Stacks themselves.
+- [x] Linnet's clerk's ring left on the Registrar's desk; the escape down the glass canals, the Registry's barges following toward the Bellwold.
+- [ ] Still to do: a Waystone night after the chapter; Sera's thinning carrying into the fight (she starts it worn).
 
 ### Chapter 13: The Bellwold (11:40 to 13:10) · dawn and dusk
 - [ ] Hill towns crowded with bell towers; wax in ears; shouting; the Hollow Sentries as worn-down ringers.

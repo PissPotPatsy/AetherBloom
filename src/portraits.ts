@@ -7,7 +7,7 @@ import { Fine, fine } from './fine';
  * expression with the scene. Inserts are close-ups of things: a shade being cut, a lamp in two hands.
  */
 
-export type PortraitKey = 'sera' | 'aubel' | 'dace' | 'bryn' | 'linnet' | 'maud' | 'vespera' | 'baker' | 'odalys' | 'pell' | 'ilm' | 'tamsin' | 'hesk' | 'ashgrey' | 'cinder' | 'effie' | 'isk' | 'amos' | 'wren' | 'sallow';
+export type PortraitKey = 'sera' | 'aubel' | 'dace' | 'bryn' | 'linnet' | 'maud' | 'vespera' | 'baker' | 'odalys' | 'pell' | 'ilm' | 'tamsin' | 'hesk' | 'ashgrey' | 'cinder' | 'effie' | 'isk' | 'amos' | 'wren' | 'sallow' | 'ottilie';
 export type Expr = 'calm' | 'smile' | 'sad' | 'shock' | 'sing' | 'blank';
 
 interface Look {
@@ -53,6 +53,8 @@ const LOOKS: Record<PortraitKey, Look> = {
   wren: { skin: INK.bone, shade: INK.dust, coat: INK.plum, coatLit: INK.lilac, coatDark: INK.panel, hair: INK.dust, hairDark: INK.slate, eye: INK.teal, head: 'bun', freckles: true, collar: INK.sage },
   // Hob Sallow, the oldest gardener still walking: glass to both shoulders, a gardener's cap, sap-green eyes.
   sallow: { skin: INK.bone, shade: INK.dust, coat: INK.sage, coatLit: INK.frost, coatDark: INK.teal, hair: INK.bone, hairDark: INK.dust, eye: INK.sage, head: 'cap', age: 2, collar: INK.frost },
+  // Ottilie Quaire, the Registrar: grey hair in a clerk's bun, spectacles, slate eyes, plum and gold, ink to the wrist.
+  ottilie: { skin: INK.bone, shade: INK.dust, coat: INK.plum, coatLit: INK.lilac, coatDark: INK.panel, hair: INK.dust, hairDark: INK.slate, eye: INK.slate, head: 'bun', age: 1, spectacles: true, collar: INK.gold },
   amos: { skin: INK.paper, shade: INK.frost, coat: INK.frost, coatLit: INK.paper, coatDark: INK.teal, hair: INK.paper, hairDark: INK.bone, eye: INK.teal, head: 'curls', age: 2, collar: INK.bone },
 };
 
@@ -77,6 +79,7 @@ const NAMES: Record<PortraitKey, string> = {
   amos: 'GRANDFATHER SALT',
   wren: 'WREN ASHGRAFT',
   sallow: 'HOB SALLOW',
+  ottilie: 'OTTILIE QUAIRE',
 };
 
 function hash(x: number, y: number): number {
@@ -180,6 +183,12 @@ export function paintBust(f: Fine, cx: number, top: number, t: number, key: Port
     for (let i = 0; i < 4; i++) f.line(hx0 + i * 3, hy0 + 14, hx0 + 2 + i * 3, hy0 + 2 - (i === 1 || i === 2 ? 3 : 0), (x, y) => ((x + y) % 4 === 0 ? INK.paper : INK.frost));
     f.poly([[hx0 - 1, hy0 + 12], [hx0 + 12, hy0 + 12], [hx0 + 10, hy0 + 30], [hx0 + 1, hy0 + 30]], (x, y) => ((x + y + Math.floor(t * 3)) % 6 === 0 ? INK.paper : (x + y) % 3 === 0 ? INK.lilac : INK.frost));
     if (key === 'sallow') f.poly([[cx - 34, top + 86], [cx - 14, top + 84], [cx - 10, top + 128], [cx - 36, top + 128]], (x, y) => ((x * 2 + y) % 5 === 0 ? INK.paper : (x + y) % 3 === 0 ? INK.lilac : INK.frost));
+  }
+  if (key === 'ottilie') {
+    // Her hands, folded at the collar, black with ink to the wrist; a pen behind her ear.
+    f.poly([[cx - 14, top + 96], [cx + 2, top + 96], [cx + 4, top + 110], [cx - 16, top + 110]], (x, y) => ((x + y) % 4 === 0 ? INK.plum : INK.ink));
+    f.line(cx + 14, top + 30, cx + 22, top + 18, INK.bone);
+    f.plot(cx + 22, top + 18, INK.ink);
   }
   if (key === 'odalys') {
     // Her left arm and shoulder wrapped in linen, a stranger's name coming up through it like a bruise.

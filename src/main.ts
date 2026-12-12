@@ -111,7 +111,7 @@ function backToHall(won: boolean): boolean {
 }
 const below = (): boolean => battle.encounter === 'under' || battle.encounter === 'guild';
 /** A fight started from a chapter's street, which goes back to the street when it ends. */
-const fromWalk = (): boolean => !rehearsing && (battle.encounter === 'wake' || battle.encounter === 'clock' || battle.encounter === 'downs' || battle.encounter === 'salt' || battle.encounter === 'glass' || battle.encounter === 'old' || (battle.encounter === 'boss' && bossSetup.back === 'walk'));
+const fromWalk = (): boolean => !rehearsing && (battle.encounter === 'wake' || battle.encounter === 'clock' || battle.encounter === 'downs' || battle.encounter === 'salt' || battle.encounter === 'glass' || battle.encounter === 'quire' || battle.encounter === 'old' || (battle.encounter === 'boss' && bossSetup.back === 'walk'));
 
 /** Go down into Under-Vell: dry in Act I, drowned in Act III. */
 function startUnder(state: UnderState): void {
@@ -711,6 +711,8 @@ function rosterNow(): Hero[] {
   const roster: Hero[] = storyFlags.has('ilm') ? [...COMPANY_ROSTER] : [...ACT_ONE_ROSTER];
   // Wren, from the Glass Orchard on (Chapter 11).
   if (storyFlags.has('wren')) roster.push('wren');
+  // In Quire, while the clerks have Sera, the others fight without her (Chapter 12).
+  if (storyFlags.has('taken') && !storyFlags.has('freed')) return roster.filter((k) => k !== 'sera' && !(k === 'odalys' && storyFlags.has('offer_odalys')));
   // Whoever took Vespera's offer is gone from the company.
   return storyFlags.has('offer_odalys') ? roster.filter((k) => k !== 'odalys') : roster;
 }
@@ -1095,6 +1097,28 @@ function startGlassOrchard(): void {
   go('walk');
 }
 
+/** Chapter 12: Quire, the Registry City. Linnet comes home; the Stacks; the Perpetual Register; Sera taken and the company split. */
+function startQuire(): void {
+  const w = Walk.quire(!storyFlags.has('offer_odalys'), storyFlags.has('wren'));
+  w.onDone = () => {
+    storyFlags.add('ch12');
+    for (const f of ['taken', 'freed', 'ilm_cantor']) if (w.flags.has(f)) storyFlags.add(f);
+    journey.x = PLACES.quire.x;
+    journey.y = PLACES.quire.y;
+    for (const p of ['quire', 'stacks', 'lanternroom']) journey.seen.add(p);
+    journey.mode = 'map';
+    go('journey');
+  };
+  nextWalk = w;
+  go('walk');
+}
+
+/** While the clerks have Sera, the company fights without her; it ends the moment she is out. */
+function quireSplit(): void {
+  if (scene !== 'walk' || walk.mode !== 'quire') return;
+  for (const f of ['taken', 'freed']) if (walk.flags.has(f)) storyFlags.add(f);
+}
+
 /** Wren walks with Sera from the moment she joins in the Violet Rows, at the company's level. */
 function wrenJoining(): void {
   if (storyFlags.has('wren') || scene !== 'walk' || walk.mode !== 'glass' || !walk.flags.has('wren')) return;
@@ -1305,9 +1329,9 @@ function update(dt: number): void {
       bossSetup.id = walk.fight.boss;
       bossSetup.back = 'walk';
       encounter = 'boss';
-    } else encounter = walk.mode === 'tower' ? 'clock' : walk.mode === 'downs' ? 'downs' : walk.mode === 'salt' ? 'salt' : walk.mode === 'glass' ? 'glass' : walk.mode === 'old' ? 'old' : 'wake';
+    } else encounter = walk.mode === 'tower' ? 'clock' : walk.mode === 'downs' ? 'downs' : walk.mode === 'salt' ? 'salt' : walk.mode === 'glass' ? 'glass' : walk.mode === 'quire' ? 'quire' : walk.mode === 'old' ? 'old' : 'wake';
     // Marks by the level fought at, like the road's; an Old Place pays half again, for the grind it asks.
-    if ((encounter === 'downs' || encounter === 'salt' || encounter === 'glass' || encounter === 'old') && walk.fight.level) {
+    if ((encounter === 'downs' || encounter === 'salt' || encounter === 'glass' || encounter === 'quire' || encounter === 'old') && walk.fight.level) {
       REWARD[encounter] = Math.round(walk.fight.foes.length * (10 + 1.5 * walk.fight.level) * (encounter === 'old' ? 1.5 : 1));
     }
     newBattle();
@@ -1431,6 +1455,11 @@ function handleKey(k: string): void {
       // Chapter 9 begins when the company first comes up onto the Downs, at the Kilnhold.
       if (!out && storyFlags.has('ch8') && !storyFlags.has('ch9') && journey.x === PLACES.kilnhold.x && journey.y === PLACES.kilnhold.y) {
         startDowns();
+        break;
+      }
+      // Chapter 12 begins when the company first comes into Quire.
+      if (!out && storyFlags.has('ch11') && !storyFlags.has('ch12') && journey.x === PLACES.quire.x && journey.y === PLACES.quire.y) {
+        startQuire();
         break;
       }
       // Chapter 11 begins when the company first comes up into the Glass Orchard.
@@ -2993,7 +3022,7 @@ function drawBattle(): void {
   if (battleVista) {
     if (battleHall && gallery) gallery.backdrop(screen, t, battleHall.x);
     // An Old Place's fights, and the Glass Orchard's, are fought in the street itself.
-    else if (((encounter === 'old' && oldHere) || encounter === 'glass') && walkFightOn) walk.backdrop(screen, t);
+    else if (((encounter === 'old' && oldHere) || encounter === 'glass' || encounter === 'quire' || (encounter === 'boss' && bossSetup.back === 'walk' && walk.mode === 'quire')) && walkFightOn) walk.backdrop(screen, t);
     else drawVista(screen, battleVista, t);
     drawFooting(screen, battleVista, t);
   } else {
@@ -3303,6 +3332,7 @@ function drawResults(win: boolean): void {
   const downs = battle.encounter === 'downs';
   const salt = battle.encounter === 'salt';
   const glass = battle.encounter === 'glass';
+  const quire = battle.encounter === 'quire';
   if (win) {
     const road = battle.encounter === 'road';
     if (battle.endedByName && battle.givenBack.length) {
@@ -3310,7 +3340,7 @@ function drawResults(win: boolean): void {
       const names = battle.givenBack.slice(-3).join(', ').toUpperCase();
       screen.tracked(30, 16, names.length > 48 ? names.slice(0, 48) : names, INK.gold, 1);
       screen.text(30, 19, 'They remembered, and went.', INK.ink);
-    } else screen.tracked(30, 16, road ? 'THE ROAD GOES ON' : old ? 'STILL AGAIN' : court || downs || salt || glass || below() ? 'THE LANTERN STILL LIT' : 'THE STREET STAYS LIT', INK.gold, 1);
+    } else screen.tracked(30, 16, road ? 'THE ROAD GOES ON' : old ? 'STILL AGAIN' : court || downs || salt || glass || quire || below() ? 'THE LANTERN STILL LIT' : 'THE STREET STAYS LIT', INK.gold, 1);
     if (!battle.endedByName)
       screen.text(
         30,
@@ -3323,6 +3353,8 @@ function drawResults(win: boolean): void {
               ? 'The pans lie still again.'
             : glass
               ? 'The orchard rings, and settles.'
+            : quire
+              ? 'The Stacks are in order again.'
             : court
               ? 'Vespera is quiet. The water lets go of Vell.'
               : below()
@@ -3367,6 +3399,8 @@ function drawResults(win: boolean): void {
                 ? 'Salt goes back to salt, and the water closes over where it stood.'
               : glass
                 ? 'Glass goes back to sand in the grass, and the tree it came off goes on asking.'
+              : quire
+                ? 'Ink goes back to ink, and the page it stood up from is a little whiter.'
           : battle.encounter === 'road'
             ? battle.released
               ? 'Some of what you met out here was someone once, and went home with their name.'
@@ -3389,7 +3423,7 @@ function drawResults(win: boolean): void {
     const advice =
       old
         ? `Something here is older than the company and stronger.${weak()} Retreat to the road and come back when you have grown: the country around it is gentler.`
-        : downs || salt || glass || battle.encounter === 'road' || battle.encounter === 'wake' || battle.encounter === 'clock'
+        : downs || salt || glass || quire || battle.encounter === 'road' || battle.encounter === 'wake' || battle.encounter === 'clock'
           ? `Keep the lantern up and guard as the blows land.${weak()}`
           : below()
         ? 'They come sooner for someone carrying names. Cut a name into a dead lamp to rest by it, or let one go at the drain.'
@@ -4471,6 +4505,7 @@ function frame(now: number): void {
   last = now;
   update(dt);
   wrenJoining();
+  quireSplit();
   // How far the glass has climbed Wren's arms, by what was chosen in the Glass Orchard (and, in it, as it is chosen).
   env.glass = wrenGlass({ has: (k: string) => storyFlags.has(k) || (scene === 'walk' && walk.mode === 'glass' && walk.flags.has(k)) });
   render();
@@ -4574,6 +4609,7 @@ if (debugHook) {
     journey: () => journey,
     /** What became of a name, as the ledger has it. */
     fate: (id: string) => fateOf(id),
+    rosterNow: () => rosterNow(),
     rehearse: (id: string) => rehearse(id),
     fightRoad: (foes: string[]) => {
       roadSetup.foes = foes;
@@ -4615,7 +4651,7 @@ if (debugHook) {
     storyFlags: () => storyFlags,
     saved: () => saved,
     scene: (id: string) => playScene(({ court: () => courtOffers(true), maud: maudAtHerWindow, aubel: aubelGoesOut, night: nightWithLinnet, tollhouse: () => tollhouseHall(true) } as Record<string, () => SceneSpec>)[id](), () => go('map')),
-    chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : n === 8 ? startReedways() : n === 9 ? startDowns() : n === 10 ? startSaltmere() : n === 11 ? startGlassOrchard() : startChapterOne()),
+    chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : n === 8 ? startReedways() : n === 9 ? startDowns() : n === 10 ? startSaltmere() : n === 11 ? startGlassOrchard() : n === 12 ? startQuire() : startChapterOne()),
     screen,
     state: () => ({ scene, phase: battle.phase, outcome: battle.outcome, awaiting: battle.awaiting, mapSel }),
   };

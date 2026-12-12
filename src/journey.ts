@@ -227,7 +227,7 @@ export type JourneyOut = { kind: 'fight'; foes: string[]; lead: string; place: s
 export const ROAD_BOSSES: Record<string, { id: string; intro: Line[] }> = {
   clock: { id: 'hourkeeper', intro: [['', 'The Clock Tower. Flooded gearworks, and above them the great bell, quite still.'], ['bryn', 'Something is welded to it.'], ['sera', 'It moves on the hour. Count the chimes.']] },
   // Hesk at the Great Kiln is Chapter 9's now (walk.ts, Walk.downs), not the road's.
-  stacks: { id: 'censor', intro: [['', 'Between the shelves the ink has stood up. Where it touches the pages, the names go white.'], ['linnet', 'That’s the Registrar’s. It was only ever meant for mistakes.']] },
+  // The Censor in the Stacks is Chapter 12's now (walk.ts, Walk.quire), not the road's.
   everbell: { id: 'concordance', intro: [['', 'Under the Ever-Bell, a machine of brass and ink raises its hammers. Ottilie Quaire stands beside it with her registers.'], ['OTTILIE QUAIRE', 'No one will ever be forgotten again. Isn’t that what you’re fighting for?'], ['linnet', 'Ottilie. Please.']] },
 };
 

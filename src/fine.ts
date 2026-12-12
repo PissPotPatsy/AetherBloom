@@ -1169,6 +1169,8 @@ export interface FolkStyle {
   skin?: number;
   /** A gardener of the Glass Orchard: how far the glass has come up the arms, 0 none to 1 the shoulder. */
   glass?: number;
+  /** A scribe of Quire: how far the ink has come up the arms, the same way. */
+  inked?: number;
 }
 
 /**
@@ -1200,10 +1202,12 @@ export function paintFolk(f: Fine, cellX: number, cellY: number, t: number, st: 
   f.poly([P(16, 21), P(19, 21), P(21, 38), P(18, 38)], INK.slate);
   f.plot(ox + nhx, oy + nhy + 1, INK.bone);
   f.plot(ox + 20, oy + 39, INK.bone);
-  if (st.glass) {
-    // Glass from the fingertips up as far as it has come: frost, the light through it, a bright edge.
-    const g = Math.min(1, st.glass);
-    const pane = (x: number, y: number): number => ((x + y + Math.floor(t * 3)) % 5 === 0 ? INK.paper : (x + y) % 3 === 0 ? INK.lilac : INK.frost);
+  if (st.glass || st.inked) {
+    // Glass (or ink) from the fingertips up as far as it has come: frost and light through it, or black with a plum sheen.
+    const g = Math.min(1, st.glass ?? st.inked ?? 0);
+    const pane = st.glass
+      ? (x: number, y: number): number => ((x + y + Math.floor(t * 3)) % 5 === 0 ? INK.paper : (x + y) % 3 === 0 ? INK.lilac : INK.frost)
+      : (x: number, y: number): number => ((x + y) % 4 === 0 ? INK.plum : INK.ink);
     thick(f, ox + nhx + (7 - nhx) * g, oy + nhy + (22 - nhy) * g, ox + nhx, oy + nhy + 2, pane, 2);
     thick(f, ox + 20 - 2 * g, oy + 40 - 18 * g, ox + 20, oy + 40, pane, 2);
   }

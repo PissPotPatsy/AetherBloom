@@ -162,6 +162,7 @@ export const PERSONAS: Record<string, Persona> = {
   maud: { style: 'Soft, far away, polite.', voice: { wave: 'sine', pitch: 520, spread: 30, len: 0.05 }, pace: 0.8, barks: {} },
   baker: { style: 'Cheerful, proud of his lamp.', voice: { wave: 'triangle', pitch: 400, spread: 50, len: 0.04 }, pace: 1.1, barks: {} },
   vespera: { style: 'Gentle and sung; every line could be a verse.', voice: { wave: 'sine', pitch: 780, spread: 10, len: 0.09 }, pace: 0.7, barks: {} },
+  ottilie: { style: 'Warm, exact, unhurried; a registrar’s courtesy. Calls people by their title and their name. Never raises her voice, and never quite stops writing.', voice: { wave: 'triangle', pitch: 470, spread: 25, len: 0.045 }, pace: 0.85, barks: {} },
   nan: { style: 'Chatty, calls everyone love, never stops working.', voice: { wave: 'triangle', pitch: 600, spread: 80, len: 0.03 }, pace: 1.3, barks: {} },
 };
 
@@ -186,6 +187,7 @@ export const SPEAKER: Record<string, string> = {
   ODALYS: 'odalys',
   ILM: 'ilm',
   WREN: 'wren',
+  'OTTILIE QUAIRE': 'ottilie',
   'WREN ASHGRAFT': 'wren',
   'HESPER VANE': 'hesper',
   'CORIN ASH': 'corin',
