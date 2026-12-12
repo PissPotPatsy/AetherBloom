@@ -33,6 +33,8 @@ export interface SaveData {
   ledger?: Record<string, Fate>;
   /** Where an explored place stood when it was saved (Under-Vell). */
   explore?: ExploreSnap;
+  /** What has been seen of Under-Vell, by state ('dry', 'drowned'), a character a tile. */
+  underSeen?: Record<string, string>;
   /** The road: where the party stood, the day, the errands heard and done, the places seen. */
   journey?: JourneySnap;
   onRoad?: boolean;

@@ -31,7 +31,7 @@ import { bookAt, drawReadingBook } from './book';
 import { drawInsert } from './portraits';
 import { aubelGoesOut, tollhouseHall, courtOffers, maudAtHerWindow, nightArm, nightGlass, nightKnot, nightStew, nightTallies, nightWithLinnet, nightBell } from './scenes';
 import type { SceneSpec } from './walk';
-import { Explore, UnderState } from './explore';
+import { Explore, UnderState, restoreUnderSeen, underSeen } from './explore';
 import { NAMES, fateOf, learn, ledgerSnapshot, restoreLedger, setFate } from './ledger';
 import { DARK_BORN as DARK_SET, GOALS, GOAL_COST, GOAL_LABEL, Goal, LANTERN_X, hazardFor, pairName, teamDesc } from './tactics';
 import { PRESETS, weather } from './weather';
@@ -42,7 +42,7 @@ import { BarkKind, MAP_TALK, NARRATOR, PERSONAS, bark } from './personality';
 import { ACT_ONE_STOCK, TAMSIN_STOCK, GEAR, REWARD, canWear, diff, equipPiece, equippedDef, gear, inv, lightBy, owns, setInventory, traitText, unwear } from './shop';
 import type { HeroKey as Hero } from './data';
 import { ITEMS as ALL_ITEMS } from './data';
-import { Material, Room, Surface, TrackId, Weapon, audio } from './audio';
+import { Material, Room, Surface, TrackId, Weapon, audio, trackShapes } from './audio';
 import { SLOTS, SaveData, WalkSnap, latestSlot, readSlot, slotLabel, writeSlot } from './save';
 import type { FolkStyle, PoseBlend } from './fine';
 import { env, wrenGlass } from './fine';
@@ -937,6 +937,7 @@ function applyScene(to: Scene): void {
       journey = new Journey();
       explore = null;
       gallery = null;
+      restoreUnderSeen(undefined);
     }
     mapSel = 0;
   }
@@ -1957,7 +1958,7 @@ function overlayKey(k: string): void {
 }
 
 function currentSave(): SaveData {
-  const base = { v: 1 as const, when: Date.now(), saved: [...saved], story: [...storyFlags], inv: JSON.parse(JSON.stringify(inv)), ledger: ledgerSnapshot(), journey: journey.snapshot() };
+  const base = { v: 1 as const, when: Date.now(), saved: [...saved], story: [...storyFlags], inv: JSON.parse(JSON.stringify(inv)), ledger: ledgerSnapshot(), journey: journey.snapshot(), underSeen: underSeen() };
   if (scene === 'journey') return { ...base, chapter: 'act1', place: `ON THE ROAD · ${journey.cell.name.toUpperCase()}`, onRoad: true };
   if (scene === 'explore' && explore) return { ...base, chapter: 'act1', place: explore.placeName, explore: explore.snapshot() };
   if (scene === 'walk') return { ...base, chapter: 'prologue', place: walk.placeName, walk: walk.snapshot() };
@@ -1974,6 +1975,9 @@ function loadSlot(slot: number): void {
   setInventory(d.inv);
   restoreLedger(d.ledger);
   journey = d.journey ? Journey.restore(d.journey as JourneySnap) : new Journey();
+  restoreUnderSeen(d.underSeen);
+  explore = null;
+  gallery = null;
   audio.sfx('save');
   if (d.chapter === 'prologue' && d.walk) {
     restoreWalk = d.walk;
@@ -4715,6 +4719,8 @@ if (debugHook) {
     /** Which sounds have recorded takes loaded. */
     recorded: () => audio.recorded(),
     audioTap: () => audio.tap(),
+    playing: () => audio.playing(),
+    trackShapes: () => trackShapes(),
     music: (id: TrackId | null) => audio.music(id),
     sfx: (id: Parameters<typeof audio.sfx>[0], surface?: Surface) => {
       if (surface) audio.surface = surface;
@@ -4788,6 +4794,7 @@ if (debugHook) {
     rosterNow: () => rosterNow(),
     nightsSeen: () => nightsSeen(),
     rehearse: (id: string) => rehearse(id),
+    under: (state: UnderState) => startUnder(state),
     fightRoad: (foes: string[]) => {
       roadSetup.foes = foes;
       roadSetup.lead = 'A test of the road.';

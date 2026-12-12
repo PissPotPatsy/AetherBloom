@@ -155,6 +155,8 @@ Enemies telegraph their moves (the bell swings before Toll, the censer rises bef
 
 ![The guide: the first fight's card, and the Wick-mother asking for her name](docs/media/guide.png)
 
+**Silence.** A silence always lasts two of the silenced one's own turns; nothing about its length is rolled. On a creature it always lands, and the creature is left with only its physical moves. A named boss can be silenced too, but it resists by its own chance (its bestiary page says how often), and each silence that takes makes the next one less likely, so no boss can be kept quiet. While it holds, a boss has only its body. The Choir's mouths and voices cannot be silenced at all: there is no one in there to be made quiet.
+
 **Save and load.** Three slots, kept in the browser. Press **X** on the road, on the map of Vell, or while walking freely to pause and save (on the road the same menu takes you back to the map of Vell); the title offers Continue (the newest save) and Load. A save made mid-street puts you back on that street, at that spot, with whoever was walking with you.
 
 **Vellish, the world's own writing.** Vell writes in its own alphabet: twenty-six letters that hang from a shared rail, like brass shades cut from one strip, so a word reads as one connected line. Every line of dialogue, every printed page and the opening title card appear first in Vellish, then English sweeps through them letter by letter as they are read. Shop signs are in Vellish too; stand near one and it reads itself into English, then fades back as you walk on. In the written world, the walls, the sky's hymn, the river and the lamps are all in Vellish, and in the lantern's full light the writing nearest Sera turns into English.

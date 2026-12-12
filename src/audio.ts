@@ -15,6 +15,32 @@ interface Part {
   pattern: string;
 }
 
+/** A track being played: where it has got to, and its own gain (which is what fades). */
+interface Playing {
+  id: TrackId;
+  gain: GainNode;
+  step: number;
+  next: number;
+  tokens: string[][];
+  /** Set on a track that is fading out: when the fade ends and it stops. */
+  until?: number;
+}
+
+/** Stop a gain where it is now, mid-ramp, so the next ramp starts from what is actually sounding. */
+function holdAt(g: AudioParam, now: number): void {
+  if (typeof g.cancelAndHoldAtTime === 'function') g.cancelAndHoldAtTime(now);
+  else {
+    const v = g.value;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(v, now);
+  }
+}
+
+/** Every piece of music comes in and goes out; none is cut. A looping piece takes its time; a short one-shot (a win, a loss) comes in quickly so its first note is heard. */
+const FADE_IN = 2.2;
+const FADE_IN_SHORT = 0.25;
+const FADE_OUT = 3;
+
 interface Track {
   bpm: number;
   /** Steps per beat: 1 for quarter notes, 2 for eighths. */
@@ -301,7 +327,7 @@ const TRACKS: Record<TrackId, Track> = {
     loop: true,
     parts: [
       { inst: 'pad', gain: 0.1, pattern: 'D3+A3+Eb4 - - - | - - - - | D3+A3+Eb4 - - - | - - - - | Bb2+F3+E4 - - - | - - - - | A2+E3+Bb3 - - - | - - - - |' },
-      { inst: 'flute', gain: 0.13, pattern: HYMN[0].replace(/ -/g, ' - -').replace(/\|/g, '') + ' . . . . . . . . | . . . . . . . . |' },
+      { inst: 'flute', gain: 0.13, pattern: HYMN[0].replace(/ -/g, ' - -').replace(/\|/g, '') + ' . . . . | . . . . |' },
       { inst: 'pluck', gain: 0.05, pattern: '. . A5 . | . . . . | . D6 . . | . . . . | . . . A5 | . . . . | Eb5 . . . | . . . . |' },
       { inst: 'pluck', gain: 0.07, pattern: 'D3 . . . | . . . . | . . . . | . . . . | D3 . . . | . . . . | . . . . | . . . . |' },
     ],
@@ -376,7 +402,7 @@ const TRACKS: Record<TrackId, Track> = {
     loop: true,
     parts: [
       { inst: 'pad', gain: 0.09, pattern: 'D2+A2+Eb3 - - - | - - - - | C#2+G#2+D3 - - - | - - - - |' },
-      { inst: 'voice', gain: 0.05, pattern: '. . . . | . . . . | ' + octave(backwardsOf(HYMN[0]), -1) },
+      { inst: 'voice', gain: 0.05, pattern: '. . . . | . . . . | ' + octave(backwardsOf(HYMN[0]), -1) + ' . . . . | . . . . |' },
       { inst: 'pluck', gain: 0.05, pattern: 'D3 . . . | . . . . | . . . . | . . . . | . . . . | . . . . | Eb3 . . . | . . . . |' },
     ],
   },
@@ -388,8 +414,8 @@ const TRACKS: Record<TrackId, Track> = {
     loop: true,
     parts: [
       { inst: 'voice', gain: 0.12, pattern: backwardsOf(HYMN[0] + ' ' + HYMN[1]) + ' D5 - - - | - - - - |' },
-      { inst: 'pad', gain: 0.08, pattern: 'D3+A3 - - - | - - - - | G2+D3 - - - | - - - - | D3+A3 - - - | - - - - | A2+E3 - - - | D3+A3 - - - |' },
-      { inst: 'pluck', gain: 0.04, pattern: 'D4 . A4 . | . . . . | G3 . D4 . | . . . . |' },
+      { inst: 'pad', gain: 0.08, pattern: 'D3+A3 - - - | - - - - | G2+D3 - - - | - - - - | D3+A3 - - - | - - - - | A2+E3 - - - | D3+A3 - - - | - - - - | - - - - |' },
+      { inst: 'pluck', gain: 0.04, pattern: 'D4 . A4 . | . . . . | G3 . D4 . | . . . . | D4 . A4 . | . . . . | G3 . D4 . | . . . . | . . . . | . . . . |' },
     ],
   },
   // Hesk at twelve, in the ring: the Downs' drone on the wind, and a thin flute playing the hymn's first line the way
@@ -598,7 +624,9 @@ class AudioEngine {
   private verb!: ConvolverNode;
   private verbSend!: GainNode;
   private noise!: AudioBuffer;
-  private current: { id: TrackId; gain: GainNode; step: number; next: number; tokens: string[][] } | null = null;
+  private current: Playing | null = null;
+  /** Tracks on their way out: still played, under a falling gain, until `until`. */
+  private fading: Playing[] = [];
   private timer: number | undefined;
   private wanted: TrackId | null = null;
   private lastSfx = new Map<Sfx, number>();
@@ -911,27 +939,66 @@ class AudioEngine {
     }
     if (this.current?.id === id) return;
     const ctx = this.ctx;
-    if (this.current) {
-      const old = this.current.gain;
-      old.gain.setTargetAtTime(0, ctx.currentTime, 0.25);
-      window.setTimeout(() => old.disconnect(), 2000);
+    const now = ctx.currentTime;
+    const leaving = this.current;
+    if (leaving) {
+      // The old piece goes on playing while it falls away: a fade, not a stop with an echo.
+      const g = leaving.gain.gain;
+      holdAt(g, now);
+      g.linearRampToValueAtTime(0, now + FADE_OUT);
+      leaving.until = now + FADE_OUT;
+      this.fading.push(leaving);
       this.current = null;
     }
     if (!id) return;
+    // Coming back to a piece that is still fading out: it turns round where it is, instead of starting over on top of itself.
+    const back = this.fading.find((f) => f.id === id);
+    if (back) {
+      this.fading = this.fading.filter((f) => f !== back);
+      const g = back.gain.gain;
+      holdAt(g, now);
+      g.linearRampToValueAtTime(1, now + FADE_IN);
+      back.until = undefined;
+      this.current = back;
+      return;
+    }
+    // The new piece waits a breath for the old one to thin, then comes up under it.
+    const start = now + (leaving ? 0.8 : 0.12);
     const gain = ctx.createGain();
-    gain.gain.value = 0;
-    gain.gain.setTargetAtTime(1, ctx.currentTime + 0.05, 0.3);
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(1, start + (TRACKS[id].loop ? FADE_IN : FADE_IN_SHORT));
     gain.connect(this.musicBus);
-    this.current = { id, gain, step: 0, next: ctx.currentTime + 0.12, tokens: TRACKS[id].parts.map((p) => tokens(p.pattern)) };
+    this.current = { id, gain, step: 0, next: start, tokens: TRACKS[id].parts.map((p) => tokens(p.pattern)) };
+  }
+
+  /** For the suite and the reel: what is playing, what is on its way out, and how loud each is now. */
+  playing(): { now: string | null; level: number; leaving: Array<{ id: string; level: number }> } {
+    return { now: this.current?.id ?? null, level: this.current?.gain.gain.value ?? 0, leaving: this.fading.map((f) => ({ id: f.id, level: f.gain.gain.value })) };
   }
 
   private schedule(): void {
     const ctx = this.ctx;
-    const cur = this.current;
-    if (!ctx || !cur) return;
+    if (!ctx) return;
+    if (this.fading.length) {
+      for (const f of this.fading) {
+        if (ctx.currentTime < (f.until ?? 0) && this.play(f)) continue;
+        f.until = -1;
+        const g = f.gain;
+        window.setTimeout(() => g.disconnect(), 2500);
+      }
+      this.fading = this.fading.filter((f) => f.until !== -1);
+    }
+    if (this.current && !this.play(this.current)) this.current = null;
+  }
+
+  /** Schedule the next notes of one playing track. False when a piece that does not loop has run out. */
+  private play(cur: Playing): boolean {
+    const ctx = this.ctx!;
     const tr = TRACKS[cur.id];
     const stepDur = 60 / tr.bpm / tr.steps;
-    const longest = Math.max(...cur.tokens.map((t) => t.length));
+    let longest = 0;
+    for (const t of cur.tokens) if (t.length > longest) longest = t.length;
     // Fallen behind (a stall, a throttled timer in a hidden tab): skip what was missed, not play it all at once.
     if (cur.next < ctx.currentTime - 0.25) {
       const skip = Math.ceil((ctx.currentTime - cur.next) / stepDur);
@@ -939,10 +1006,7 @@ class AudioEngine {
       cur.next += skip * stepDur;
     }
     while (cur.next < ctx.currentTime + 0.18) {
-      if (!tr.loop && cur.step >= longest) {
-        this.current = null;
-        return;
-      }
+      if (!tr.loop && cur.step >= longest) return false;
       tr.parts.forEach((part, pi) => {
         const toks = cur.tokens[pi];
         const i = cur.step % toks.length;
@@ -959,6 +1023,7 @@ class AudioEngine {
       cur.step += 1;
       cur.next += stepDur;
     }
+    return true;
   }
 
   // ---------------------------------------------------------------- instruments
@@ -1308,6 +1373,13 @@ class AudioEngine {
         break;
     }
   }
+}
+
+/** For the suite: each track's part lengths in steps, and whether it loops. */
+export function trackShapes(): Record<string, { loop: boolean; lengths: number[] }> {
+  const out: Record<string, { loop: boolean; lengths: number[] }> = {};
+  for (const [id, tr] of Object.entries(TRACKS)) out[id] = { loop: tr.loop, lengths: tr.parts.map((p) => tokens(p.pattern).length) };
+  return out;
 }
 
 export const audio = new AudioEngine();

@@ -20,6 +20,8 @@ export interface Unit {
   uid: string;
   /** Given back or let go: not there to be relit or raised. */
   gone?: boolean;
+  /** How many silences have taken on this boss: each makes the next less likely. */
+  hushed?: number;
   /** Has called for help already, or came when called: it does not call again. */
   called?: boolean;
   def: UnitDef;
@@ -678,6 +680,22 @@ export class Battle {
     return partner !== actor && partner.side === 'party' && partner.hp > 0 && this.party.includes(partner) && actor.mp >= cost && partner.mp >= cost && !hasStatus(actor, 'silence') && !hasStatus(partner, 'silence');
   }
 
+  /**
+   * Whether a silence lands. On creatures, always. On the Choir's mouths, never. On a named boss, by that boss's own
+   * chance (`hush` in bosses.ts), and each one that takes makes the next less likely, so none can be held silent.
+   * A silence that lands always lasts its skill's turns (two of the target's own turns): the dice are only on landing.
+   */
+  private hush(t: Unit): 'takes' | 'resists' | 'never' {
+    if (t.def.id === 'warden' || t.def.id === 'pruner' || t.def.id === 'vespera2') return 'never';
+    const boss = BOSSES[t.def.id];
+    if (!boss) return 'takes';
+    const base = boss.hush ?? 0.45;
+    if (base <= 0) return 'never';
+    if (this.rng() >= base * Math.pow(0.6, t.hushed ?? 0)) return 'resists';
+    t.hushed = (t.hushed ?? 0) + 1;
+    return 'takes';
+  }
+
   private release(f: Unit, as?: string, named = true): void {
     f.hp = 0;
     f.pose = 'fallen';
@@ -1283,7 +1301,7 @@ export class Battle {
         this.emit({ kind: 'impact', target: f, element: ga.element !== 'none' ? ga.element : gb.element });
         addStatus(f, 'slow', 2);
         if (gifts.has('fire')) addStatus(f, 'burn', 3);
-        if (gifts.has('word') && f.def.id !== 'warden' && f.def.id !== 'pruner' && f.def.id !== 'vespera2') addStatus(f, 'silence', 2);
+        if (gifts.has('word') && this.hush(f) === 'takes') addStatus(f, 'silence', 2);
         if (gifts.has('light')) f.statuses = f.statuses.filter((st) => st.kind !== 'haste' && st.kind !== 'ward');
         if (gifts.has('guard')) f.charge -= 50;
         this.emit({ kind: 'buff', target: f, element: 'umbral' });
@@ -1393,8 +1411,9 @@ export class Battle {
     if (skill.kind === 'status') {
       for (const t of targets) {
         this.emit({ kind: 'impact', target: t, element: skill.element, spell: skill.id, fx: skill.fx });
-        if (skill.status === 'silence' && (t.def.id === 'warden' || t.def.id === 'pruner' || t.def.id === 'vespera2')) {
-          this.pushLog(`${t.def.short} is a mouth, not a speaker. Unaffected.`, 'dust');
+        const hush = skill.status === 'silence' ? this.hush(t) : 'takes';
+        if (hush !== 'takes') {
+          this.pushLog(hush === 'never' ? `${t.def.short} is a mouth, not a speaker. Unaffected.` : `${t.def.short} speaks through it. The silence does not hold.`, 'dust');
           this.emit({ kind: 'resist', target: t });
           continue;
         }
@@ -1531,7 +1550,7 @@ export class Battle {
     else if (actor.traits?.onHit && this.rng() < actor.traits.onHit.chance) {
       const o = actor.traits.onHit;
       const before = hasStatus(target, o.status);
-      addStatus(target, o.status, o.turns);
+      if (o.status !== 'silence' || this.hush(target) === 'takes') addStatus(target, o.status, o.turns);
       if (!before && hasStatus(target, o.status)) {
         this.pushLog(`${target.def.short} is ${o.status === 'slow' ? 'slowed' : o.status === 'burn' ? 'burning' : o.status === 'silence' ? 'silenced' : o.status}.`, 'lilac');
         this.emit({ kind: 'buff', target, element: o.status === 'burn' ? 'ember' : 'umbral' });
@@ -1667,6 +1686,11 @@ export class Battle {
     const party = this.living('party');
     const allies = this.living('foes');
     const boss = BOSSES[actor.def.id];
+    // A silenced boss has only its body for as long as the silence holds.
+    if (boss && hasStatus(actor, 'silence')) {
+      this.pushLog(`${actor.def.short} opens its mouth, and nothing comes.`, 'dust');
+      return { kind: 'attack', target: this.pick(this.targetPartyByTaunt()) };
+    }
     if (boss) return boss.act(this.api, actor);
     const kin = KIN[actor.def.id];
     if (kin) return this.kinAction(actor, kin, party, allies);

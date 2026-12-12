@@ -73,6 +73,22 @@ found and left, with the reason. The left list is the to-do list for the next po
 - Per-frame waste removed in the turn-order strip, the ink ramps, the world map's cell cache, foe sprites and two
   streets.
 
+### After the review (sleeves' calls)
+- **Silence works on named bosses, by each boss's own chance.** The Wick-mother more often than not; Hesk and the
+  Hour-Keeper about half the time; the Censor about one time in three; the Leviathan and the Everkept about one in
+  four or five. Each silence that takes makes the next less likely on that boss, so none can be held silent. While
+  it holds (two of the boss's own turns, always) the boss has only its body: a plain blow, none of its moves. The
+  Choir's mouths (the Warden, the Pruner, Vespera the Choir), the Sentry Choir and the voices never take it. Every
+  boss's bestiary page says how it takes a silence.
+- **Under-Vell and the halls of Lethe remember.** Their flags are kept in the saved story (`uv:dry:`, `uv:drowned:`,
+  `lethe:`), and what has been seen of the tunnels is kept with the save. Coming back down, nothing is said twice,
+  lit Waystones are lit, opened doors are open, read walls are read. Saves from before this are carried forward from
+  what the story already knew. The drowned Keeper is gone from her wheel if she cut her own line.
+- **Music.** The three tracks whose parts drifted (the Reedways, the Old Places, the letting) are squared. Every
+  piece now fades in (2.2 s; a short win or loss sting comes in at once) and fades out (3 s) while it is still
+  playing, and a new piece comes up under the old one. Coming back to a piece that is still fading turns it round.
+- The Echo's page no longer states a rule the battle does not have.
+
 ## Found and left
 
 These change how the game plays or looks, or are bigger than a fix. Each wants a decision.
@@ -81,7 +97,6 @@ These change how the game plays or looks, or are bigger than a fix. Each wants a
 - A blow's rider still lands when the blow is turned aside, misses in the dark, or the target is immune.
 - The Censor's cut commands bind the menu only: auto battle and the bench ignore them. Fixing it moves the
   Censor's balance.
-- Silence does nothing to the thirteen named bosses (they act before the check), though the log says it took.
 - Anything a unit casts on itself loses a turn at once (Vow's Ward 3 is 2).
 - A name kept in a Waystone lamp, given back or let go cannot be said, so the Leviathan's armour can be impossible
   to take off, and Aubel or Benedek can be unsayable on a retry.
@@ -89,9 +104,6 @@ These change how the game plays or looks, or are bigger than a fix. Each wants a
 - Under Vell, ambushes roll as if the tunnels were always lit (Sera's own lantern counts as a lamp).
 
 **Under Vell and the halls**
-- Both forget everything each time the party climbs out: the opening replays, lit Waystones are dead, the Keeper's
-  choice can be made again. They need their flags kept in the save.
-- The drowned Keeper stands at her wheel while the text says she went up.
 - The name pickers show four or five names and silently drop the rest.
 
 **Pictures** (each needs to be looked at first)
@@ -100,11 +112,8 @@ These change how the game plays or looks, or are bigger than a fix. Each wants a
 - The Kept is drawn without the letters its page says it is crusted with; the Everkept's six phase attacks have no
   look of their own.
 
-**Sound**
-- Three tracks have parts that do not divide each other and drift (the Reedways, the Old Places, the letting).
-
 **Text**
-- The Echo's page states a rule the battle does not have; a few bestiary tags (a magic move tagged PHYS, "It mends
+- A few bestiary tags (a magic move tagged PHYS, "It mends
   18", the Old Places' creatures' blank "where" line).
 - Save labels count lit streets wrong and say ACT I in Act II.
 - No tome can be learned by Wren or Tollen.

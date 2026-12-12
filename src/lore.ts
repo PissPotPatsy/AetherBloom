@@ -49,9 +49,9 @@ export const LORE: Record<string, Lore> = {
   },
   echo: {
     what: 'One phrase that outlived its person: a veil cut to a fringe, a hand lifted to a mouth that is not there. The Choir calls them up in pairs to stand in front of it.',
-    why: 'When the Choir unsings someone, the last thing they said is the last thread to go. An Echo is that thread, still speaking. It has no body to hit, so a direct blow ends it and anything spread wide barely touches it.',
+    why: 'When the Choir unsings someone, the last thing they said is the last thread to go. An Echo is that thread, still speaking. It has no body, only the phrase, and the habit of saying it.',
     attacks: [a('Hollow Word', 'UMBRAL 11 · ONE', 'Says its one phrase at you. It raises a hand to its mouth first.')],
-    armour: 'A direct hit removes one outright; area damage leaves it at a sliver.',
+    armour: 'Very little: there is not much of it to hit.',
   },
   warden: {
     what: 'A cantor of the Choir who is gone, leaving the veil and the mouth. Nine rows of veil fall from it and are replaced. It guards the Drowned Court with two Hollow Sentries and swings a censer of grey smoke.',
@@ -638,6 +638,15 @@ const WHERE_DRAWN: Record<string, string> = {
 };
 
 /** One foe's whole page. */
+
+/** How a named boss takes a silence, in words, for the foot of its armour line. */
+function hushLine(id: string): string {
+  const b = BOSSES[id];
+  if (!b) return '';
+  const h = b.hush ?? 0.45;
+  if (h <= 0) return ' Silence never takes.';
+  return ` Silence takes ${h >= 0.55 ? 'more often than not' : h >= 0.4 ? 'about half the time' : h >= 0.28 ? 'about one time in three' : 'about one time in four'}, less each time; while it holds, it has only its body.`;
+}
 export function bestiaryEntry(id: string): Entry {
   const lore = LORE[id];
   // Shown as first met: a creature of Act II's countries at the lowest of their levels (levels.ts REGION_LEVEL), a boss at its chapter's.
@@ -645,7 +654,7 @@ export function bestiaryEntry(id: string): Entry {
   const met = k0 ? Math.min(...k0.regions.map((r) => REGION_LEVEL[r] ?? Infinity)) : Infinity;
   const level = Number.isFinite(met) ? met : foeLevel(id);
   const st = (KIN[id] ? foeAt(id, level) : BOSSES[id] ? bossAt(id) : FOES[id]).stats;
-  const base = { id, level, hp: st.hp, def: st.def, res: st.res, spd: st.spd, what: lore?.what ?? '', why: lore?.why ?? '', armour: lore?.armour ?? '' };
+  const base = { id, level, hp: st.hp, def: st.def, res: st.res, spd: st.spd, what: lore?.what ?? '', why: lore?.why ?? '', armour: `${lore?.armour ?? ''}${hushLine(id)}` };
   const k = KIN[id];
   if (k) {
     return {

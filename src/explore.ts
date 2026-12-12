@@ -130,6 +130,54 @@ const VH = 21;
 
 // ------------------------------------------------------------------ the scene
 
+/**
+ * Flags that outlast the visit. Each one is mirrored into the saved story as it is set, and read back from it when
+ * the party comes down again: the tunnels' own under `uv:<dry|drowned>:`, the halls of Lethe's (which do not change
+ * with the Flood) under `lethe:`. So a lit Waystone stays lit, an opened door stays open, and nothing is said twice.
+ */
+const HALL_FLAG = /^(letting|sounding):/;
+class Kept extends Set<string> {
+  private readonly story: Set<string>;
+  private readonly own: string;
+  constructor(story: Set<string>, state: UnderState) {
+    super();
+    this.story = story;
+    this.own = `uv:${state}:`;
+    for (const f of story) {
+      if (f.startsWith(this.own)) super.add(f.slice(this.own.length));
+      else if (f.startsWith('lethe:')) super.add(f.slice(6));
+    }
+  }
+  private key(f: string): string {
+    return HALL_FLAG.test(f) ? `lethe:${f}` : this.own + f;
+  }
+  add(f: string): this {
+    // (Set's own constructor may call add before the fields are there.)
+    this.story?.add(this.key(f));
+    return super.add(f);
+  }
+  delete(f: string): boolean {
+    this.story?.delete(this.key(f));
+    return super.delete(f);
+  }
+}
+
+/** What has been seen of each state of the tunnels, kept between visits and with the save. */
+const SEEN: Partial<Record<UnderState, Uint8Array>> = {};
+export function underSeen(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, a] of Object.entries(SEEN)) out[k] = Array.from(a ?? [], (v) => (v ? '1' : '0')).join('');
+  return out;
+}
+export function restoreUnderSeen(data?: Record<string, string>): void {
+  for (const k of Object.keys(SEEN)) delete SEEN[k as UnderState];
+  for (const [k, str] of Object.entries(data ?? {})) {
+    const a = new Uint8Array(W * H);
+    for (let n = 0; n < Math.min(str.length, a.length); n++) a[n] = str[n] === '1' ? 1 : 0;
+    SEEN[k as UnderState] = a;
+  }
+}
+
 export class Explore {
   readonly state: UnderState;
   x = 3;
@@ -137,7 +185,8 @@ export class Explore {
   facing: Dir = 'down';
   /** Lantern oil, 0 to 100. */
   oil = 100;
-  readonly flags = new Set<string>();
+  /** What has happened down here. Kept: it outlasts the visit (see `Kept`). */
+  readonly flags: Set<string>;
   /** A fight the scene is asking for; the game starts it and clears this. */
   battle: null | { kind: 'under' | 'guild'; foes: string[]; lead: string } = null;
   /** The party has climbed back out. */
@@ -169,22 +218,31 @@ export class Explore {
   constructor(state: UnderState, story: Set<string>, fresh = true) {
     this.state = state;
     this.story = story;
+    this.flags = new Kept(story, state);
     this.grid = MAP.map((row) => row.split(''));
-    this.seen = new Uint8Array(W * H);
+    // What has been seen of the tunnels stays seen, visit to visit.
+    this.seen = SEEN[state] ?? (SEEN[state] = new Uint8Array(W * H));
     this.trail = [
       { x: 4, y: 4 },
       { x: 4, y: 5 },
       { x: 3, y: 6 },
     ];
     this.trailFrom = this.trail.map((p) => ({ ...p }));
+    // A save from before the tunnels remembered: what the story knows was done down here is put back.
+    if (state === 'dry' && !this.flags.has('came')) {
+      for (const w of ['L', 'M', 'N']) if (story.has(`under:way:${w}`)) this.flags.add(`way:${w}`);
+      if (story.has('under:done')) for (const f of ['came', 'door', 'guild', 'met']) this.flags.add(f);
+    }
     // What the dry tunnels became, carried into the drowned ones.
     if (state === 'drowned') {
       for (const w of ['L', 'M', 'N']) if (story.has(`under:way:${w}`)) this.flags.add(`way:${w}`);
-      if (story.has('under:let')) this.flags.add('cut');
+      if (story.has('under:let') || story.has('under:latelet')) this.flags.add('cut');
       this.oil = 70;
     }
     this.applyFlags();
-    if (fresh) this.opening();
+    // The way down is described once. After that they know it.
+    if (fresh && !this.flags.has('came')) this.opening();
+    this.flags.add('came');
   }
 
   // ------------------------------------------------------------------ saving
@@ -248,6 +306,8 @@ export class Explore {
       if (this.flags.has(`took:${ch}`)) this.replace(ch, '.');
     }
     if (this.flags.has('corin') || this.state === 'drowned') this.replace('C', '.');
+    // Hesper is not at her wheel under the sea if she cut her own line and went up, then or since.
+    if (this.state === 'drowned' && this.flags.has('cut')) this.replace('H', '.');
     this.lightDirty = true;
   }
 
