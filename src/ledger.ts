@@ -27,6 +27,13 @@ export interface NameDef {
 }
 
 export const NAMES: Record<string, NameDef> = {
+  // Chapter 10: the first who ever asked to go (walk.ts grandfatherSalt). Only in the ledger if he was let go.
+  amos: {
+    name: 'Amos Harrow',
+    where: 'The Brine-House, Saltmere',
+    tag: 'AMOS HARROW \u00b7 KEPT IN SALT \u00b7 NINETY WINTERS',
+    note: "Bryn's great-grandfather, Grandfather Salt, the oldest of Saltmere's kept. He asked for the fresh water, the first of them who ever did, and went down the river with the rest of it.",
+  },
   ellis: {
     name: 'Ellis Ferrow',
     where: 'Under the Oil Market, by the stair',

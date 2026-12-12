@@ -7,7 +7,7 @@ import { Fine, fine } from './fine';
  * expression with the scene. Inserts are close-ups of things: a shade being cut, a lamp in two hands.
  */
 
-export type PortraitKey = 'sera' | 'aubel' | 'dace' | 'bryn' | 'linnet' | 'maud' | 'vespera' | 'baker' | 'odalys' | 'pell' | 'ilm' | 'tamsin' | 'hesk' | 'ashgrey' | 'cinder';
+export type PortraitKey = 'sera' | 'aubel' | 'dace' | 'bryn' | 'linnet' | 'maud' | 'vespera' | 'baker' | 'odalys' | 'pell' | 'ilm' | 'tamsin' | 'hesk' | 'ashgrey' | 'cinder' | 'effie' | 'isk' | 'amos';
 export type Expr = 'calm' | 'smile' | 'sad' | 'shock' | 'sing' | 'blank';
 
 interface Look {
@@ -44,6 +44,12 @@ const LOOKS: Record<PortraitKey, Look> = {
   cinder: { skin: INK.slate, shade: INK.panel, coat: INK.panel, coatLit: INK.slate, coatDark: INK.ink, hair: INK.ink, hairDark: INK.ink, eye: INK.gold, head: 'cap', collar: INK.ember },
   ashgrey: { skin: INK.bone, shade: INK.dust, coat: INK.slate, coatLit: INK.dust, coatDark: INK.panel, hair: INK.dust, hairDark: INK.slate, eye: INK.ember, head: 'bun', age: 1, collar: INK.ember },
   pell: { skin: INK.ink, shade: INK.ink, coat: INK.panel, coatLit: INK.slate, coatDark: INK.ink, hair: INK.panel, hairDark: INK.ink, eye: INK.gold, head: 'hood', age: 2 },
+  // Bryn's younger sister: the Harrow cap and sea-green hair, a softer coat; expecting in spring.
+  effie: { skin: INK.bone, shade: INK.rose, coat: INK.sage, coatLit: INK.frost, coatDark: INK.teal, hair: INK.sage, hairDark: INK.teal, eye: INK.frost, head: 'cap', freckles: true, collar: INK.bone },
+  // Isk Marrow, the salt-midwife: old, a salt-white shawl, eyes the grey-green of brine.
+  isk: { skin: INK.bone, shade: INK.dust, coat: INK.bone, coatLit: INK.paper, coatDark: INK.dust, hair: INK.paper, hairDark: INK.bone, eye: INK.teal, head: 'shawl', age: 2, collar: INK.frost },
+  // Grandfather Salt: kept in brine for decades, his skin and hair gone white with it, crystal on his lashes.
+  amos: { skin: INK.paper, shade: INK.frost, coat: INK.frost, coatLit: INK.paper, coatDark: INK.teal, hair: INK.paper, hairDark: INK.bone, eye: INK.teal, head: 'curls', age: 2, collar: INK.bone },
 };
 
 const NAMES: Record<PortraitKey, string> = {
@@ -62,6 +68,9 @@ const NAMES: Record<PortraitKey, string> = {
   hesk: 'HESK FENN',
   ashgrey: 'A WOMAN IN ASH-GREY',
   cinder: 'CINDER',
+  effie: 'EFFIE HARROW',
+  isk: 'ISK MARROW',
+  amos: 'GRANDFATHER SALT',
 };
 
 function hash(x: number, y: number): number {
@@ -151,6 +160,11 @@ export function paintBust(f: Fine, cx: number, top: number, t: number, key: Port
     // Ash on her cheek, and name-stones on a cord at her throat, each burned with a name.
     for (let i = 0; i < 9; i++) f.plot(cx - 10 + hash(i, 41) * 10, top + 56 + hash(i, 42) * 12, INK.slate);
     for (let i = 0; i < 4; i++) f.rect(cx - 12 + i * 7, top + 90, 5, 4, i % 2 ? INK.ember : INK.dust);
+  }
+  if (key === 'amos') {
+    // Salt crusted on him: white grains on the brow and cheek, and crystal catching on the lashes.
+    for (let i = 0; i < 16; i++) f.plot(cx - 16 + hash(i, 81) * 32, top + 20 + hash(i, 82) * 50, i % 3 ? INK.paper : INK.frost);
+    for (let i = 0; i < 5; i++) if (Math.sin(t * 2 + i) > 0.4) f.plot(cx - 10 + i * 5, top + 50, INK.paper);
   }
   if (key === 'odalys') {
     // Her left arm and shoulder wrapped in linen, a stranger's name coming up through it like a bruise.

@@ -32,7 +32,7 @@ import { drawInsert } from './portraits';
 import { aubelGoesOut, tollhouseHall, courtOffers, maudAtHerWindow, nightWithLinnet } from './scenes';
 import type { SceneSpec } from './walk';
 import { Explore, UnderState } from './explore';
-import { NAMES, ledgerSnapshot, restoreLedger } from './ledger';
+import { NAMES, fateOf, learn, ledgerSnapshot, restoreLedger, setFate } from './ledger';
 import { DARK_BORN as DARK_SET, GOALS, GOAL_COST, GOAL_LABEL, Goal, LANTERN_X, hazardFor, pairName, teamDesc } from './tactics';
 import { PRESETS, weather } from './weather';
 import { ENCOUNTER_PLACE, PLACES, cellAt, climateOf, world } from './world';
@@ -110,7 +110,7 @@ function backToHall(won: boolean): boolean {
 }
 const below = (): boolean => battle.encounter === 'under' || battle.encounter === 'guild';
 /** A fight started from a chapter's street, which goes back to the street when it ends. */
-const fromWalk = (): boolean => !rehearsing && (battle.encounter === 'wake' || battle.encounter === 'clock' || battle.encounter === 'downs' || battle.encounter === 'old' || (battle.encounter === 'boss' && bossSetup.back === 'walk'));
+const fromWalk = (): boolean => !rehearsing && (battle.encounter === 'wake' || battle.encounter === 'clock' || battle.encounter === 'downs' || battle.encounter === 'salt' || battle.encounter === 'old' || (battle.encounter === 'boss' && bossSetup.back === 'walk'));
 
 /** Go down into Under-Vell: dry in Act I, drowned in Act III. */
 function startUnder(state: UnderState): void {
@@ -1048,6 +1048,28 @@ function startDowns(): void {
   go('walk');
 }
 
+/** Chapter 10: Saltmere, Bryn's home, where the pans won't dry and Grandfather Salt asks to go. */
+function startSaltmere(): void {
+  const w = Walk.saltmere(!storyFlags.has('offer_odalys'));
+  w.onDone = () => {
+    storyFlags.add('ch10');
+    for (const f of ['amos:let', 'amos:kept']) if (w.flags.has(f)) storyFlags.add(f);
+    if (w.flags.has('amos:let')) {
+      // Let go, with the fresh water: in the ledger as the first who ever asked.
+      learn('amos');
+      setFate('amos', 'let');
+    }
+    journey.x = PLACES.saltmere.x;
+    journey.y = PLACES.saltmere.y;
+    journey.seen.add('saltmere');
+    journey.seen.add('brinehouses');
+    journey.mode = 'map';
+    go('journey');
+  };
+  nextWalk = w;
+  go('walk');
+}
+
 /** The Old Place the company is in, for its fights' weather and ground. */
 let oldHere: OldPlace | null = null;
 
@@ -1249,9 +1271,9 @@ function update(dt: number): void {
       bossSetup.id = walk.fight.boss;
       bossSetup.back = 'walk';
       encounter = 'boss';
-    } else encounter = walk.mode === 'tower' ? 'clock' : walk.mode === 'downs' ? 'downs' : walk.mode === 'old' ? 'old' : 'wake';
+    } else encounter = walk.mode === 'tower' ? 'clock' : walk.mode === 'downs' ? 'downs' : walk.mode === 'salt' ? 'salt' : walk.mode === 'old' ? 'old' : 'wake';
     // Marks by the level fought at, like the road's; an Old Place pays half again, for the grind it asks.
-    if ((encounter === 'downs' || encounter === 'old') && walk.fight.level) {
+    if ((encounter === 'downs' || encounter === 'salt' || encounter === 'old') && walk.fight.level) {
       REWARD[encounter] = Math.round(walk.fight.foes.length * (10 + 1.5 * walk.fight.level) * (encounter === 'old' ? 1.5 : 1));
     }
     newBattle();
@@ -1375,6 +1397,11 @@ function handleKey(k: string): void {
       // Chapter 9 begins when the company first comes up onto the Downs, at the Kilnhold.
       if (!out && storyFlags.has('ch8') && !storyFlags.has('ch9') && journey.x === PLACES.kilnhold.x && journey.y === PLACES.kilnhold.y) {
         startDowns();
+        break;
+      }
+      // Chapter 10 begins when the company first comes down to Saltmere.
+      if (!out && storyFlags.has('ch9') && !storyFlags.has('ch10') && journey.x === PLACES.saltmere.x && journey.y === PLACES.saltmere.y) {
+        startSaltmere();
         break;
       }
       if (out?.kind === 'leave') go('map');
@@ -3226,6 +3253,7 @@ function drawResults(win: boolean): void {
 
   const old = battle.encounter === 'old';
   const downs = battle.encounter === 'downs';
+  const salt = battle.encounter === 'salt';
   if (win) {
     const road = battle.encounter === 'road';
     if (battle.endedByName && battle.givenBack.length) {
@@ -3233,7 +3261,7 @@ function drawResults(win: boolean): void {
       const names = battle.givenBack.slice(-3).join(', ').toUpperCase();
       screen.tracked(30, 16, names.length > 48 ? names.slice(0, 48) : names, INK.gold, 1);
       screen.text(30, 19, 'They remembered, and went.', INK.ink);
-    } else screen.tracked(30, 16, road ? 'THE ROAD GOES ON' : old ? 'STILL AGAIN' : court || downs || below() ? 'THE LANTERN STILL LIT' : 'THE STREET STAYS LIT', INK.gold, 1);
+    } else screen.tracked(30, 16, road ? 'THE ROAD GOES ON' : old ? 'STILL AGAIN' : court || downs || salt || below() ? 'THE LANTERN STILL LIT' : 'THE STREET STAYS LIT', INK.gold, 1);
     if (!battle.endedByName)
       screen.text(
         30,
@@ -3242,6 +3270,8 @@ function drawResults(win: boolean): void {
           ? `${battle.place.charAt(0)}${battle.place.slice(1).toLowerCase()} is quiet again.`
           : downs
             ? 'The ash settles on the Downs.'
+            : salt
+              ? 'The pans lie still again.'
             : court
               ? 'Vespera is quiet. The water lets go of Vell.'
               : below()
@@ -3282,6 +3312,8 @@ function drawResults(win: boolean): void {
             ? 'Older than any name, and nothing to read on it. It goes back to keeping the place.'
             : downs
               ? 'Nothing that was burned comes back. What is left goes back to the dark of the moor.'
+              : salt
+                ? 'Salt goes back to salt, and the water closes over where it stood.'
           : battle.encounter === 'road'
             ? battle.released
               ? 'Some of what you met out here was someone once, and went home with their name.'
@@ -3304,7 +3336,7 @@ function drawResults(win: boolean): void {
     const advice =
       old
         ? `Something here is older than the company and stronger.${weak()} Retreat to the road and come back when you have grown: the country around it is gentler.`
-        : downs || battle.encounter === 'road' || battle.encounter === 'wake' || battle.encounter === 'clock'
+        : downs || salt || battle.encounter === 'road' || battle.encounter === 'wake' || battle.encounter === 'clock'
           ? `Keep the lantern up and guard as the blows land.${weak()}`
           : below()
         ? 'They come sooner for someone carrying names. Cut a name into a dead lamp to rest by it, or let one go at the drain.'
@@ -4472,6 +4504,8 @@ if (debugHook) {
     },
     menuState: () => ({ menu, sel }),
     journey: () => journey,
+    /** What became of a name, as the ledger has it. */
+    fate: (id: string) => fateOf(id),
     rehearse: (id: string) => rehearse(id),
     fightRoad: (foes: string[]) => {
       roadSetup.foes = foes;
@@ -4513,7 +4547,7 @@ if (debugHook) {
     storyFlags: () => storyFlags,
     saved: () => saved,
     scene: (id: string) => playScene(({ court: () => courtOffers(true), maud: maudAtHerWindow, aubel: aubelGoesOut, night: nightWithLinnet, tollhouse: () => tollhouseHall(true) } as Record<string, () => SceneSpec>)[id](), () => go('map')),
-    chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : n === 8 ? startReedways() : n === 9 ? startDowns() : startChapterOne()),
+    chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : n === 8 ? startReedways() : n === 9 ? startDowns() : n === 10 ? startSaltmere() : startChapterOne()),
     screen,
     state: () => ({ scene, phase: battle.phase, outcome: battle.outcome, awaiting: battle.awaiting, mapSel }),
   };

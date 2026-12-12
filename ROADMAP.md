@@ -187,12 +187,12 @@ Wren and Tollen join. The road already crosses this country; each chapter turns 
 - [x] If Odalys left at the Ch 7 offer (built): write the chapter without her (Hesk's lines change; who carries the stone; who Hesk speaks to).
 
 ### Chapter 10: Saltmere (6:55 to 7:50) · hard noon
-- [ ] Salt pans and brine-houses in hard noon light; the pans not drying; the preserved elders speaking slowly.
-- [ ] **Isk Marrow**, the salt-midwife (portrait). **Bryn's home**: her name in a salt-cake on the brine-house shelf; her sister expecting.
-- [ ] Isk: "The sea's coming up the river to meet us."
-- [ ] **Grandfather Salt** asks to be released: the choice (pour fresh water or keep him), Bryn arguing to keep him; Isk's line either way. Flag `salt`.
-- [ ] Bryn gets back in the boat: "If the sea's coming up the river, I'd rather meet it holding the lamp."
-- [ ] No boss here (Saltmere's creatures on the road around it).
+- [x] Salt pans and brine-houses in hard noon light; the pans not drying; the preserved elders speaking slowly (built: `Walk.saltmere`, mode `salt`, streets `pans` and `cellars`; starts when the road first reaches Saltmere after Chapter 9). The pans side-on, each still water holding the sky; the wind-pump; the Brine-Houses; the tanks with an elder in each.
+- [x] **Isk Marrow**, the salt-midwife (portrait). **Bryn's home**: her name in a salt-cake on the brine-house shelf (built: damp for the first time, moved to the top shelf); her sister **Effie Harrow** expecting, to be named in spring (portrait).
+- [x] Isk: "The sea's coming up the river to meet us." (built: she tastes the standing water; the Brine-House waits until she has been seen).
+- [x] **Grandfather Salt** (Amos Harrow) asks to be released: the choice (pour fresh water or keep him), Bryn arguing to keep him; Isk's line either way (built; flags `amos:let` / `amos:kept`; let go, he is in the ledger, LET GO; the salt comes off him as the water clears).
+- [x] Bryn gets back in the boat: "If the sea's coming up the river, I'd rather meet it holding the lamp."
+- [x] No boss here. Three fights at Saltmere's level (13), encounter `salt`: Pan-standers on the pans, the Brined out of their tanks with the tank-lamprey, Crystal-crabs on the jetty.
 
 ### Chapter 11: The Glass Orchard (7:50 to 9:20) · evening
 - [ ] Violet glass trees in low evening sun; the gardeners turning to glass from the fingertips in.
