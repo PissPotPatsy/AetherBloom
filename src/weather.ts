@@ -15,6 +15,11 @@ export interface WeatherSet {
   rain: number;
   fog: number;
   storm?: boolean;
+  /**
+   * What the air holds, where a place has its own: 'ash' on the wind (the Scattering Ring), or 'still', dust
+   * hanging in air too still to move it (the Blank Parish). Otherwise the wind carries leaves and paper.
+   */
+  carry?: 'ash' | 'still';
 }
 
 export const PRESETS: Record<string, WeatherSet> = {
@@ -88,7 +93,7 @@ class Weather {
   /** Set where we are. With `snap`, the weather is already there instead of rolling in. */
   climate(c: WeatherSet, snap = false): void {
     const set = this.forced ?? c;
-    const same = set.wind === this.base.wind && set.rain === this.base.rain && set.fog === this.base.fog && !!set.storm === !!this.base.storm;
+    const same = set.wind === this.base.wind && set.rain === this.base.rain && set.fog === this.base.fog && !!set.storm === !!this.base.storm && set.carry === this.base.carry;
     if (same && !snap) return;
     this.base = set;
     this.target = set;
@@ -117,7 +122,7 @@ class Weather {
       const b = this.base;
       const v = (a: number, spread: number): number => Math.max(0, Math.min(1, a + (Math.random() * 2 - 1) * spread));
       const wind = b.wind + (Math.random() * 2 - 1) * 0.25;
-      this.target = { wind: Math.max(-1, Math.min(1, wind)), rain: b.rain > 0 ? v(b.rain, 0.2) : 0, fog: b.fog > 0 ? v(b.fog, 0.15) : 0, storm: b.storm };
+      this.target = { wind: Math.max(-1, Math.min(1, wind)), rain: b.rain > 0 ? v(b.rain, 0.2) : 0, fog: b.fog > 0 ? v(b.fog, 0.15) : 0, storm: b.storm, carry: b.carry };
     }
     const ease = (from: number, to: number, rate: number): number => from + Math.max(-rate * dt, Math.min(rate * dt, to - from));
     this.wind = ease(this.wind, this.target.wind, 0.25);
@@ -146,11 +151,38 @@ class Weather {
     for (const sp of this.splashes) sp.life -= dt;
     this.splashes = this.splashes.filter((sp) => sp.life > 0);
 
+    // Still air: dust that hangs in the light and barely drifts, rising and settling. It doesn't blow in; it is
+    // already there, everywhere at once, catching the moon.
+    if (this.base.carry === 'still' && this.motes.length < 70 && Math.random() < dt * 30) {
+      this.motes.push({
+        x: Math.random() * COLS,
+        y: 6 + Math.random() * 32,
+        vx: (Math.random() - 0.5) * 1.6,
+        phase: Math.random() * 6,
+        ch: ['.', '.', '.', '\'', '+'][Math.floor(Math.random() * 5)],
+        ink: [INK.bone, INK.bone, INK.frost, INK.dust][Math.floor(Math.random() * 4)],
+        life: 5 + Math.random() * 5,
+      });
+    }
     // Things carried on the wind: leaves, paper, ash, loose letters.
     if (Math.abs(w) > 0.25) {
       const n = (Math.abs(w) - 0.2) * 14 * dt;
       for (let i = 0; i < n || Math.random() < n - i; i++) {
         const kind = Math.random();
+        if (this.base.carry === 'ash') {
+          // Ash, mostly grey and pale, an ember still lit in one of every eight; more of it, and quicker.
+          this.motes.push({
+            x: w > 0 ? -2 : COLS + 1,
+            y: 4 + Math.random() * 38,
+            vx: w * (24 + Math.random() * 22),
+            phase: Math.random() * 6,
+            ch: ['.', '.', ',', '~', '*'][Math.floor(kind * 5)],
+            ink: kind < 0.12 ? INK.ember : kind < 0.55 ? INK.dust : INK.bone,
+            life: 9,
+          });
+          if (i > 12) break;
+          continue;
+        }
         const leaf = kind < 0.45;
         const paper = kind > 0.8;
         this.motes.push({
@@ -167,7 +199,7 @@ class Weather {
     }
     for (const m of this.motes) {
       m.x += m.vx * dt;
-      m.y += Math.sin(this.t * 3 + m.phase) * 3 * dt + 0.6 * dt;
+      m.y += this.base.carry === 'still' ? Math.sin(this.t * 0.8 + m.phase) * 0.9 * dt : Math.sin(this.t * 3 + m.phase) * 3 * dt + 0.6 * dt;
       m.life -= dt;
     }
     this.motes = this.motes.filter((m) => m.life > 0 && m.x > -4 && m.x < COLS + 4);

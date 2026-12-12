@@ -449,7 +449,7 @@ export const KIN: Record<string, KinDef> = {
     id: 'ashwind', name: 'Windborne', short: 'WINDBORNE', role: 'The ash of the old Downs dead, given to the wind and never let settle', regions: [], plan: 'flyer',
     look: L(INK.bone, INK.dust, INK.slate, INK.ember), f: ['ashwind'], size: 1.35, tier: 2,
     stats: [150, 28, 10, 40, 16, 30], aff: { storm: 0.4, frost: 1.5, ember: 0.7 }, death: 'unravel',
-    moves: [spell('Gust of Ash', 'storm', 4, 3, 'all'), hex('In Your Eyes', 'slow', 2, 1)],
+    moves: [spell('Gust of Ash', 'storm', 3, 3, 'all'), hex('In Your Eyes', 'slow', 2, 1)],
     tell: 'It draws in on itself, the way the wind does before it gusts.',
   },
   ringstone: {
@@ -462,8 +462,8 @@ export const KIN: Record<string, KinDef> = {
   scatterer: {
     id: 'scatterer', name: 'Scatterer', short: 'SCATTER', role: 'Whoever threw the ash from the ring, still throwing', regions: [], plan: 'folk',
     look: L(INK.bone, INK.dust, INK.slate, INK.ember), f: ['hood', 'scatter'], size: 1.05, tier: 2,
-    stats: [196, 38, 14, 40, 18, 22], aff: { umbral: 1.5, ember: 0.6 }, death: 'unravel',
-    moves: [hit('A Fistful Thrown', 8, 3), { ...spell('Let It Blow Away', 'none', 5, 2, 'all'), special: 'forget' }],
+    stats: [178, 36, 14, 40, 18, 22], aff: { umbral: 1.5, ember: 0.6 }, death: 'unravel',
+    moves: [hit('A Fistful Thrown', 8, 3), { ...spell('Let It Blow Away', 'none', 5, 1, 'all'), special: 'forget' }],
     tell: 'It reaches into its cloak for another handful.',
   },
 };

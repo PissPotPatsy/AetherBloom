@@ -1,3 +1,4 @@
+import { lookOf } from './looks';
 import { DISTRICTS, EncounterId, FOES, HeroKey, ITEMS, Item, Skill, StatusKind, UnitDef, Element } from './data';
 import { Traits, equippedDef, inv, lightBy, traitsOf } from './shop';
 import { NAMES, fateOf, held as heldNames, learn, setFate } from './ledger';
@@ -78,6 +79,8 @@ export interface FxEvent {
   target?: Unit;
   element?: Element;
   amount?: number;
+  /** A foe's move held for the tell: how much later than usual it lands, so its look can cross in time. */
+  lead?: number;
   crit?: boolean;
   spell?: string;
   /** The skill's own animation key. */
@@ -130,6 +133,29 @@ export const ACT_ONE_ROSTER: HeroKey[] = ['sera', 'bryn', 'linnet', 'odalys'];
 export const COMPANY_ROSTER: HeroKey[] = ['sera', 'bryn', 'linnet', 'odalys', 'ilm'];
 /** Seconds Ilm spends finding the page before a spell goes. */
 export const ILM_BOOK = 1.05;
+
+/**
+ * An Old Place keeps you: from one of its fights to the next there is no rest. Each hero's health and mana, as
+ * fractions, carried into the next fight; whoever fell gets up with a tenth of their health. Empty outside a run.
+ */
+export const oldRun: { carry: Map<string, { hp: number; mp: number }> | null } = { carry: null };
+
+/** Bring a fight's company in as the last fight of the run left them. */
+export function applyRun(b: Battle): void {
+  if (!oldRun.carry) return;
+  for (const u of [...b.party, ...b.reserve]) {
+    const c = oldRun.carry.get(u.def.id);
+    if (!c) continue;
+    u.hp = Math.max(Math.round(u.def.stats.hp * 0.1), Math.round(u.def.stats.hp * c.hp));
+    u.mp = Math.round(u.def.stats.mp * c.mp);
+  }
+}
+
+/** What the run takes on into the next fight, from a fight just won. */
+export function keepRun(b: Battle): void {
+  if (!oldRun.carry) return;
+  for (const u of [...b.party, ...b.reserve]) oldRun.carry.set(u.def.id, { hp: Math.max(0, u.hp) / u.def.stats.hp, mp: u.mp / u.def.stats.mp });
+}
 
 /** Who a fight below the streets is against, set by the exploring scene before the fight starts. */
 export const belowSetup: { foes: string[]; lead: string; level?: number; place?: string } = { foes: ['echo', 'wickman'], lead: 'Something comes along the pipes toward the light.' };
@@ -560,6 +586,7 @@ export class Battle {
     r += Math.min(4, heldNames().length) * 3;
     if (this.party.some((u) => u.kindled > 0 && u.hp > 0)) r += 12;
     if (this.hazard === 'fog') r -= 14;
+    if (this.hazard === 'still') r -= 10;
     if (!this.party.some((u) => u.def.id === 'sera' && u.hp > 0)) r -= 10;
     // The Lantern itself: a strong light reaches further, a failing one less.
     r += Math.round((inv.light - 50) / 6);
@@ -658,7 +685,7 @@ export class Battle {
   private newRound(): void {
     const held = heldNames().length;
     if (this.flame > 0 && !this.steady) {
-      this.oil = Math.max(0, this.oil - (this.flame * 3 + held * 0.5 + (this.hazard === 'rain' ? 2 : 0)));
+      this.oil = Math.max(0, this.oil - (this.flame * 3 + held * 0.5 + (this.hazard === 'rain' || this.hazard === 'gale' ? 2 : this.hazard === 'still' ? -1 : 0)));
       if (this.oil <= 0) {
         this.flame = 0;
         this.pushLog('The lantern gutters out. The dark comes in.', 'dust');
@@ -714,6 +741,8 @@ export class Battle {
         return element === 'ember' ? 0.5 : element === 'frost' ? 1.2 : 1;
       case 'glass':
         return physical ? 1.15 : 1;
+      case 'gale':
+        return element === 'storm' ? 1.25 : element === 'ember' ? 0.8 : 1;
       default:
         return 1;
     }
@@ -981,7 +1010,7 @@ export class Battle {
       r.at(0, () => {
         actor.pose = skill.kind === 'phys' ? 'windup' : 'cast';
         this.pushLog(`${actor.def.short}: ${skill.name}.`, 'gold');
-        this.emit({ kind: 'cast', unit: actor, element: skill.element, spell: skill.id, fx: skill.fx, target: action.targets[0] });
+        this.emit({ kind: 'cast', unit: actor, element: skill.element, spell: skill.id, fx: skill.fx, target: action.targets[0], lead });
       });
       r.at(0.28, () => {
         if (skill.kind === 'phys') actor.pose = 'strike';
@@ -1305,6 +1334,8 @@ export class Battle {
     if (skill.kind === 'heal') {
       for (const t of targets) {
         if (t.hp <= 0) continue;
+        // Its look lands on whoever it is for, as a blow's would.
+        this.emit({ kind: 'impact', target: t, element: skill.element, spell: skill.id, fx: skill.fx });
         this.heal(actor, t, skill.power);
         if (skill.status) {
           addStatus(t, skill.status, skill.turns ?? 3);
@@ -1314,6 +1345,7 @@ export class Battle {
       return;
     }
     if (skill.kind === 'buff') {
+      for (const t of targets) if (t.hp > 0) this.emit({ kind: 'impact', target: t, element: skill.element, spell: skill.id, fx: skill.fx });
       if (skill.id === 'saltLine') {
         for (const t of targets) {
           if (t.hp <= 0) continue;
@@ -1497,6 +1529,7 @@ export class Battle {
 
   private landItem(item: Item, targets: Unit[]): void {
     for (const t of targets) {
+      this.emit({ kind: 'impact', target: t, element: 'none', fx: `item:${item.id}` });
       if (item.id === 'tonic') {
         if (t.hp <= 0) {
           // A fallen name relit from Sera's own light.
@@ -1707,7 +1740,8 @@ export class Battle {
       status: move.status,
       turns: move.turns,
       desc: '',
-      fx: move.element === 'ember' ? 'cinderLance' : move.element === 'frost' ? 'frostbite' : move.element === 'storm' ? 'squall' : move.element === 'radiant' ? 'lumen' : move.kind === 'phys' ? 'strike' : 'lament',
+      // Its own look (looks.ts), or the plain one of its element.
+      fx: lookOf(`k:${move.name}`) ? `k:${move.name}` : move.element === 'ember' ? 'cinderLance' : move.element === 'frost' ? 'frostbite' : move.element === 'storm' ? 'squall' : move.element === 'radiant' ? 'lumen' : move.kind === 'phys' ? 'strike' : 'lament',
     };
     const targets = move.target === 'all' ? party : move.target === 'self' ? [actor] : move.target === 'allies' ? allies : [this.pick(this.targetPartyByTaunt())];
     return { kind: 'skill', skill, targets };

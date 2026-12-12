@@ -1,7 +1,8 @@
 import type { Element, EncounterId, HeroKey, Skill } from './data';
-import { Action, Battle, Unit, belowSetup, bossSetup, partyLevel, roadSetup } from './game';
+import { Action, Battle, Unit, applyRun, belowSetup, bossSetup, keepRun, oldRun, partyLevel, roadSetup } from './game';
 import { ACT_LEVEL, BOSS_AT, REGION_LEVEL, TIER_LEVEL } from './levels';
 import { OLD_PLACES } from './oldplaces';
+import type { Hazard } from './tactics';
 import { KIN } from './kin';
 import { BOSSES, BOSS_ORDER } from './bosses';
 import { ledgerSnapshot, restoreLedger } from './ledger';
@@ -132,7 +133,7 @@ function play(b: Battle): Battle {
 export const WITH_ILM: HeroKey[] = ['sera', 'bryn', 'ilm', 'linnet', 'odalys'];
 
 /** Many fights against one line-up at one strength. */
-export function bench(label: string, encounter: EncounterId, setup: () => void, level: number, runs = 24, roster?: HeroKey[]): SimResult {
+export function bench(label: string, encounter: EncounterId, setup: () => void, level: number, runs = 24, roster?: HeroKey[], ground?: Hazard): SimResult {
   const keep = JSON.stringify(inv);
   const ledger = ledgerSnapshot();
   let wins = 0;
@@ -146,6 +147,7 @@ export function bench(label: string, encounter: EncounterId, setup: () => void, 
     partyLevel.at = level;
     const b = new Battle(0x5eed + i * 7919, encounter, roster);
     partyLevel.at = 0;
+    if (ground) b.setGround(ground);
     try {
       play(b);
     } catch (e) {
@@ -232,11 +234,66 @@ export function benchCountries(runs = 24, only?: string[]): SimResult[] {
           op.level,
           runs,
           WITH_ILM,
+          // On the place's own ground, as it is fought.
+          op.field.ground,
         ),
       );
     }
   }
   roadSetup.level = undefined;
+  return out;
+}
+
+/**
+ * Whole runs through each Old Place: its fights one after another, on its own ground, with no rest between
+ * (health and mana carry, as in the game), by a company `under` levels below the place. A run won is every fight won.
+ */
+export function benchOldRuns(runs = 24, under = 0): SimResult[] {
+  const out: SimResult[] = [];
+  const keep = JSON.stringify(inv);
+  for (const op of Object.values(OLD_PLACES)) {
+    const level = op.level - under;
+    let wins = 0;
+    let left = 0;
+    let rounds = 0;
+    let crash: string | undefined;
+    for (let i = 0; i < runs; i++) {
+      oldRun.carry = new Map();
+      let won = true;
+      for (const [k, f] of op.fights.entries()) {
+        roadSetup.foes = [...f.foes];
+        roadSetup.lead = '';
+        roadSetup.place = 'THE BENCH';
+        roadSetup.names = undefined;
+        roadSetup.level = op.level;
+        partyLevel.at = level;
+        const b = new Battle(0x01d + i * 7919 + k * 131, 'road', WITH_ILM);
+        partyLevel.at = 0;
+        b.setGround(op.field.ground);
+        applyRun(b);
+        try {
+          play(b);
+        } catch (e) {
+          crash ??= (e as Error).message;
+        }
+        rounds += b.round;
+        if (b.outcome !== 'win') {
+          won = false;
+          break;
+        }
+        keepRun(b);
+      }
+      if (won) {
+        wins++;
+        const c = [...(oldRun.carry?.values() ?? [])];
+        left += c.reduce((s, x) => s + x.hp, 0) / Math.max(1, c.length);
+      }
+      Object.assign(inv, JSON.parse(keep));
+    }
+    oldRun.carry = null;
+    roadSetup.level = undefined;
+    out.push({ label: `${op.id}@${level}`, win: +(wins / runs).toFixed(2), rounds: +(rounds / runs).toFixed(1), left: +(wins ? left / wins : 0).toFixed(2), fallen: 0, foeLeft: 0, crash } as SimResult);
+  }
   return out;
 }
 

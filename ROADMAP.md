@@ -360,9 +360,12 @@ sleeves' direction (2026-12-09): regions throughout that are harder on purpose, 
 - [x] **The Scattering Ring** (the Ember Downs, level 18): Windborne, Scatterer, Ring-stone; Hesk's testimony (at twelve, carrying her father's ash up to scatter, and putting the lid back on), closed by Odalys if she is there and by Ilm if not; the tome *The Scattering* (storm on every foe, then Slow), learned on the spot by Odalys, Ilm or Linnet; its own music for the memory (`scattering`). Heard of from an Ashbinder child on the Downs road or the kiln-keeper in the Kilnhold.
 - [ ] One in each country, about 6 to 8 levels above the story there, three new creatures each, a testimony and one piece of gear (a weapon, a wearable or a tome) each. Testimonies planned: a Ferryman the night they were asked for their names (a Choir-road under the Reedways); young Ottilie the night the flood lifted Benedek's name (Quire); a salt-wife of Saltmere; a gardener in the Orchard; a ringer in the Bellwold; Vespera before she was the Choir (a Singing Well, down into Old Lethe).
 - [x] Found by walking onto it, or heard of from the right person (built for the Blank Parish: a Registry surveyor on the road in the Reedways and river country, and the Ferryman in the Reedways); heard of, it is marked on the road's map with a '?', and with an 'O' once found.
+- [x] No rest inside an Old Place: health and mana carry between its fights (`oldRun` in game.ts); `benchOldRuns(runs, under)` in sim.ts plays whole runs (at level about 90% won, 5 under about 30 to 45%, 8 under under 20%).
+- [x] Each Old Place fights in its own air and on its own ground (`field` in `oldplaces.ts`): the Parish's still air, the Ring's ash gale; the fight is drawn in the place's own street (`Walk.backdrop`).
 - [x] Beaten in an Old Place: the closing page offers BACK TO THE ROAD; it waits for them. Its fights pay marks by its level, half again for the grind.
 
 ## 8. Art, sound and music
+- [x] Every move has its own look (`looks.ts`, 211 moves, 29 motifs, none alike; `test_looks` keeps it so).
 
 - [ ] Places of Acts II to IV as walkable places (streets, halls, tunnels), each in its key light first. The battle sets for them exist (`docs/media/set-pieces.png`); the walkable streets don't.
 - [ ] Portraits (see 2.1).

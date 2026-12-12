@@ -1,3 +1,4 @@
+import { lookOf } from './looks';
 import { MarkStyle, bleed, chip, drawFlyers, drawMarks, light, reveal as revealPage, sceneSnap, shed, spell, tickMarks, written } from './written';
 import { MapNode, drawBackdrop, drawFoe, drawVesperaTurn, drawFolk, drawHero, drawQuay, drawTitlePlate, drawVellMap, foeArt, heroArt, Sprite } from './art';
 import { KIN, KIN_TUNE, KIN_TUNE_ID, kinSize, registerKin } from './kin';
@@ -22,7 +23,7 @@ import {
   Skill,
   Item,
 } from './data';
-import { ACT_ONE_ROSTER, Action, Battle, COMPANY_ROSTER, FxEvent, ILM_BOOK, Pose, ROW_HOUSES, TURN_TIME, Unit, belowSetup, bossSetup, hasStatus, lostSkill, roadSetup, partyLevel } from './game';
+import { ACT_ONE_ROSTER, Action, Battle, COMPANY_ROSTER, FxEvent, ILM_BOOK, Pose, ROW_HOUSES, TURN_TIME, Unit, belowSetup, bossSetup, hasStatus, lostSkill, roadSetup, partyLevel, oldRun, applyRun, keepRun } from './game';
 import { Fx, SwingKind, TravelStyle } from './fx';
 import { Walk } from './walk';
 import { Gallery } from './gallery';
@@ -816,6 +817,16 @@ function placeBattle(): void {
     battle.setGround(hazardFor(cell.terrain, cell.landmark, wx, act));
     return;
   }
+  if (encounter === 'old' && oldHere) {
+    // An Old Place fights in its own air and on its own ground, never the country's around it.
+    const place = PLACES[oldHere.place];
+    const cell = cellAt(place.x, place.y, world.act);
+    const wx = oldHere.field.weather;
+    battleVista = { cell, light: oldHere.field.light, outside: wx, act: world.act };
+    weather.climate(wx, true);
+    battle.setGround(oldHere.field.ground);
+    return;
+  }
   if (encounter === 'road') {
     const cell = journey.cell;
     const wx = climateOf(cell, world.story);
@@ -1037,7 +1048,10 @@ function startDowns(): void {
   go('walk');
 }
 
-/** An Old Place: its fights every visit; its testimony and its gear the first time through. */
+/** The Old Place the company is in, for its fights' weather and ground. */
+let oldHere: OldPlace | null = null;
+
+/** An Old Place: its fights every visit; its testimony and what it holds the first time through. */
 function startOldPlace(op: OldPlace): void {
   const company: Hero[] = ['bryn', 'linnet'];
   if (storyFlags.has('ilm')) company.push('ilm');
@@ -1046,7 +1060,11 @@ function startOldPlace(op: OldPlace): void {
   // Found: it stays on the map from now on. Its fights are fought on its own ground.
   journey.seen.add(op.place);
   ENCOUNTER_PLACE.old = op.place;
+  oldHere = op;
+  // A run through it begins fresh; leaving ends it, and the company rests.
+  oldRun.carry = new Map();
   w.onDone = () => {
+    oldRun.carry = null;
     if (w.flags.has(`testimony:${op.id}`)) storyFlags.add(`testimony:${op.id}`);
     if (w.flags.has(`loot:${op.id}`) && !storyFlags.has(`loot:${op.id}`)) {
       storyFlags.add(`loot:${op.id}`);
@@ -1237,6 +1255,8 @@ function update(dt: number): void {
       REWARD[encounter] = Math.round(walk.fight.foes.length * (10 + 1.5 * walk.fight.level) * (encounter === 'old' ? 1.5 : 1));
     }
     newBattle();
+    // An Old Place keeps you: each of its fights begins where the last one left the company.
+    if (encounter === 'old') applyRun(battle);
     go('battle');
   }
   if (scene === 'explore' && explore && !tr) {
@@ -1495,6 +1515,7 @@ function handleKey(k: string): void {
       }
       if (fromWalk() && (k === 'cancel' || k === 'confirm')) {
         walkFightOn = false;
+        if (battle.encounter === 'old') keepRun(battle);
         walk.afterFight();
         keepWalk = true;
         go('walk');
@@ -1560,8 +1581,10 @@ function handleKey(k: string): void {
         break;
       }
       if (fromWalk() && (k === 'cancel' || k === 'confirm')) {
-        // A chapter's fight has nowhere to retreat to: the lantern steadies, and they stand again.
+        // A chapter's fight has nowhere to retreat to: the lantern steadies, and they stand again. In an Old
+        // Place, trying again is the same fight as they came to it, not a rested one.
         newBattle();
+        if (battle.encounter === 'old') applyRun(battle);
         go('battle');
         break;
       }
@@ -2408,6 +2431,9 @@ function handleFx(ev: FxEvent): void {
     const origin = ILM_ORIGIN[ev.spell] ?? ILM_ORIGIN[ev.fx ?? ''] ?? 'hand';
     const handX = ub.x - 1;
     const handY = ub.y + (big ? 8 : 7);
+    // Whatever lands knows it came from his hand.
+    fx.from = { x: handX, y: handY };
+    lookWord = ev.unit.def.skills.find((k) => k.id === ev.spell)?.name ?? '';
     fx.burst(handX, handY, ink, big ? 22 : 10, big ? 16 : 10, 0);
     if (big) {
       fx.flash = Math.max(fx.flash, 0.1);
@@ -2450,6 +2476,15 @@ function handleFx(ev: FxEvent): void {
       fx.swing(kind, dir < 0 ? ub.x - 1 : ub.x + ub.w + 1, uy, dir, weaponAura(ev.unit));
       return;
     }
+    const lk = lookOf(ev.spell ?? '') ?? lookOf(ev.fx ?? '');
+    if (lk) {
+      // Every move has a look of its own (looks.ts): it goes out from them here, and lands at the impact.
+      castPower = { power: ev.spell && bigSpell(ev.unit, ev.spell) ? 2 : 1, until: t + 1.6 };
+      lookWord = ev.unit.def.skills.find((k) => k.id === ev.spell)?.name ?? (ev.fx?.slice(2) || '');
+      const tb = ev.target ? bounds(ev.target) : { x: ux + dir * 40, y: uy, w: 0, h: 0 };
+      fx.go(lk, ux + dir * 3, uy, tb.x + tb.w / 2, tb.y + tb.h / 2, lookWord, ev.lead ?? 0);
+      return;
+    }
     if (ev.fx) {
       castPower = { power: ev.spell && bigSpell(ev.unit, ev.spell) ? 2 : 1, until: t + 1.6 };
       fx.channel(ux, uy - 2, ink === INK.dust ? INK.lilac : ink, CHANNEL_MARK[ev.element ?? 'none'] ?? '.');
@@ -2484,12 +2519,19 @@ function handleFx(ev: FxEvent): void {
     case 'cast':
       fx.ring(cx, cy - 2, INK.lilac, 2, 8, '.');
       break;
-    case 'impact':
+    case 'impact': {
+      const lk = lookOf(ev.spell ?? '') ?? lookOf(ev.fx ?? '');
+      if (lk) {
+        fx.land(lk, cx, cy, b.y + b.h, lookWord);
+        if (t < castPower.until && castPower.power >= 2) fx.ring(cx, cy, lk.ink, 3, 14 + castPower.power * 4, '*');
+        break;
+      }
       if (ev.fx || ev.spell) fx.cast(ev.fx ?? ev.spell ?? '', cx, cy, ink);
       // A spell arriving blooms where it lands before its blow is counted.
       fx.burst(cx, cy, ink === INK.dust ? INK.lilac : ink, 10 + castPower.power * 6, 10 + castPower.power * 5, 2);
       if (t < castPower.until && castPower.power >= 2) fx.ring(cx, cy, ink === INK.dust ? INK.lilac : ink, 3, 14 + castPower.power * 4, '*');
       break;
+    }
     case 'hit':
       if (target.side === 'party' && target.hp > 0) {
         if (target.hp / target.def.stats.hp < 0.3 && !lowSaid.has(target.uid)) {
@@ -2868,12 +2910,15 @@ function toScriptChar(): string {
 let battleMarkClock = 0;
 let battleMarkSeed = 0;
 let lastCast: { x: number; y: number; name: string } | null = null;
+/** The name of the move now on its way, for looks that write it (letters raining). */
+let lookWord = '';
 
 function drawBattle(): void {
   const W = written.on;
   if (W) light.clear(0.22 * (1 - weather.dimming) + weather.flash * 0.6);
   if (battleVista) {
     if (battleHall && gallery) gallery.backdrop(screen, t, battleHall.x);
+    else if (encounter === 'old' && oldHere && walkFightOn) walk.backdrop(screen, t);
     else drawVista(screen, battleVista, t);
     drawFooting(screen, battleVista, t);
   } else {
@@ -2881,6 +2926,8 @@ function drawBattle(): void {
     drawQuay(screen, t);
   }
   weather.drawFogBack(screen, 16, 38);
+  // Where a move is landing, the field behind it goes quiet (looks.ts).
+  fx.dimBack(screen, 0, 0);
   if (W) {
     // Sera's lantern lights the field around her; the others carry what they carry.
     for (const p of battle.party) {

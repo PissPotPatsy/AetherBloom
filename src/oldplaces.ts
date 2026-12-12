@@ -7,6 +7,8 @@
  */
 
 import type { TrackId } from './audio';
+import type { Hazard } from './tactics';
+import type { WeatherSet } from './weather';
 
 export interface Testimony {
   /** As listed in the codex. */
@@ -22,6 +24,13 @@ export interface Testimony {
   lines: Array<[string, string]>;
 }
 
+/** The air an Old Place is fought in: its own, never the country's around it. */
+export interface Field {
+  weather: WeatherSet;
+  light: 'night' | 'dusk';
+  ground: Hazard;
+}
+
 export interface OldPlace {
   id: string;
   /** Its place in world.ts PLACES. */
@@ -35,6 +44,7 @@ export interface OldPlace {
   loot: string;
   lootLine: string;
   testimony: Testimony;
+  field: Field;
   /** Said on the way in, the first time. */
   intro: string[];
   /** Said on the way in, after. */
@@ -60,6 +70,8 @@ export const OLD_PLACES: Record<string, OldPlace> = {
     ],
     loot: 'duskshawl',
     lootLine: 'Under the dusk-stone, folded small, there is a mantle the colour of the hour after sunset. Nobody’s name was ever stitched into it.',
+    // Air nothing has moved since the Letting: dust hanging in the moonlight, not falling.
+    field: { weather: { wind: 0, rain: 0, fog: 0.2, carry: 'still' }, light: 'night', ground: 'still' },
     intro: [
       'Off the road, in a fold of the river country, a town with no names. Foundations, steps, hearths, a well. Nothing cut over any door.',
       'The Registry calls these blank parishes, and won’t map them.',
@@ -105,6 +117,8 @@ export const OLD_PLACES: Record<string, OldPlace> = {
     ],
     loot: 'tome:t_scatter',
     lootLine: 'In the hollow of the tallest stone there is a pot with its lid on, and in it, a page in an old hand: how the Downs gave their dead to the wind. The Scattering.',
+    // A gale going round inside the stones, full of ash that never came down.
+    field: { weather: { wind: 0.85, rain: 0, fog: 0.06, carry: 'ash' }, light: 'dusk', ground: 'gale' },
     intro: [
       'On the hilltop past Cinder’s camp, a ring of standing stones. Not one of them is pressed with anything. The wind goes round inside the ring and doesn’t come out.',
       'The Ashbinders don’t come up here. Their children do, once, on a dare.',

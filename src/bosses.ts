@@ -1,3 +1,4 @@
+import { lookOf } from './looks';
 import { FOES } from './data';
 import type { Element, Skill, StatusKind } from './data';
 import { EMPTY, Fine, thick } from './fine';
@@ -82,7 +83,8 @@ const A = (x: number, y: number, ox: number, oy: number): [number, number] => [o
 
 /** A plain skill the boss uses this turn, built on the spot; specials go in the id. */
 export function move(name: string, kind: Skill['kind'], element: Element, power: number, target: Skill['target'], special = 'none', status?: StatusKind, turns?: number): Skill {
-  const fx = element === 'ember' ? 'cinderLance' : element === 'frost' ? 'frostbite' : element === 'storm' ? 'squall' : element === 'radiant' ? 'lumen' : kind === 'phys' ? 'strike' : 'lament';
+  // Its own look (looks.ts), or the plain one of its element.
+  const fx = lookOf(`b:${name}`) ? `b:${name}` : element === 'ember' ? 'cinderLance' : element === 'frost' ? 'frostbite' : element === 'storm' ? 'squall' : element === 'radiant' ? 'lumen' : kind === 'phys' ? 'strike' : 'lament';
   return { id: `boss_${special}_${name.replace(/\W/g, '')}`, name, cost: 0, element, target, power, kind, status, turns, desc: '', fx };
 }
 

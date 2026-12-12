@@ -42,8 +42,8 @@ const CLIMATE: Record<string, WeatherSet> = {
   tollhouse: { wind: 0, rain: 0, fog: 0.05 },
   kilnhold: { wind: 0.3, rain: 0, fog: 0.04 },
   moor: { wind: 0.3, rain: 0, fog: 0.06 },
-  parish: { wind: 0.15, rain: 0, fog: 0.22 },
-  ring: { wind: 0.45, rain: 0, fog: 0.08 },
+  parish: { wind: 0, rain: 0, fog: 0.22, carry: 'still' },
+  ring: { wind: 0.45, rain: 0, fog: 0.08, carry: 'ash' },
   run: { wind: -0.85, rain: 0.95, fog: 0.2, storm: true },
   dawn: { wind: 0.2, rain: 0.1, fog: 0.35 },
 };
@@ -146,6 +146,8 @@ interface Street {
 }
 
 const FEET = 44;
+/** Where the party stands in a fight: an Old Place's street is raised to meet it. */
+const BATTLE_FEET = 37;
 const SPEED = 30;
 
 const AUBEL: FolkStyle = { coat: INK.dust, trim: INK.lilac, head: 'bun', hair: INK.bone, apron: INK.brass, prop: 'shade' };
@@ -657,14 +659,17 @@ export class Walk {
     for (const k of o.company) w.join(k);
     audio.music('oldplace');
     w.quiet = true;
-    if (o.first) for (const line of op.intro) w.say(undefined, line);
-    else w.say(undefined, op.again);
+    if (o.first) {
+      for (const line of op.intro) w.say(undefined, line);
+      // The rule of every Old Place, said once: it keeps you (game.ts oldRun).
+      w.say(undefined, 'There is no resting in an Old Place. What one fight takes, the next finds already gone.');
+    } else w.say(undefined, op.again);
     if (o.partyLevel < op.level - 2) {
       // The road asks before a country far above the company; an Old Place asks too, at its door.
       w.say('BRYN', `Something old lives in there. Older than us, and stronger.`, { left: 'bryn', right: 'sera' });
       w.queue.push({
         kind: 'choice',
-        text: `Danger ${op.level}. The company is level ${o.partyLevel}.`,
+        text: `Danger ${op.level}. The company is level ${o.partyLevel}. No rest inside.`,
         options: ['Go in anyway', 'Come back when we’re stronger'],
         on: (i) => {
           if (i === 1) {
@@ -2800,6 +2805,28 @@ export class Walk {
   }
 
   // ------------------------------------------------------------------ drawing
+
+  /**
+   * The place itself behind a fight in it (an Old Place's): the street as it stands where the company was stopped,
+   * raised so its ground meets the battle's. The fight is here, not in some country like it.
+   */
+  backdrop(s: Screen, t: number): void {
+    const st = STREETS[this.street];
+    // The foes come from the left of where the company stands: the camera sits a little behind them.
+    const cam = Math.max(0, Math.min(st.width - COLS, Math.round(this.x - 70)));
+    s.fill(0, 0, COLS, ROWS, INK.ink);
+    if (this.street === 'parish') this.drawParish(s, t, cam);
+    else if (this.street === 'ring') this.drawRing(s, t, cam);
+    else this.drawStreet(s, t, st, cam);
+    const dy = FEET - BATTLE_FEET;
+    for (let r = 0; r < ROWS - dy; r++) {
+      const to = r * COLS;
+      const from = (r + dy) * COLS;
+      s.g.copyWithin(to, from, from + COLS);
+      s.fg.copyWithin(to, from, from + COLS);
+      s.bg.copyWithin(to, from, from + COLS);
+    }
+  }
 
   draw(s: Screen, t: number): void {
     this.drawDt = Math.min(0.1, Math.max(0, t - this.lastDrawT));

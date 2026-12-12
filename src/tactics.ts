@@ -17,7 +17,7 @@ export const FLAME_NAMES = ['OUT', 'LOW', 'TRIMMED', 'FULL'];
 
 // ------------------------------------------------------------------ the ground
 
-export type Hazard = 'tide' | 'kiln' | 'glass' | 'fog' | 'storm' | 'rain' | 'drowned';
+export type Hazard = 'tide' | 'kiln' | 'glass' | 'fog' | 'storm' | 'rain' | 'drowned' | 'still' | 'gale';
 
 export const HAZARD_LABEL: Record<Hazard, string> = {
   tide: 'THE TIDE IS RISING',
@@ -27,6 +27,8 @@ export const HAZARD_LABEL: Record<Hazard, string> = {
   storm: 'A STORM OVERHEAD',
   rain: 'RAIN ON THE LANTERN',
   drowned: 'UNDER THE SEA',
+  still: 'THE AIR IS STILL',
+  gale: 'THE WIND GOES ROUND',
 };
 
 /** What the ground does, said once at the start of the fight. */
@@ -38,6 +40,9 @@ export const HAZARD_LEAD: Record<Hazard, string> = {
   storm: 'A storm overhead. Now and then the sky strikes the field, foe or friend.',
   rain: 'Rain on the lantern. It burns faster, and ember is weaker in the wet.',
   drowned: 'Under the sea. Ember is drowned, and the lantern is all the light there is.',
+  // The Old Places' own (oldplaces.ts): each fights in its own air, not the country’s.
+  still: 'Nothing has moved the air here since the Letting. The lantern burns slow, but its light hangs close and reaches less far.',
+  gale: 'The wind goes round inside the ring. Storm rides it harder, ember is scattered, and the lantern gutters in the gusts.',
 };
 
 /** The ground a fight is on, from the place and its weather. */
