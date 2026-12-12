@@ -159,7 +159,7 @@ export interface Tome {
   /** Who can learn it. */
   who: HeroKey[];
   /** Who sells it: Nan Tolly in Vell, Tamsin Quill on the road. */
-  keeper: 'nan' | 'tamsin';
+  keeper: 'nan' | 'tamsin' | 'found';
   skill: Skill;
 }
 
@@ -169,13 +169,15 @@ export const TOMES: Tome[] = [
   { id: 't_round', price: 320, keeper: 'nan', who: ['sera', 'bryn'], skill: sk('lampRound', 'The Lamplighters’ Round', 'heal', 'radiant', 'allies', 18, 14, 'glintward', 'The round the order walks at dusk, lamp to lamp. Heals everyone a little.') },
   { id: 't_courage', price: 300, keeper: 'tamsin', who: ['sera', 'bryn', 'linnet', 'odalys', 'ilm'], skill: sk('borrowed', 'Borrowed Courage', 'buff', 'none', 'self', 0, 6, 'haste', 'Someone’s nerve, sold in a jar to be rid of it. Haste 3, yourself.', 'haste', 3) },
   { id: 't_lullaby', price: 420, keeper: 'tamsin', who: ['linnet', 'ilm', 'odalys'], skill: sk('lullaby', 'A Stranger’s Lullaby', 'status', 'none', 'foes', 0, 14, 'hush', 'A mother’s lullaby, sold the winter it stopped being needed. Slow 3, every foe.', 'slow', 3) },
-  { id: 't_bellhush', price: 480, keeper: 'tamsin', who: ['sera', 'bryn', 'linnet', 'odalys', 'ilm'], skill: sk('bellHush', 'Bell-hush', 'status', 'umbral', 'foe', 0, 9, 'hush', 'The hand a ringer lays on a bell to stop it. Silence 3.', 'silence', 3) },
+  { id: 't_bellhush', price: 480, keeper: 'tamsin', who: ['sera', 'bryn', 'linnet', 'odalys', 'ilm'], skill: sk('bellHush', 'A Laid Hand', 'status', 'umbral', 'foe', 0, 9, 'hush', 'A hand laid flat on someone, the way you still a child in the night. Silence 3.', 'silence', 3) },
   { id: 't_saltash', price: 520, keeper: 'tamsin', who: ['bryn', 'odalys'], skill: sk('saltAsh', 'Salt-and-Ash', 'phys', 'ember', 'foe', 26, 12, 'cinderLance', 'Two ways of keeping, thrown together. Ember, then Burn 2.', 'burn', 2) },
   { id: 't_fare', price: 560, keeper: 'tamsin', who: ['sera', 'bryn'], skill: sk('ferryFare', 'The Ferryman’s Fare', 'heal', 'none', 'ally', 60, 10, 'glintward', 'Paid in kind: a little of someone’s strength, given back. Heals.') },
   { id: 't_glassrain', price: 600, keeper: 'tamsin', who: ['linnet', 'ilm'], skill: sk('glassRain', 'Glass Rain', 'mag', 'radiant', 'foes', 12, 16, 'lumen', 'Petals off the Orchard, falling edge first. Radiant, every foe.') },
   { id: 't_weirsong', price: 700, keeper: 'tamsin', who: ['ilm', 'odalys'], skill: sk('weirSong', 'Weir-song', 'mag', 'frost', 'foes', 14, 18, 'brineHook', 'What the eel-catchers sing to bring the water up. Frost, then Slow 1, every foe.', 'slow', 1) },
-  { id: 't_glaze', price: 760, keeper: 'tamsin', who: ['sera', 'bryn'], skill: sk('kilnGlaze', 'Kiln-glaze', 'buff', 'ember', 'allies', 0, 16, 'wardAll', 'The glaze the Kiln puts on its tablets so they never crack. Ward 2, everyone.', 'ward', 2) },
+  { id: 't_glaze', price: 760, keeper: 'tamsin', who: ['sera', 'bryn'], skill: sk('kilnGlaze', 'Fired Glaze', 'buff', 'ember', 'allies', 0, 16, 'wardAll', 'The glaze the Kiln puts on its tablets so they never crack. Ward 2, everyone.', 'ward', 2) },
   { id: 't_radiance', price: 2400, keeper: 'tamsin', who: ['sera', 'ilm'], skill: sk('radiance', 'Radiance', 'mag', 'radiant', 'foes', 20, 26, 'lumen', 'A lamplighter’s last spell, written down by one who never had a lantern. Radiant, every foe. Below the world, it lights the walls.') },
+  // Found, not sold: an Old Place's (oldplaces.ts).
+  { id: 't_scatter', price: 0, keeper: 'found', who: ['odalys', 'ilm', 'linnet'], skill: sk('scattering', 'The Scattering', 'mag', 'storm', 'foes', 16, 18, 'blot', 'What the Downs did before the Ashbinders: the ash given to the wind from the ring on the hill. Storm, every foe, then Slow 1.', 'slow', 1) },
   { id: 't_griefjar', price: 1200, keeper: 'tamsin', who: ['linnet'], skill: sk('griefJar', 'A Jar of Grief', 'mag', 'umbral', 'foe', 48, 20, 'blot', 'A name someone sold to stop hurting. Opening it at something is a way of letting it go. Umbral.') },
 ];
 

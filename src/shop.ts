@@ -60,14 +60,14 @@ export const GEAR: Gear[] = [
   { id: 'sera2', name: 'Brass Lantern-Blade', slot: 'weapon', who: 'sera', price: 600, bonus: { atk: 8, mag: 4 }, traits: { strike: 'radiant', blend: 0.8, power: { radiant: 0.25 }, crit: 0.05 }, desc: 'A lamplighter-captain’s blade, a little lamp set in the guard.' },
   { id: 'bryn1', name: 'Salt-Iron Hook', slot: 'weapon', who: 'bryn', price: 200, bonus: { atk: 6, def: 2 }, traits: { onHit: { status: 'slow', chance: 0.3, turns: 2 } }, desc: 'Iron cured in brine. What it catches, it holds back.' },
   { id: 'linnet1', name: 'Registry Nib', slot: 'weapon', who: 'linnet', price: 220, bonus: { mag: 6, res: 2 }, traits: { onHit: { status: 'silence', chance: 0.2, turns: 2 }, mpTurn: 2 }, desc: 'A senior clerk’s nib. It writes before you finish thinking, and strikes out what it disagrees with.' },
-  { id: 'odalys1', name: 'Kiln Brand', slot: 'weapon', who: 'odalys', price: 240, bonus: { mag: 7 }, traits: { power: { ember: 0.25 }, onHit: { status: 'burn', chance: 0.3, turns: 3 } }, desc: 'Fired in a kiln on the Downs. It never quite goes out.' },
+  { id: 'odalys1', name: 'Merrin’s Brand', slot: 'weapon', who: 'odalys', price: 240, bonus: { mag: 7 }, traits: { power: { ember: 0.25 }, onHit: { status: 'burn', chance: 0.3, turns: 3 } }, desc: 'Merrin Fenn’s, fired on the Downs and handed down. It never quite goes out.' },
   { id: 'ilm1', name: 'Annotated Book', slot: 'weapon', who: 'ilm', price: 260, bonus: { mag: 6, mp: 8 }, traits: { mpTurn: 3, power: { storm: 0.2 }, words: 0.35 }, desc: 'Someone else’s notes in the margins. They help.' },
   { id: 'ilm2', name: 'Rebound in Saltmere Leather', slot: 'weapon', who: 'ilm', price: 900, bonus: { mag: 12, mp: 20, res: 6 }, traits: { mpTurn: 4, power: { storm: 0.25 }, words: 0.45, start: [{ status: 'ward', turns: 2 }] }, desc: 'His book, sewn into salted leather by someone in Saltmere who did not ask what it was. Salt keeps things.' },
   { id: 'ilm3', name: 'A Cantor’s Hymnal', slot: 'weapon', who: 'ilm', price: 1600, bonus: { mag: 20, mp: 32, res: 10, def: 4 }, traits: { mpTurn: 5, power: { storm: 0.3 }, words: 0.55, immune: ['silence'] }, desc: 'A Choir hymnal, his old order’s, with every hymn crossed out and the weather written in over it.' },
   { id: 'ilm_wall', name: 'Pages Off the Wall', slot: 'weapon', who: 'ilm', price: 0, bonus: { mag: 16, mp: 28, res: 8 }, traits: { mpTurn: 4, power: { storm: 0.2 }, words: 0.5, keep: 0.3 }, desc: 'The Letting Gallery, copied in Linnet’s hand in the old script. Read aloud, it is the oldest song there is.' },
   // Wearables.
   // Found, never sold: one in each Old Place (oldplaces.ts).
-  { id: 'duskshawl', name: 'The Dusk Shawl', slot: 'wear', price: 0, bonus: { res: 7, mag: 5, mp: 10 }, guard: { umbral: 0.75 }, traits: { heals: 0.2, immune: ['silence'] }, desc: 'Worn by whoever sang the parish’s dead out at dusk. No name was ever stitched into it. Heals a fifth more; nothing can make you keep quiet.' },
+  { id: 'duskshawl', name: 'The Dusk Mantle', slot: 'wear', price: 0, bonus: { res: 7, mag: 5, mp: 10 }, guard: { umbral: 0.75 }, traits: { heals: 0.2, immune: ['silence'] }, desc: 'Worn by whoever sang the parish’s dead out at dusk. No name was ever stitched into it. Heals a fifth more; nothing can make you keep quiet.' },
   { id: 'gloves', name: 'Wax-Cloth Gloves', slot: 'wear', price: 90, bonus: { atk: 2, spd: 2 }, traits: { crit: 0.08 }, desc: 'A lamplighter’s gloves. Hot wax runs off them, and so does a blade.' },
   { id: 'oilskin', name: 'Oilskin Coat', slot: 'wear', price: 120, bonus: { def: 5 }, traits: { immune: ['slow'] }, desc: 'Keeps out the river, mostly. Nothing drags at the hem.' },
   { id: 'wool', name: 'Salted Wool', slot: 'wear', price: 140, bonus: { def: 2, hp: 14 }, traits: { keep: 0.4 }, desc: 'A Saltmere jersey. Salt keeps things; it keeps you too.' },
@@ -214,7 +214,9 @@ export function equippedDef(key: HeroKey, lv = levelOf(key)): UnitDef {
   // Ilm's health never grows: not by level, not by anything he wears.
   for (const k of STAT_KEYS) if (!(key === 'ilm' && k === 'hp')) stats[k] += b[k] ?? 0;
   const wear = gear(inv.equip[key].wear);
-  return { ...base, stats, skills: [...skillsAt(key, lv), ...tomeSkills(inv.spells?.[key] ?? [])], affinities: { ...base.affinities, ...(wear?.guard ?? {}) } };
+  // A tome can teach early what a hero learns later by level (Radiance): list it once.
+  const skills = [...skillsAt(key, lv), ...tomeSkills(inv.spells?.[key] ?? [])].filter((sk, i, all) => all.findIndex((o) => o.id === sk.id) === i);
+  return { ...base, stats, skills, affinities: { ...base.affinities, ...(wear?.guard ?? {}) } };
 }
 
 /** What putting a piece on a hero would change, stat by stat, against what they have on now. */

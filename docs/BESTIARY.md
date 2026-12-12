@@ -8,7 +8,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ## Contents
 
-- [Creatures](#creatures) (51)
+- [Creatures](#creatures) (54)
 - [Bosses](#bosses) (16)
 
 ## Creatures
@@ -16,18 +16,19 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 | | | | |
 |---|---|---|---|
 | [Hollow Sentry](#hollow-sentry) | [Wick-man](#wick-man) | [Echo](#echo) | [Smoothface](#smoothface) |
-| [Lamp-moth](#lamp-moth) | [Gutterlost](#gutterlost) | [Bell-hound](#bell-hound) | [Shade-cutter](#shade-cutter) |
+| [Lamp-moth](#lamp-moth) | [Gutterlost](#gutterlost) | [Outrunner](#outrunner) | [Shade-cutter](#shade-cutter) |
 | [The Kept](#the-kept) | [Line-leech](#line-leech) | [Valve-wight](#valve-wight) | [Tag-swarm](#tag-swarm) |
 | [Fare-taker](#fare-taker) | [Reed-wraith](#reed-wraith) | [Eel of the Weir](#eel-of-the-weir) | [Mud-mourner](#mud-mourner) |
-| [Nameburnt](#nameburnt) | [Ash-hound](#ash-hound) | [Kiln-golem](#kiln-golem) | [Smokewife](#smokewife) |
-| [Ember-crow](#ember-crow) | [The Brined](#the-brined) | [Salt-wight](#salt-wight) | [Brine-eel](#brine-eel) |
-| [Crystal-crab](#crystal-crab) | [The Grafted](#the-grafted) | [Prism-moth](#prism-moth) | [Shardling](#shardling) |
-| [Glass-fox](#glass-fox) | [Shelf-golem](#shelf-golem) | [Ink-scribe](#ink-scribe) | [Censorling](#censorling) |
-| [Index-crawler](#index-crawler) | [Margin-ghost](#margin-ghost) | [Clapper-hound](#clapper-hound) | [The Deaf](#the-deaf) |
-| [Belfry-bat](#belfry-bat) | [Weight-glass golem](#weight-glass-golem) | [Heron-thing](#heron-thing) | [Ferry-ghost](#ferry-ghost) |
-| [Hedge-echo](#hedge-echo) | [Toll-bandit](#toll-bandit) | [The Drowned](#the-drowned) | [Letterkin](#letterkin) |
-| [Bell-shard](#bell-shard) | [Reef-grafted](#reef-grafted) | [Unwritten](#unwritten) | [The Leviathan's brood](#the-leviathans-brood) |
-| [Hearth-sitter](#hearth-sitter) | [Dusk-voice](#dusk-voice) | [Footing](#footing) |  |
+| [Nameburnt](#nameburnt) | [Ash-hound](#ash-hound) | [Claystack](#claystack) | [Smokewife](#smokewife) |
+| [Ember-crow](#ember-crow) | [The Brined](#the-brined) | [Pan-stander](#pan-stander) | [Tank-lamprey](#tank-lamprey) |
+| [Crystal-crab](#crystal-crab) | [The Grafted](#the-grafted) | [Prism-wing](#prism-wing) | [Shardling](#shardling) |
+| [Glass-fox](#glass-fox) | [Shelfback](#shelfback) | [Ink-scribe](#ink-scribe) | [Censorling](#censorling) |
+| [Index-crawler](#index-crawler) | [Margin-ghost](#margin-ghost) | [Clapperjaw](#clapperjaw) | [The Deaf](#the-deaf) |
+| [Belfry-bat](#belfry-bat) | [Weightglass](#weightglass) | [Heron-thing](#heron-thing) | [Empty Boat](#empty-boat) |
+| [Hedge-mimic](#hedge-mimic) | [Toll-bandit](#toll-bandit) | [The Sunken](#the-sunken) | [Letterkin](#letterkin) |
+| [Bell-shard](#bell-shard) | [Coral-sewn](#coral-sewn) | [Unwritten](#unwritten) | [The Leviathan's brood](#the-leviathans-brood) |
+| [Hearth-sitter](#hearth-sitter) | [Dusk-voice](#dusk-voice) | [Footing](#footing) | [Windborne](#windborne) |
+| [Ring-stone](#ring-stone) | [Scatterer](#scatterer) |  |  |
 
 ### Hollow Sentry
 
@@ -158,11 +159,11 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 **Tell.** The letters rear up out of the water and spell nothing.
 
-### Bell-hound
+### Outrunner
 
-![Bell-hound: idle, wind-up, strike, cast, hurt, death](media/bestiary/bellhound.gif)
+![Outrunner: idle, wind-up, strike, cast, hurt, death](media/bestiary/bellhound.gif)
 
-*A small Sentry that runs ahead of the bells.* Vell, the Bellwold.
+*A small Sentry that runs ahead of the others.* Vell, the Bellwold.
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
@@ -418,9 +419,9 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 **Tell.** It drops its head and the embers on its back flare.
 
-### Kiln-golem
+### Claystack
 
-![Kiln-golem: idle, wind-up, strike, cast, hurt, death](media/bestiary/kilngolem.gif)
+![Claystack: idle, wind-up, strike, cast, hurt, death](media/bestiary/kilngolem.gif)
 
 *Name tablets of fired clay, walking.* The Ember Downs.
 
@@ -505,9 +506,9 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 **It was someone.** Grandmother Salter, Elder Moyle: read the name off it in the light and say it back.
 
-### Salt-wight
+### Pan-stander
 
-![Salt-wight: idle, wind-up, strike, cast, hurt, death](media/bestiary/saltwight.gif)
+![Pan-stander: idle, wind-up, strike, cast, hurt, death](media/bestiary/saltwight.gif)
 
 *Someone who stood too long on the pans.* Saltmere.
 
@@ -528,9 +529,9 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 **It was someone.** Ivo Pannet: read the name off it in the light and say it back.
 
-### Brine-eel
+### Tank-lamprey
 
-![Brine-eel: idle, wind-up, strike, cast, hurt, death](media/bestiary/brineeel.gif)
+![Tank-lamprey: idle, wind-up, strike, cast, hurt, death](media/bestiary/brineeel.gif)
 
 *Guards the elders in their tanks.* Saltmere.
 
@@ -593,9 +594,9 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 **It was someone.** Ash Wren, Tobit Lisle: read the name off it in the light and say it back.
 
-### Prism-moth
+### Prism-wing
 
-![Prism-moth: idle, wind-up, strike, cast, hurt, death](media/bestiary/prismmoth.gif)
+![Prism-wing: idle, wind-up, strike, cast, hurt, death](media/bestiary/prismmoth.gif)
 
 *Splits light into seven colours, and one that hurts.* The Glass Orchard.
 
@@ -656,9 +657,9 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 **Tell.** For a moment there is nothing to see.
 
-### Shelf-golem
+### Shelfback
 
-![Shelf-golem: idle, wind-up, strike, cast, hurt, death](media/bestiary/shelfgolem.gif)
+![Shelfback: idle, wind-up, strike, cast, hurt, death](media/bestiary/shelfgolem.gif)
 
 *A bookcase, walking.* Quire.
 
@@ -763,9 +764,9 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 **Tell.** It underlines something twice.
 
-### Clapper-hound
+### Clapperjaw
 
-![Clapper-hound: idle, wind-up, strike, cast, hurt, death](media/bestiary/clapperhound.gif)
+![Clapperjaw: idle, wind-up, strike, cast, hurt, death](media/bestiary/clapperhound.gif)
 
 *Iron clappers on legs, ringing as they run.* The Bellwold.
 
@@ -828,9 +829,9 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 **Tell.** It hangs still, and the hour comes.
 
-### Weight-glass golem
+### Weightglass
 
-![Weight-glass golem: idle, wind-up, strike, cast, hurt, death](media/bestiary/weightgolem.gif)
+![Weightglass: idle, wind-up, strike, cast, hurt, death](media/bestiary/weightgolem.gif)
 
 *The weight of remembering, grown a shape.* The Bellwold.
 
@@ -872,9 +873,9 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 **It was someone.** Tam Garrow: read the name off it in the light and say it back.
 
-### Ferry-ghost
+### Empty Boat
 
-![Ferry-ghost: idle, wind-up, strike, cast, hurt, death](media/bestiary/ferryghost.gif)
+![Empty Boat: idle, wind-up, strike, cast, hurt, death](media/bestiary/ferryghost.gif)
 
 *A boat with no one in it, asking a fare.* The river country, the Reedways, the river mouth.
 
@@ -893,9 +894,9 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 **Tell.** Its lantern lights, with nothing to light it.
 
-### Hedge-echo
+### Hedge-mimic
 
-![Hedge-echo: idle, wind-up, strike, cast, hurt, death](media/bestiary/hedgeecho.gif)
+![Hedge-mimic: idle, wind-up, strike, cast, hurt, death](media/bestiary/hedgeecho.gif)
 
 *The last thing someone said on this road.* The river country, the Still, the Ember Downs.
 
@@ -937,9 +938,9 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 **It was someone.** Mags Kett, Young Dorran: read the name off it in the light and say it back.
 
-### The Drowned
+### The Sunken
 
-![The Drowned: idle, wind-up, strike, cast, hurt, death](media/bestiary/drowned.gif)
+![The Sunken: idle, wind-up, strike, cast, hurt, death](media/bestiary/drowned.gif)
 
 *Smoothfaces and Brined under the sea.* The drowned sea, the river mouth, the Ink Sea.
 
@@ -1002,9 +1003,9 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 **Tell.** It hums, and the water rings.
 
-### Reef-grafted
+### Coral-sewn
 
-![Reef-grafted: idle, wind-up, strike, cast, hurt, death](media/bestiary/reefgrafted.gif)
+![Coral-sewn: idle, wind-up, strike, cast, hurt, death](media/bestiary/reefgrafted.gif)
 
 *The orchard's gardeners, now coral.* The drowned sea.
 
@@ -1129,6 +1130,69 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 - **The Floor Gives** (`PHYS 6 · ALL`): The floor gives under everyone at once.
 
 **Tell.** The stones settle all at once, like a house deciding to fall.
+
+### Windborne
+
+![Windborne: idle, wind-up, strike, cast, hurt, death](media/bestiary/ashwind.gif)
+
+*The ash of the old Downs dead, given to the wind and never let settle.* .
+
+| Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
+|---|---|---|---|---|---|
+| 18 | 218 | 11 | 18 | 30 | WEAK frost ×1.5 · RESISTS storm ×0.4, ember ×0.7 |
+
+**What it is.** A turning column of grey ash with embers caught in it, and something like a face where it is thickest. It lives in the Scattering Ring on the high Downs and never quite comes down.
+
+**Why it is like this.** Before the Ashbinders, the Downs gave their dead to the wind from the ring on the hilltop. A thousand years of handfuls, and the wind there kept a little of every one. It isn’t anyone. It is everyone, let go of, still going.
+
+**Attacks**
+
+- **Gust of Ash** (`STORM 4 · ALL`): A gust full of ash and embers, at everyone.
+- **In Your Eyes** (`SLOW 2T · ONE`): Ash in the eyes; it slows you.
+
+**Tell.** It draws in on itself, the way the wind does before it gusts.
+
+### Ring-stone
+
+![Ring-stone: idle, wind-up, strike, cast, hurt, death](media/bestiary/ringstone.gif)
+
+*A stone of the hilltop ring, smooth, unmarked, walking.* .
+
+| Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
+|---|---|---|---|---|---|
+| 18 | 380 | 36 | 29 | 8 | WEAK storm ×1.4 · RESISTS umbral ×0.6 |
+
+**What it is.** One stone of the hilltop ring, worn smooth and never marked, walking by rocking from corner to corner. At shoulder height there is a hollow in the shape of a hand, lit from inside.
+
+**Why it is like this.** The Ashbinders press names into their stones. The ring’s stones were never pressed: people laid a hand on one while the ash went, and took the hand away. The hollow is every hand that let go. It stands its ground for the others.
+
+**Attacks**
+
+- **Leans on You** (`PHYS 10 · ONE`): It leans its whole weight on one of you.
+- **The Hand in the Stone** (`WARD 2T · ITS SIDE`): A hand laid in the hollow: its friends are warded.
+
+**Tell.** The hollow in it brightens, as if a hand had just been laid there.
+
+### Scatterer
+
+![Scatterer: idle, wind-up, strike, cast, hurt, death](media/bestiary/scatterer.gif)
+
+*Whoever threw the ash from the ring, still throwing.* .
+
+| Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
+|---|---|---|---|---|---|
+| 18 | 284 | 16 | 20 | 22 | WEAK umbral ×1.5 · RESISTS ember ×0.6 |
+
+**What it is.** A hooded figure on the hilltop with its arms flung out, a fistful of ash leaving each hand and arcing away on the wind. When the handfuls are gone it reaches into its cloak for more.
+
+**Why it is like this.** Someone had to throw. In the old Downs it was whoever loved the dead most, and it was meant to be the hardest thing they ever did. This one has been throwing so long it has forgotten whose ash it is, and it makes you forget things too.
+
+**Attacks**
+
+- **A Fistful Thrown** (`PHYS 8 · ONE`): A fistful of ash, thrown hard.
+- **Let It Blow Away** (`PHYS 5 · ALL`): It throws at everyone, and one thing you knew blows away. It also unmakes: the last skill learned is forgotten.
+
+**Tell.** It reaches into its cloak for another handful.
 
 ## Bosses
 

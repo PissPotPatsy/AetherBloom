@@ -764,7 +764,7 @@ export function paintOdalys(f: Fine, cellX: number, cellY: number, t: number, po
   f.rect(fx, fy, fs, fs, flick > 0.5 ? INK.gold : INK.ember);
   if (fs >= 4) f.rect(fx + 1, fy + 1, fs - 2, fs - 2, INK.bone);
   if (env.weapon === 'odalys1') {
-    // The Kiln Brand burns higher and whiter, with a ring of heat round it.
+    // The Merrin’s Brand burns higher and whiter, with a ring of heat round it.
     f.rect(fx, fy - 2, fs, 2, flick > 0.5 ? INK.ember : INK.gold);
     f.plot(ox + hx, fy - 3, INK.paper);
     for (let i = 0; i < 8; i++) {
@@ -1029,7 +1029,7 @@ export interface FolkStyle {
   head: 'hood' | 'cap' | 'bun' | 'bare' | 'shawl';
   hair?: number;
   apron?: number;
-  prop?: 'lamps' | 'shade' | 'loaf' | 'pole' | 'none';
+  prop?: 'lamps' | 'shade' | 'loaf' | 'pot' | 'pole' | 'none';
   /** Unmade to the face: 'blank' takes every feature, 'mouth' leaves the mouth talking. */
   smooth?: 'blank' | 'mouth';
   /** Skin other than bone: the Nameburnt's charcoal. */
@@ -1059,7 +1059,7 @@ export function paintFolk(f: Fine, cellX: number, cellY: number, t: number, st: 
   f.line(ox + 6, oy + 36, ox + 18, oy + 36, INK.dust);
 
   // Arms, and what the hands hold.
-  const hold = st.prop === 'shade' || st.prop === 'loaf';
+  const hold = st.prop === 'shade' || st.prop === 'loaf' || st.prop === 'pot';
   const [nhx, nhy] = hold ? [8, 30] : [5, 41];
   thick(f, ox + 7, oy + 22, ox + nhx, oy + nhy, coat, 2);
   f.poly([P(16, 21), P(19, 21), P(21, 38), P(18, 38)], INK.slate);
@@ -1078,6 +1078,13 @@ export function paintFolk(f: Fine, cellX: number, cellY: number, t: number, st: 
   } else if (st.prop === 'loaf') {
     f.ellipse(ox + 6, oy + 30, 3.5, 2.5, INK.brass);
     f.line(ox + 4, oy + 30, ox + 8, oy + 30, INK.gold);
+  } else if (st.prop === 'pot') {
+    // An ash-pot held to the chest in both arms, its lid on.
+    f.ellipse(ox + 11, oy + 32, 4.5, 5, INK.brass);
+    f.line(ox + 7, oy + 31, ox + 15, oy + 31, INK.ember);
+    f.rect(ox + 8, oy + 26, 7, 2, INK.dust);
+    f.plot(ox + 11, oy + 25, INK.dust);
+    thick(f, ox + 17, oy + 22, ox + 14, oy + 32, coat, 2);
   } else if (st.prop === 'pole') {
     f.line(ox + 1, oy + 62, ox + 9, oy - 6, INK.brass);
   }

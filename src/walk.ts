@@ -17,6 +17,20 @@ const ASH_GREY: FolkStyle = { coat: INK.dust, trim: INK.ember, head: 'bun', hair
 /** The Nameburnt: charcoal for skin, embers where the names were. */
 const NAMEBURNT: FolkStyle = { coat: INK.panel, trim: INK.ember, head: 'bare', hair: INK.ink, prop: 'none', skin: INK.slate };
 
+/** Who is there in each Old Place's memory. */
+const PAST_FIGURES: Record<string, Figure[]> = {
+  parish: [
+    { kind: 'folk', x: 238, style: { coat: INK.plum, trim: INK.rose, head: 'shawl', hair: INK.brass, prop: 'none' }, name: '', flip: false },
+    { kind: 'sleeper', x: 252, ink: INK.bone },
+    { kind: 'folk', x: 270, style: { coat: INK.dust, trim: INK.sage, head: 'bare', hair: INK.panel, prop: 'none' }, name: '', flip: true },
+    { kind: 'folk', x: 284, style: { coat: INK.sage, trim: INK.brass, head: 'cap', hair: INK.brass, prop: 'none' }, name: '', flip: true },
+  ],
+  // Hesk at twelve, alone in the ring with the pot held to her chest.
+  ring: [{ kind: 'folk', x: 252, style: { coat: INK.dust, trim: INK.ember, head: 'bun', hair: INK.plum, apron: INK.slate, prop: 'pot' }, name: '', flip: false }],
+};
+/** Those whose memory a testimony is: they speak without a portrait. */
+const NARRATORS = new Set(['YSEL', 'HESK']);
+
 /** Each street's weather. The run is a storm off the river, blowing the way she runs. */
 const CLIMATE: Record<string, WeatherSet> = {
   row: PRESETS.breeze,
@@ -29,6 +43,7 @@ const CLIMATE: Record<string, WeatherSet> = {
   kilnhold: { wind: 0.3, rain: 0, fog: 0.04 },
   moor: { wind: 0.3, rain: 0, fog: 0.06 },
   parish: { wind: 0.15, rain: 0, fog: 0.22 },
+  ring: { wind: 0.45, rain: 0, fog: 0.08 },
   run: { wind: -0.85, rain: 0.95, fog: 0.2, storm: true },
   dawn: { wind: 0.2, rain: 0.1, fog: 0.35 },
 };
@@ -91,7 +106,7 @@ const PORTRAIT_OF: Record<string, PortraitKey> = {
  * the houses. The prologue is the first use: the city at dusk, the Reading in the Court, and the run.
  */
 
-export type StreetId = 'row' | 'market' | 'steps' | 'court' | 'tower' | 'reedways' | 'tollhouse' | 'kilnhold' | 'moor' | 'parish';
+export type StreetId = 'row' | 'market' | 'steps' | 'court' | 'tower' | 'reedways' | 'tollhouse' | 'kilnhold' | 'moor' | 'parish' | 'ring';
 
 interface House {
   x: number;
@@ -252,6 +267,8 @@ const STREETS: Record<StreetId, Street> = {
   moor: { name: 'THE HIGH MOOR', width: 340, houses: [], lamps: [], npcs: [], spots: [] },
   // An Old Place (oldplaces.ts): a town from before names, in a fold of the river country.
   parish: { name: 'THE BLANK PARISH', width: 300, houses: [], lamps: [], npcs: [], spots: [] },
+  // An Old Place on the Downs: a ring of unmarked stones on a hilltop, the wind going round inside it.
+  ring: { name: 'THE SCATTERING RING', width: 300, houses: [], lamps: [], npcs: [], spots: [] },
   // Chapter 8: the Ferrymen's hall, papered floor to rafters with fares.
   tollhouse: { name: 'THE TOLLHOUSE', width: 160, houses: [], lamps: [], npcs: [], spots: [] },
   // Chapter 8: a town on stilts where the Ferrymen moor. Boardwalks over the river, from Pell's mooring to the far landing.
@@ -717,13 +734,8 @@ export class Walk {
       this.pending = () => {
         this.past = true;
         this.light = 'dusk';
-        this.figures = [
-          { kind: 'folk', x: 238, style: { coat: INK.plum, trim: INK.rose, head: 'shawl', hair: INK.brass, prop: 'none' }, name: '', flip: false },
-          { kind: 'sleeper', x: 252, ink: INK.bone },
-          { kind: 'folk', x: 270, style: { coat: INK.dust, trim: INK.sage, head: 'bare', hair: INK.panel, prop: 'none' }, name: '', flip: true },
-          { kind: 'folk', x: 284, style: { coat: INK.sage, trim: INK.brass, head: 'cap', hair: INK.brass, prop: 'none' }, name: '', flip: true },
-        ];
-        audio.music('letting');
+        this.figures = PAST_FIGURES[op.id] ?? [];
+        audio.music(op.testimony.music ?? 'letting');
       };
     });
     // The last lines (after the light goes) are back in the present.
@@ -743,8 +755,14 @@ export class Walk {
         this.wait(1);
       }
       if (i > 2 && i < back && i % 2 === 1) this.wait(1.2);
-      const key = who.toLowerCase() as PortraitKey;
-      this.say(who || undefined, text, who && who !== 'YSEL' ? { left: key } : undefined);
+      // 'ODALYS?' only if she is with them; 'ILM!ODALYS' only if she isn't.
+      const [name, cond] = who.split(/[?!]/);
+      const here = (k: string): boolean => this.followers.some((f) => f.key === k.toLowerCase());
+      if (who.includes('?') && !here(name)) return;
+      if (who.includes('!') && here(cond)) return;
+      const key = name.toLowerCase() as PortraitKey;
+      // The one remembering speaks without a portrait: it is their memory, not a conversation.
+      this.say(name || undefined, text, name && !NARRATORS.has(name) ? { left: key } : undefined);
     });
     this.act(() => {
       this.flags.add(`testimony:${op.id}`);
@@ -754,6 +772,53 @@ export class Walk {
     this.act(() => {
       this.quiet = false;
     });
+  }
+
+  /** The Scattering Ring: a bare hilltop, heather to the edge of the sky, a ring of unmarked stones and the wind
+   *  going round inside it, ash in the wind. In Hesk's memory, the same hill on a winter night thirty years ago. */
+  private drawRing(s: Screen, t: number, cam: number): void {
+    const past = this.past;
+    this.bandSky(s, past ? [[14, INK.ink], [24, INK.panel]] : [[10, INK.slate], [17, INK.lilac], [26, INK.dust]]);
+    if (past) for (let i = 0; i < 50; i++) {
+      const x = Math.floor(hash(i, 43) * 420 - cam * 0.05) % COLS;
+      if (x >= 0) s.set(x, 4 + Math.floor(hash(i, 47) * 14), '.', INK.dust);
+    }
+    this.hills(s, cam, 0.2, 26, 2, 0.04, past ? INK.slate : INK.plum, past ? INK.dust : INK.lilac, 51);
+    this.heath(s, cam, 31, past, false);
+    // The ring: stones stood round the hilltop, the far ones smaller, none of them marked. The tallest has a hollow.
+    // Taller than a person, the far side of the ring lower and further off; the tallest has a hand's hollow in it.
+    const ring: Array<[number, number, number]> = [[40, 10, 19], [96, 12, 22], [150, 11, 20], [204, 12, 23], [256, 14, 29], [300, 11, 21]];
+    // Pale, against the dusk: blank stone is the lightest thing on the hill.
+    const lit = past ? [INK.bone, INK.dust, INK.slate] : [INK.paper, INK.bone, INK.slate];
+    for (const [x0, w, h] of ring) {
+      const sx = x0 - cam;
+      if (sx < -16 || sx > COLS) continue;
+      for (let y = FEET - h; y <= FEET; y++) for (let d = 0; d < w; d++) {
+        const x = sx + d;
+        // Weathered round at the top, a little narrower than at the foot.
+        const top = y - (FEET - h);
+        if (x < 0 || x >= COLS || (top < 2 && (d < 2 - top || d > w - 3 + top))) continue;
+        // Smooth and unmarked, unlike every stone in the Kilnhold: only lichen, low down.
+        const lichen = top > h * 0.6 && hash(x0 + d, y) > 0.9;
+        s.set(x, y, lichen ? '.' : ' ', past ? INK.slate : INK.sage, d === 0 ? lit[0] : d < w * 0.55 ? lit[1] : lit[2]);
+      }
+      // The hollow worn by every hand that came here: four fingers over a palm, warm when the lantern is near.
+      if (x0 === 256) {
+        const near = Math.abs(this.x + 7 - 263) < 30 && !past;
+        const glow = near && Math.sin(t * 2) > -0.4;
+        const hollow = glow ? INK.gold : INK.slate;
+        for (const [d, y] of [[5, -18], [6, -19], [7, -19], [8, -18], [5, -17], [6, -17], [7, -17], [8, -17], [5, -16], [6, -16], [7, -16], [8, -16], [9, -16], [6, -15], [7, -15]])
+          if (sx + d >= 0 && sx + d < COLS) s.set(sx + d, FEET + y, ' ', INK.ink, hollow);
+      }
+    }
+    // The wind going round inside the ring, ash in it.
+    for (let i = 0; i < 36; i++) {
+      const a = t * 0.9 + i * 0.37;
+      const x = Math.floor(((hash(i, 53) * 300 + t * (18 + hash(i, 54) * 20)) % 300) - cam);
+      const y = FEET - 4 - Math.floor(hash(i, 55) * 22) + Math.round(Math.sin(a) * 2);
+      if (x >= 0 && x < COLS && y > 3) s.set(x, y, hash(i, 56) > 0.7 ? '~' : '.', past ? INK.slate : hash(i, 57) > 0.85 ? INK.ember : INK.bone);
+    }
+    for (let x = 0; x < COLS; x++) for (let y = FEET - 1; y <= FEET + 2; y++) s.set(x, y, hash(x + cam, y) > 0.82 ? ',' : ' ', past ? INK.panel : INK.slate, y === FEET + 2 ? INK.ink : past ? INK.slate : INK.dust);
   }
 
   /** The Blank Parish: foundations, steps up to nothing, cold hearths and a well, and the dusk-stone at the end. As it was, at dusk, in the testimony. */
@@ -877,6 +942,12 @@ export class Walk {
         break;
       case 'potter':
         this.say('A KILN-KEEPER', 'The little kilns are for the household dead. The Great Kiln’s for more than that. It’s up past the circle. Nobody goes up there but Hesk.');
+        if (!this.flags.has('old:ring')) {
+          // The right person: an Old Place, heard of in town.
+          this.say('A KILN-KEEPER', 'And past Cinder’s camp, on the top of the hill, there’s the old ring. Blank stones. The wind won’t leave it. Nobody goes up there at all. Not even Hesk.');
+          this.say(undefined, 'Rumour noted: a ring of blank stones on the hilltop past Cinder’s camp.');
+          this.act(() => this.flags.add('old:ring'));
+        }
         break;
       case 'mourner':
         this.say('A WOMAN AT A STONE', 'My son’s on this one. I can’t read. I come and put my hand on it.');
@@ -2754,6 +2825,7 @@ export class Walk {
     else if (this.street === 'kilnhold') this.drawKilnhold(s, t, cam);
     else if (this.street === 'moor') this.drawMoor(s, t, cam);
     else if (this.street === 'parish') this.drawParish(s, t, cam);
+    else if (this.street === 'ring') this.drawRing(s, t, cam);
     else this.drawStreet(s, t, st, cam);
     if (this.street !== 'court') weather.drawFogBack(s, 12, FEET + 2, cam);
     if (W) sceneSnap.take(s);

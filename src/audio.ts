@@ -23,7 +23,7 @@ interface Track {
   loop: boolean;
 }
 
-export type TrackId = 'title' | 'dusk' | 'reading' | 'backwards' | 'run' | 'map' | 'battle' | 'boss' | 'victory' | 'defeat' | 'given' | 'hymn' | 'vespera' | 'sera' | 'ilm' | 'reedways' | 'downs' | 'theft' | 'hesk' | 'wilds' | 'saltmere' | 'orchard' | 'quire' | 'bellwold' | 'oldplace' | 'letting';
+export type TrackId = 'title' | 'dusk' | 'reading' | 'backwards' | 'run' | 'map' | 'battle' | 'boss' | 'victory' | 'defeat' | 'given' | 'hymn' | 'vespera' | 'sera' | 'ilm' | 'reedways' | 'downs' | 'theft' | 'hesk' | 'wilds' | 'saltmere' | 'orchard' | 'quire' | 'bellwold' | 'oldplace' | 'letting' | 'scattering';
 
 /**
  * The hymn of the Reading: the game's one melody (docs/CRAFT.md). Three lines, one bar a beat:
@@ -162,7 +162,7 @@ const TRACKS: Record<TrackId, Track> = {
       { inst: 'kick', gain: 0.45, pattern: 'x . x . . . . . | x . x . . . . .' },
     ],
   },
-  // The map of Vell: a quiet pad and a few bells.
+  // The map of Vell: a quiet pad and a few plucked notes.
   map: {
     bpm: 72,
     steps: 2,
@@ -175,7 +175,7 @@ const TRACKS: Record<TrackId, Track> = {
           'D3+A3+E4+F4 - - - - - - - | - - - - - - - - | Bb2+F3+A3+D4 - - - - - - - | - - - - - - - - | G2+D3+A3+Bb3 - - - - - - - | - - - - - - - - | A2+E3+G3+C#4 - - - - - - - | - - - - - - - -',
       },
       {
-        inst: 'bell',
+        inst: 'pluck',
         gain: 0.22,
         pattern: '. . A5 . . . E5 . | F5 - - - . . . . | . . F5 . . . D5 . | C5 - - - . . . . | . . D5 . . . A4 . | Bb4 - - - . . . . | . . C#5 . . . E5 . | A4 - - - . . . .',
       },
@@ -199,7 +199,7 @@ const TRACKS: Record<TrackId, Track> = {
         pattern: 'A1 . A1 . A1 . A1 . | F1 . F1 . F1 . F1 . | D2 . D2 . D2 . D2 . | E1 . E1 . E1 . E1 . | A1 . A1 . A1 . A1 . | F1 . F1 . F1 . F1 . | D2 . D2 . D2 . D2 . | E1 . E1 . E1 . E1 .',
       },
       { inst: 'choir', gain: 0.08, pattern: 'A2+E3+A3+C4 - - - - - - - | F2+C3+F3+A3 - - - - - - - | D3+F3+A3+D4 - - - - - - - | E2+B2+E3+G#3 - - - - - - -' },
-      { inst: 'bell', gain: 0.16, pattern: '. . . . . . . . | . . . . . . . . | . . . . . . . . | B5 . . . G#5 . . . | . . . . . . . . | . . . . . . . . | . . . . . . . . | E5 . . . . . . .' },
+      { inst: 'pluck', gain: 0.16, pattern: '. . . . . . . . | . . . . . . . . | . . . . . . . . | B5 . . . G#5 . . . | . . . . . . . . | . . . . . . . . | . . . . . . . . | E5 . . . . . . .' },
       { inst: 'kick', gain: 0.4, pattern: 'x . . . . . . . | x . . . . . x .' },
       { inst: 'snare', gain: 0.12, pattern: '. . . . x . . .' },
     ],
@@ -281,20 +281,20 @@ const TRACKS: Record<TrackId, Track> = {
       { inst: 'pad', gain: 0.07, pattern: 'D3+F3+A3 - - - - - - - | Bb2+D3+F3 - - - - - - - | F3+A3+C4 - - - - - - - | C3+E3+G3 - - - - - - - | D3+F3+A3 - - - - - - - | G2+Bb2+D3 - - - - - - - | Bb2+D3+F3 - - - - - - - | A2+C#3+E3 - - - - - - -' },
     ],
   },
-  // Ilm: a cantor's line, low, under the hymn on a far bell. He was a cantor of the Choir; he deserted it.
+  // Ilm: a cantor's line, low, under the hymn plucked far off. He was a cantor of the Choir; he deserted it.
   ilm: {
     bpm: 52,
     steps: 1,
     loop: true,
     parts: [
-      { inst: 'bell', gain: 0.1, pattern: HYMN[0] + ' ' + HYMN[1] },
+      { inst: 'pluck', gain: 0.1, pattern: HYMN[0] + ' ' + HYMN[1] },
       { inst: 'choir', gain: 0.11, pattern: 'D3 - - - | F3 - - - | F3 - - - | C3 - - - | D3 - - - | G3 - - - | F3 - E3 - | E3 - - - |' },
       { inst: 'pad', gain: 0.06, pattern: 'D2+A2 - - - | Bb1+F2 - - - | F2+C3 - - - | C2+G2 - - - | D2+A2 - - - | G1+D2 - - - | F2+C3 - - - | A1+E2 - - - |' },
     ],
   },
   // The Reedways: a reedy flute walks the hymn's first line very slowly over still water, and under it the pad
   // holds D against E flat, a semitone that never settles. Drips in the high plucks; once a bar, the Tollhouse
-  // bell, low. A kind town on a river that keeps every name it takes, and the music knows it.
+  // pluck, low, like the Tollhouse door. A kind town on a river that keeps every name it takes, and the music knows it.
   reedways: {
     bpm: 58,
     steps: 1,
@@ -303,10 +303,10 @@ const TRACKS: Record<TrackId, Track> = {
       { inst: 'pad', gain: 0.1, pattern: 'D3+A3+Eb4 - - - | - - - - | D3+A3+Eb4 - - - | - - - - | Bb2+F3+E4 - - - | - - - - | A2+E3+Bb3 - - - | - - - - |' },
       { inst: 'flute', gain: 0.13, pattern: HYMN[0].replace(/ -/g, ' - -').replace(/\|/g, '') + ' . . . . . . . . | . . . . . . . . |' },
       { inst: 'pluck', gain: 0.05, pattern: '. . A5 . | . . . . | . D6 . . | . . . . | . . . A5 | . . . . | Eb5 . . . | . . . . |' },
-      { inst: 'bell', gain: 0.07, pattern: 'D3 . . . | . . . . | . . . . | . . . . | D3 . . . | . . . . | . . . . | . . . . |' },
+      { inst: 'pluck', gain: 0.07, pattern: 'D3 . . . | . . . . | . . . . | . . . . | D3 . . . | . . . . | . . . . | . . . . |' },
     ],
   },
-  // The river country: wide and empty. Far bells playing the hymn's first line an octave down, too slow to
+  // The river country: wide and empty. A low flute playing the hymn's first line an octave down, too slow to
   // hear as a tune; open fifths in the pad with a flat sixth leaning on them, like wind over the water.
   wilds: {
     bpm: 48,
@@ -314,7 +314,7 @@ const TRACKS: Record<TrackId, Track> = {
     loop: true,
     parts: [
       { inst: 'pad', gain: 0.1, pattern: 'D3+A3 - - - | - - - - | D3+A3+Bb3 - - - | - - - - | G2+D3 - - - | - - - - | A2+E3+F3 - - - | - - - - |' },
-      { inst: 'bell', gain: 0.06, pattern: octave(HYMN[0], -1) + ' . . . . | . . . . | . . . . | . . . . |' },
+      { inst: 'flute', gain: 0.06, pattern: octave(HYMN[0], -1) + ' . . . . | . . . . | . . . . | . . . . |' },
       { inst: 'bass', gain: 0.07, pattern: 'D2 - - - | - - - - | - - - - | - - - - | G1 - - - | - - - - | A1 - - - | - - - - |' },
     ],
   },
@@ -330,14 +330,14 @@ const TRACKS: Record<TrackId, Track> = {
       { inst: 'pad', gain: 0.08, pattern: 'D2+A2 - - - | - - - - | - - - - | - - - - |' },
     ],
   },
-  // The Glass Orchard: bells struck high and dry, the hymn's first line pulled out of shape by tritones,
+  // The Glass Orchard: glass plucked high and dry, the hymn's first line pulled out of shape by tritones,
   // a glass harmonica of a pad that won't resolve. Beautiful, and wrong.
   orchard: {
     bpm: 64,
     steps: 2,
     loop: true,
     parts: [
-      { inst: 'bell', gain: 0.07, pattern: 'A5 - - - G#5 - - - | D6 - - - . . . . | A5 - - - - - - - | G#5 - - - E5 - - - | . . . . . . . . | . . . . . . . . | Ab5 - - - D5 - - - | . . . . . . . . |' },
+      { inst: 'pluck', gain: 0.07, pattern: 'A5 - - - G#5 - - - | D6 - - - . . . . | A5 - - - - - - - | G#5 - - - E5 - - - | . . . . . . . . | . . . . . . . . | Ab5 - - - D5 - - - | . . . . . . . . |' },
       { inst: 'pad', gain: 0.09, pattern: 'D3+G#3+C#4 - - - - - - - | - - - - - - - - | Bb2+E3+A3 - - - - - - - | - - - - - - - - |' },
       { inst: 'voice', gain: 0.04, pattern: '. . . . . . . . | A4 - - - - - - - | . . . . . . . . | G#4 - - - - - - - |' },
     ],
@@ -368,7 +368,7 @@ const TRACKS: Record<TrackId, Track> = {
       { inst: 'bass', gain: 0.08, pattern: 'D2 - - - | - - - - | A1 - - - | - - - - |' },
     ],
   },
-  // An Old Place at night: a low cluster like wind in a ruin, a far bell, and somewhere a voice singing the old
+  // An Old Place at night: a low cluster like wind in a ruin, a far plucked string, and somewhere a voice singing the old
   // releasing song, which is the hymn backwards (World Bible: the Reading is the Letting song run the wrong way).
   oldplace: {
     bpm: 44,
@@ -377,7 +377,7 @@ const TRACKS: Record<TrackId, Track> = {
     parts: [
       { inst: 'pad', gain: 0.09, pattern: 'D2+A2+Eb3 - - - | - - - - | C#2+G#2+D3 - - - | - - - - |' },
       { inst: 'voice', gain: 0.05, pattern: '. . . . | . . . . | ' + octave(backwardsOf(HYMN[0]), -1) },
-      { inst: 'bell', gain: 0.05, pattern: 'D3 . . . | . . . . | . . . . | . . . . | . . . . | . . . . | Eb3 . . . | . . . . |' },
+      { inst: 'pluck', gain: 0.05, pattern: 'D3 . . . | . . . . | . . . . | . . . . | . . . . | . . . . | Eb3 . . . | . . . . |' },
     ],
   },
   // The Letting, a thousand years ago: the releasing song sung the right way, which is the hymn backwards, over
@@ -390,6 +390,18 @@ const TRACKS: Record<TrackId, Track> = {
       { inst: 'voice', gain: 0.12, pattern: backwardsOf(HYMN[0] + ' ' + HYMN[1]) + ' D5 - - - | - - - - |' },
       { inst: 'pad', gain: 0.08, pattern: 'D3+A3 - - - | - - - - | G2+D3 - - - | - - - - | D3+A3 - - - | - - - - | A2+E3 - - - | D3+A3 - - - |' },
       { inst: 'pluck', gain: 0.04, pattern: 'D4 . A4 . | . . . . | G3 . D4 . | . . . . |' },
+    ],
+  },
+  // Hesk at twelve, in the ring: the Downs' drone on the wind, and a thin flute playing the hymn's first line the way
+  // the Downs sing it, stopping one note short every time. The lid going back on. Then the wind alone for a bar.
+  scattering: {
+    bpm: 50,
+    steps: 1,
+    loop: true,
+    parts: [
+      { inst: 'pad', gain: 0.1, pattern: 'D2+A2 - - - | - - - - | - - - - | - - - - | D2+A2 - - - | - - - - | C2+G2 - - - | - - - - |' },
+      { inst: 'flute', gain: 0.09, pattern: 'A5 - D6 - | D6 - C6 Bb5 | A5 - - - | G5 - . . | . . . . | A5 - D6 - | D6 - . . | . . . . |' },
+      { inst: 'pluck', gain: 0.04, pattern: '. . . . | . . . . | . . . . | . . E3 . | . . . . | . . . . | . . . . | . . . . |' },
     ],
   },
   // The Ember Downs: one low voice singing the hymn's first line on a moor, over an open fifth like a pipe's drone,
@@ -416,23 +428,23 @@ const TRACKS: Record<TrackId, Track> = {
       { inst: 'choir', gain: 0.05, pattern: 'D3+F3+A3 - - - - - - - | - - - - - - - - | Bb2+D3+F3 - - - - - - - | A2+C#3+E3 - - - - - - - |' },
     ],
   },
-  // Hesk at the Kiln: the hymn's first line on a low bell, like a kiln-bell, under heavy held chords.
+  // Hesk at the Kiln: the hymn's first line plucked low, under heavy held chords.
   hesk: {
     bpm: 50,
     steps: 1,
     loop: true,
     parts: [
-      { inst: 'bell', gain: 0.09, pattern: octave(HYMN[0], -1) },
+      { inst: 'pluck', gain: 0.09, pattern: octave(HYMN[0], -1) },
       { inst: 'choir', gain: 0.06, pattern: 'D3+F3+A3 - - - | - - - - | Bb2+D3+F3 - - - | A2+C#3+E3 - - - |' },
       { inst: 'bass', gain: 0.1, pattern: 'D2 - - - | - - - - | Bb1 - - - | A1 - - - |' },
     ],
   },
-  // A fight ended with a name: no fanfare. The hymn's first phrase, once, on a single bell, slow.
+  // A fight ended with a name: no fanfare. The hymn's first phrase, once, plucked, slow.
   given: {
     bpm: 50,
     steps: 1,
     loop: false,
-    parts: [{ inst: 'bell', gain: 0.22, pattern: 'A4 - D5 - | D5 - C5 Bb4 | A4 - - - | - - - -' }],
+    parts: [{ inst: 'pluck', gain: 0.22, pattern: 'A4 - D5 - | D5 - C5 Bb4 | A4 - - - | - - - -' }],
   },
   // A street holds its light: relief, not triumph.
   victory: {
@@ -440,7 +452,7 @@ const TRACKS: Record<TrackId, Track> = {
     steps: 2,
     loop: false,
     parts: [
-      { inst: 'bell', gain: 0.28, pattern: 'E5 - C5 - A4 - - - | B4 - - - A4 - - - | - - - - - - - -' },
+      { inst: 'pluck', gain: 0.28, pattern: 'E5 - C5 - A4 - - - | B4 - - - A4 - - - | - - - - - - - -' },
       { inst: 'pad', gain: 0.11, pattern: 'F3+A3+C4 - - - - - - - | E3+A3+C4 - - - - - - - | - - - - - - - -' },
     ],
   },
@@ -449,7 +461,7 @@ const TRACKS: Record<TrackId, Track> = {
     steps: 2,
     loop: false,
     parts: [
-      { inst: 'bell', gain: 0.3, pattern: 'E5 - D5 - C5 - B4 - | A4 - - - - - - -' },
+      { inst: 'pluck', gain: 0.3, pattern: 'E5 - D5 - C5 - B4 - | A4 - - - - - - -' },
       { inst: 'pad', gain: 0.12, pattern: 'A2+E3+C4 - - - - - - - | - - - - - - - -' },
     ],
   },

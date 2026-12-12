@@ -93,7 +93,7 @@ export const KIN: Record<string, KinDef> = {
     tell: 'The letters rear up out of the water and spell nothing.',
   },
   bellhound: {
-    id: 'bellhound', name: 'Bell-hound', short: 'HOUND', role: 'A small Sentry that runs ahead of the bells', regions: ['vell', 'bellwold'], plan: 'beast',
+    id: 'bellhound', name: 'Outrunner', short: 'RUNNER', role: 'A small Sentry that runs ahead of the others', regions: ['vell', 'bellwold'], plan: 'beast',
     look: L(INK.gold, INK.brass, INK.plum, INK.bone), f: ['bellhead'], size: 0.85, tier: 1,
     stats: [110, 26, 16, 0, 12, 28], aff: { storm: 1.6, umbral: 0.55 }, death: 'shatter',
     moves: [hit('Snaps', 6, 3), { ...hex('Tolls for the Pack', 'haste', 2, 1, 'one'), kind: 'buff', target: 'allies', special: 'call' }],
@@ -189,7 +189,7 @@ export const KIN: Record<string, KinDef> = {
     tell: 'It drops its head and the embers on its back flare.',
   },
   kilngolem: {
-    id: 'kilngolem', name: 'Kiln-golem', short: 'GOLEM', role: 'Name tablets of fired clay, walking', regions: ['downs'], plan: 'golem',
+    id: 'kilngolem', name: 'Claystack', short: 'TABLETS', role: 'Name tablets of fired clay, walking', regions: ['downs'], plan: 'golem',
     look: L(INK.rose, INK.plum, INK.panel, INK.ember), f: ['tablets'], size: 1, tier: 2,
     stats: [282, 121, 28, 25, 12, 8], aff: { storm: 1.6, frost: 1.3, ember: 0 }, death: 'shatter',
     moves: [hit('Falls On You', 12, 3), { ...hit('Cracks a Name Off', 6, 1), special: 'unmake' }],
@@ -220,7 +220,7 @@ export const KIN: Record<string, KinDef> = {
     names: [['kin_salter', 'Grandmother Salter', 'Asked to be brined so her grandson would have someone to visit. He came twice.'], ['kin_moyle', 'Elder Moyle', 'Ninety-one. Still counts the Saltmere boats from his tank.']],
   },
   saltwight: {
-    id: 'saltwight', name: 'Salt-wight', short: 'SALT', role: 'Someone who stood too long on the pans', regions: ['saltmere'], plan: 'folk',
+    id: 'saltwight', name: 'Pan-stander', short: 'SALT', role: 'Someone who stood too long on the pans', regions: ['saltmere'], plan: 'folk',
     look: L(INK.paper, INK.bone, INK.dust, INK.frost), f: ['crust', 'smooth'], size: 1, tier: 2,
     stats: [145, 136, 24, 41, 12, 12], aff: { storm: 1.6, frost: 0.55, umbral: 0.7 }, death: 'shatter',
     moves: [hit('Crust Blow', 9, 3), hex('Salts the Wound', 'burn', 2, 1, 'one', 'none')],
@@ -228,7 +228,7 @@ export const KIN: Record<string, KinDef> = {
     names: [['kin_pannet', 'Ivo Pannet', 'Raked the pans for his whole life, and stood out one evening to watch them dry.']],
   },
   brineeel: {
-    id: 'brineeel', name: 'Brine-eel', short: 'B.EEL', role: 'Guards the elders in their tanks', regions: ['saltmere'], plan: 'crawler',
+    id: 'brineeel', name: 'Tank-lamprey', short: 'LAMPREY', role: 'Guards the elders in their tanks', regions: ['saltmere'], plan: 'crawler',
     look: L(INK.sage, INK.teal, INK.slate, INK.gold), f: ['eel'], size: 0.95, tier: 2,
     stats: [175, 50, 14, 25, 14, 24], aff: { storm: 1.8 }, death: 'collapse',
     moves: [hit('Lashes', 8, 3), { ...spell('Brine Spit', 'frost', 6, 1), special: 'pull' }],
@@ -252,7 +252,7 @@ export const KIN: Record<string, KinDef> = {
     names: [['kin_wren', 'Ash Wren', 'Wren’s cousin. She grafted her husband herself and then would not leave the tree.'], ['kin_lisle2', 'Tobit Lisle', 'Cut the first graft in the orchard, eighty years ago, and is most of a tree now.']],
   },
   prismmoth: {
-    id: 'prismmoth', name: 'Prism-moth', short: 'PRISM', role: 'Splits light into seven colours, and one that hurts', regions: ['orchard'], plan: 'flyer',
+    id: 'prismmoth', name: 'Prism-wing', short: 'PRISM', role: 'Splits light into seven colours, and one that hurts', regions: ['orchard'], plan: 'flyer',
     look: L(INK.paper, INK.lilac, INK.plum, INK.gold), f: ['moth', 'prism'], size: 1, tier: 3, hover: true,
     stats: [146, 25, 12, 49, 22, 32], aff: { storm: 1.6, radiant: 0.55 }, death: 'shatter',
     moves: [spell('The Eighth Colour', 'radiant', 9, 3), hex('Dazzle', 'slow', 2, 1, 'all', 'radiant')],
@@ -275,7 +275,7 @@ export const KIN: Record<string, KinDef> = {
 
   // Quire.
   shelfgolem: {
-    id: 'shelfgolem', name: 'Shelf-golem', short: 'SHELF', role: 'A bookcase, walking', regions: ['quire'], plan: 'golem',
+    id: 'shelfgolem', name: 'Shelfback', short: 'SHELF', role: 'A bookcase, walking', regions: ['quire'], plan: 'golem',
     look: L(INK.brass, INK.plum, INK.panel, INK.bone), f: ['shelves'], size: 1, tier: 3,
     stats: [257, 238, 30, 60, 16, 8], aff: { ember: 1.8, storm: 1.2 }, death: 'fold',
     moves: [hit('Slams Its Shelves', 12, 3), { ...hit('Falls Open', 6, 1), special: 'pull' }],
@@ -313,7 +313,7 @@ export const KIN: Record<string, KinDef> = {
 
   // The Bellwold.
   clapperhound: {
-    id: 'clapperhound', name: 'Clapper-hound', short: 'CLAPPER', role: 'Iron clappers on legs, ringing as they run', regions: ['bellwold'], plan: 'beast',
+    id: 'clapperhound', name: 'Clapperjaw', short: 'CLAPPER', role: 'Iron clappers on legs, ringing as they run', regions: ['bellwold'], plan: 'beast',
     look: L(INK.bone, INK.dust, INK.slate, INK.gold), f: ['iron'], size: 0.95, tier: 3,
     stats: [112, 48, 24, 0, 12, 28], aff: { storm: 1.6, umbral: 0.55 }, death: 'shatter',
     moves: [hit('Rings You', 10, 3, 'storm'), hex('Deafening', 'silence', 1, 1, 'all', 'storm')],
@@ -335,7 +335,7 @@ export const KIN: Record<string, KinDef> = {
     tell: 'It hangs still, and the hour comes.',
   },
   weightgolem: {
-    id: 'weightgolem', name: 'Weight-glass golem', short: 'WEIGHT', role: 'The weight of remembering, grown a shape', regions: ['bellwold'], plan: 'golem',
+    id: 'weightgolem', name: 'Weightglass', short: 'WEIGHT', role: 'The weight of remembering, grown a shape', regions: ['bellwold'], plan: 'golem',
     look: L(INK.frost, INK.lilac, INK.plum, INK.ink), f: ['weight'], size: 1.1, tier: 3,
     stats: [228, 160, 32, 103, 22, 12], aff: { storm: 1.8, radiant: 1.2 }, death: 'shatter',
     moves: [hit('Bears Down', 18, 3), hex('The Weight', 'slow', 3, 1, 'all')],
@@ -352,14 +352,14 @@ export const KIN: Record<string, KinDef> = {
     names: [['kin_garrow', 'Tam Garrow', 'A fisherman of Heron Bend. His wife still sets his place at the table every night.']],
   },
   ferryghost: {
-    id: 'ferryghost', name: 'Ferry-ghost', short: 'FERRY', role: 'A boat with no one in it, asking a fare', regions: ['wilds', 'reedways', 'mouth'], plan: 'boat',
+    id: 'ferryghost', name: 'Empty Boat', short: 'BOAT', role: 'A boat with no one in it, asking a fare', regions: ['wilds', 'reedways', 'mouth'], plan: 'boat',
     look: L(INK.dust, INK.slate, INK.panel, INK.frost), f: [], size: 1, tier: 2, hover: true,
     stats: [154, 57, 18, 63, 22, 14], aff: { radiant: 1.6, ember: 1.3, umbral: 0.55 }, death: 'unravel',
     moves: [{ ...spell('Asks the Fare', 'umbral', 6, 2), special: 'steal' }, hit('Rams', 9, 3)],
     tell: 'Its lantern lights, with nothing to light it.',
   },
   hedgeecho: {
-    id: 'hedgeecho', name: 'Hedge-echo', short: 'H.ECHO', role: 'The last thing someone said on this road', regions: ['wilds', 'still', 'downs'], plan: 'heap',
+    id: 'hedgeecho', name: 'Hedge-mimic', short: 'MIMIC', role: 'The last thing someone said on this road', regions: ['wilds', 'still', 'downs'], plan: 'heap',
     look: L(INK.sage, INK.teal, INK.slate, INK.lilac), f: ['hedge'], size: 0.95, tier: 2,
     stats: [134, 34, 12, 63, 18, 24], aff: { radiant: 1.6, ember: 1.4, umbral: 0.55 }, death: 'unravel',
     moves: [spell('Says It Again', 'umbral', 7, 3), hex('Over and Over', 'silence', 2, 1)],
@@ -376,7 +376,7 @@ export const KIN: Record<string, KinDef> = {
 
   // After the Flood.
   drowned: {
-    id: 'drowned', name: 'The Drowned', short: 'DROWNED', role: 'Smoothfaces and Brined under the sea', regions: ['sea', 'mouth', 'inksea'], plan: 'folk',
+    id: 'drowned', name: 'The Sunken', short: 'SUNKEN', role: 'Smoothfaces and Brined under the sea', regions: ['sea', 'mouth', 'inksea'], plan: 'folk',
     look: L(INK.teal, INK.slate, INK.panel, INK.frost), f: ['smooth', 'drip', 'float'], size: 1, tier: 4,
     stats: [272, 127, 22, 83, 22, 12], aff: { radiant: 1.6, storm: 1.4, ember: 0.4 }, death: 'melt',
     moves: [hit('Slow Embrace', 12, 3), { ...hex('Takes You Down', 'slow', 2, 1), special: 'pull' }],
@@ -398,7 +398,7 @@ export const KIN: Record<string, KinDef> = {
     tell: 'It hums, and the water rings.',
   },
   reefgrafted: {
-    id: 'reefgrafted', name: 'Reef-grafted', short: 'REEF', role: "The orchard's gardeners, now coral", regions: ['sea'], plan: 'folk',
+    id: 'reefgrafted', name: 'Coral-sewn', short: 'REEF', role: "The orchard's gardeners, now coral", regions: ['sea'], plan: 'folk',
     look: L(INK.rose, INK.plum, INK.panel, INK.gold), f: ['coral', 'branches', 'float'], size: 1.05, tier: 4,
     stats: [177, 73, 26, 46, 22, 14], aff: { storm: 1.8, ember: 0.55 }, death: 'shatter',
     moves: [hit('Coral Cut', 13, 3), hex('Spores', 'burn', 3, 1, 'all', 'verdant')],
@@ -443,6 +443,28 @@ export const KIN: Record<string, KinDef> = {
     stats: [244, 46, 24, 10, 14, 10], aff: { storm: 1.5, umbral: 0.7 }, death: 'shatter',
     moves: [hit('Hearthstone', 9, 3), { ...hit('The Floor Gives', 6, 2), target: 'all' }],
     tell: 'The stones settle all at once, like a house deciding to fall.',
+  },
+  // The Scattering Ring, on the Ember Downs.
+  ashwind: {
+    id: 'ashwind', name: 'Windborne', short: 'WINDBORNE', role: 'The ash of the old Downs dead, given to the wind and never let settle', regions: [], plan: 'flyer',
+    look: L(INK.bone, INK.dust, INK.slate, INK.ember), f: ['ashwind'], size: 1.35, tier: 2,
+    stats: [150, 28, 10, 40, 16, 30], aff: { storm: 0.4, frost: 1.5, ember: 0.7 }, death: 'unravel',
+    moves: [spell('Gust of Ash', 'storm', 4, 3, 'all'), hex('In Your Eyes', 'slow', 2, 1)],
+    tell: 'It draws in on itself, the way the wind does before it gusts.',
+  },
+  ringstone: {
+    id: 'ringstone', name: 'Ring-stone', short: 'RINGSTONE', role: 'A stone of the hilltop ring, smooth, unmarked, walking', regions: [], plan: 'golem',
+    look: L(INK.bone, INK.dust, INK.slate, INK.gold), f: ['monolith'], size: 1.15, tier: 2,
+    stats: [262, 50, 32, 18, 26, 8], aff: { storm: 1.4, umbral: 0.6 }, death: 'shatter',
+    moves: [hit('Leans on You', 10, 3), { ...hex('The Hand in the Stone', 'ward', 2, 1), kind: 'buff', target: 'allies' }],
+    tell: 'The hollow in it brightens, as if a hand had just been laid there.',
+  },
+  scatterer: {
+    id: 'scatterer', name: 'Scatterer', short: 'SCATTER', role: 'Whoever threw the ash from the ring, still throwing', regions: [], plan: 'folk',
+    look: L(INK.bone, INK.dust, INK.slate, INK.ember), f: ['hood', 'scatter'], size: 1.05, tier: 2,
+    stats: [196, 38, 14, 40, 18, 22], aff: { umbral: 1.5, ember: 0.6 }, death: 'unravel',
+    moves: [hit('A Fistful Thrown', 8, 3), { ...spell('Let It Blow Away', 'none', 5, 2, 'all'), special: 'forget' }],
+    tell: 'It reaches into its cloak for another handful.',
   },
 };
 
@@ -758,6 +780,23 @@ function folk(g: G): void {
     }
   }
   f.outline(INK.ink);
+  if (has('scatter')) {
+    // Arms flung out from the shoulders, a fistful of ash leaving each hand and arcing away on the wind.
+    const fling = pose === 'windup' ? 0.2 : pose === 'strike' || pose === 'cast' ? 1.4 : 0.7 + s1(t * 1.3 + ph) * 0.25;
+    for (const dir of [-1, 1]) {
+      const sx = hx0 + dir * 4;
+      const ex = hx0 + dir * (10 + fling * 4);
+      const ey = hy0 + 8 - fling * 6;
+      f.line(X(sx), Y(hy0 + 10), X(ex), Y(ey), look.lit);
+      f.line(X(sx), Y(hy0 + 11), X(ex), Y(ey + 1), look.body);
+      f.line(X(sx), Y(hy0 + 12), X(ex), Y(ey + 2), look.shade);
+      f.rect(X(ex - 1), Y(ey - 1), 2.4 * g.sc, 2.4 * g.sc, look.lit);
+      for (let k = 0; k < 12; k++) {
+        const life = (t * 0.8 + k / 12 + (dir > 0 ? 0.5 : 0)) % 1;
+        f.rect(X(ex + dir * life * 14), Y(ey - life * 7 + life * life * 12), 1.3 * g.sc, 1.3 * g.sc, k % 5 === 0 ? look.accent : life < 0.5 ? look.lit : look.body);
+      }
+    }
+  }
   if (has('singer')) {
     // The song going out from it in slow rings, wider and brighter when it sings at you.
     const big = pose === 'cast' || pose === 'windup';
@@ -831,6 +870,27 @@ function beast(g: G): void {
 /** Wings: moths, crows, bats. */
 function flyer(g: G): void {
   const { f, t, pose, ph, lean, P, X, Y, look, has } = g;
+  if (has('ashwind')) {
+    // Ash given to the wind long ago and never let settle: a turning column of grey, embers in it,
+    // something like a face where it is thickest. It leans into a gust to strike.
+    const gust = pose === 'windup' ? -5 : pose === 'strike' ? 6 : 0;
+    // A dense core first, so it reads as a body; then the loose ash turning round it.
+    f.poly([P(14 + lean, 40), P(10 + lean + gust * 0.3, 24), P(8 + lean + gust * 0.6, 8), P(24 + lean + gust * 0.6, 8), P(22 + lean + gust * 0.3, 24), P(18 + lean, 40)], (x, y) => ((y + Math.floor(t * 10)) % 5 === 0 ? look.body : look.shade));
+    for (let i = 0; i < 140; i++) {
+      const h = (i % 70) / 70;
+      const r = 4 + h * 10 + s1(t * 2 + i) * 1.5;
+      const a = t * (2.4 - h) + i * 2.399 + ph;
+      const x = 16 + lean + Math.cos(a) * r + gust * h;
+      const y = 40 - h * 34 + Math.sin(a) * r * 0.25;
+      const ink = i % 11 === 0 ? look.accent : i % 3 === 0 ? look.lit : look.body;
+      f.rect(X(x), Y(y), 1.2 * g.sc, 1.2 * g.sc, ink);
+    }
+    // The face: two darker hollows and a mouth, where the ash is thickest.
+    f.plot(X(15 + lean + gust * 0.5), Y(16), INK.ink);
+    f.plot(X(18 + lean + gust * 0.5), Y(16), INK.ink);
+    f.line(X(15 + lean + gust * 0.5), Y(19), X(18 + lean + gust * 0.5), Y(19), INK.ink);
+    return;
+  }
   const beat = pose === 'windup' ? -1 : pose === 'cast' ? 1.2 : s1(t * (has('moth') || has('prism') ? 7 : 9) + ph);
   const cx = 16 + lean * 1.5;
   const cy = 15 + (pose === 'strike' ? 3 : 0);
@@ -1048,6 +1108,20 @@ function golem(g: G): void {
   const { f, t, pose, ph, lean, P, X, Y, look, has } = g;
   const step = s1(t * 1.1 + ph);
   const tilt = lean * 1.5 + (pose === 'idle' ? step * 0.6 : 0);
+  if (has('monolith')) {
+    // One stone of a hilltop ring, worn smooth by a thousand years of wind and never marked; only a hollow at
+    // shoulder height in the shape of a hand, lit from inside. It walks by rocking from corner to corner.
+    const rock = pose === 'windup' ? -4 : pose === 'strike' ? 5 : step * 1.2;
+    const sh = (x: number, y: number) => (x < X(12 + rock * 0.4) ? look.lit : (x + y) % 17 === 0 ? look.shade : look.body);
+    f.poly([P(6 + rock * 0.2, 70), P(4 + rock * 0.6, 34), P(8 + rock, 10), P(16 + rock, 4), P(24 + rock, 9), P(27 + rock * 0.6, 36), P(26 + rock * 0.2, 70)], sh);
+    // The hand-hollow.
+    const hx = 15 + rock * 0.8;
+    f.ellipse(X(hx), Y(30), 3 * g.sc, 3.6 * g.sc, look.accent);
+    for (let k = -2; k <= 2; k++) f.line(X(hx + k * 1.1), Y(27), X(hx + k * 1.4), Y(23 - (k === 0 ? 1.5 : 0)), look.accent);
+    f.plot(X(hx), Y(30), INK.paper);
+    f.outline(INK.ink);
+    return;
+  }
   if (has('footing')) {
     // The footings of a house with no name over its door: a low wall of stones, three steps going up its
     // side to nothing, a hearthstone held up like a fist, moss in the joints. It walks on its corner-stones.

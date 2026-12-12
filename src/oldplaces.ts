@@ -2,16 +2,23 @@
  * The Old Places: ruins from the Long Letting, off the road, harder than the country around them on
  * purpose (World Bible: Ruins). A company that wants what is in them has to grow into them. Each has
  * creatures that live nowhere else, a testimony (the place's memory, told by someone who was there,
- * from their side of the story) and one piece of gear no shop sells. The fights come back on every
+ * from their side of the story) and one thing no shop sells: gear, or a tome. The fights come back on every
  * visit, for anyone who wants to grind there; the testimony and the gear are found once.
  */
+
+import type { TrackId } from './audio';
 
 export interface Testimony {
   /** As listed in the codex. */
   title: string;
+  /** What plays while it is remembered; the Letting song if not given. */
+  music?: TrackId;
   /** Who is speaking, and when. */
   who: string;
-  /** The memory, line by line: a speaker (or none, for what is seen) and what is said. */
+  /**
+   * The memory, line by line: a speaker (or none, for what is seen) and what is said. 'ODALYS?' speaks only
+   * if Odalys is in the company; 'ILM!ODALYS' is Ilm, only if she isn't.
+   */
   lines: Array<[string, string]>;
 }
 
@@ -24,7 +31,7 @@ export interface OldPlace {
   level: number;
   /** What lives there, by where on the street it waits. */
   fights: Array<{ x: number; foes: string[]; lead: string }>;
-  /** Gear found once (shop.ts GEAR). */
+  /** Found once: gear (shop.ts GEAR) by its id, or a tome (levels.ts TOMES) as 'tome:<id>', learned by the first who can. */
   loot: string;
   lootLine: string;
   testimony: Testimony;
@@ -52,7 +59,7 @@ export const OLD_PLACES: Record<string, OldPlace> = {
       { x: 222, foes: ['footing', 'duskvoice'], lead: 'The last house in the parish stands up on its footings and comes down the street. Its singer comes with it.' },
     ],
     loot: 'duskshawl',
-    lootLine: 'Under the dusk-stone, folded small, there is a shawl the colour of the hour after sunset. Nobody’s name was ever stitched into it.',
+    lootLine: 'Under the dusk-stone, folded small, there is a mantle the colour of the hour after sunset. Nobody’s name was ever stitched into it.',
     intro: [
       'Off the road, in a fold of the river country, a town with no names. Foundations, steps, hearths, a well. Nothing cut over any door.',
       'The Registry calls these blank parishes, and won’t map them.',
@@ -83,6 +90,52 @@ export const OLD_PLACES: Record<string, OldPlace> = {
         ['', 'The light goes off the hollow, and the roofs go with it. It is the Blank Parish again, and night.'],
         ['LINNET', 'There’s no record of any of that. There couldn’t be.'],
         ['ILM', 'There didn’t need to be.'],
+      ],
+    },
+  },
+  ring: {
+    id: 'ring',
+    place: 'ring',
+    name: 'THE SCATTERING RING',
+    level: 18,
+    fights: [
+      { x: 70, foes: ['ashwind', 'ashwind'], lead: 'The wind on the hill is full of ash that never came down. It gathers itself into two shapes and comes at the lantern.' },
+      { x: 148, foes: ['scatterer', 'ashwind'], lead: 'Someone stands in the wind with their arms out, throwing ash from both hands. They have been throwing it a long time.' },
+      { x: 222, foes: ['ringstone', 'scatterer'], lead: 'One of the ring’s stones leans out of its place and comes across the grass, rocking on its corners.' },
+    ],
+    loot: 'tome:t_scatter',
+    lootLine: 'In the hollow of the tallest stone there is a pot with its lid on, and in it, a page in an old hand: how the Downs gave their dead to the wind. The Scattering.',
+    intro: [
+      'On the hilltop past Cinder’s camp, a ring of standing stones. Not one of them is pressed with anything. The wind goes round inside the ring and doesn’t come out.',
+      'The Ashbinders don’t come up here. Their children do, once, on a dare.',
+    ],
+    again: 'The Scattering Ring. The wind is still going round.',
+    rumour: {
+      who: 'AN ASHBINDER CHILD',
+      regions: ['downs'],
+      says: [
+        'There’s a ring of stones on the hill past Cinder’s camp. Nobody’s pressed anything into them. Hesk says we mustn’t go up.',
+        'I went up. The wind talked to me. It said my name and then it said it wasn’t mine any more.',
+      ],
+      note: 'A ring of blank stones on the hilltop past Cinder’s camp, on the Downs.',
+    },
+    testimony: {
+      title: 'What Hesk carried',
+      music: 'scattering',
+      who: 'Hesk Fenn, at twelve, thirty years ago',
+      lines: [
+        ['', 'The lantern finds the hollow in the tallest stone, the shape of a hand. For a moment there is a smaller hand in it.'],
+        ['', 'Then it is night on the hill, thirty years ago, and the wind is blowing hard.'],
+        ['HESK', 'I was twelve. Our father died at the turn of the year, and he asked to go the old way. From the ring, on the wind.'],
+        ['HESK', 'Mother couldn’t climb it any more, and Odalys was too small. So it was me. I carried him up in the pot against my chest. He was warm through it.'],
+        ['HESK', 'You stand in the ring and put your hand in the stone, and you take the lid off, and you let the wind have him. That’s all it is. Anyone can do it.'],
+        ['HESK', 'I put my hand in the stone. I took the lid off. The wind came.'],
+        ['HESK', 'And I put the lid back on.'],
+        ['HESK', 'I carried him down again. I pressed him into a stone at the gate the next morning, with my own hands, while he was still a little warm. The first name I ever pressed.'],
+        ['HESK', 'Mother cried when she saw it. I thought she was angry. She said I was braver than her. I wasn’t. I just couldn’t open my hands.'],
+        ['', 'The light goes off the hollow. It is the Scattering Ring again, and the wind, and nobody in it.'],
+        ['ODALYS?', 'She never told me that. She told me she was the brave one.'],
+        ['ILM!ODALYS', 'Holding on is a kind of courage too. That is the trouble with it.'],
       ],
     },
   },

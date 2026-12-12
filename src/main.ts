@@ -1024,6 +1024,7 @@ function startDowns(): void {
     storyFlags.add('boss:hesk');
     journey.beaten.add('hesk');
     for (const f of ['namestone', 'case']) if (w.flags.has(f)) storyFlags.add(f);
+    for (const f of w.flags) if (f.startsWith('old:')) journey.heard.add(f);
     // Down off the Downs, at the river below the Kilnhold.
     journey.x = PLACES.kilnhold.x;
     journey.y = PLACES.kilnhold.y;
@@ -1042,13 +1043,19 @@ function startOldPlace(op: OldPlace): void {
   if (storyFlags.has('ilm')) company.push('ilm');
   if (!storyFlags.has('offer_odalys')) company.push('odalys');
   const w = Walk.oldPlace(op, { first: !storyFlags.has(`testimony:${op.id}`), partyLevel: companyLevel(), company });
-  // Found: it stays on the map from now on.
+  // Found: it stays on the map from now on. Its fights are fought on its own ground.
   journey.seen.add(op.place);
+  ENCOUNTER_PLACE.old = op.place;
   w.onDone = () => {
     if (w.flags.has(`testimony:${op.id}`)) storyFlags.add(`testimony:${op.id}`);
     if (w.flags.has(`loot:${op.id}`) && !storyFlags.has(`loot:${op.id}`)) {
       storyFlags.add(`loot:${op.id}`);
-      inv.pack.push(op.loot);
+      if (op.loot.startsWith('tome:')) {
+        // A found tome is learned on the spot, by the first in the company who can.
+        const tome = TOMES.find((t) => t.id === op.loot.slice(5));
+        const who = tome?.who.find((h) => h === 'sera' || company.includes(h));
+        if (tome && who) inv.spells[who] = [...(inv.spells[who] ?? []), tome.id];
+      } else inv.pack.push(op.loot);
     }
     journey.mode = 'map';
     go('journey');

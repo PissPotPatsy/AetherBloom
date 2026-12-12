@@ -89,6 +89,7 @@ export const PLACES: Record<string, { x: number; y: number; name: string; region
   cinder: { x: 20, y: 4, name: "Cinder's Camp", region: 'downs', terrain: 'moor' },
   // The Old Places (oldplaces.ts), off the road.
   parish: { x: 24, y: 16, name: 'The Blank Parish', region: 'wilds', terrain: 'stones' },
+  ring: { x: 26, y: 5, name: 'The Scattering Ring', region: 'downs', terrain: 'stones' },
   brinehouses: { x: 26, y: 26, name: 'The Brine-Houses', region: 'saltmere', terrain: 'brine' },
   saltmere: { x: 28, y: 28, name: 'Saltmere', region: 'saltmere', terrain: 'saltpan' },
   motherpane: { x: 34, y: 6, name: 'The Mother Pane', region: 'orchard', terrain: 'orchard' },

@@ -294,6 +294,18 @@ export const LORE: Record<string, Lore> = {
     what: 'A hooded singer the colour of the hour after sunset, floating a little off the ground with its mouth open, singing the old song that sent the dead back into the aether.',
     why: 'Before the Holding, every parish had someone who sang its dead out at dusk. When the Choir turned the song around, this one went on singing it the right way, alone, for a thousand years. It makes you let go of things, because that is all it knows how to do.',
   },
+  ashwind: {
+    what: 'A turning column of grey ash with embers caught in it, and something like a face where it is thickest. It lives in the Scattering Ring on the high Downs and never quite comes down.',
+    why: 'Before the Ashbinders, the Downs gave their dead to the wind from the ring on the hilltop. A thousand years of handfuls, and the wind there kept a little of every one. It isn’t anyone. It is everyone, let go of, still going.',
+  },
+  ringstone: {
+    what: 'One stone of the hilltop ring, worn smooth and never marked, walking by rocking from corner to corner. At shoulder height there is a hollow in the shape of a hand, lit from inside.',
+    why: 'The Ashbinders press names into their stones. The ring’s stones were never pressed: people laid a hand on one while the ash went, and took the hand away. The hollow is every hand that let go. It stands its ground for the others.',
+  },
+  scatterer: {
+    what: 'A hooded figure on the hilltop with its arms flung out, a fistful of ash leaving each hand and arcing away on the wind. When the handfuls are gone it reaches into its cloak for more.',
+    why: 'Someone had to throw. In the old Downs it was whoever loved the dead most, and it was meant to be the hardest thing they ever did. This one has been throwing so long it has forgotten whose ash it is, and it makes you forget things too.',
+  },
   footing: {
     what: 'The foundations of a house, footings and hearthstone and the bottom three steps, standing up and walking. There is moss in its cracks and no name cut anywhere on it.',
     why: 'The Registry calls these places blank parishes and won’t map them. A house with no name over its door can’t be read back into the world, and it can’t be unsung either, so when the walls went, what was left stood up on its own and kept the place.',
@@ -481,6 +493,9 @@ const MOVE_NOTES: Record<string, string[]> = {
   hearthsitter: ['It reaches toward you as if you were the fire.', 'It sits down beside everyone, and nobody wants to get up.'],
   duskvoice: ['The old song, sung the right way round: it lifts and burns.', 'It sings you a reason to let go, and one thing you knew goes quiet.'],
   footing: ['A hearthstone, brought down like a fist.', 'The floor gives under everyone at once.'],
+  ashwind: ['A gust full of ash and embers, at everyone.', 'Ash in the eyes; it slows you.'],
+  ringstone: ['It leans its whole weight on one of you.', 'A hand laid in the hollow: its friends are warded.'],
+  scatterer: ['A fistful of ash, thrown hard.', 'It throws at everyone, and one thing you knew blows away.'],
 };
 
 // ------------------------------------------------------------------ reading the numbers
