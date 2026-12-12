@@ -82,6 +82,7 @@ const CLIMATE: Record<string, WeatherSet> = {
   run: { wind: -0.85, rain: 0.95, fog: 0.2, storm: true },
   dawn: { wind: 0.2, rain: 0.1, fog: 0.35 },
 };
+import { drawFloodMap } from './atlas';
 import { bleed, darker, drawMarks, grain, hash3, inscribe, light, nameOver, reveal, sceneSnap, shed, skySnap, tickMarks, written } from './written';
 
 /** The written world: what each house's walls are written with, and what each lamp holds. */
@@ -517,6 +518,9 @@ function hash(x: number, y: number): number {
 const STANDS_LOWER: Partial<Record<HeroKey, number>> = { bryn: 2, odalys: 1, tollen: 3 };
 const heroTop = (key: HeroKey): number => FEET - 18 + (STANDS_LOWER[key] ?? 0);
 
+/** Chapter 14, every name at once: some of the names the game has given the player to hold, and some it never did. */
+const EVERY_NAME = ['AUBEL', 'DACE ROOK', 'MAUD FERROW', 'ELLIS FERROW', 'TOBIN VANE', 'HESPER VANE', 'YSOLDE ASHGRAFT', 'BENEDEK', 'ORLA VEY', 'TEAGUE VEY', 'WIL VEY', 'AMOS HARROW', 'EDDA TOLLEN', 'HOLLIS MABRY', 'PIP LISLE', 'CORIN', 'TAM IVERS', 'IVY FERROW', 'WENNA HASK', 'BROTHER HARL', 'CINDER', 'HESK FENN'];
+
 /** How far apart the company walks: closer once six follow, so the last of them is still on the page. */
 const followGap = (n: number): number => (n >= 6 ? 11 : n >= 5 ? 12 : 14);
 
@@ -635,7 +639,7 @@ export class Walk {
   /** Odalys answered the voice and left. */
   private odalysGone = false;
   /** A fight the walk is asking for (the Smoothfaces in the dark past the light); main takes it from here. A boss fight names its boss. */
-  fight: { foes: string[]; lead: string; boss?: string; level?: number } | null = null;
+  fight: { foes: string[]; lead: string; boss?: string; level?: number; ally?: 'vespera' } | null = null;
   /** Chapter 5's beats: 0 climbing, 1 the gearworks fought, 2 the escapement fought, 3 at the bell, 4 the Hour-Keeper beaten, 5 the view. */
   private towerStage = 0;
   /** Seconds since the view from the top opened (0 while it is shut). */
@@ -2881,6 +2885,10 @@ export class Walk {
 
   update(dt: number, held: { left: boolean; right: boolean }): void {
     this.dt = dt;
+    if (this.breakT >= 0) this.breakT += dt;
+    if (this.flood >= 0) this.flood = Math.min(this.floodTo, this.flood + dt * 0.14);
+    if (this.sink >= 0) this.sink += dt;
+    if (this.sinkEnd >= 0) this.sinkEnd += dt;
     if (this.fadeDir !== 0) {
       this.fade += this.fadeDir * dt * 4;
       if (this.fade >= 1 && this.fadeDir > 0) {
@@ -3080,6 +3088,300 @@ export class Walk {
   /** Ringing: the dusk and dawn peals, 0 quiet; it fades on its own. */
   private peal = 0;
 
+  // ------------------------------------------------------------------ Chapter 14: the Breaking of the Bell
+
+  /**
+   * Chapter 14, in the Ever-Bell's tower a day later (the Bellwold's own mode, from stage 10): Ottilie and the
+   * Concordance; Linnet says her name; Vespera comes to stop it and the company fights beside her; the Concordance;
+   * Tollen in the mouth of the bell; every name at once; the Flood; the second offer, to Ilm; Sera sinking.
+   */
+  static breaking(withOdalys: boolean, withWren: boolean): Walk {
+    const w = new Walk('bell');
+    w.street = 'evertower';
+    w.light = 'day';
+    w.x = 36;
+    w.facing = 1;
+    w.named = true;
+    w.lantern = true;
+    for (const f of ['aubel', 'dace', 'tollen', 'weight', 'cellar', 'deaf', 'clappers', 'bats', 'golem']) w.flags.add(f);
+    w.odalysAway = !withOdalys;
+    w.join('tollen');
+    w.join('bryn');
+    w.join('linnet');
+    w.join('ilm');
+    if (withOdalys) w.join('odalys');
+    if (withWren) w.join('wren');
+    w.bellStage = 10;
+    w.peal = 0;
+    w.figures = [
+      { kind: 'folk', x: 92, style: { ...BELL_WARDEN, inked: 0.5 }, name: '' },
+      { kind: 'folk', x: 112, style: { ...BELL_WARDEN, inked: 0.5 }, name: '', flip: true },
+    ];
+    audio.music('quire');
+    w.quiet = true;
+    w.say(undefined, `The Ever-Bell’s tower, the next noon. The Registry’s barges are tied up under the hill with their lamps out, a long black line of them on the river.`);
+    w.wait(1.2);
+    w.say(undefined, `Inside, the wardens stand along the wall with ink to their wrists and their mouths shut. Something is hammering, up under the bell.`);
+    w.act(() => {
+      w.quiet = false;
+    });
+    return w;
+  }
+
+  /** Ottilie, her machine, Linnet, and then Vespera on the stair. */
+  private theConcordance(): void {
+    this.act(() => {
+      this.quiet = true;
+      this.fadeDir = 1;
+      this.pending = () => {
+        this.placeCompany(150, 1);
+        this.figures.push({ kind: 'folk', x: 190, style: OTTILIE, name: '', flip: true });
+      };
+    });
+    this.wait(1.2);
+    this.say(undefined, `Under the great bell stands a machine of brass and ink as tall as the stair: hammers on long arms, and a drum of register pages turning under them. Ottilie Quaire stands at its side with a register open on her arm.`);
+    this.wait(1.4);
+    this.say('OTTILIE QUAIRE', `No one will ever be forgotten again. Isn’t that what you’re fighting for?`, { left: 'ottilie', right: 'sera' });
+    this.wait(2);
+    this.say('LINNET', `Ottilie.`, { left: 'linnet', exprL: 'sad', right: 'ottilie' });
+    this.wait(2);
+    this.say(undefined, `It is the first time Linnet has said it. The Registrar looks up from the page, and down again, and goes on writing.`);
+    this.say('OTTILIE QUAIRE', `Every name in my registers, in one stroke. Stand clear of the hammers, Linnet.`, { left: 'ottilie', right: 'linnet' });
+    this.wait(1.6);
+    this.act(() => {
+      this.vesperaX = 172;
+      audio.music('vespera');
+    });
+    this.say(undefined, `The light in the slits goes the grey of a veil. She is standing between them and the machine, where nobody was.`);
+    this.wait(1.2);
+    this.say('VESPERA', `Not like this, Ottilie.`, { left: 'vespera', right: 'ottilie' });
+    this.say('OTTILIE QUAIRE', `You, of all people.`, { left: 'vespera', right: 'ottilie' });
+    this.wait(1.2);
+    this.say('VESPERA', `Lamplighter. I will hold its voice. Take her scribes off the drum.`, { left: 'vespera', exprL: 'sing', right: 'sera' });
+    this.say('BRYN', `We’re with her now?`, { left: 'bryn', right: 'sera' });
+    this.say('ILM', `For the length of one bell.`, { left: 'ilm', exprL: 'sad', right: 'sera' });
+    this.act(() => {
+      this.quiet = false;
+      this.fight = { foes: ['inkscribe', 'inkscribe', 'inkscribe'], lead: 'Ottilie’s ink-scribes come down off the drum. Vespera stands with the company and holds a voice back, one each round.', level: REGION_LEVEL.bellwold + 1, ally: 'vespera' };
+    });
+  }
+
+  /** The Concordance is down. It finishes anyway. */
+  private theBreaking(): void {
+    this.act(() => {
+      this.quiet = true;
+      audio.music(null);
+      this.fadeDir = 1;
+      this.pending = () => {
+        // Under the bell itself, for what happens there.
+        this.placeCompany(208, 1);
+        this.vesperaX = 228;
+        this.figures = this.figures.filter((f) => f.style !== OTTILIE);
+        this.figures.push({ kind: 'folk', x: 282, style: OTTILIE, name: '', flip: true });
+      };
+    });
+    this.wait(1.2);
+    this.say(undefined, `The Concordance comes apart: arms, drum, pages. Its last hammer is already falling. It was built to finish.`);
+    this.wait(1.4);
+    this.say('TOLLEN', `Behind me.`, { left: 'tollen', right: 'sera' });
+    this.wait(1.2);
+    this.act(() => {
+      const at = this.followers.findIndex((f) => f.key === 'tollen');
+      if (at >= 0) this.followers.splice(at, 1);
+      this.cracked = true;
+    });
+    this.say(undefined, `He goes up past all of them, into the mouth of the Ever-Bell, and puts himself between the hammer and the bronze.`);
+    this.wait(2);
+    this.say(undefined, `“TOL—”`);
+    this.wait(1.6);
+    this.say(undefined, `It is not his name that comes out. There is a line down him from lip to crown, thin and bright.`);
+    this.wait(2);
+    this.say('VESPERA', `I can’t hold all of them.`, { left: 'vespera', exprL: 'sad', right: 'sera' });
+    this.act(() => {
+      this.breakT = 0;
+      this.lastShot = null;
+      audio.sfx('storm');
+    });
+    this.wait(4.2);
+    this.say(undefined, `Every name at once. The bell rings the whole river country in a single stroke.`);
+    this.wait(2.4);
+    this.act(() => {
+      // Out of the white: the tower again, and the bell with a line down it.
+      this.breakT = -1;
+      this.split = true;
+      audio.sfx('crit');
+    });
+    this.say(undefined, `The weight is too much. The bell splits.`);
+    this.wait(1.2);
+    this.act(() => {
+      this.fadeDir = 1;
+      this.pending = () => {
+        this.breakT = -1;
+        this.flood = 0;
+        this.floodTo = 0.08;
+        this.followers.length = 0;
+      };
+    });
+    this.wait(1.6);
+    this.say(undefined, `Everything the world was holding presses down on the aether at once, and the Lethe-Vell comes up over the hills.`);
+    this.act(() => {
+      this.floodTo = 0.26;
+    });
+    this.wait(2.2);
+    this.say(undefined, `The Bellwold goes under.`);
+    this.act(() => {
+      this.floodTo = 0.58;
+    });
+    this.wait(2.6);
+    this.say(undefined, `Then the Downs.`);
+    this.act(() => {
+      this.floodTo = 1.2;
+    });
+    this.wait(3.2);
+    this.say(undefined, `Then the map.`);
+    this.wait(3.4);
+    this.act(() => {
+      this.fadeDir = 1;
+      this.pending = () => {
+        this.flood = -1;
+        this.sink = 0;
+      };
+    });
+    this.wait(1.6);
+    this.say(undefined, `Black water. No up. The company is thrown apart in it like pages.`);
+    this.wait(2);
+    this.act(() => audio.music('vespera'));
+    this.say(undefined, `A voice comes through the water, very soft. It is speaking to Ilm, and only to Ilm.`);
+    this.queue.push({
+      kind: 'wake',
+      who: 'A VOICE IN THE WATER',
+      text: 'Teacher. You have one syllable left, and it hurts to carry. Set it down. I will take the last of it, and you will never have said that to me.',
+      secs: 16,
+      prompt: 'call his name',
+      on: (called) => this.ilmAnswered(called),
+    });
+  }
+
+  /** The second offer, answered: Sera called him in time, or she let him listen. */
+  private ilmAnswered(called: boolean): void {
+    audio.music(null);
+    if (called) {
+      this.say('SERA', `Ilm!`, { left: 'sera', exprL: 'shock', right: undefined });
+      this.wait(1.4);
+      this.say(undefined, `His hand finds her sleeve. Then the water takes them different ways.`);
+    } else {
+      this.act(() => this.flags.add('offer_ilm'));
+      this.wait(1.6);
+      this.say(undefined, `He listens. It is the voice he taught.`);
+      this.wait(2);
+      this.say(undefined, `Where he was there is a book, turning over slowly, going down.`);
+    }
+    this.wait(2);
+    this.act(() => {
+      this.sinkEnd = 0;
+    });
+    this.say(undefined, `Sera sinks. Her lamp is the only light there is, and it is getting smaller.`);
+    this.wait(6);
+    this.act(() => {
+      this.flags.add('broken');
+      this.done = true;
+      this.fadeDir = 1;
+      this.pending = () => this.onDone?.();
+    });
+  }
+
+  /** What stands in the tower in Chapter 14, drawn over the tower and behind the company. */
+  private drawBreaking(s: Screen, t: number, cam: number): void {
+    // The Concordance under the bell, until it is broken; then its wreck.
+    const mx = 204 - cam;
+    if (!this.flags.has('concordance')) {
+      if (mx > -40 && mx < COLS) drawFoe(s, 'concordance', mx, FEET - 25, t, this.flags.has('scribes') ? 'cast' : 'idle');
+    } else {
+      for (let d = 0; d < 30; d++) {
+        const x = mx + d;
+        if (x < 0 || x >= COLS) continue;
+        const hgt = 1 + Math.floor(hash(d, 77) * 3);
+        for (let r = 0; r < hgt; r++) s.set(x, FEET - 2 - r, hash(d, r) > 0.6 ? '=' : hash(d, r) > 0.3 ? '/' : '_', hash(d, r + 9) > 0.7 ? INK.gold : INK.brass, INK.ink);
+      }
+    }
+    // Vespera on the stair.
+    const vx = this.vesperaX - cam;
+    if (this.vesperaX > 0 && vx > -20 && vx < COLS) drawFoe(s, 'vespera1', vx, FEET - 27, t, this.breakT >= 0 || this.cracked ? 'cast' : 'idle');
+    // Tollen in the mouth of the bell, and the line down him.
+    if (this.cracked) {
+      const tx = 253 - cam;
+      if (tx > -16 && tx < COLS) {
+        drawHero(s, 'tollen', tx, 14, t, 'guard', 0, { flip: true });
+        if (Math.sin(t * 9) > -0.6) for (let r = 0; r < 12; r++) s.set(tx + 7 + (r % 3 === 1 ? 1 : 0), 15 + r, r % 3 === 1 ? '\\' : '|', INK.paper);
+      }
+    }
+    // The split in the Ever-Bell.
+    if (this.split) {
+      const bx = 260 - cam;
+      for (let y = 3; y < 18; y++) {
+        const x = bx + Math.round(Math.sin(y * 1.7) * 2);
+        if (x >= 1 && x < COLS - 1) {
+          s.set(x, y, y % 2 ? '/' : '\\', INK.paper, INK.ink);
+          s.set(x + 1, y, ' ', INK.ink, INK.ink);
+        }
+      }
+    }
+  }
+
+  /** Every name at once; the Flood on the map; Sera sinking. Each takes the whole page. */
+  private drawBreakingScreens(s: Screen, t: number): void {
+    if (this.breakT >= 0) {
+      // Names, more and more of them, over everything, until the page is all names and then all light.
+      const k = Math.min(1, this.breakT / 4);
+      for (let y = 3; y <= 47; y++) {
+        const line = EVERY_NAME[(y * 7) % EVERY_NAME.length] + ' \u00b7 ' + EVERY_NAME[(y * 3 + 2) % EVERY_NAME.length] + ' \u00b7 ' + EVERY_NAME[(y * 5 + 1) % EVERY_NAME.length] + ' \u00b7 ';
+        const off = Math.floor(hash(y, 3) * 40 + t * (4 + (y % 5) * 3));
+        for (let x = 0; x < COLS; x++) {
+          if (hash(x >> 2, y) > k * k * 1.15) continue;
+          const ch = line[(x + off) % line.length];
+          const hot = k > 0.8 && bayerAt(x, y) < (k - 0.8) * 5;
+          s.g[y * COLS + x] = 0;
+          s.set(x, y, hot ? ' ' : ch, hot ? INK.paper : k > 0.55 ? INK.paper : INK.gold, hot ? INK.paper : k > 0.6 && hash(x, y + 5) > 0.5 ? INK.brass : INK.ink);
+        }
+      }
+    }
+    if (this.flood >= 0) {
+      s.fill(0, 3, COLS, 45, INK.ink);
+      drawFloodMap(s, t, this.flood);
+      s.text(4, 4, 'THE FLOOD', INK.paper);
+      const where = this.flood < 0.22 ? 'the Bellwold' : this.flood < 0.5 ? 'the Ember Downs' : this.flood < 0.8 ? 'Quire, the Orchard, Saltmere' : this.flood < 1 ? 'the Reedways, and Vell' : 'the Unwritten Sea';
+      s.text(COLS - 4 - where.length, 4, where, INK.frost);
+    }
+    if (this.sink >= 0) {
+      s.fill(0, 3, COLS, 45, INK.ink);
+      // What is in the water with her: pages, going down slower than she is.
+      for (let i = 0; i < 26; i++) {
+        const x = Math.floor(hash(i, 5) * COLS);
+        const y = 3 + Math.floor((hash(i, 9) * 45 + this.sink * (1.5 + hash(i, 2) * 2)) % 45);
+        s.set(x, y, hash(i, 4) > 0.6 ? '=' : hash(i, 4) > 0.3 ? '-' : '.', INK.panel);
+      }
+      // Sera and her lamp: the lamp is the only light, and after the last line it shrinks and goes down.
+      const e = Math.max(0, this.sinkEnd);
+      const r = Math.max(0.5, 9 - e * 1.5);
+      const cx = 80 + Math.round(Math.sin(this.sink * 0.5) * 2);
+      const cy = 18 + Math.min(22, this.sink * 0.35 + e * 2.2);
+      for (let y = 3; y <= 47; y++) for (let x = 0; x < COLS; x++) {
+        const d = Math.hypot((x - cx) / 2, y - cy);
+        if (d > r) continue;
+        const u = d / r + bayerAt(x, y) * 0.3;
+        s.set(x, y, ' ', INK.ink, u < 0.35 ? INK.gold : u < 0.7 ? INK.brass : INK.plum);
+      }
+      s.set(cx, Math.round(cy), 'o', INK.paper, INK.gold);
+      if (r > 3) {
+        // Her shape above the lamp, dark against it: hair going up, an arm down to the handle.
+        const ly = Math.round(cy);
+        for (const [dx, dy, ch] of [[-1, -6, '\\'], [0, -6, '|'], [1, -6, '/'], [-1, -5, '('], [1, -5, ')'], [-1, -4, '/'], [0, -4, '#'], [1, -4, '\\'], [0, -3, '#'], [1, -3, '\\'], [0, -2, '|'], [2, -2, '|'], [2, -1, '|']] as Array<[number, number, string]>) {
+          if (ly + dy >= 3) s.set(cx + dx - 1, ly + dy, ch, INK.ink);
+        }
+      }
+    }
+  }
+
   static bellwold(withOdalys: boolean, withWren: boolean): Walk {
     const w = new Walk('bell');
     w.street = 'belltown';
@@ -3113,6 +3415,13 @@ export class Walk {
 
   private bellTalk(id: string): void {
     const o = !this.odalysAway;
+    if (this.bellStage >= 10) {
+      // Chapter 14: the same tower, a day later.
+      if (id === 'cellar') this.say(undefined, `The cellar steps. Yesterday there were six of them above the water. There are four.`);
+      else if (id === 'weightglass') this.say(undefined, `The weight-glass has gone over its brim. The black has run down the brass and across the floor, and nobody is mopping it.`);
+      else if (id === 'bell' && !this.flags.has('ottilie')) this.say('ILM', `Not past the hammers. Not yet.`, { left: 'ilm', right: 'sera' });
+      return;
+    }
     switch (id) {
       case 'shouter':
         this.say('A WOMAN WITH WAX IN HER EARS', `WHAT? NAMES! EVERY NAME IN THE HILLS! TWICE A DAY! YOU GET USED TO IT!`);
@@ -3277,6 +3586,20 @@ export class Walk {
 
   private bellAfterFight(): void {
     this.fight = null;
+    if (this.bellStage >= 10) {
+      if (!this.flags.has('scribes')) {
+        this.flags.add('scribes');
+        this.say(undefined, `The scribes go down in a spill of ink. The drum goes on turning.`);
+        this.say('OTTILIE QUAIRE', `It doesn’t need them. It only needed to be begun.`, { left: 'ottilie', right: 'linnet' });
+        this.act(() => {
+          this.fight = { foes: ['concordance'], boss: 'concordance', lead: 'The Concordance raises its hammers under the Ever-Bell. Vespera cannot hold a bell and a machine: this one is the company’s.' };
+        });
+      } else {
+        this.flags.add('concordance');
+        this.theBreaking();
+      }
+      return;
+    }
     if (this.bellStage === 0) {
       this.flags.add('deaf');
       this.say(undefined, `The Deaf sit down in the street where they are, and put their hands over their ears, and are quiet.`);
@@ -3300,6 +3623,10 @@ export class Walk {
 
   private bellBeats(): void {
     if (this.busy || this.fadeDir !== 0 || this.fight || this.request) return;
+    if (this.bellStage === 10 && !this.flags.has('ottilie') && this.x + 7 > 128) {
+      this.flags.add('ottilie');
+      this.theConcordance();
+    }
     if (this.bellStage === 0 && !this.flags.has('deaf') && this.x + 7 > 150) {
       this.flags.add('deaf');
       this.say(undefined, `Two townsfolk turn round in the street, wax to the brim of both ears. They are looking at Bryn’s mouth.`);
@@ -3337,6 +3664,7 @@ export class Walk {
   }
 
   private bellHint(): string {
+    if (this.bellStage >= 10) return this.flags.has('ottilie') ? '' : 'The hammering, up under the bell.';
     if (this.bellStage === 0) return this.flags.has('deaf') ? 'The inn, up the street.' : '';
     if (this.bellStage === 1) return !this.flags.has('tollen') ? 'The bell at the top of the street, ringing a name.' : 'The road up to the Ever-Bell.';
     if (!this.flags.has('weight')) return 'The wardens’ weight-glass.';
@@ -3507,6 +3835,16 @@ export class Walk {
   private thin = 0;
   /** How thin Sera was when she came out of the case: she fights the Censor that way (main.ts). */
   worn = 0;
+  /** Chapter 14: seconds into every name at once (-1 before); the Flood on the map, 0 to 1 (-1 off); seconds sinking, and seconds since the last line of it (-1 off). */
+  private breakT = -1;
+  private flood = -1;
+  /** How far the Flood has been told to come: the telling sets the pace, not a clock. */
+  private floodTo = 0;
+  private sink = -1;
+  private sinkEnd = -1;
+  /** Chapter 14: Tollen has gone up into the bell; the bell has split. */
+  private cracked = false;
+  private split = false;
   /** The frame's length, for the things that wear by the clock (Sera in the case). */
   private dt = 0;
   /** Everyone who walks with Sera, kept while the company is split. */
@@ -5541,6 +5879,7 @@ export class Walk {
     else if (this.street === 'belltown') this.drawBelltown(s, t, cam);
     else if (this.street === 'evertower') this.drawEvertower(s, t, cam);
     else this.drawStreet(s, t, st, cam);
+    if (this.mode === 'bell' && this.bellStage >= 10 && this.street === 'evertower') this.drawBreaking(s, t, cam);
     if (this.street !== 'court') weather.drawFogBack(s, 12, FEET + 2, cam);
     if (W) sceneSnap.take(s);
 
@@ -5609,6 +5948,8 @@ export class Walk {
         fine.resolve(s, -1);
       } else s.tracked(72, 36, 'S E R A', INK.gold, 1);
     }
+
+    if (this.breakT >= 0 || this.flood >= 0 || this.sink >= 0) this.drawBreakingScreens(s, t);
 
     this.drawFrame(s, t);
     this.drawHeader(s, st);
@@ -5916,6 +6257,11 @@ export class Walk {
     if ((n.id === 'linnet' || n.id === 'bryn' || n.id === 'wren') && this.flags.has(n.id)) return false;
     if (this.quireGone(n.id) || this.bellGone(n.id)) return false;
     return !this.running || n.id === 'dace';
+  }
+
+  /** The air of the room the company is standing in, if it is a room: a fight indoors has no rain on it. */
+  get indoorAir(): WeatherSet | null {
+    return ['evertower', 'registry', 'stacks', 'lanternroom', 'cellars', 'tollhouse', 'tower'].includes(this.street) ? CLIMATE[this.street] : null;
   }
 
   /** Chapter 12's people who are not there any more: the quay's at night, Ottilie after dusk. */
@@ -6541,7 +6887,7 @@ export class Walk {
     s.text(8, 1, this.named ? 'SERA VELL' : '\u2014', this.named ? INK.gold : INK.bone);
     const title = this.nightT > 0 ? 'THE LETHE-VELL' : this.street === 'tower' ? TOWER_FLOORS[towerFloor(this.x)].name.replace('THE CLOCK TOWER \u00b7 ', '') : st.name;
     s.text(Math.floor((COLS - title.length) / 2), 1, title, INK.bone);
-    const right = this.quiet ? '' : this.mode === 'old' && this.old ? `AN OLD PLACE \u00b7 DANGER ${this.old.level}` : this.mode === 'downs' ? 'CHAPTER 9 \u00b7 THE EMBER DOWNS' : this.mode === 'salt' ? 'CHAPTER 10 \u00b7 SALTMERE' : this.mode === 'glass' ? 'CHAPTER 11 \u00b7 THE GLASS ORCHARD' : this.mode === 'quire' ? 'CHAPTER 12 \u00b7 QUIRE' : this.mode === 'bell' ? 'CHAPTER 13 \u00b7 THE BELLWOLD' : this.mode === 'reed' ? 'CHAPTER 8 \u00b7 THE REEDWAYS' : this.mode === 'scene' ? this.sceneTitle : this.mode === 'fare' ? 'CHAPTER 2 \u00b7 THE FERRY STEPS' : this.mode === 'leave' ? 'CHAPTER 7 \u00b7 LEAVING VELL' : this.mode === 'tower' ? 'CHAPTER 5 \u00b7 THE CLOCK TOWER' : this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
+    const right = this.quiet ? '' : this.mode === 'old' && this.old ? `AN OLD PLACE \u00b7 DANGER ${this.old.level}` : this.mode === 'downs' ? 'CHAPTER 9 \u00b7 THE EMBER DOWNS' : this.mode === 'salt' ? 'CHAPTER 10 \u00b7 SALTMERE' : this.mode === 'glass' ? 'CHAPTER 11 \u00b7 THE GLASS ORCHARD' : this.mode === 'quire' ? 'CHAPTER 12 \u00b7 QUIRE' : this.mode === 'bell' ? (this.bellStage >= 10 ? 'CHAPTER 14 \u00b7 THE BREAKING OF THE BELL' : 'CHAPTER 13 \u00b7 THE BELLWOLD') : this.mode === 'reed' ? 'CHAPTER 8 \u00b7 THE REEDWAYS' : this.mode === 'scene' ? this.sceneTitle : this.mode === 'fare' ? 'CHAPTER 2 \u00b7 THE FERRY STEPS' : this.mode === 'leave' ? 'CHAPTER 7 \u00b7 LEAVING VELL' : this.mode === 'tower' ? 'CHAPTER 5 \u00b7 THE CLOCK TOWER' : this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
     s.text(157 - right.length, 1, right, this.running ? INK.ember : INK.dust);
     s.hline(0, 2, COLS, '-', INK.slate);
   }

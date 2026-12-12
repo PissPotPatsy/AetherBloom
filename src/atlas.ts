@@ -168,3 +168,37 @@ function drawPreview(s: Screen, t: number): void {
   s.text(2, 45, `LOOKING  ${FACING_NAMES[facing].toUpperCase()}${atlas.facing === null ? '' : '  (turned)'}`, INK.bone);
   s.text(2, 48, 'LEFT/RIGHT  light      UP/DOWN  weather      F  turn to look another way      Z/X  back to the atlas', INK.dust);
 }
+
+/**
+ * The Flood, as the map sees it (Chapter 14): the river country going under from the Ever-Bell outward. `k` runs
+ * 0 to 1: everything nearer the bell than the water's front is drawn as it will be after, the rest as it was.
+ */
+export function drawFloodMap(s: Screen, t: number, k: number): void {
+  const bell = PLACES.everbell;
+  let far = 1;
+  for (const [cx, cy] of [[0, 0], [WORLD_W, 0], [0, WORLD_H], [WORLD_W, WORLD_H]]) far = Math.max(far, Math.hypot((cx - bell.x) * 0.6, cy - bell.y));
+  const mx = Math.floor((COLS - WORLD_W * CW) / 2);
+  for (let y = 0; y < WORLD_H; y++) {
+    for (let x = 0; x < WORLD_W; x++) {
+      // The front is not a clean circle: it runs ahead down the valleys.
+      const d = Math.hypot((x - bell.x) * 0.6, y - bell.y) / far + (cellAt(x, y, 1).height - 0.5) * 0.18;
+      const under = d < k;
+      const front = !under && d < k + 0.035;
+      const c = cellAt(x, y, under ? 3 : 1);
+      const [ch, fg, bg] = MARK[c.terrain];
+      const sx = mx + x * CW;
+      const sy = OY + 1 + y * CH;
+      s.fill(sx, sy, CW, CH, front ? INK.frost : bg);
+      if (front) {
+        s.set(sx, sy, Math.sin(t * 7 + x + y) > 0 ? '~' : '-', INK.paper);
+        s.set(sx + 1, sy, '~', INK.bone);
+      } else {
+        s.set(sx, sy, ch, fg);
+        if (c.landmark && c.landmark !== 'shards' && !under) s.set(sx + 1, sy, '@', INK.gold);
+        else if ((x + y) % 2 === 0 && ch !== ' ') s.set(sx + 1, sy, ch, fg);
+      }
+    }
+  }
+  // Where the bell was: one mark, which stays.
+  if (Math.sin(t * 5) > -0.4) s.set(mx + bell.x * CW, OY + 1 + bell.y * CH, k < 1 ? '*' : '.', INK.paper);
+}

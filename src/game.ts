@@ -162,7 +162,7 @@ export function keepRun(b: Battle): void {
 }
 
 /** Who a fight below the streets is against, set by the exploring scene before the fight starts. */
-export const belowSetup: { foes: string[]; lead: string; level?: number; place?: string } = { foes: ['echo', 'wickman'], lead: 'Something comes along the pipes toward the light.' };
+export const belowSetup: { foes: string[]; lead: string; level?: number; place?: string; ally?: 'vespera' } = { foes: ['echo', 'wickman'], lead: 'Something comes along the pipes toward the light.' };
 
 /** Who a fight on the road is against, and where: set by the journey before the fight starts. */
 /** Which boss a boss fight is against, where it came from, and the party's strength for a rehearsal. */
@@ -421,6 +421,8 @@ export class Battle {
   burned = new Set<string>();
   /** Foes let go by name rather than beaten, and blows turned aside. */
   released = 0;
+  /** Someone who stands with the company for this fight without being commanded (Vespera, in Chapter 14). */
+  ally: 'vespera' | null = null;
   private spawned = 0;
   /** The fight ended with a name, not a blow: the last foe standing was given back. */
   endedByName = false;
@@ -530,6 +532,7 @@ export class Battle {
     } else if (encounter === 'under' || encounter === 'guild' || encounter === 'wake' || encounter === 'clock' || encounter === 'downs' || encounter === 'old' || encounter === 'salt' || encounter === 'glass' || encounter === 'quire' || encounter === 'bell') {
       const spots: Array<[number, number]> = belowSetup.foes.length === 2 ? [[24, 19], [56, 17]] : [[16, 19], [40, 16], [64, 19]];
       this.foeLevel = encounter === 'under' || encounter === 'guild' ? undefined : belowSetup.level;
+      this.ally = belowSetup.ally ?? null;
       this.foes = belowSetup.foes.map((id, i) => makeUnit(foeAt(id, this.foeLevel), 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
       this.pushLog(belowSetup.lead, 'lilac');
     } else if (encounter === 'row') {
@@ -582,6 +585,7 @@ export class Battle {
     this.items = ITEMS.map((item) => ({ item, count: inv.items[item.id] ?? 0 })).filter((st) => st.count > 0 || ['tonic', 'ether', 'salt'].includes(st.item.id));
     this.pushLog(this.party.some((u) => u.def.id === 'sera') ? 'Sera lifts the lantern.' : 'No lantern. They fight by what light there is.', 'gold');
     if (encounter === 'wake') this.pushLog('Watch for the tell: Z as a blow lands turns it.', 'dust');
+    this.allyHolds();
     this.start();
   }
 
@@ -726,7 +730,19 @@ export class Battle {
   }
 
   /** At each new round: the lantern burns, and the ground does what it does. */
+  /** Chapter 14: Vespera holds one voice back each round. It is the only thing she does, and she does it well. */
+  private allyHolds(): void {
+    if (this.ally !== 'vespera') return;
+    const loud = this.living('foes').filter((f) => !hasStatus(f, 'silence'));
+    if (!loud.length) return;
+    const f = this.pick(loud);
+    addStatus(f, 'silence', 1);
+    this.pushLog(`Vespera holds ${f.def.short}’s voice back.`, 'lilac');
+    this.emit({ kind: 'buff', target: f, element: 'umbral' });
+  }
+
   private newRound(): void {
+    this.allyHolds();
     const held = heldNames().length;
     if (this.flame > 0 && !this.steady) {
       this.oil = Math.max(0, this.oil - (this.flame * 3 + held * 0.5 + (this.hazard === 'rain' || this.hazard === 'gale' ? 2 : this.hazard === 'still' ? -1 : 0)));

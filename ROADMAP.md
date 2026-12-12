@@ -17,7 +17,7 @@ How to read it:
 
 Built and playable: the prologue in full (Vell at dusk on foot, the Reading, Backwards, the run); Act I's Ferry Steps, Lampwrights' Row (the ward fight), the Oil Market (the Wick-mother) and the Drowned Court (the Warden, Vespera the Veil, the glimpse); Under-Vell (The Long Feed) with the ledger; the first halls of Old Lethe (the Letting Gallery, the Sounding Hall explored, the Kept, the round door); the road across the whole 64×36 world with fights, banter, rumours and first sightings; all sixty-three foes and all sixteen bosses (the late ones only from the codex or the road); levels to 99 with 39 skills; Nan Tolly's and Tamsin Quill's shops with spells; mana on the road and Waystones; the guide (sixteen lessons); weight on every blow; recorded sound; phone play and install.
 
-Not built: Chapter 14 on (the places, foes and bosses of Acts III and IV exist; their people, scenes and choices don't); Vespera as a guest in the party; the Quiet and the sea; the offers; the endings; six of the seven side stories.
+Not built: Act III on, from Chapter 15 (the places, foes and bosses of Acts III and IV exist; their people, scenes and choices don't); Vespera as a guest in the party; the Quiet and the sea; the offers; the endings; six of the seven side stories.
 
 ---
 
@@ -111,7 +111,7 @@ Build each when the first chapter that needs it is built, not before.
 
 ### 2.2 The offers (Acts I to IV)
 - [ ] One night scene shape for all four: the party asleep, Vespera's voice to one of them, the choice to wake them before they answer. Night is required.
-- [x] Ch 7 Odalys (built). - [ ] Ch 14 Ilm, Ch 20 Tollen, Ch 21 Sera (Sera's own: accepting goes straight to the Release ending).
+- [x] Ch 7 Odalys (built). - [x] Ch 14 Ilm (built). - [ ] Ch 20 Tollen, Ch 21 Sera (Sera's own: accepting goes straight to the Release ending).
 - [ ] Whoever goes leaves the roster and is found in the Still, whole, kind and a stranger.
 - [ ] Every consequence listed under the chapters and endings wired to the flag.
 
@@ -227,11 +227,14 @@ Wren and Tollen join. The road already crosses this country; each chapter turns 
 - Knowing departure: rule 7 of the craft guide says dusk means Vell. The Bellwold opens at dusk because The Story has its names rung at dawn and dusk, and the chapter needs both.
 
 ### Chapter 14: The Breaking of the Bell (13:10 to 14:10) · day going black
-- [ ] Ottilie arrives with the Registry barges and **the Concordance**. Linnet calls her Ottilie for the first time.
-- [ ] **Vespera comes to stop her**: the party fights beside the Unmaking, against Ottilie's ink-scribes, while Vespera holds the bell's voice back.
-- [ ] **Boss: the Concordance**, moved from the road. It can't be fully stopped; Tollen throws himself against the bell and cracks.
-- [ ] **Every name at once**: the bell rings; the bell splits.
-- [ ] **The Flood**: the river rises over the hills; the Bellwold, the Downs, then the map go under (an animated map: the world grid switching to the Flood layer, region by region). The party thrown apart.
+- [x] Ottilie arrives with the Registry barges and **the Concordance**. Linnet calls her Ottilie for the first time. Built as `Walk.breaking` (the Bellwold's mode from stage 10, in the Ever-Bell's tower a day later).
+- [x] **Vespera comes to stop her**: the party fights three Ink-scribes beside the Unmaking. Vespera stands on the field behind the company and holds one voice back each round (`Battle.ally`).
+- [x] **Boss: the Concordance**, moved from the road. It can't be fully stopped; Tollen says "Behind me." and goes up into the bell, and cracks. He leaves the company (`tollen:cracked`) until Act III's dive.
+- [x] **Every name at once**: names over the whole page until it is all light; the bell splits.
+- [x] **The Flood**: on the map, from the Ever-Bell outward, at the pace of the telling (`drawFloodMap`). The party thrown apart.
+- [x] **The second offer**, to Ilm, in the water: call his name or let him listen (`offer_ilm`; he leaves the company if he listens).
+- [x] The last image: Sera sinking, her lamp the only light, getting smaller. END OF ACT II.
+- Until Act III exists, the road stays open after the plate as it was before the bell, so the game can be saved. The playable world does not flood yet.
 - [ ] **The second offer** (2.2): Vespera's voice to Ilm alone, as they sink.
 - [ ] Last image: Sera sinking, her lamp the only light, getting smaller. END OF ACT II.
 

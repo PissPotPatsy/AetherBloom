@@ -225,7 +225,7 @@ let tr: { to: Scene; t: number; swapped: boolean } | null = null;
 const saved = new Set<EncounterId>();
 let mapSel = 0;
 let encounter: EncounterId = 'ferry';
-type PlateKind = 'district' | 'court' | 'actEnd' | 'rowEnd' | 'oilEnd';
+type PlateKind = 'district' | 'court' | 'actEnd' | 'act2End' | 'rowEnd' | 'oilEnd';
 let plate: PlateKind = 'district';
 let plateId: EncounterId = 'oil';
 let nextPlate: { kind: PlateKind; id: EncounterId } | null = null;
@@ -719,16 +719,17 @@ function rosterNow(): Hero[] {
   // Wren, from the Glass Orchard on (Chapter 11).
   if (storyFlags.has('wren')) roster.push('wren');
   // Tollen, from the Bellwold on (Chapter 13).
-  if (storyFlags.has('tollen')) roster.push('tollen');
+  if (storyFlags.has('tollen') && !storyFlags.has('tollen:cracked')) roster.push('tollen');
   // In Quire, while the clerks have Sera, the others fight without her (Chapter 12).
   if (storyFlags.has('taken') && !storyFlags.has('freed')) return roster.filter((k) => k !== 'sera' && !(k === 'odalys' && storyFlags.has('offer_odalys')));
   // In the Bellwold, Tollen goes in front: it is his road, and he says so.
-  if (!storyFlags.has('ch13') && roster.includes('tollen')) {
+  if (!storyFlags.has('ch14') && roster.includes('tollen')) {
     roster.splice(roster.indexOf('tollen'), 1);
     roster.splice(1, 0, 'tollen');
   }
   // Whoever took Vespera's offer is gone from the company.
-  return storyFlags.has('offer_odalys') ? roster.filter((k) => k !== 'odalys') : roster;
+  // So is Ilm, if he listened in the water under the Ever-Bell (Chapter 14).
+  return roster.filter((k) => !(k === 'odalys' && storyFlags.has('offer_odalys')) && !(k === 'ilm' && storyFlags.has('offer_ilm')));
 }
 
 function standAgain(): void {
@@ -837,7 +838,8 @@ function placeBattle(): void {
     const place = PLACES[d.place] ?? PLACES.steps;
     const act = d.actNo >= 3 ? 3 : 1;
     const cell = cellAt(place.x, place.y, act);
-    const wx = climateOf(cell, world.story);
+    // A chapter's boss met indoors is fought in that room's air, not the country's weather.
+    const wx = (bossSetup.back === 'walk' && walkFightOn && walk.indoorAir) || climateOf(cell, world.story);
     battleVista = { cell, light: d.actNo >= 3 ? 'dusk' : 'night', outside: wx, act };
     weather.climate(wx, true);
     battle.setGround(hazardFor(cell.terrain, cell.landmark, wx, act));
@@ -867,7 +869,7 @@ function placeBattle(): void {
   const cell = cellAt(at.x, at.y, world.act);
   battleVista = { cell, light: world.light, outside: PRESETS[world.story], act: world.act };
   // The fight is in the world's weather, as it is in this place: not a roll of its own.
-  const wx = climateOf(cell, world.story);
+  const wx = (walkFightOn && walk.indoorAir) || climateOf(cell, world.story);
   weather.climate(wx, true);
   battle.setGround(hazardFor(cell.terrain, cell.landmark, wx, world.act));
 }
@@ -906,7 +908,7 @@ function applyScene(to: Scene): void {
       pendingStage = null;
     }
   }
-  else if (to === 'plate' && nextPlate?.kind === 'actEnd') weather.climate(PRESETS.mist, true);
+  else if (to === 'plate' && (nextPlate?.kind === 'actEnd' || nextPlate?.kind === 'act2End')) weather.climate(PRESETS.mist, true);
   else if (to === 'plate' && nextPlate) {
     const place = PLACES[ENCOUNTER_PLACE[nextPlate.id] ?? 'steps'];
     weather.climate(climateOf(cellAt(place.x, place.y, world.act), world.story), true);
@@ -1131,6 +1133,24 @@ function startGlassOrchard(): void {
 }
 
 /** Chapter 13: the Bellwold, where every name is rung; Tollen joins; Ilm tells it all under the Ever-Bell. */
+/** Chapter 14: the Breaking of the Bell, and the end of Act II. */
+function startBreaking(): void {
+  const w = Walk.breaking(!storyFlags.has('offer_odalys'), storyFlags.has('wren'));
+  w.onDone = () => {
+    storyFlags.add('ch14');
+    storyFlags.add('boss:concordance');
+    storyFlags.add('tollen:cracked');
+    if (w.flags.has('offer_ilm')) storyFlags.add('offer_ilm');
+    journey.beaten.add('concordance');
+    journey.x = PLACES.bellwold.x;
+    journey.y = PLACES.bellwold.y;
+    setRoadCompany(rosterNow());
+    openPlate('act2End', 'court');
+  };
+  nextWalk = w;
+  go('walk');
+}
+
 function startBellwold(): void {
   const w = Walk.bellwold(!storyFlags.has('offer_odalys'), storyFlags.has('wren'));
   w.onDone = () => {
@@ -1299,6 +1319,13 @@ function mapNodes(): MapNode[] {
 }
 
 function plateText(): { kicker: string; title: string; body: string } {
+  if (plate === 'act2End') {
+    return {
+      kicker: 'END OF ACT II',
+      title: 'One lamp, going down.',
+      body: `The Ever-Bell is in pieces under a sea that was not there this morning. Somewhere in that water are ${['two', 'three', 'four'][2 - (storyFlags.has('offer_odalys') ? 1 : 0) - (storyFlags.has('wren') ? 0 : 1)]} people, an old cantor and a cracked bell. ${storyFlags.has('offer_ilm') ? 'Ilm listened.' : 'Ilm’s hand was on her sleeve, and then it was not.'} Sera’s lamp is still lit. Nobody is there to see it.`,
+    };
+  }
   if (plate === 'actEnd') {
     if (!storyFlags.has('offer_odalys')) return ACT_ONE_END;
     return { ...ACT_ONE_END, title: 'Four go down the river.', body: 'Pell\'s ferry goes on down the river with four of them in it. Odalys\'s wrappings are folded on the bench where she slept. Sera keeps them. "She paid her own fare," Pell says, and poles on.' };
@@ -1431,6 +1458,7 @@ function update(dt: number): void {
     belowSetup.foes = walk.fight.foes;
     belowSetup.lead = walk.fight.lead;
     belowSetup.level = walk.fight.level;
+    belowSetup.ally = walk.fight.ally;
     belowSetup.place = walk.old?.name;
     if (walk.fight.boss) {
       bossSetup.id = walk.fight.boss;
@@ -1452,6 +1480,7 @@ function update(dt: number): void {
     explore.update(still || overlay ? 0 : dt, overlay ? { left: false, right: false, up: false, down: false } : held);
     if (explore.battle) {
       belowSetup.foes = explore.battle.foes;
+      belowSetup.ally = undefined;
       belowSetup.level = undefined;
       belowSetup.place = undefined;
       belowSetup.lead = explore.battle.lead;
@@ -1479,6 +1508,7 @@ function update(dt: number): void {
       const f = gallery.fight;
       gallery.fight = null;
       belowSetup.foes = f.foes;
+      belowSetup.ally = undefined;
       belowSetup.level = undefined;
       belowSetup.place = undefined;
       belowSetup.lead = f.lead;
@@ -1571,6 +1601,10 @@ function handleKey(k: string): void {
         break;
       }
       // Chapter 13 begins when the company first comes up into the Bellwold.
+      if (!out && storyFlags.has('ch13') && !storyFlags.has('ch14') && journey.x === PLACES.everbell.x && journey.y === PLACES.everbell.y) {
+        startBreaking();
+        break;
+      }
       if (!out && storyFlags.has('ch12') && !storyFlags.has('ch13') && journey.x === PLACES.bellwold.x && journey.y === PLACES.bellwold.y) {
         startBellwold();
         break;
@@ -1702,6 +1736,10 @@ function handleKey(k: string): void {
           go('battle');
         } else if (plate === 'rowEnd' || plate === 'oilEnd') {
           go('map');
+        } else if (plate === 'act2End') {
+          // Act III is not written yet: until it is, the road stays as it was, and can be saved on.
+          journey.mode = 'map';
+          go('journey');
         } else {
           // Act I ends on the river; Act II begins where Pell ties up.
           startReedways();
@@ -3174,7 +3212,7 @@ function drawBattle(): void {
   if (battleVista) {
     if (battleHall && gallery) gallery.backdrop(screen, t, battleHall.x);
     // An Old Place's fights, and the Glass Orchard's, are fought in the street itself.
-    else if (((encounter === 'old' && oldHere) || encounter === 'glass' || encounter === 'quire' || encounter === 'bell' || (encounter === 'boss' && bossSetup.back === 'walk' && walk.mode === 'quire')) && walkFightOn) walk.backdrop(screen, t);
+    else if (((encounter === 'old' && oldHere) || encounter === 'glass' || encounter === 'quire' || encounter === 'bell' || (encounter === 'boss' && bossSetup.back === 'walk' && (walk.mode === 'quire' || walk.mode === 'bell'))) && walkFightOn) walk.backdrop(screen, t);
     else drawVista(screen, battleVista, t);
     drawFooting(screen, battleVista, t);
   } else {
@@ -3289,6 +3327,8 @@ function drawBattle(): void {
     if (p.def.id === 'sera' && battle.seraWorn > 0 && p.hp > 0) drawWorn(p.x + ox + kx, p.y + oy, pa.w, pa.h, battle.seraWorn);
   }
   if (battle.ward) drawWard(battle.ward, ox, oy);
+  // Chapter 14: Vespera stands with the company, behind it, her veil up, holding a voice back.
+  if (battle.ally === 'vespera') drawFoe(screen, 'vespera1', 138 + ox, 6 + oy, t, 'cast');
   drawAuras();
   if (battle.awaiting && battle.active?.side === 'party' && !startSaid) {
     startSaid = true;
@@ -4104,6 +4144,7 @@ let mapTalkSpoken = 0;
 
 function plateVista(): Vista {
   if (plate === 'actEnd') return { cell: cellAt(PLACES.steps.x, PLACES.steps.y, 1), light: 'dawn', outside: PRESETS.mist, act: 1 };
+  if (plate === 'act2End') return { cell: cellAt(PLACES.everbell.x, PLACES.everbell.y, 3), light: 'night', outside: PRESETS.mist, act: 3 };
   const place = PLACES[ENCOUNTER_PLACE[plateId] ?? 'steps'];
   return { cell: cellAt(place.x, place.y, world.act), light: world.light, outside: PRESETS[world.story], act: world.act };
 }
@@ -4140,7 +4181,7 @@ function drawPlate(): void {
       }
     }
   };
-  const label = 'ACT I';
+  const label = plate === 'act2End' ? 'ACT II' : 'ACT I';
   screen.text(18, 12, label, INK.brass);
   screen.tracked(18, 14, card.kicker, INK.brass, 1);
   const { title, body, total } = plateLines();
@@ -4184,10 +4225,16 @@ function drawPlate(): void {
     drawFoe(screen, 'vespera1', 112, 15, t * 0.6, 'idle');
     caption = 'VESPERA';
   } else {
+    if (plate === 'act2End') {
+      // The end of Act II: Sera, and the lamp.
+      drawHero(screen, 'sera', 115, 19, t * 0.5, 'idle', 1, { lantern: true });
+      caption = 'SERA';
+    } else {
     // The end of the act: Sera, her hand already gone clear, and Ilm, who joins at the water.
     drawHero(screen, 'sera', 106, 19, t * 0.7, 'idle', 1);
     drawHero(screen, 'ilm', 124, 20, t * 0.7, 'idle');
     caption = 'SERA AND ILM';
+    }
   }
   screen.text(103 + Math.floor((40 - caption.length) / 2), 43, caption, INK.dust);
 
@@ -4200,6 +4247,9 @@ function drawPlate(): void {
     screen.text(18, 42, 'Z  FACE THE BELLS     X  MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   } else if (plate === 'district') {
     screen.text(18, 42, 'Z  ENTER THE STREET     X  MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
+  } else if (plate === 'act2End') {
+    screen.text(18, 40, 'The sea is not written yet. Until it is, the road stays as it was.', INK.dust);
+    screen.text(18, 42, 'Z  GO ON', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   } else if (plate === 'rowEnd' || plate === 'oilEnd') {
     screen.text(18, 42, 'Z  BACK TO THE MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   } else {
@@ -4795,6 +4845,7 @@ if (debugHook) {
     nightsSeen: () => nightsSeen(),
     rehearse: (id: string) => rehearse(id),
     under: (state: UnderState) => startUnder(state),
+    places: () => PLACES,
     fightRoad: (foes: string[]) => {
       roadSetup.foes = foes;
       roadSetup.lead = 'A test of the road.';
@@ -4835,7 +4886,7 @@ if (debugHook) {
     storyFlags: () => storyFlags,
     saved: () => saved,
     scene: (id: string) => playScene(({ court: () => courtOffers(true), maud: maudAtHerWindow, aubel: aubelGoesOut, night: nightWithLinnet, knot: () => nightKnot(['bryn', 'linnet', 'ilm', 'odalys']), arm: () => nightArm(['bryn', 'linnet', 'ilm', 'odalys']), hands: () => nightArm(['bryn', 'linnet', 'ilm']), stew: () => nightStew(['bryn', 'linnet', 'ilm', 'odalys']), glass: () => nightGlass(['bryn', 'linnet', 'ilm', 'odalys', 'wren'], !storyFlags.has('grove:let')), tallies: () => nightTallies(['bryn', 'linnet', 'ilm', 'odalys', 'wren']), bell: () => nightBell(['bryn', 'linnet', 'ilm', 'odalys', 'wren', 'tollen']), tollhouse: () => tollhouseHall(true) } as Record<string, () => SceneSpec>)[id](), () => go('map')),
-    chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : n === 8 ? startReedways() : n === 9 ? startDowns() : n === 10 ? startSaltmere() : n === 11 ? startGlassOrchard() : n === 12 ? startQuire() : n === 13 ? startBellwold() : startChapterOne()),
+    chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : n === 8 ? startReedways() : n === 9 ? startDowns() : n === 10 ? startSaltmere() : n === 11 ? startGlassOrchard() : n === 12 ? startQuire() : n === 14 ? startBreaking() : n === 13 ? startBellwold() : startChapterOne()),
     screen,
     state: () => ({ scene, phase: battle.phase, outcome: battle.outcome, awaiting: battle.awaiting, mapSel }),
   };
