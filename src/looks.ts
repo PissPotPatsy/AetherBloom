@@ -108,6 +108,8 @@ const PARTY: Record<string, Look> = {
   bankedFire: L('shell', ember, '^', brass),
   downsAlight: L('nova', ember, '^', gold, true),
   ownName: L('script', ember, '^', gold, true),
+  // The one fire that is asked for: the friend's name written over them in the gold of something kept, not the red of something taken.
+  lastRite: L('script', gold, '^', ember, true),
   saltAsh: L('spray', paper, '.', ember),
   kilnGlaze: L('shell', brass, '=', gold),
   // Ilm: the book, and the weather in it.

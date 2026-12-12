@@ -7,7 +7,7 @@ import { Journey, JourneySnap, companyLevel, setRoadCompany } from './journey';
 import { OLD_PLACES, OldPlace, oldPlaceAt } from './oldplaces';
 import { BOSS_IDS, CREATURE_IDS, Entry, bestiaryEntry } from './lore';
 import { bench, benchBosses, benchCountries, benchCreatures, benchStory, plainTurn } from './sim';
-import { ACT_LEVEL, Growth, LEARN, LEVEL_CAP, TOMES, award, xpToNext } from './levels';
+import { ACT_LEVEL, Growth, LEARN, LEVEL_CAP, TOMES, award, seaLevel, xpToNext } from './levels';
 import { GLYPHS } from './font';
 import { LESSONS, lesson, tips } from './lessons';
 import {
@@ -23,7 +23,7 @@ import {
   Skill,
   Item,
 } from './data';
-import { ACT_ONE_ROSTER, Action, Battle, COMPANY_ROSTER, FxEvent, ILM_BOOK, Pose, ROW_HOUSES, TURN_TIME, Unit, belowSetup, bossSetup, hasStatus, lostSkill, roadSetup, partyLevel, oldRun, applyRun, keepRun } from './game';
+import { ACT_ONE_ROSTER, Action, Battle, COMPANY_ROSTER, FxEvent, ILM_BOOK, Pose, ROW_HOUSES, SEA_FEW, SEA_FIT, TURN_TIME, Unit, belowSetup, bossSetup, hasStatus, lostSkill, roadSetup, partyLevel, oldRun, applyRun, keepRun } from './game';
 import { Fx, SwingKind, TravelStyle } from './fx';
 import { Walk } from './walk';
 import { Gallery } from './gallery';
@@ -32,6 +32,7 @@ import { drawInsert } from './portraits';
 import { aubelGoesOut, tollhouseHall, courtOffers, maudAtHerWindow, nightArm, nightGlass, nightKnot, nightStew, nightTallies, nightWithLinnet, nightBell } from './scenes';
 import type { SceneSpec } from './walk';
 import { Explore, UnderState, restoreUnderSeen, underSeen } from './explore';
+import { Dive, DiveKind } from './dive';
 import { NAMES, fateOf, learn, ledgerSnapshot, restoreLedger, setFate } from './ledger';
 import { DARK_BORN as DARK_SET, GOALS, GOAL_COST, GOAL_LABEL, Goal, LANTERN_X, hazardFor, pairName, teamDesc } from './tactics';
 import { PRESETS, weather } from './weather';
@@ -39,7 +40,7 @@ import { ENCOUNTER_PLACE, PLACES, cellAt, climateOf, world } from './world';
 import { Vista, drawFooting, drawVista } from './backdrops';
 import { atlas, atlasKey, drawAtlas } from './atlas';
 import { BarkKind, MAP_TALK, NARRATOR, PERSONAS, bark } from './personality';
-import { ACT_ONE_STOCK, TAMSIN_STOCK, GEAR, REWARD, canWear, diff, equipPiece, equippedDef, gear, inv, lightBy, owns, setInventory, traitText, unwear } from './shop';
+import { ACT_ONE_STOCK, TAMSIN_STOCK, GEAR, REWARD, canWear, diff, equipPiece, equippedDef, gaps, gear, inv, lightBy, owns, setInventory, traitText, unwear } from './shop';
 import type { HeroKey as Hero } from './data';
 import { ITEMS as ALL_ITEMS } from './data';
 import { Material, Room, Surface, TrackId, Weapon, audio, trackShapes } from './audio';
@@ -64,7 +65,7 @@ import {
   autoHit,
 } from './ui';
 
-type Scene = 'title' | 'walk' | 'prologue' | 'map' | 'plate' | 'battle' | 'results' | 'defeat' | 'codex' | 'shop' | 'atlas' | 'explore' | 'journey' | 'gallery';
+type Scene = 'title' | 'walk' | 'prologue' | 'map' | 'plate' | 'battle' | 'results' | 'defeat' | 'codex' | 'shop' | 'atlas' | 'explore' | 'journey' | 'gallery' | 'dive';
 
 const canvas = document.getElementById('screen') as HTMLCanvasElement;
 const screen = new Screen(canvas);
@@ -119,8 +120,43 @@ const fromWalk = (): boolean => !rehearsing && (battle.encounter === 'wake' || b
 
 /** Go down into Under-Vell: dry in Act I, drowned in Act III. */
 function startUnder(state: UnderState): void {
-  explore = new Explore(state, storyFlags);
+  // After the Flood Sera goes down alone, or with whoever she has found: nobody else speaks down there.
+  explore = new Explore(state, storyFlags, true, storyFlags.has('ch15') ? rosterNow().map((k) => k.toUpperCase()) : null);
   go('explore');
+}
+
+/** The dive in hand (Act III), and where on the sea it was made. */
+let dive: Dive | null = null;
+
+/** Z over the shallows, aboard the Quiet: down the rope. Over the Oil Market it is the stair into Under-Vell. */
+function startDive(): void {
+  const c = journey.cell;
+  if (journey.x === PLACES.market.x && journey.y === PLACES.market.y) {
+    startUnder('drowned');
+    return;
+  }
+  const kind: DiveKind = c.name === 'The Drowned Registry' ? 'registry' : c.region === 'bellwold' ? 'shards' : c.region === 'vell' ? 'vell' : c.name.startsWith('Drowned ') ? 'hamlet' : 'road';
+  const key = `dive:${journey.x},${journey.y}`;
+  // What is down there to bring up, once: more at a named place than under an empty road.
+  const marks = storyFlags.has(key) ? 0 : (kind === 'road' ? 12 : 30) + ((journey.x * 7 + journey.y * 13) % 5) * 6;
+  dive = new Dive(kind, c.name, marks, 0.7 + inv.light / 100);
+  go('dive');
+}
+
+function finishDive(): void {
+  if (!dive) return;
+  if (dive.out === 'hauled') {
+    lightBy(-8);
+    journey.note = 'The light goes. Pell hauls her up by the rope, hand over hand, and says nothing about it.';
+  } else if (dive.found) {
+    inv.marks += dive.marks;
+    storyFlags.add(`dive:${journey.x},${journey.y}`);
+    journey.note = `Back aboard, with ${dive.marks} marks out of ${dive.name}.`;
+    audio.sfx('coins');
+  } else journey.note = 'Back aboard. Pell coils the rope.';
+  dive = null;
+  journey.mode = 'map';
+  go('journey');
 }
 /** A saved walk to put back on the next walking scene, instead of a new game. */
 let restoreWalk: WalkSnap | null = null;
@@ -714,6 +750,8 @@ let rehearseLevel = 0;
 
 /** Who fights: the four of Act I, and Ilm once he has joined them at the water (or in a rehearsal of a later act). */
 function rosterNow(): Hero[] {
+  // After the Flood the company is whoever Sera has found again.
+  if (storyFlags.has('ch15')) return COMPANY.filter((k) => k === 'sera' || storyFlags.has(`found:${k}`));
   if (rehearsing) return rehearseLevel >= 20 ? COMPANY_ROSTER : ACT_ONE_ROSTER;
   const roster: Hero[] = storyFlags.has('ilm') ? [...COMPANY_ROSTER] : [...ACT_ONE_ROSTER];
   // Wren, from the Glass Orchard on (Chapter 11).
@@ -842,7 +880,8 @@ function placeBattle(): void {
     const wx = (bossSetup.back === 'walk' && walkFightOn && walk.indoorAir) || climateOf(cell, world.story);
     battleVista = { cell, light: d.actNo >= 3 ? 'dusk' : 'night', outside: wx, act };
     weather.climate(wx, true);
-    battle.setGround(hazardFor(cell.terrain, cell.landmark, wx, act));
+    // Hesk's asking is after the Kiln is out: there is no heat off it.
+    battle.setGround(bossSetup.asking ? null : hazardFor(cell.terrain, cell.landmark, wx, act));
     return;
   }
   if (encounter === 'old' && oldHere) {
@@ -864,7 +903,8 @@ function placeBattle(): void {
     return;
   }
   const place = PLACES[ENCOUNTER_PLACE[encounter] ?? 'steps'];
-  const at = debugCell ?? { x: place.x, y: place.y };
+  // The Kiln Island's own fights are fought on the island, not where Chapter 13's were.
+  const at = debugCell ?? (walkFightOn && walk.street === 'kilnisle' ? { x: PLACES.greatkiln.x, y: PLACES.greatkiln.y } : { x: place.x, y: place.y });
   world.at = at;
   const cell = cellAt(at.x, at.y, world.act);
   battleVista = { cell, light: world.light, outside: PRESETS[world.story], act: world.act };
@@ -893,6 +933,7 @@ function roomFor(to: Scene): Room {
 
 function applyScene(to: Scene): void {
   scene = to;
+  syncWorld();
   audio.setRoom(roomFor(to));
   audio.surface = to === 'explore' ? 'wet' : 'stone';
   // The company draws as the fight opens (a beat in, once the screen has turned).
@@ -1133,6 +1174,72 @@ function startGlassOrchard(): void {
 }
 
 /** Chapter 13: the Bellwold, where every name is rung; Tollen joins; Ilm tells it all under the Ever-Bell. */
+/** What the story's flags mean for the world outside the story: the Flood on the map, the Quiet, and what Sera has lost. */
+let seaOn = false;
+function syncWorld(): void {
+  const sea = storyFlags.has('ch15');
+  if (sea) world.act = 3;
+  else if (seaOn) world.act = 1;
+  seaOn = sea;
+  journey.quiet = sea;
+  // What Sera lost comes back by the islands she has been to, whether or not anyone was there to be found:
+  // a company that answered the voice must still be able to finish.
+  const been = islesDone();
+  gaps.skills = sea ? (been >= 3 ? 0 : been >= 1 ? 1 : 2) : 0;
+  gaps.cap = sea ? Math.min(100, 50 + been * 10) : 100;
+  gaps.ilm = sea && !storyFlags.has('found:ilm');
+  if (inv.light > gaps.cap) inv.light = gaps.cap;
+  journey.isles = sea ? { kiln: storyFlags.has('ch16') ? 'done' : 'open' } : {};
+}
+
+/** Act III's islands, in any order: the Kiln Island, the Drowned Registry, the Glass Reef, the Bell Shards. */
+const ISLES = ['ch16', 'ch17', 'ch18', 'ch19'];
+const islesDone = (): number => ISLES.filter((f) => storyFlags.has(f)).length;
+
+/** Chapter 16: the Kiln Island. Odalys at the Great Kiln's mouth; the Overfed Kiln; Hesk asks. */
+function startKilnIsland(): void {
+  const w = Walk.kilnIsle(!storyFlags.has('offer_odalys'), seaLevel(islesDone()));
+  w.onDone = () => {
+    isleSync();
+    storyFlags.add('ch16');
+    storyFlags.add('boss:overfedkiln');
+    journey.beaten.add('overfedkiln');
+    journey.beaten.add('hesk2');
+    if (storyFlags.has('found:odalys') && !(inv.spells.odalys ?? []).includes('t_lastrite')) inv.spells.odalys = [...(inv.spells.odalys ?? []), 't_lastrite'];
+    journey.launchNear(PLACES.kilnhold.x, PLACES.kilnhold.y);
+    journey.mode = 'map';
+    journey.note = storyFlags.has('found:odalys') ? 'Odalys is aboard. She sits in the bow, downwind.' : 'The Kiln Island, astern. No smoke over it.';
+    go('journey');
+  };
+  nextWalk = w;
+  go('walk');
+}
+
+/** On the Kiln Island: what is opened along the way is the story's at once, and Odalys is in the company from the moment she turns round. */
+function isleSync(): void {
+  if (scene !== 'walk' || walk.street !== 'kilnisle') return;
+  for (const f of walk.flags) if ((f.startsWith('side:') || f.startsWith('kiln:')) && !storyFlags.has(f)) storyFlags.add(f);
+  if (walk.flags.has('found:odalys') && !storyFlags.has('found:odalys')) {
+    storyFlags.add('found:odalys');
+    inv.levels.odalys = { lv: Math.max(inv.levels.odalys?.lv ?? 1, joiningLevel('odalys')), xp: 0 };
+  }
+}
+
+/** Chapter 15: the Shoal. Sera alone; Vespera; Pell and the Quiet. The sea opens. */
+function startShoal(): void {
+  const w = Walk.shoal();
+  w.onDone = () => {
+    storyFlags.add('ch15');
+    for (const f of w.flags) if (f.startsWith('lamps:')) storyFlags.add(f);
+    journey.launchNear(PLACES.everbell.x, PLACES.everbell.y);
+    journey.mode = 'map';
+    journey.note = 'Aboard the Quiet. Open water is hers, and nothing at sea can see a boat that was never named.';
+    go('journey');
+  };
+  nextWalk = w;
+  go('walk');
+}
+
 /** Chapter 14: the Breaking of the Bell, and the end of Act II. */
 function startBreaking(): void {
   const w = Walk.breaking(!storyFlags.has('offer_odalys'), storyFlags.has('wren'));
@@ -1455,14 +1562,23 @@ function update(dt: number): void {
   if (scene === 'walk' && walk.fight && !tr && !walkFightOn) {
     // A chapter's fight, started from the street: the Smoothfaces past the lantern, the Sentries in the tower, the Hour-Keeper.
     walkFightOn = true;
+    isleSync();
     belowSetup.foes = walk.fight.foes;
     belowSetup.lead = walk.fight.lead;
     belowSetup.level = walk.fight.level;
     belowSetup.ally = walk.fight.ally;
-    belowSetup.place = walk.old?.name;
+    belowSetup.company = walk.fight.sea ? walk.fight.company ?? rosterNow().length : undefined;
+    belowSetup.place = walk.old?.name ?? (walk.street === 'kilnisle' ? 'THE KILN ISLAND' : walk.street === 'shoal' ? 'THE SHOAL' : undefined);
     if (walk.fight.boss) {
       bossSetup.id = walk.fight.boss;
       bossSetup.back = 'walk';
+      // An island of the sea stands at the sea's level, against whoever Sera has with her.
+      bossSetup.level = walk.fight.sea ? walk.fight.level : undefined;
+      bossSetup.company = walk.fight.sea ? walk.fight.company ?? rosterNow().length : undefined;
+      bossSetup.asking = !!walk.fight.asking;
+      // An asking pays nothing. A boss of the sea pays by the level it stood at.
+      if (walk.fight.asking) REWARD.boss = 0;
+      else if (walk.fight.sea && walk.fight.level) REWARD.boss = Math.round(8 * (10 + 1.5 * walk.fight.level));
       encounter = 'boss';
     } else encounter = walk.mode === 'tower' ? 'clock' : walk.mode === 'downs' ? 'downs' : walk.mode === 'salt' ? 'salt' : walk.mode === 'glass' ? 'glass' : walk.mode === 'quire' ? 'quire' : walk.mode === 'bell' ? 'bell' : walk.mode === 'old' ? 'old' : 'wake';
     // Marks by the level fought at, like the road's; an Old Place pays half again, for the grind it asks.
@@ -1481,6 +1597,7 @@ function update(dt: number): void {
     if (explore.battle) {
       belowSetup.foes = explore.battle.foes;
       belowSetup.ally = undefined;
+      belowSetup.company = undefined;
       belowSetup.level = undefined;
       belowSetup.place = undefined;
       belowSetup.lead = explore.battle.lead;
@@ -1491,12 +1608,17 @@ function update(dt: number): void {
     } else if (explore.leaving) {
       explore.leaving = false;
       explore = null;
-      go('map');
+      // After the Flood the way out of Under-Vell is up the rope to the Quiet.
+      go(storyFlags.has('ch15') ? 'journey' : 'map');
     } else if (explore.descend) {
       explore.descend = false;
       gallery = new Gallery('letting', explore.flags, false, storyFlags.has('ilm'));
       go('gallery');
     }
+  }
+  if (scene === 'dive' && dive && !tr) {
+    dive.update(still || overlay ? 0 : dt, held);
+    if (dive.out) finishDive();
   }
   if (scene === 'gallery' && gallery && !tr) {
     gallery.update(still || overlay ? 0 : dt, overlay ? { left: false, right: false } : held);
@@ -1509,6 +1631,7 @@ function update(dt: number): void {
       gallery.fight = null;
       belowSetup.foes = f.foes;
       belowSetup.ally = undefined;
+      belowSetup.company = undefined;
       belowSetup.level = undefined;
       belowSetup.place = undefined;
       belowSetup.lead = f.lead;
@@ -1584,6 +1707,9 @@ function handleKey(k: string): void {
     case 'atlas':
       if (atlasKey(k) === 'leave') go(atlas.back as Scene);
       break;
+    case 'dive':
+      dive?.key(k);
+      break;
     case 'journey': {
       const was = [journey.x, journey.y];
       const out = journey.key(k);
@@ -1601,6 +1727,11 @@ function handleKey(k: string): void {
         break;
       }
       // Chapter 13 begins when the company first comes up into the Bellwold.
+      // A save from between the acts: the next step is the shoal.
+      if (!out && storyFlags.has('ch14') && !storyFlags.has('ch15')) {
+        startShoal();
+        break;
+      }
       if (!out && storyFlags.has('ch13') && !storyFlags.has('ch14') && journey.x === PLACES.everbell.x && journey.y === PLACES.everbell.y) {
         startBreaking();
         break;
@@ -1626,8 +1757,10 @@ function handleKey(k: string): void {
       }
       if (out?.kind === 'leave') overlay = { kind: 'pause', sel: 0 };
       else if (out?.kind === 'shop') openShop(out.keeper, 'journey');
+      else if (out?.kind === 'dive') startDive();
+      else if (out?.kind === 'land') startKilnIsland();
       else if (out?.kind === 'boss') {
-        bossSetup.id = out.id;
+        bossSetup.id = out.id; bossSetup.level = undefined; bossSetup.company = undefined; bossSetup.asking = false;
         bossSetup.back = 'road';
         REWARD.boss = 0;
         encounter = 'boss';
@@ -1737,9 +1870,7 @@ function handleKey(k: string): void {
         } else if (plate === 'rowEnd' || plate === 'oilEnd') {
           go('map');
         } else if (plate === 'act2End') {
-          // Act III is not written yet: until it is, the road stays as it was, and can be saved on.
-          journey.mode = 'map';
-          go('journey');
+          startShoal();
         } else {
           // Act I ends on the river; Act II begins where Pell ties up.
           startReedways();
@@ -1910,7 +2041,8 @@ function pauseOptions(): Array<{ label: string; ok: boolean }> {
   return [
     { label: 'RESUME', ok: true },
     ...(scene === 'map' ? [{ label: "NAN TOLLY'S STALL", ok: true }] : []),
-    ...(scene === 'journey' ? [{ label: 'MAP OF VELL', ok: true }] : []),
+    // Vell is under the sea after the Flood: there is no map of it to go back to.
+    ...(scene === 'journey' && !storyFlags.has('ch15') ? [{ label: 'MAP OF VELL', ok: true }] : []),
     { label: 'SAVE', ok: canSave },
     { label: 'LOAD', ok: true },
     { label: audio.muted ? 'SOUND: OFF' : 'SOUND: ON', ok: true },
@@ -2954,6 +3086,7 @@ function render(): void {
   else if (scene === 'prologue') drawPrologue();
   else if (scene === 'map') drawMap();
   else if (scene === 'atlas') drawAtlas(screen, t);
+  else if (scene === 'dive' && dive) dive.draw(screen, t);
   else if (scene === 'journey') journey.draw(screen, t);
   else if (scene === 'plate') drawPlate();
   else if (scene === 'battle') drawBattle();
@@ -3200,6 +3333,8 @@ function drawAuras(): void {
 function toScriptChar(): string {
   return toScript('aeilnorstu'[Math.floor(Math.random() * 10)]);
 }
+/** Light to dark, for shading a pale field by steps (the Kiln Island's fights). */
+const ASH_LADDER: number[] = [INK.paper, INK.bone, INK.dust, INK.slate, INK.panel, INK.ink];
 let battleMarkClock = 0;
 let battleMarkSeed = 0;
 let lastCast: { x: number; y: number; name: string } | null = null;
@@ -3236,11 +3371,22 @@ function drawBattle(): void {
 
   // The lantern's reach: past it the field goes to dark, in a dither, and what stands there is a shape.
   if (battle.revealed <= 0) {
+    const ashDay = walkFightOn && walk.street === 'kilnisle';
     const edge = LANTERN_X - battle.reach();
     for (let y = 4; y < 37; y++) {
       for (let x = 0; x < Math.min(COLS, edge + 2); x++) {
         const k = Math.min(0.72, Math.max(0, (edge - x + 2) / 22) * 0.72 + (battle.flame === 0 ? 0.12 : 0));
-        if (bayerAt(x, y) < k) {
+        if (ashDay) {
+          // Under the Kiln Island's ash sky the dark comes down a step at a time, like dusk: black squares on a
+          // white sky would be noise. Each cell goes one or two shades down, dithered only between neighbours.
+          const steps = Math.floor((k / 0.72) * 2 + bayerAt(x, y) * 0.999);
+          if (steps > 0) {
+            const i = y * COLS + x;
+            const at = ASH_LADDER.indexOf(screen.bg[i]);
+            if (at >= 0) screen.bg[i] = ASH_LADDER[Math.min(ASH_LADDER.length - 1, at + steps)];
+            else if (steps > 1) screen.bg[i] = INK.panel;
+          }
+        } else if (bayerAt(x, y) < k) {
           const i = y * COLS + x;
           screen.g[i] = 0;
           screen.bg[i] = INK.ink;
@@ -3436,7 +3582,7 @@ function targetList(): Unit[] {
   if (targetSide === 'foes') return battle.living('foes');
   // On the Row, Ilm can be healed like anyone in the party.
   const ward = battle.ward && battle.ward.hp > 0 ? [battle.ward] : [];
-  if (pendingItem?.id === 'tonic') return [...battle.party, ...ward];
+  if (pendingItem?.id === 'tonic' || pendingSkill?.id === 'lastRite') return [...battle.party, ...ward];
   return [...battle.living('party'), ...ward];
 }
 
@@ -3694,7 +3840,7 @@ function commitWin(): void {
     for (const u of [...battle.party, ...battle.reserve]) inv.mana[u.def.id as Hero] = u.mp;
   }
   // Only whoever stood in the light during the fight learns from it.
-  growth = rehearsing ? [] : award(inv.levels, battle.foes.map((f) => f.def.id), [...battle.fought] as Hero[], COMPANY.filter((h) => battle.party.concat(battle.reserve).some((u) => u.def.id === h)), battle.released ? 1.25 : 1, battle.foeLevel);
+  growth = rehearsing || battle.asking ? [] : award(inv.levels, battle.foes.map((f) => f.def.id), [...battle.fought] as Hero[], COMPANY.filter((h) => battle.party.concat(battle.reserve).some((u) => u.def.id === h)), battle.released ? 1.25 : 1, battle.foeLevel);
   if (growth.some((g) => g.to > g.from)) audio.sfx('confirm');
   // A street saved, a boss ended: the Lantern burns stronger for it.
   if (!rehearsing) {
@@ -4248,7 +4394,6 @@ function drawPlate(): void {
   } else if (plate === 'district') {
     screen.text(18, 42, 'Z  ENTER THE STREET     X  MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   } else if (plate === 'act2End') {
-    screen.text(18, 40, 'The sea is not written yet. Until it is, the road stays as it was.', INK.dust);
     screen.text(18, 42, 'Z  GO ON', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   } else if (plate === 'rowEnd' || plate === 'oilEnd') {
     screen.text(18, 42, 'Z  BACK TO THE MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
@@ -4607,7 +4752,7 @@ function rehearse(id: string): void {
     pendingStage = id;
     return;
   }
-  bossSetup.id = id;
+  bossSetup.id = id; bossSetup.level = undefined; bossSetup.company = undefined; bossSetup.asking = false;
   encounter = 'boss';
   newBattle();
   go('battle');
@@ -4633,8 +4778,15 @@ function drawList(labels: string[]): void {
 }
 
 function drawCodexParty(): void {
-  drawList(CODEX_HEROES.map((h) => h.title.split(' · ')[0]));
+  // The menus with holes: where Ilm's name was, only I—.
+  drawList(CODEX_HEROES.map((h) => (gaps.ilm && h.key === 'ilm' ? 'I\u2014' : h.title.split(' · ')[0])));
   const entry = CODEX_HEROES[Math.min(codexIdx, CODEX_HEROES.length - 1)];
+  if (gaps.ilm && entry.key === 'ilm') {
+    screen.fill(39, 13, 30, 28, INK.ink);
+    screen.text(74, 13, 'I\u2014', INK.ink);
+    screen.paragraph(74, 17, 52, 'There was someone who read. The name stops there, like a page torn down the fold.', INK.slate, 4);
+    return;
+  }
   const def = equippedDef(entry.key);
   const rec = inv.levels[entry.key];
   screen.fill(39, 13, 30, 28, INK.ink);
@@ -4735,6 +4887,7 @@ function frame(now: number): void {
     wrenJoining();
     quireSplit();
     tollenJoining();
+    isleSync();
   }
   // How far the glass has climbed Wren's arms, by what was chosen in the Glass Orchard (and, in it, as it is chosen).
   env.glass = wrenGlass({ has: (k: string) => storyFlags.has(k) || (scene === 'walk' && walk.mode === 'glass' && walk.flags.has(k)) });
@@ -4829,6 +4982,34 @@ if (debugHook) {
         belowSetup.foes = foes;
         belowSetup.level = level;
       }, level, runs, roster),
+    /** The sea's dials, to try settings on the bench before writing them down. */
+    seaDials: () => ({ few: SEA_FEW, fit: SEA_FIT }),
+    /** A fight of the sea benched as it is met: at a level, by whoever is aboard, with what Sera has lost (skills, and half the Lantern). */
+    benchSea: (foes: string[], level: number, runs = 24, roster: Hero[] = ['sera'], lost = 2, boss = false, company = roster.length) => {
+      const was = { ...gaps };
+      const light = inv.light;
+      gaps.skills = lost;
+      inv.light = Math.min(inv.light, 50 + (2 - lost) * 10);
+      const r = boss
+        ? bench(`sea:${foes[0]}@${level} ${roster.join('+')}`, 'boss', () => {
+            bossSetup.id = foes[0];
+            bossSetup.back = 'codex';
+            bossSetup.level = level;
+            bossSetup.company = company;
+            bossSetup.asking = false;
+          }, level, runs, roster, 'kiln')
+        : bench(`sea:${foes.join('+')}@${level} ${roster.join('+')}`, 'bell', () => {
+            belowSetup.foes = foes;
+            belowSetup.level = level;
+            belowSetup.company = company;
+          }, level, runs, roster);
+      belowSetup.company = undefined;
+      Object.assign(gaps, was);
+      inv.light = light;
+      bossSetup.level = undefined;
+      bossSetup.company = undefined;
+      return r;
+    },
     bench: (what: 'creatures' | 'bosses' | 'story' | 'countries', runs?: number, only?: string[]) => (what === 'story' ? benchStory(runs) : what === 'bosses' ? benchBosses(runs, only) : what === 'countries' ? benchCountries(runs, only) : benchCreatures(runs, only)),
     codexAt: (tab: number, idx: number) => {
       codexTab = tab;
@@ -4846,6 +5027,19 @@ if (debugHook) {
     rehearse: (id: string) => rehearse(id),
     under: (state: UnderState) => startUnder(state),
     places: () => PLACES,
+    dive: () => dive,
+    terrainAt: (x: number, y: number) => cellAt(x, y, world.act).terrain,
+    cellName: (x: number, y: number) => cellAt(x, y, world.act).name,
+    /** Aboard the Quiet where she was launched, with the world as the story's flags make it. */
+    toSea: () => {
+      syncWorld();
+      journey.launchNear(PLACES.everbell.x, PLACES.everbell.y);
+      journey.mode = 'map';
+      go('journey');
+    },
+    worldAct: () => world.act,
+    gaps: () => gaps,
+    def: (k: Hero) => equippedDef(k),
     fightRoad: (foes: string[]) => {
       roadSetup.foes = foes;
       roadSetup.lead = 'A test of the road.';
@@ -4886,7 +5080,7 @@ if (debugHook) {
     storyFlags: () => storyFlags,
     saved: () => saved,
     scene: (id: string) => playScene(({ court: () => courtOffers(true), maud: maudAtHerWindow, aubel: aubelGoesOut, night: nightWithLinnet, knot: () => nightKnot(['bryn', 'linnet', 'ilm', 'odalys']), arm: () => nightArm(['bryn', 'linnet', 'ilm', 'odalys']), hands: () => nightArm(['bryn', 'linnet', 'ilm']), stew: () => nightStew(['bryn', 'linnet', 'ilm', 'odalys']), glass: () => nightGlass(['bryn', 'linnet', 'ilm', 'odalys', 'wren'], !storyFlags.has('grove:let')), tallies: () => nightTallies(['bryn', 'linnet', 'ilm', 'odalys', 'wren']), bell: () => nightBell(['bryn', 'linnet', 'ilm', 'odalys', 'wren', 'tollen']), tollhouse: () => tollhouseHall(true) } as Record<string, () => SceneSpec>)[id](), () => go('map')),
-    chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : n === 8 ? startReedways() : n === 9 ? startDowns() : n === 10 ? startSaltmere() : n === 11 ? startGlassOrchard() : n === 12 ? startQuire() : n === 14 ? startBreaking() : n === 13 ? startBellwold() : startChapterOne()),
+    chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : n === 8 ? startReedways() : n === 9 ? startDowns() : n === 10 ? startSaltmere() : n === 11 ? startGlassOrchard() : n === 12 ? startQuire() : n === 16 ? startKilnIsland() : n === 15 ? startShoal() : n === 14 ? startBreaking() : n === 13 ? startBellwold() : startChapterOne()),
     screen,
     state: () => ({ scene, phase: battle.phase, outcome: battle.outcome, awaiting: battle.awaiting, mapSel }),
   };

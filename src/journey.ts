@@ -4,7 +4,7 @@ import type { HeroKey } from './data';
 import { KIN } from './kin';
 import { NAMES, knows, learn } from './ledger';
 import { COLS, INK, ROWS, Screen } from './render';
-import { inv, lightBy, manaShare } from './shop';
+import { gaps, inv, lightBy, manaShare } from './shop';
 import { REGION_LEVEL, TIER_LEVEL } from './levels';
 import { OLD_PLACES } from './oldplaces';
 import { HAMLETS, PLACES, Region, Terrain, WORLD_H, WORLD_W, cellAt, climateOf, world } from './world';
@@ -229,7 +229,7 @@ const MARK: Partial<Record<Terrain, [string, number, number]>> = {
   shallows: ['~', INK.dust, INK.panel], island: ['o', INK.bone, INK.slate], reef: ['*', INK.frost, INK.plum], inksea: ['~', INK.rose, INK.ink], edge: ['*', INK.paper, INK.lilac],
 };
 
-export type JourneyOut = { kind: 'fight'; foes: string[]; lead: string; place: string; names?: string[]; level?: number } | { kind: 'boss'; id: string } | { kind: 'shop'; keeper: 'tamsin' } | { kind: 'leave' } | null;
+export type JourneyOut = { kind: 'fight'; foes: string[]; lead: string; place: string; names?: string[]; level?: number } | { kind: 'boss'; id: string } | { kind: 'shop'; keeper: 'tamsin' } | { kind: 'dive' } | { kind: 'land'; isle: 'kiln' } | { kind: 'leave' } | null;
 
 /** Who waits at a place on the road, the first time the party comes to it. */
 export const ROAD_BOSSES: Record<string, { id: string; intro: Line[] }> = {
@@ -339,11 +339,72 @@ export class Journey {
   }
 
   /** One step: where it lands, and what happens there. */
+  /** Act III: the company is aboard the Quiet, Pell's ferry, which sails the sea the Flood left. Set by main.ts from the story. */
+  quiet = false;
+  /** The islands of the sea whose chapters are written: open to land on, or done and left alone. Set by main.ts from the story. */
+  isles: Record<string, 'open' | 'done' | undefined> = {};
+
+  /** Put the Quiet on the water nearest a place (the shoal Sera woke on is inland of its own island). */
+  launchNear(px: number, py: number): void {
+    let best: [number, number] | null = null;
+    let bd = Infinity;
+    for (let y = 0; y < WORLD_H; y++) {
+      for (let x = 0; x < WORLD_W; x++) {
+        const t = cellAt(x, y, 3).terrain;
+        if (t !== 'sea' && t !== 'shallows') continue;
+        const d = Math.hypot(x - px, y - py);
+        if (d < bd) {
+          bd = d;
+          best = [x, y];
+        }
+      }
+    }
+    if (best) [this.x, this.y] = best;
+  }
+
+  /** A step aboard the Quiet: the sea and the shallows are hers; the reef, the Ink Sea and the edge are not; the islands open as their chapters are written. */
+  private sail(nx: number, ny: number): JourneyOut {
+    const to = cellAt(nx, ny, world.act);
+    if (to.name === 'The Kiln Island' && this.isles.kiln) {
+      if (this.isles.kiln === 'open') return { kind: 'land', isle: 'kiln' };
+      this.note = 'The Kiln Island. No smoke over it. Pell holds the Quiet off. “She’s asking them now. Let her work.”';
+      return null;
+    }
+    if (to.terrain !== 'sea' && to.terrain !== 'shallows') {
+      this.note =
+        to.terrain === 'edge'
+          ? 'Past here the world is not sung yet.'
+          : to.terrain === 'reef'
+            ? 'The reef. Pell will not take the Quiet over it.'
+            : to.terrain === 'inksea'
+              ? 'The Ink Sea. Pell looks at it for a while, and turns the bow. “Not with one aboard.”'
+              : `${to.name}. Pell holds the Quiet off it with the pole. “Not that one. Not yet.”`;
+      // A named place is still seen, the first time, from the water.
+      if (to.landmark && SIGHTS[to.landmark] && !this.seen.has(to.landmark)) {
+        this.seen.add(to.landmark);
+        this.sightOf = to.landmark;
+        this.mode = 'sight';
+        this.lines = [{ who: to.name.toUpperCase(), text: SIGHTS[to.landmark] }];
+        this.lineAt = 0;
+        this.after = null;
+      }
+      return null;
+    }
+    this.x = nx;
+    this.y = ny;
+    this.steps += 1;
+    weather.climate(climateOf(to, world.story));
+    this.note = to.terrain === 'shallows' ? `${to.name}, a long way under the keel. Z  dive.` : '';
+    return null;
+  }
+
   private step(dx: number, dy: number): JourneyOut {
     const nx = Math.max(0, Math.min(WORLD_W - 1, this.x + dx));
     const ny = Math.max(0, Math.min(WORLD_H - 1, this.y + dy));
     // Walking into the edge of the world is not a step: no day turns, and nothing comes.
     if (nx === this.x && ny === this.y) return null;
+    // Nothing at sea can see a boat that was never named: aboard the Quiet there are no fights, only water.
+    if (this.quiet) return this.sail(nx, ny);
     const to = cellAt(nx, ny, world.act);
     if (BLOCKED.includes(to.terrain)) {
       this.note = to.terrain === 'edge' ? 'Past here the world is not sung yet.' : 'Open water. There is no road across it.';
@@ -479,6 +540,8 @@ export class Journey {
     if (k === 'down') return this.step(0, 1);
     // Tamsin Quill's boat is moored at the Reedways: Z there is a visit to her, not a look round.
     if (k === 'confirm' && this.atTamsin()) return { kind: 'shop', keeper: 'tamsin' };
+    // Aboard the Quiet, over the shallows, Z goes down the rope.
+    if (k === 'confirm' && this.quiet && this.cell.terrain === 'shallows') return { kind: 'dive' };
     if (k === 'confirm') this.mode = 'look';
     if (k === 'cancel') return { kind: 'leave' };
     return null;
@@ -500,8 +563,8 @@ export class Journey {
 
   private drawMap(s: Screen, t: number): void {
     s.fill(0, 0, COLS, ROWS, INK.ink);
-    s.text(2, 1, 'THE ROAD', INK.gold);
-    s.text(12, 1, 'the river country, on foot', INK.dust);
+    s.text(2, 1, this.quiet ? 'THE UNWRITTEN SEA' : 'THE ROAD', INK.gold);
+    s.text(this.quiet ? 21 : 12, 1, this.quiet ? 'aboard the Quiet' : 'the river country, on foot', INK.dust);
     const ln = this.light.toUpperCase();
     s.text(156 - ln.length, 1, ln, this.light === 'night' ? INK.slate : INK.brass);
     s.hline(0, 2, COLS, '-', INK.slate);
@@ -561,14 +624,15 @@ export class Journey {
     const danger = dangerOf(c.region);
     const lv = companyLevel();
     s.text(134, 13, 'DANGER', INK.slate);
-    s.text(141, 13, String(danger), danger >= lv + 5 ? INK.ember : danger > lv ? INK.brass : INK.sage);
+    if (this.quiet) s.text(141, 13, '\u00b7', INK.sage);
+    else s.text(141, 13, String(danger), danger >= lv + 5 ? INK.ember : danger > lv ? INK.brass : INK.sage);
     s.text(145, 13, `PARTY LV ${lv}`, INK.slate);
     const mana = manaShare(roadCompany);
     s.text(134, 14, 'MANA', INK.slate);
     s.bar(141, 14, 15, mana, mana < 0.35 ? INK.ember : INK.teal, INK.dust);
     s.text(134, 15, `step ${this.steps}`, INK.dust);
     s.text(134, 16, `marks ${inv.marks}`, INK.dust);
-    s.text(146, 16, `light ${inv.light}`, inv.light < 25 ? INK.ember : INK.gold);
+    s.text(146, 16, `light ${inv.light}${gaps.cap < 100 ? `/${gaps.cap}` : ''}`, inv.light < 25 ? INK.ember : INK.gold);
     if (mana < 1) s.text(134, 17, 'm rests at a Waystone', INK.dust);
     s.text(134, 18, 'RUMOURS', INK.gold);
     let y = 20;
@@ -590,10 +654,16 @@ export class Journey {
     const doneN = ERRANDS.filter((e) => this.done.has(e.id)).length;
     if (doneN) s.text(134, 37, `${doneN} errand${doneN > 1 ? 's' : ''} done`, INK.sage);
     if (this.note) s.paragraph(2, 41, 128, this.note, INK.dust, 1);
-    s.text(2, 43, '@ the party    ? a place not yet seen    @ seen    ! an errand    O an old place    ~ water    " moor    & woods    m hamlets    : roads', INK.dust);
+    s.text(2, 43, this.quiet ? '@ the Quiet    ? a place not yet seen    @ seen    ~ shallows    o islands    * the reef' : '@ the party    ? a place not yet seen    @ seen    ! an errand    O an old place    ~ water    " moor    & woods    m hamlets    : roads', INK.dust);
     if (this.mode === 'map') {
+      if (this.quiet) {
+        const over = this.cell.terrain === 'shallows';
+        s.text(2, 47, over ? 'ARROWS  sail     Z  dive     X  menu: save' : 'ARROWS  sail     Z  look around     X  menu: save', over ? INK.gold : INK.slate);
+        s.paragraph(2, 50, 128, 'The Quiet, Pell’s ferry: a boat with no name, which the Flood could not take and nothing at sea can see. Open water is hers, and over the shallows Sera can go down the rope with the lantern. The islands open as their chapters are written.', INK.dust, 3);
+      } else {
       s.text(2, 47, this.atTamsin() ? "ARROWS  walk     Z  Tamsin Quill's boat     X  menu: save, map of Vell" : 'ARROWS  walk     Z  look around     X  menu: save, map of Vell', this.atTamsin() ? INK.gold : INK.slate);
       s.paragraph(2, 50, 128, 'Every step turns the day a little. Out here there are fights with what lives in each country, people with rumours worth following, and places worth stopping for.', INK.dust, 3);
+      }
     }
   }
 

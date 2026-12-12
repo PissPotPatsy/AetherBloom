@@ -304,7 +304,7 @@ export function benchBosses(runs = 16, only?: string[]): SimResult[] {
       d.id,
       'boss',
       () => {
-        bossSetup.id = d.id;
+        bossSetup.id = d.id; bossSetup.level = undefined; bossSetup.company = undefined; bossSetup.asking = false;
         bossSetup.back = 'codex';
       },
       BOSS_AT[d.id] ?? ACT_LEVEL[d.act],
@@ -330,7 +330,7 @@ export function benchStory(runs = 16): SimResult[] {
     bench('clock:gears', 'clock', street(['sentry', 'sentry']), 5, runs),
     bench('clock:escapement', 'clock', street(['sentry', 'lampmoth']), 5, runs),
     bench('clock:hourkeeper', 'boss', () => {
-      bossSetup.id = 'hourkeeper';
+      bossSetup.id = 'hourkeeper'; bossSetup.level = undefined; bossSetup.company = undefined; bossSetup.asking = false;
       bossSetup.back = 'walk';
     }, 5, runs),
     bench('court', 'court', () => undefined, at.court, runs),

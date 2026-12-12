@@ -188,9 +188,16 @@ export function setInventory(next: Inventory | undefined): void {
   };
 }
 
-/** Fill or spend the Lantern, kept between 0 and 100. */
+/**
+ * What the Flood took from Sera (Act III, from Chapter 15), which the reunions give back: how many of her skills
+ * she cannot find, how far the Lantern will fill, and whether Ilm's name stops at its first letter. Set from the
+ * story's flags by main.ts (`syncWorld`); never saved on its own.
+ */
+export const gaps = { skills: 0, cap: 100, ilm: false };
+
+/** Fill or spend the Lantern, kept between 0 and what it will hold (100, or less after the Flood). */
 export function lightBy(n: number): void {
-  inv.light = Math.max(0, Math.min(100, Math.round(inv.light + n)));
+  inv.light = Math.max(0, Math.min(gaps.cap, Math.round(inv.light + n)));
 }
 
 const STAT_KEYS: Array<keyof Stats> = ['hp', 'mp', 'atk', 'def', 'mag', 'res', 'spd', 'lck'];
@@ -221,6 +228,12 @@ export function equippedDef(key: HeroKey, lv = levelOf(key)): UnitDef {
   const wear = gear(inv.equip[key].wear);
   // A tome can teach early what a hero learns later by level (Radiance): list it once.
   const skills = [...skillsAt(key, lv), ...tomeSkills(inv.spells?.[key] ?? [])].filter((sk, i, all) => all.findIndex((o) => o.id === sk.id) === i);
+  // The menus with holes: after the Flood, one or two of the things Sera knew by heart are not there.
+  if (key === 'sera' && gaps.skills > 0) {
+    for (const at of gaps.skills > 1 ? [1, 3] : [3]) {
+      if (skills[at]) skills[at] = { ...skills[at], lost: true, name: '\u00b7 \u00b7 \u00b7 \u00b7 \u00b7', desc: 'There was something here. She knew it by heart.' };
+    }
+  }
   // What is worn stacks with what the hero already shrugs off (Tollen and storm), rather than replacing it.
   const affinities: Record<string, number> = { ...base.affinities };
   for (const [el, v] of Object.entries(wear?.guard ?? {})) affinities[el] = (affinities[el] ?? 1) * (v as number);

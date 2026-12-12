@@ -200,6 +200,8 @@ export const TOMES: Tome[] = [
   { id: 't_weirsong', price: 700, keeper: 'tamsin', who: ['ilm', 'odalys'], skill: sk('weirSong', 'Weir-song', 'mag', 'frost', 'foes', 14, 18, 'brineHook', 'What the eel-catchers sing to bring the water up. Frost, then Slow 1, every foe.', 'slow', 1) },
   { id: 't_glaze', price: 760, keeper: 'tamsin', who: ['sera', 'bryn'], skill: sk('kilnGlaze', 'Fired Glaze', 'buff', 'ember', 'allies', 0, 16, 'wardAll', 'The glaze the Kiln puts on its tablets so they never crack. Ward 2, everyone.', 'ward', 2) },
   { id: 't_radiance', price: 2400, keeper: 'tamsin', who: ['sera', 'ilm'], skill: sk('radiance', 'Radiance', 'mag', 'radiant', 'foes', 20, 26, 'lumen', 'A lamplighter’s last spell, written down by one who never had a lantern. Radiant, every foe. Below the world, it lights the walls.') },
+  // Given, not sold: Odalys comes back from the Kiln Island with it (Chapter 16).
+  { id: 't_lastrite', price: 0, keeper: 'found', who: ['odalys'], skill: sk('lastRite', 'Last Rite', 'heal', 'ember', 'ally', 30, 22, 'ward', 'A fire that keeps a name only if its owner asks. Raises a fallen friend at half, and gives back what was unmade of them.') },
   // Found, not sold: an Old Place's (oldplaces.ts).
   { id: 't_scatter', price: 0, keeper: 'found', who: ['odalys', 'ilm', 'linnet'], skill: sk('scattering', 'The Scattering', 'mag', 'storm', 'foes', 16, 18, 'blot', 'What the Downs did before the Ashbinders: the ash given to the wind from the ring on the hill. Storm, every foe, then Slow 1.', 'slow', 1) },
   { id: 't_griefjar', price: 1200, keeper: 'tamsin', who: ['linnet'], skill: sk('griefJar', 'A Jar of Grief', 'mag', 'umbral', 'foe', 48, 20, 'blot', 'A name someone sold to stop hurting. Opening it at something is a way of letting it go. Umbral.') },
@@ -238,11 +240,22 @@ export function levelScale(fromLv: number, toLv: number): number {
   return strengthAt(toLv) / strengthAt(fromLv);
 }
 export const BOSS_LEVEL = [0, 5, 22, 42, 62];
+
+/**
+ * Act III is sailed in any order, so its islands can't stand at fixed levels the way Act II's countries do.
+ * What Sera lands on stands at a level set by how many islands she has already been to: the sea gets worse the
+ * longer it lies there. It still doesn't level with the company (two levels an island; a company that is behind
+ * has the Old Places).
+ */
+export function seaLevel(done: number): number {
+  return 22 + 2 * Math.max(0, done);
+}
 const DRAWN_LEVEL: Record<string, number> = { sentry: 2, wickman: 3, echo: 4, warden: 5, pruner: 15, vespera1: 6, vespera2: 64 };
 
 export function foeLevel(id: string, at?: number): number {
   if (KIN[id]) return at ?? TIER_LEVEL[KIN[id].tier];
-  if (BOSSES[id]) return BOSS_AT[id] ?? BOSS_LEVEL[BOSSES[id].actNo];
+  // A boss of the sea is fought at the sea's level (game.ts bossAt), and is worth that.
+  if (BOSSES[id]) return at ?? BOSS_AT[id] ?? BOSS_LEVEL[BOSSES[id].actNo];
   // A drawn foe met in a later country is scaled up to it (foeAt), and is worth what it was fought as.
   const drawn = DRAWN_LEVEL[id] ?? 1;
   return at && at > drawn ? at : drawn;

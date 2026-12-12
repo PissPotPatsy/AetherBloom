@@ -879,8 +879,36 @@ export const BOSSES: Record<string, BossDef> = {
     note: 'Every turn she loses a little more of herself. When she is low enough to listen, she asks Odalys to burn her name into a stone: say it, and it is kept, chosen rather than grabbed.',
     paint: (f, u) => paintHesk(f, u, true),
     act(api, me) {
+      if (st(me).peace) {
+        const lines = ['Hesk waits. She has her hands folded, the way she taught the novices to stand at a pressing.', 'Hesk says the back half of her name, to see if it is still there. It is.', 'Hesk looks at the stone, and then at her sister.'];
+        api.log(lines[Math.floor(api.rng() * lines.length)], 'dust');
+        return { kind: 'defend' };
+      }
       me.hp = Math.max(1, me.hp - Math.round(me.def.stats.hp * 0.03));
       return api.rng() < 0.5 ? one(api, move('Brand', 'phys', 'ember', 15, 'foe', 'none', 'burn', 3)) : all(api, move('To Keep You', 'mag', 'ember', 12, 'foes', 'unmake'));
+    },
+    struck(api, me, _by, amount) {
+      // Asking, she will not be struck down: that would be taking it.
+      if (!st(me).peace) return amount;
+      if (!st(me).said) api.log('Hesk does not lift a hand. "Not like that. I’m asking."', 'ember');
+      st(me).said = 1;
+      return Math.max(0, Math.min(amount, me.hp - 1));
+    },
+    start(api, me) {
+      if (!api.b.asking) return;
+      // Chapter 16, after the Kiln: there is no fight in her. The brand is on the ground.
+      st(me).peace = 1;
+      st(me).asked = 1;
+      me.hp = Math.round(me.def.stats.hp * 0.45);
+      // The one she asked is on her feet for it, whatever the Kiln did to her.
+      for (const u of [...api.b.party, ...api.b.reserve]) {
+        if (u.def.id === 'odalys' && u.hp <= 0) {
+          u.hp = Math.max(1, Math.round(u.def.stats.hp * 0.25));
+          u.pose = 'idle';
+        }
+      }
+      api.learn('hesk');
+      api.log('Hesk has put the brand down. "Odalys. Burn mine into a stone, before it goes. I’m asking." (NAME: Hesk)', 'ember');
     },
     round(api, me) {
       if (me.hp <= me.def.stats.hp * 0.45 && !st(me).asked) {
@@ -891,6 +919,10 @@ export const BOSSES: Record<string, BossDef> = {
     },
     named(api, me, id, by) {
       if (id !== 'hesk' || !st(me).asked) return false;
+      if (st(me).peace && by.def.id !== 'odalys' && api.b.party.some((u) => u.def.id === 'odalys' && u.hp > 0)) {
+        api.log(`Hesk shakes her head. "Not you, ${by.def.id === 'sera' ? 'lamp' : by.def.name.split(' ')[0]}. I asked her."`, 'ember');
+        return true;
+      }
       api.log(by.def.id === 'odalys' ? 'Odalys burns her sister’s name into a stone, because she asked. It is the first holding chosen rather than grabbed.' : `${by.def.short} burns Hesk’s name into a stone, because she asked. It is the first holding chosen rather than grabbed.`, 'gold');
       api.release(me, 'Hesk Fenn');
       return true;

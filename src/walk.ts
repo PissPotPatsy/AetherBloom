@@ -79,6 +79,9 @@ const CLIMATE: Record<string, WeatherSet> = {
   lanternroom: { wind: 0, rain: 0, fog: 0.06 },
   belltown: { wind: 0.35, rain: 0, fog: 0.04 },
   evertower: { wind: 0, rain: 0, fog: 0.1 },
+  shoal: { wind: 0.3, rain: 0, fog: 0.4 },
+  // No wind at all on the Kiln Island: the smoke goes straight up.
+  kilnisle: { wind: 0, rain: 0, fog: 0.1 },
   run: { wind: -0.85, rain: 0.95, fog: 0.2, storm: true },
   dawn: { wind: 0.2, rain: 0.1, fog: 0.35 },
 };
@@ -149,7 +152,7 @@ const PORTRAIT_OF: Record<string, PortraitKey> = {
  * the houses. The prologue is the first use: the city at dusk, the Reading in the Court, and the run.
  */
 
-export type StreetId = 'row' | 'market' | 'steps' | 'court' | 'tower' | 'reedways' | 'tollhouse' | 'kilnhold' | 'moor' | 'parish' | 'ring' | 'pans' | 'cellars' | 'orchard' | 'motherpane' | 'canal' | 'registry' | 'stacks' | 'lanternroom' | 'belltown' | 'evertower';
+export type StreetId = 'kilnisle' | 'shoal' | 'row' | 'market' | 'steps' | 'court' | 'tower' | 'reedways' | 'tollhouse' | 'kilnhold' | 'moor' | 'parish' | 'ring' | 'pans' | 'cellars' | 'orchard' | 'motherpane' | 'canal' | 'registry' | 'stacks' | 'lanternroom' | 'belltown' | 'evertower';
 
 interface House {
   x: number;
@@ -360,6 +363,38 @@ const STREETS: Record<StreetId, Street> = {
       { id: 'bell', x: 288, label: 'the stair to the bell' },
     ],
   },
+  // Chapter 16: what is left of the Ember Downs. The landing, the new stones, the line, the Great Kiln.
+  kilnisle: {
+    name: 'THE KILN ISLAND',
+    width: 300,
+    houses: [],
+    lamps: [],
+    npcs: [],
+    spots: [
+      { id: 'boat', x: 32, label: 'Pell, and the Quiet' },
+      { id: 'tide', x: 56, label: 'the tideline' },
+      { id: 'newstones', x: 73, label: 'the new stones' },
+      { id: 'mother', x: 89, label: 'the third stone from the gate' },
+      { id: 'man', x: 108, label: 'a man in the line' },
+      { id: 'binder', x: 124, label: 'the Ashbinder with the slate' },
+      { id: 'cinder', x: 152, label: 'someone sitting out of the line' },
+      { id: 'tamsin', x: 178, label: 'Tamsin Quill' },
+    ],
+  },
+  // Chapter 15: a rock in a grey sea that was the highest hill in the Bellwold.
+  shoal: {
+    name: 'THE SHOAL',
+    width: 160,
+    houses: [],
+    lamps: [],
+    npcs: [],
+    spots: [
+      { id: 'edge', x: 12, label: 'the water' },
+      { id: 'stump', x: 40, label: 'the top of a bell tower' },
+      { id: 'vespera', x: 98, label: 'Vespera' },
+      { id: 'pell', x: 126, label: 'Pell' },
+    ],
+  },
   // Chapter 12: Quire. Ledger Canal under its glass roof; the Registry; the Stacks; the Lantern Room.
   canal: {
     name: 'LEDGER CANAL',
@@ -547,6 +582,10 @@ export interface Figure {
   name?: string;
   /** Asleep: lying down. */
   asleep?: boolean;
+  /** Which one this is, for a script that moves or removes it. */
+  id?: string;
+  /** Fading: how much of the world shows through (0 to 1). */
+  thin?: number;
 }
 
 /** A cutscene from anywhere: a street, its light, who is there, and what is said. */
@@ -639,7 +678,7 @@ export class Walk {
   /** Odalys answered the voice and left. */
   private odalysGone = false;
   /** A fight the walk is asking for (the Smoothfaces in the dark past the light); main takes it from here. A boss fight names its boss. */
-  fight: { foes: string[]; lead: string; boss?: string; level?: number; ally?: 'vespera' } | null = null;
+  fight: { foes: string[]; lead: string; boss?: string; level?: number; ally?: 'vespera'; /** Act III: met at the sea's level by whoever is aboard. */ sea?: boolean; /** How many that is, if not a plain count (someone whose strength is no use here is half). */ company?: number; /** Hesk, with the brand down. */ asking?: boolean } | null = null;
   /** Chapter 5's beats: 0 climbing, 1 the gearworks fought, 2 the escapement fought, 3 at the bell, 4 the Hour-Keeper beaten, 5 the view. */
   private towerStage = 0;
   /** Seconds since the view from the top opened (0 while it is shut). */
@@ -2139,7 +2178,27 @@ export class Walk {
       const x = f.x - cam;
       if (x < -20 || x > COLS + 4) continue;
       if (f.kind === 'hero' && f.key) drawHero(s, f.key, x, heroTop(f.key), t, f.asleep ? 'fallen' : 'idle', 0, { flip: !!f.flip });
-      else if (f.kind === 'folk' && f.style) drawFolk(s, x, FEET - FOLK_H, t, f.style, !!f.flip, f.name ?? '');
+      else if (f.kind === 'folk' && f.style && f.thin) {
+        // Someone the Flood has started on: drawn, and then some of what was behind them put back.
+        const x0 = Math.max(0, x - 1);
+        const x1 = Math.min(COLS - 1, x + 13);
+        const y0 = FEET - FOLK_H - 1;
+        const w = x1 - x0 + 1;
+        if (w > 0) {
+          const keep: number[] = [];
+          for (let y = y0; y <= FEET; y++) for (let xx = x0; xx <= x1; xx++) keep.push(s.g[y * COLS + xx], s.fg[y * COLS + xx], s.bg[y * COLS + xx]);
+          drawFolk(s, x, FEET - FOLK_H, t, f.style, !!f.flip, f.name ?? '');
+          let k = 0;
+          for (let y = y0; y <= FEET; y++) for (let xx = x0; xx <= x1; xx++, k += 3) {
+            const edge = Math.abs(xx - x - 6) / 7;
+            if (hash(xx * 3 + f.x + Math.floor(t * 1.5), y) < f.thin * (0.4 + edge * 0.5)) {
+              s.g[y * COLS + xx] = keep[k];
+              s.fg[y * COLS + xx] = keep[k + 1];
+              s.bg[y * COLS + xx] = keep[k + 2];
+            }
+          }
+        }
+      } else if (f.kind === 'folk' && f.style) drawFolk(s, x, FEET - FOLK_H, t, f.style, !!f.flip, f.name ?? '');
       else if (f.kind === 'sentry') drawFoe(s, 'sentry', x, FEET - 16, t, 'idle');
       else if (f.kind === 'sleeper') {
         // Someone asleep under their coat, drawn in the dot layer so it sits in the street's own light.
@@ -2617,6 +2676,10 @@ export class Walk {
       }
     }
     for (const sp of this.running ? [] : st.spots) {
+      // On the shoal, Vespera and Pell are only there to be spoken to while they are there.
+      if ((sp.id === 'vespera' && this.vesperaX < 0) || (sp.id === 'pell' && !this.flags.has('ferry'))) continue;
+      // On the Kiln Island the line is not there to be spoken to once the Kiln is out and it has sat down.
+      if (this.street === 'kilnisle' && this.flags.has('edge') && sp.id !== 'mother' && sp.id !== 'newstones') continue;
       const d = Math.abs(sp.x - cx);
       if (d < bd) {
         bd = d;
@@ -3026,6 +3089,8 @@ export class Walk {
     if (this.mode === 'tower' && this.towerStage < 2.5 && this.x > 300) this.x = 300;
     if (this.street === 'court' && this.courtStage === 0) this.x = Math.max(14, Math.min(132, this.x));
     if (this.inCell) this.x = Math.max(58, Math.min(94, this.x));
+    // The Kiln Island: the sea behind her, the Kiln's mouth in front.
+    if (this.street === 'kilnisle') this.x = Math.max(30, Math.min(224, this.x));
 
     // Followers keep a few paces behind.
     this.followers.forEach((f, i) => {
@@ -3087,6 +3152,773 @@ export class Walk {
   private bellStage = 0;
   /** Ringing: the dusk and dawn peals, 0 quiet; it fades on its own. */
   private peal = 0;
+
+  // ------------------------------------------------------------------ Chapter 15: the Shoal
+
+  /**
+   * Chapter 15 (the Bellwold's mode, from stage 20): Sera wakes alone on a rock in the sea, weeks after the Flood.
+   * Vespera is there, and asks only what Vell's lamps looked like from the river at dusk; Sera tells her, and it
+   * gets dark while she does. Then Pell's ferry, the Ferrymen's secret, and the Quiet.
+   */
+  static shoal(): Walk {
+    const w = new Walk('bell');
+    w.street = 'shoal';
+    w.light = 'day';
+    w.x = 58;
+    w.facing = 1;
+    w.named = true;
+    w.lantern = true;
+    for (const f of ['aubel', 'dace']) w.flags.add(f);
+    w.bellStage = 20;
+    w.peal = 0;
+    w.vesperaX = 104;
+    w.figures = [];
+    audio.music(null);
+    w.quiet = true;
+    w.say(undefined, `A rock in a grey sea, and Sera on it, on her side, with the lantern against her chest.`);
+    w.wait(1.6);
+    w.say(undefined, `Weeks have gone. She can tell by her hair, and by how little oil is left.`);
+    w.say(undefined, `She counts the company the way Linnet would. She gets as far as one.`);
+    w.wait(1.4);
+    w.say(undefined, `There was someone who read. I—. The name stops there, like a page torn down the fold.`);
+    w.say(undefined, `Two of the things her hands knew are not in them. The lantern will only fill by half now. She tries twice.`);
+    w.act(() => {
+      w.quiet = false;
+    });
+    return w;
+  }
+
+  // ------------------------------------------------------------------ Chapter 16: The Kiln Island
+
+  /** The level the island stands at: the sea's, by how many islands Sera has already been to. */
+  private isleLevel = 22;
+  /** The Great Kiln has been brought down, and is out. */
+  private kilnOut = false;
+  /** The Great Kiln has stood up off its floor, and is being fought. */
+  private kilnUp = false;
+  /** The island is being drawn behind a fight: the stones are kept pale and few, so what is fought stands out. */
+  private behindFight = false;
+  /** Hesk's stone by the dead Kiln: blank, pressed because she asked, or pressed by her own hand. */
+  private heskStone: '' | 'asked' | 'taken' = '';
+
+  /**
+   * Chapter 16: what is left of the Ember Downs. Sera lands alone. The Ashbinders are burning everyone the sea
+   * brings in, the fading living too. With Odalys in the world she is at the Kiln's mouth, unwinding her arm;
+   * if she answered the voice in Chapter 7, Hesk is there alone, with nobody to ask.
+   */
+  static kilnIsle(withOdalys: boolean, level: number): Walk {
+    const w = new Walk('bell');
+    w.street = 'kilnisle';
+    w.light = 'day';
+    w.x = 31;
+    w.facing = 1;
+    w.named = true;
+    w.lantern = true;
+    for (const f of ['aubel', 'dace']) w.flags.add(f);
+    w.bellStage = 30;
+    w.peal = 0;
+    w.vesperaX = -99;
+    w.odalysAway = !withOdalys;
+    w.isleLevel = level;
+    const coat = (c: number, trim: number, head: FolkStyle["head"], hair: number = INK.slate): FolkStyle => ({ coat: c, trim, head, hair, prop: 'none' });
+    w.figures = [
+      { kind: 'folk', id: 'binder1', x: 49, style: ASH_GREY, name: '', flip: true },
+      { kind: 'folk', id: 'binder2', x: 61, style: { ...ASH_GREY, head: 'hood' }, name: '' },
+      // The line, up the path to the Kiln. Some of them have started to go.
+      { kind: 'folk', id: 'line', x: 98, style: coat(INK.sage, INK.dust, 'cap'), name: '', thin: 0.35 },
+      { kind: 'folk', id: 'man', x: 108, style: coat(INK.teal, INK.bone, 'bare', INK.dust), name: '', thin: 0.5 },
+      { kind: 'folk', id: 'woman', x: 117, style: coat(INK.plum, INK.rose, 'shawl', INK.brass), name: '', thin: 0.7 },
+      { kind: 'folk', id: 'slate', x: 128, style: { ...ASH_GREY, prop: 'shade' }, name: '', flip: true },
+      { kind: 'folk', id: 'line', x: 140, style: coat(INK.brass, INK.bone, 'bun', INK.slate), name: '' },
+      { kind: 'folk', id: 'cinder', x: 154, style: NAMEBURNT, name: '', flip: true },
+      { kind: 'folk', id: 'tamsin', x: 172, style: { coat: INK.plum, trim: INK.gold, head: 'shawl', hair: INK.ember, apron: INK.lilac, prop: 'none' }, name: '', flip: true },
+      { kind: 'folk', id: 'line', x: 197, style: coat(INK.slate, INK.dust, 'hood'), name: '', thin: 0.6 },
+      { kind: 'folk', id: 'line', x: 204, style: coat(INK.rose, INK.bone, 'bun', INK.ember), name: '', thin: 0.25 },
+      { kind: 'folk', id: 'line', x: 215, style: coat(INK.sage, INK.bone, 'cap'), name: '', thin: 0.8 },
+    ];
+    if (withOdalys) w.figures.push({ kind: 'hero', id: 'odalys', key: 'odalys', x: 244 });
+    w.figures.push({ kind: 'folk', id: 'hesk', x: withOdalys ? 268 : 246, style: ASH_GREY, name: '', flip: withOdalys });
+    audio.music('downs');
+    w.quiet = true;
+    w.say(undefined, `The Ember Downs are an island now. The standing stones walk down into the sea, and go on standing under it.`);
+    w.wait(1.4);
+    w.say(undefined, `Ash lies on the water like a skin. The Quiet leaves a black line through it, coming in.`);
+    w.say('PELL', `I’ll stand her off. They burn what the sea brings in here. All of it.`, { left: 'sera', right: 'pell' });
+    w.wait(1.2);
+    w.say(undefined, `Smoke stands over the far end of the island, straight up. There is no wind today to stand downwind of.`);
+    w.act(() => {
+      w.quiet = false;
+    });
+    return w;
+  }
+
+  /** What can be looked at and who can be spoken to on the way up the island. */
+  private isleTalk(id: string): void {
+    const o = !this.odalysAway;
+    const again = this.flags.has(`isle:${id}`);
+    this.flags.add(`isle:${id}`);
+    if (id === 'boat') {
+      this.say(undefined, `Pell, a boat’s length out, with the pole across his knees. He is not looking at the island.`);
+      if (!again) this.say('PELL', `Take your time, child. I’ve nowhere else that will have me.`, { left: 'sera', right: 'pell' });
+    } else if (id === 'tide') {
+      if (again) return this.say(undefined, `They do not look up. There is another one coming in.`);
+      this.say(undefined, `The tideline. Two Ashbinders are lifting the drowned out of the shallows onto a hurdle, gently, on the count of three.`);
+      this.say(undefined, `One goes through a man’s pockets for anything with his name on it. She finds a ferry ticket, reads it twice, and keeps it.`);
+    } else if (id === 'newstones') {
+      this.say(undefined, `New stones, hip-high, cut since the Flood. They stand as close together as people at a market.`);
+      if (!again) this.say(undefined, `The ash on them is still soft. Sera reads four names. She doesn’t know any of them. Somebody did.`);
+    } else if (id === 'mother') {
+      this.say(undefined, `The third stone from where the gate was. MERRIN FENN, pressed by a daughter’s thumb, with thirty years of rain on it and every letter there.`);
+      if (this.heskStone === 'taken') this.say(undefined, `Odalys’s wrappings are at the foot of it, in their coil.`);
+      else if (o) this.say(undefined, `Someone has cleaned the ash out of the letters this morning, with a fingernail. It is how you leave a thing you won’t be back to.`);
+      else this.say(undefined, `The ash has filled the letters nearly level. Nobody has cleaned them since the water.`);
+    } else if (id === 'man') {
+      if (again) return this.say('A MAN IN THE LINE', `Not you, then. No. I asked you.`);
+      this.say('A MAN IN THE LINE', `Do you know me? I ask everyone off the boats. Somebody might.`);
+      this.say('SERA', `No. I’m sorry.`, { left: 'sera', exprL: 'sad' });
+      this.wait(1);
+      this.say('A MAN IN THE LINE', `No. Well. Then the stone can have it. I’m not using it.`);
+    } else if (id === 'binder') {
+      if (again) return this.say('ASHBINDER', `Kiln-mother’s orders. She says it’s a kindness. She says it every morning, to hear it.`);
+      this.say('SERA', `She’s alive.`, { left: 'sera' });
+      this.say('ASHBINDER', `She’s going. Tomorrow she won’t be anyone. Tonight she can still be a name on a stone. Which would you want?`);
+      this.wait(1.4);
+      this.say('ASHBINDER', `You’re thin yourself, lamp. I can see the path through your hand.`);
+      this.say('ASHBINDER', `The line starts back there.`);
+    } else if (id === 'cinder') {
+      if (again) return this.say('CINDER', `Ama. Ama. No. It’s gone again. Go on up.`, { left: 'sera', right: 'cinder' });
+      this.say(undefined, `A woman sits out of the line with her back to a stone and one hand open on her knee. Charcoal to the wrist. The line goes round her.`);
+      this.say('CINDER', `They won’t take me. I went up twice. There’s nothing on me to press.`, { left: 'sera', right: 'cinder' });
+      this.say('CINDER', `Somebody wrote one here once. It was gone by morning. I remember that it was. Not what.`, { left: 'sera', right: 'cinder' });
+      this.wait(1.4);
+      this.say('SERA', o ? `Ama Fenn. She gave you her own.` : `Ama. Linnet wrote it, in the hand she kept for the Registry.`, { left: 'sera', right: 'cinder' });
+      this.say('CINDER', `Ama.`, { left: 'sera', right: 'cinder', exprR: 'smile' });
+      this.wait(1.6);
+      this.say('CINDER', `Say it again tomorrow. I won’t have it by then.`, { left: 'sera', right: 'cinder' });
+      this.say(undefined, `Sera says it again now, in case of tomorrow. Then she goes on up.`);
+      this.act(() => {
+        this.flags.add('side:cinder');
+      });
+    } else if (id === 'tamsin') {
+      if (!again) {
+        this.say(undefined, `Tamsin Quill, on a crate of stoppered jars, a little way off the path. There is no boat she could have come in.`);
+        this.say('TAMSIN QUILL', `Don’t ask how. I don’t ask you.`, { left: 'sera', right: 'tamsin', exprR: 'smile' });
+        this.say('TAMSIN QUILL', `They wanted my ledger for the Kiln. Every name I ever bought, with the price beside it. I said those aren’t mine to keep, and they are certainly not theirs.`, { left: 'sera', right: 'tamsin' });
+        this.say('TAMSIN QUILL', `There’s one in here I shouldn’t have sold. I’ve been through it four times since the water and I can’t find which. I used to know it without looking.`, { left: 'sera', right: 'tamsin', exprR: 'sad' });
+      }
+      this.act(() => {
+        this.flags.add('side:tamsin');
+        this.request = 'shop';
+      });
+    }
+  }
+
+  /** The line, the smoke, and the edge: what happens as Sera goes up the island. */
+  private isleBeats(): void {
+    const cx = this.x + 7;
+    if (!this.flags.has('line') && cx > 100) {
+      this.flags.add('line');
+      this.say(undefined, `A line of people on the path, all the way up to the Kiln. Some of them are hard to look at. The stones show through.`);
+      this.say('ASHBINDER', `Name?`);
+      this.say(undefined, `The woman at the front of this part opens her mouth. She looks at her hands, as if it might be written there.`);
+      this.say('ASHBINDER', `Close enough. Go up.`);
+      return;
+    }
+    if (!this.flags.has('smoke') && cx > 184) {
+      this.say(undefined, `The smoke off the Kiln comes down across the path, against no wind at all. There are words in it.`);
+      this.act(() => {
+        this.fight = { foes: ['smokewife', 'embercrow'], sea: true, lead: 'Smokewives: the Kiln’s smoke, carrying last words. There are a great many last words now.', level: this.isleLevel };
+      });
+      return;
+    }
+    if (this.flags.has('smoke') && !this.flags.has('edge') && cx > 226) {
+      this.flags.add('edge');
+      this.theEdge();
+    }
+  }
+
+  /** At the Great Kiln's mouth. */
+  private theEdge(): void {
+    const o = !this.odalysAway;
+    this.act(() => {
+      this.quiet = true;
+      audio.music(null);
+    });
+    this.say(undefined, `The Great Kiln fills the stone circle. It has been fed until the brick split, and the fire stands in the cracks.`);
+    if (!o) {
+      this.say(undefined, `Hesk is at the mouth with her sleeve rolled to the shoulder. She has put herself at the front of her own line.`);
+      this.say('HESK', `Vell’s lamp. Where is she?`, { left: 'sera', right: 'hesk' });
+      this.say(undefined, `Sera holds out the wrappings. She has carried them since the river.`);
+      this.wait(1.6);
+      this.say(undefined, `Hesk looks at them for a long time. She does not take them.`);
+      this.say('HESK', `Then there’s no one to ask.`, { left: 'sera', right: 'hesk', exprR: 'sad' });
+      this.say('HESK', `It ought to be asked for. I taught her that. Then the water came, and I stopped waiting to be asked.`, { left: 'sera', right: 'hesk' });
+      this.say('HESK', `Mine’s going. The front of it first. So I’ll take it, the way I took the rest.`, { left: 'sera', right: 'hesk' });
+      this.wait(1.2);
+      this.say(undefined, `She says her name into the Kiln’s mouth. What is left of it.`);
+      this.say(undefined, `The Kiln has been fed on names for two hundred years. It knows one when it hears one.`);
+      this.wait(1);
+      this.say(undefined, `The brick stands up.`);
+      this.act(() => {
+        this.quiet = false;
+        this.kilnUp = true;
+        this.fight = { foes: ['overfedkiln'], boss: 'overfedkiln', sea: true, level: this.isleLevel, lead: 'The Great Kiln stands up out of its own fire. It shouts the last name it ate.' };
+      });
+      return;
+    }
+    this.say(undefined, `Odalys is at the mouth with her back to the path. She is unwinding the wrappings from her arm and laying them down in a coil, the way you would for someone else.`);
+    this.say(undefined, `The blank skin goes past her shoulder now. It is covered in names, coming up like bruises, in her own hand.`);
+    this.say('SERA', `Odalys.`, { left: 'sera', right: 'odalys' });
+    this.wait(1.6);
+    this.say(undefined, `She doesn’t turn round.`);
+    this.say('ODALYS', `Forty-one since the water. I pressed every one of them. Then they came up on me anyway.`, { left: 'sera', right: 'odalys', exprR: 'sad' });
+    this.say('ODALYS', `None of them asked. Hesk says they would have, if they could. Hesk says a great deal.`, { left: 'sera', right: 'odalys' });
+    this.say(undefined, `The small stone she prised out of this ring a year ago is back in its gap, with her name on it since the day she was born.`);
+    this.say('ODALYS', `I’ve still got mine. I checked this morning. The stone’s back where it goes. It only wants the rest of me.`, { left: 'sera', right: 'odalys', exprR: 'sad' });
+    this.queue.push({
+      kind: 'choice',
+      text: 'What Sera says.',
+      options: ['“There’s no wind.”', '“I’ve lost his name.”', 'Nothing. Pick up the wrappings.'],
+      on: (i) => {
+        this.flags.add(`kiln:${['downwind', 'ilm', 'wrappings'][i]}`);
+        if (i === 0) {
+          this.say('SERA', `There’s no wind. I looked for somewhere to stand downwind of you, and there isn’t one.`, { left: 'sera', right: 'odalys' });
+          this.wait(1.2);
+          this.say(undefined, `Odalys’s hands stop.`);
+          this.say('ODALYS', `You were never downwind. I only said it so you’d stay close.`, { left: 'sera', right: 'odalys', exprR: 'sad' });
+        } else if (i === 1) {
+          this.say('SERA', `There was someone who read. I’ve got one letter of him. You’d know the rest.`, { left: 'sera', exprL: 'sad', right: 'odalys' });
+          this.say(undefined, `Odalys turns round with her mouth open to say it.`);
+          this.wait(1.6);
+          this.say('ODALYS', `I had it this morning. I had it next to mine.`, { left: 'sera', right: 'odalys', exprR: 'sad' });
+          this.say(undefined, `She looks at her arm, where it isn’t.`);
+        } else {
+          this.say(undefined, `Sera picks the wrappings up off the ground and holds them out, the way you hand someone their coat.`);
+          this.say('ODALYS', `Don’t. I folded those.`, { left: 'sera', right: 'odalys' });
+          this.wait(1.2);
+          this.say(undefined, `She takes them anyway. She doesn’t put them on.`);
+        }
+        this.say('HESK', `Leave her be, lamp. She came home. I said she would.`, { left: 'odalys', right: 'hesk' });
+        this.say('ODALYS', `I didn’t come home. I ran out of other places.`, { left: 'odalys', right: 'hesk' });
+        this.say('HESK', `I’ve pressed more names than anyone living. Ask them. Ask any of them who I`, { left: 'odalys', right: 'hesk' });
+        this.wait(1.4);
+        this.say(undefined, `She stops. She looks into the fire for the rest of it.`);
+        this.say(undefined, `A name has nearly been said at the Kiln’s mouth. It has been fed on those for two hundred years, and on forty-one this month.`);
+        this.wait(1);
+        this.say(undefined, `The brick stands up.`);
+        this.say('ODALYS', `Don’t let me burn it. Everything I’ve got feeds it.`, { left: 'sera', right: 'odalys' });
+        this.act(() => {
+          // She is with Sera from here: main.ts takes the flag and puts her in the company.
+          this.flags.add('found:odalys');
+          this.figures = this.figures.filter((f) => f.id !== 'odalys');
+          this.join('odalys');
+          this.placeCompany(this.x, 1);
+          this.quiet = false;
+          this.kilnUp = true;
+          // Odalys is beside Sera, but everything she has feeds it: she counts for half here.
+          this.fight = { foes: ['overfedkiln'], boss: 'overfedkiln', sea: true, company: this.followers.length + 0.5, level: this.isleLevel, lead: 'The Great Kiln stands up out of its own fire. It shouts the last name it ate.' };
+        });
+      },
+    });
+  }
+
+  private isleAfterFight(): void {
+    const o = !this.odalysAway;
+    if (!this.flags.has('smoke')) {
+      this.flags.add('smoke');
+      this.say(undefined, `The smoke lifts and goes back up. The last thing in it was someone asking if the kettle was off.`);
+      return;
+    }
+    if (!this.flags.has('kiln')) {
+      this.flags.add('kiln');
+      this.kilnOut = true;
+      this.kilnUp = false;
+      this.placeCompany(206, 1);
+      const hk = this.figures.find((f) => f.id === 'hesk');
+      if (hk && o) {
+        hk.x = 252;
+        hk.flip = true;
+      }
+      this.quiet = true;
+      audio.music(null);
+      this.say(undefined, `The Great Kiln lies in a drift of letters. The fire in it is out. It has not been out in two hundred years.`);
+      this.wait(1.6);
+      this.say(undefined, `Nobody in the line moves. Then the man at the front sits down on the path.`);
+      if (!o) {
+        this.act(() => {
+          this.heskStone = 'taken';
+          const h = this.figures.find((f) => f.id === 'hesk');
+          if (h) {
+            h.x = 248;
+            h.flip = true;
+          }
+          this.placeCompany(206, 1);
+        });
+        this.say(undefined, `Hesk is on her knees at a stone, pressing with a brand that has gone cold. She does it by feel.`);
+        this.wait(1.4);
+        this.say(undefined, `HESK FENN. The N leans. She took it. Nobody gave it.`);
+        this.say('HESK', `Read it to me.`, { left: 'sera', right: 'hesk' });
+        this.say('SERA', `Hesk Fenn.`, { left: 'sera', right: 'hesk' });
+        this.wait(1.4);
+        this.say('HESK', `Is that right? I’ll have to take your word.`, { left: 'sera', right: 'hesk', exprR: 'sad' });
+        this.say(undefined, `Sera lays Odalys’s wrappings at the foot of the third stone from the gate, under MERRIN FENN, where there was room.`);
+        this.wait(1.6);
+        this.say(undefined, `She knows the island again: the gate, the third stone, who stood downwind of whom. One of the two things her hands had lost is back in them. The lantern takes a little more oil.`);
+        this.isleEnd();
+        return;
+      }
+      this.say('HESK', `Sister.`, { left: 'odalys', right: 'hesk' });
+      this.say('HESK', `I’ve had it on my tongue since the water, and every morning there’s less. Fenn, I’ve got. The front is going.`, { left: 'odalys', right: 'hesk', exprR: 'sad' });
+      this.say('HESK', `I never pressed mine. I was always going to get to it.`, { left: 'odalys', right: 'hesk' });
+      this.say('HESK', `I’m not frightened. I want that known.`, { left: 'odalys', right: 'hesk' });
+      this.say('HESK', `Burn it into a stone before it goes. You do it. You were always worse at it than me. You’ll take more care.`, { left: 'odalys', right: 'hesk' });
+      this.wait(1.2);
+      this.say('HESK', `I’m asking.`, { left: 'odalys', right: 'hesk' });
+      this.say('ODALYS', `The Kiln’s out.`, { left: 'odalys', exprL: 'sad', right: 'hesk' });
+      this.wait(1.2);
+      this.say(undefined, `Sera opens the lantern’s door and holds it out.`);
+      this.say('HESK', `I tried to put that in the fire once.`, { left: 'sera', right: 'hesk' });
+      this.say('SERA', `I remember.`, { left: 'sera', right: 'hesk' });
+      this.say(undefined, `Odalys lights the brand at it.`);
+      this.act(() => {
+        this.fight = { foes: ['hesk2'], boss: 'hesk2', sea: true, asking: true, level: this.isleLevel, lead: 'Hesk Fenn has put the brand down, and is asking. Nothing ends this but her name, and it is Odalys she asked.' };
+      });
+      return;
+    }
+    // Her name, said because she asked.
+    this.flags.add('asked');
+    this.heskStone = 'asked';
+    const h = this.figures.find((f) => f.id === 'hesk');
+    if (h) {
+      h.x = 250;
+      h.flip = true;
+    }
+    this.placeCompany(206, 1);
+    this.say(undefined, `HESK FENN, on a stone by the dead Kiln, in a hand that took care.`);
+    this.wait(1.6);
+    this.say(undefined, `Hesk reads it. Her lips move.`);
+    this.say('HESK', `That’s it. That’s the one.`, { left: 'odalys', right: 'hesk', exprR: 'smile' });
+    this.wait(1.4);
+    this.say(undefined, `She will not have it by winter. It will be there.`);
+    this.say('ODALYS', `She asked.`, { left: 'odalys', right: 'sera' });
+    this.say('ODALYS', `That was all it ever was. Somebody has to ask.`, { left: 'odalys', right: 'sera' });
+    this.say(undefined, `The names on Odalys’s arm have stopped coming up. They do not go. She winds the wrappings back on over them.`);
+    this.say('HESK', `Go on, then. I can still do the asking. I’ve the voice for it.`, { left: 'odalys', right: 'hesk' });
+    this.say(undefined, `Odalys takes the small stone back out of the ring, the one with her own name on it, and puts it in her pack.`);
+    this.wait(1.2);
+    this.say('ODALYS', `Somebody has to stand downwind of you.`, { left: 'sera', right: 'odalys' });
+    this.wait(1.6);
+    this.say(undefined, `Odalys Fenn is with Sera again. She brings LAST RITE: a fire that keeps a name only if its owner asks.`);
+    this.say(undefined, `One of the two things Sera’s hands had lost is back in them. The lantern takes a little more oil.`);
+    this.isleEnd();
+  }
+
+  private isleEnd(): void {
+    this.wait(1.2);
+    this.act(() => {
+      this.done = true;
+      this.fadeDir = 1;
+      this.pending = () => this.onDone?.();
+    });
+  }
+
+  /** The Quiet: a hull with nothing written on it. */
+  private drawQuiet(s: Screen, bx: number, t: number): void {
+    for (let dx = 0; dx < 26; dx++) {
+      const x = bx + dx;
+      if (x < 0 || x >= COLS) continue;
+      const bob = Math.round(Math.sin(t * 1.1) * 0.4);
+      const rise = dx < 3 ? 2 - dx : dx > 22 ? dx - 23 : 0;
+      for (let r = 0; r < 3; r++) {
+        const y = FEET - 2 + bob + r - (r === 0 ? rise : 0);
+        if (r === 2 && (dx < 2 || dx > 23)) continue;
+        s.g[y * COLS + x] = 0;
+        s.set(x, y, r === 0 ? '=' : dx % 5 === 2 ? '|' : ' ', INK.slate, r === 0 ? INK.bone : r === 1 ? INK.dust : INK.slate);
+      }
+    }
+  }
+
+  /** The Kiln Island: stones into the sea, the new stones, the line, and the Great Kiln under its own smoke. */
+  private drawKilnIsle(s: Screen, t: number, cam: number): void {
+    const out = this.kilnOut;
+    const up = this.kilnUp;
+    const KX = 262;
+    const kx = KX - cam;
+    // An ash sky: no sun in it, and a pall along the top that the Kiln put there.
+    const SKY = [INK.slate, INK.dust, INK.bone, INK.bone, INK.paper, INK.paper];
+    for (let y = 3; y < 26; y++) {
+      const f = ((y - 3) / 23) * (SKY.length - 1);
+      for (let x = 0; x < COLS; x++) {
+        const near = Math.max(0, 1 - Math.abs(x - kx) / 46);
+        const k = f + Math.sin((x + cam * 0.15) * 0.04 + y * 0.5 + t * 0.03) * 0.5 - (y < 9 ? near * 1.6 : 0);
+        let ink: number = SKY[Math.max(0, Math.min(SKY.length - 1, Math.floor(k + bayerAt(x, y) * 0.9)))];
+        // The fire on the underside of its own smoke.
+        if (!out && y > 12 && near > 0 && bayerAt(x, y) < near * ((y - 12) / 13) * 1.1) ink = y > 21 && near > 0.5 ? INK.ember : INK.rose;
+        s.g[y * COLS + x] = 0;
+        s.set(x, y, ' ', INK.ink, ink);
+      }
+    }
+    // The sea, past the back of the island, with the ash lying on it.
+    for (let y = 26; y < 30; y++) for (let x = 0; x < COLS; x++) {
+      const ash = hash(Math.floor((x + cam * 0.4) / 2), y * 7) > 0.45;
+      s.g[y * COLS + x] = 0;
+      s.set(x, y, ash ? '-' : ' ', INK.bone, y === 26 ? INK.slate : INK.dust);
+    }
+    // The smoke: straight up, because there is no wind.
+    if (!out && !up && kx > -30 && kx < COLS + 30) {
+      for (let y = 3; y < FEET - 20; y++) {
+        const up = FEET - 20 - y;
+        const half = 3 + Math.floor(up / 5);
+        for (let d = -half; d <= half; d++) {
+          const x = kx + d;
+          if (x < 0 || x >= COLS) continue;
+          const edge = Math.abs(d) / (half + 1);
+          const roll = Math.sin(y * 0.9 - t * 1.6 + d * 0.5);
+          if (edge > 0.75 && roll < 0) continue;
+          s.g[y * COLS + x] = 0;
+          s.set(x, y, roll > 0.55 ? 'o' : roll < -0.6 ? '.' : ' ', INK.dust, edge < 0.35 ? INK.panel : INK.slate);
+        }
+      }
+    }
+    // The back of the island: ash over heather, down to the path.
+    for (let y = 30; y < FEET - 1; y++) for (let x = 0; x < COLS; x++) {
+      const wx = x + cam;
+      const r = hash(wx, y + 71);
+      const heather = r > 0.975;
+      s.g[y * COLS + x] = 0;
+      if (wx < 20 + (y - 30) * 0.6) {
+        // The landing end: water, with the ash lying on it.
+        s.set(x, y, hash(Math.floor(wx / 2), y * 5) > 0.45 ? '-' : ' ', INK.bone, y < 33 ? INK.dust : INK.slate);
+        continue;
+      }
+      s.set(x, y, heather ? '"' : r > 0.8 ? (r > 0.9 ? '.' : ',') : ' ', heather ? INK.plum : INK.dust, y === 30 ? INK.dust : y < 33 && bayerAt(x, y) > (y - 30) / 3 ? INK.dust : INK.bone);
+    }
+    // The new stones: hip-high, cut since the Flood, as close as people at a market.
+    for (let i = 0; i < (this.behindFight ? 0 : 46); i++) {
+      const wx = 50 + i * 4.6 + Math.floor(hash(i, 21) * 3);
+      if (wx > KX - 34) break;
+      const row = i % 3;
+      const x0 = Math.round(wx - cam);
+      const base = FEET - 2 - row * 2;
+      const hgt = 3 + (hash(i, 23) > 0.6 ? 1 : 0);
+      for (let y = base - hgt; y <= base; y++) for (let d = 0; d < 3; d++) {
+        const x = x0 + d;
+        if (x < 0 || x >= COLS) continue;
+        if (y === base - hgt && d !== 1) continue;
+        s.g[y * COLS + x] = 0;
+        s.set(x, y, y > base - hgt && d === 1 && y % 2 === 0 ? '-' : ' ', INK.panel, d === 2 ? INK.panel : y === base - hgt ? INK.dust : row === 2 ? INK.dust : INK.slate);
+      }
+    }
+    // The old stones, by the path. The third from where the gate was is Merrin Fenn's.
+    for (const [sx0, w, h, seed] of [[58, 8, 13, 31], [72, 7, 11, 32], [84, 11, 16, 33], [132, 8, 13, 34], [162, 10, 15, 35], [186, 7, 11, 36]]) {
+      const sx = sx0 - cam;
+      if (sx > -12 && sx < COLS) this.standingStone(s, sx, w, h, !this.behindFight, seed, cam);
+    }
+    const mx = 84 - cam;
+    if (mx > -12 && mx < COLS) {
+      ['MERRIN', ' FENN'].forEach((line, r) => {
+        for (let i = 0; i < line.length; i++) {
+          const x = mx + 2 + i;
+          if (x >= 0 && x < COLS && line[i] !== ' ') s.set(x, FEET - 13 + r * 2, line[i], this.behindFight ? INK.panel : INK.bone, this.behindFight ? INK.dust : INK.panel);
+        }
+      });
+      if (this.heskStone === 'taken') for (let d = 2; d < 8; d++) if (mx + d >= 0 && mx + d < COLS) s.set(mx + d, FEET - 1, d % 2 ? '@' : 'o', INK.slate, INK.paper);
+    }
+    // Odalys's own stone, back in its gap in the ring until she takes it out again.
+    if (!this.odalysAway && this.heskStone !== 'asked') {
+      const ox = 229 - cam;
+      for (let r = 0; r < 2; r++) for (let d = 0; d < 4; d++) {
+        const x = ox + d;
+        if (x < 0 || x >= COLS || (r === 0 && (d === 0 || d === 3))) continue;
+        s.g[(FEET - 3 + r) * COLS + x] = 0;
+        s.set(x, FEET - 3 + r, r === 1 && (d === 1 || d === 2) ? '-' : ' ', INK.ember, r === 0 ? INK.slate : INK.panel);
+      }
+    }
+    // The circle round the Kiln, and Hesk's stone in it.
+    for (const [sx0, w, h, seed] of [[236, 9, 10, 41], [208, 7, 9, 43], [300, 7, 10, 42]]) {
+      const sx = sx0 - cam;
+      if (sx <= -12 || sx >= COLS || (seed === 41 && !out)) continue;
+      this.standingStone(s, sx, w, h, !this.behindFight || seed === 41, seed, cam);
+      if (seed !== 41) continue;
+      // Hers has nothing on it until the end.
+      for (let y = FEET - 9; y < FEET; y++) for (let d = 1; d < w - 1; d++) if (sx + d >= 0 && sx + d < COLS) s.set(sx + d, y, ' ', INK.ink, d === 1 ? INK.dust : INK.slate);
+      if (this.heskStone) {
+        ['HESK', 'FENN'].forEach((line, r) => {
+          for (let i = 0; i < 4; i++) {
+            // Asked for: the Kiln's own ember, even. Taken: cold ash, and the N leans.
+            const lean = this.heskStone === 'taken' && r === 1 && i === 3 ? 1 : 0;
+            const x = sx + 2 + i + (this.heskStone === 'taken' ? r : 0);
+            const lit = this.heskStone === 'asked' && Math.sin(t * 2 + i + r) > -0.6;
+            if (x >= 0 && x < COLS) s.set(x, FEET - 7 + r * 2 + lean, line[i], this.heskStone === 'asked' ? (lit ? INK.gold : INK.ember) : INK.bone, this.heskStone === 'asked' ? INK.panel : INK.slate);
+          }
+        });
+      }
+    }
+    // The Great Kiln: fed until the brick split. Afterwards, a drift of letters.
+    if (kx > -40 && kx < COLS + 40 && !up) {
+      if (!out) {
+        const H = 21;
+        for (let y = FEET - H; y <= FEET; y++) {
+          const r = y - (FEET - H);
+          const half = Math.round(Math.sqrt(Math.max(0, 1 - ((H - r) / H) ** 2)) * 27);
+          for (let d = -half; d <= half; d++) {
+            const x = kx + d;
+            if (x < 0 || x >= COLS) continue;
+            const up = FEET - y;
+            const mouth = up < 9 && Math.abs(d) <= Math.round(7 * Math.sqrt(Math.max(0, 1 - (up / 9) ** 2)));
+            const flick = Math.sin(t * 7 + d + up) > 0;
+            const heart = Math.abs(d) <= 3 && up < 6;
+            // Cracks up through the brick from the mouth, with the fire standing in them.
+            const crack = !mouth && (Math.abs(d - Math.round(Math.sin(up * 0.9) * 2) - 13) < 1 || Math.abs(d + Math.round(Math.sin(up * 0.7 + 1) * 2) + 15) < 1 || (up > 9 && Math.abs(d - Math.round(Math.sin(up * 1.1 + 2) * 1.5) + 2) < 1));
+            if (mouth) s.set(x, y, flick ? '^' : '*', heart ? INK.paper : INK.gold, heart ? INK.gold : INK.ember);
+            else if (crack) s.set(x, y, Math.sin(t * 5 + up) > 0 ? '*' : '\'', INK.gold, INK.ember);
+            else s.set(x, y, (d + (r % 2) * 2) % 4 === 0 ? '|' : '=', INK.slate, INK.panel);
+            s.g[y * COLS + x] = 0;
+          }
+        }
+        // Its light on the path.
+        for (let d = -14; d <= 14; d++) {
+          const x = kx + d;
+          if (x >= 0 && x < COLS && Math.abs(d) > 3) s.set(x, FEET + 1, Math.sin(t * 5 + d) > 0 ? '~' : '-', Math.abs(d) < 8 ? INK.gold : INK.ember);
+        }
+      } else {
+        // What is left of the dome: one side of it, and half the arch of the mouth with nothing in it.
+        for (let y = FEET - 17; y <= FEET; y++) for (let d = 10; d <= 27; d++) {
+          const x = kx + d;
+          if (x < 0 || x >= COLS) continue;
+          const up = FEET - y;
+          if (up > 17 - Math.floor(hash(d, 77) * 4) - Math.max(0, 16 - d) || d > 27 - Math.floor(up / 6)) continue;
+          const mouth = d < 15 && up < 8 - (d - 10);
+          s.g[y * COLS + x] = 0;
+          s.set(x, y, mouth ? ' ' : (d + (up % 2) * 2) % 4 === 0 ? '|' : '=', INK.slate, mouth ? INK.ink : INK.panel);
+        }
+        // What stood up and came down: a drift against it, every brick a letter out of somebody's name. Cold.
+        const ABC = 'ADEHILMNORST';
+        for (let d = -18; d <= 30; d++) {
+          const x = kx + d;
+          if (x < 0 || x >= COLS) continue;
+          const k = (d - 6) / 24;
+          const hgt = Math.round((1 - k * k) * 8 + hash(d + 80, 5) * 2 - 1);
+          for (let up = 0; up < hgt; up++) {
+            const y = FEET - up;
+            const top = up >= hgt - 2;
+            const letter = hash(d, up + 9) > (top ? 0.25 : 0.45);
+            s.g[y * COLS + x] = 0;
+            s.set(x, y, letter ? ABC[Math.floor(hash(d * 3 + up, 17) * ABC.length)] : ' ', top ? INK.paper : INK.dust, top ? INK.slate : INK.panel);
+          }
+        }
+      }
+    }
+    // Ash coming down everywhere, slowly, straight.
+    for (let i = 0; i < (out ? 14 : 34); i++) {
+      const life = (t * (0.05 + hash(i, 91) * 0.05) + hash(i, 92)) % 1;
+      const x = Math.floor(hash(i, 93) * COLS);
+      const y = 4 + Math.floor(life * (FEET - 5));
+      const on = s.bg[y * COLS + x];
+      s.set(x, y, '.', on === INK.bone || on === INK.paper || on === INK.dust ? INK.slate : INK.bone);
+    }
+    if (!out) this.embers(s, t, 14);
+    // The path: packed ash.
+    for (let x = 0; x < COLS; x++) {
+      const wx = x + cam;
+      for (let y = FEET - 1; y <= FEET + 2; y++) {
+        s.g[y * COLS + x] = 0;
+        s.set(x, y, hash(wx, y) > 0.85 ? '.' : ' ', INK.slate, y === FEET + 2 ? INK.panel : INK.dust);
+      }
+      for (let y = FEET + 3; y <= 47; y++) {
+        s.g[y * COLS + x] = 0;
+        s.set(x, y, ' ', INK.ink, INK.ink);
+      }
+    }
+    // Stood up and gone from its floor: a ring of broken brick, and the bed of the fire it left.
+    if (up && kx > -40 && kx < COLS + 40) {
+      for (let d = -27; d <= 27; d++) {
+        const x = kx + d;
+        if (x < 0 || x >= COLS) continue;
+        const rim = Math.abs(d) > 19;
+        const hgt = rim ? 2 + Math.floor(hash(d, 55) * 4) : 1;
+        for (let k = 0; k < hgt; k++) {
+          const y = FEET - k;
+          s.g[y * COLS + x] = 0;
+          if (rim) s.set(x, y, (d + k) % 3 === 0 ? '|' : '=', INK.slate, INK.panel);
+          else s.set(x, y, Math.sin(t * 6 + d * 1.7) > 0.2 ? '^' : '*', Math.abs(d) < 8 ? INK.paper : INK.gold, Math.abs(d) < 8 ? INK.gold : INK.ember);
+        }
+      }
+    }
+    // The landing: the sea comes up over the path, with old stones standing in it.
+    const shore = 28 - cam;
+    if (shore > 0) {
+      for (const [sx0, w, h, seed] of [[3, 8, 12, 51], [15, 7, 9, 52]]) this.standingStone(s, sx0 - cam, w, h, true, seed, cam);
+      for (let y = FEET - 3; y <= 47; y++) for (let x = 0; x < Math.min(COLS, shore + (y > FEET ? 2 : 0)); x++) {
+        const wx = x + cam;
+        const d = (y - (FEET - 3)) / (47 - (FEET - 3));
+        const ash = hash(Math.floor(wx / 2), y * 5) > 0.4 && !(y === FEET - 2 && wx < 26);
+        const edge = x >= shore - 2 && y <= FEET;
+        s.g[y * COLS + x] = 0;
+        // The line the Quiet cut through the ash, coming in.
+        s.set(x, y, edge ? '~' : ash ? (d > 0.4 ? '~' : '-') : ' ', INK.bone, edge ? INK.dust : d < 0.5 ? INK.slate : INK.panel);
+      }
+      this.drawQuiet(s, 0 - cam, t);
+      drawFolk(s, 9 - cam, FEET - FOLK_H - 2, t, { coat: INK.panel, trim: INK.slate, head: 'hood', prop: 'pole' }, false, '');
+    }
+    // Tamsin's crate of jars.
+    const jx = 186 - cam;
+    {
+      for (let d = 0; d < 7; d++) {
+        const x = jx + d;
+        if (x < 0 || x >= COLS) continue;
+        s.set(x, FEET - 1, d % 3 === 0 ? '|' : '=', INK.panel, INK.brass);
+        if (d % 2 === 1) {
+          s.set(x, FEET - 2, 'o', INK.paper, [INK.teal, INK.lilac, INK.gold][(d >> 1) % 3]);
+          s.set(x, FEET - 3, '\'', INK.brass);
+        }
+      }
+    }
+  }
+
+  /** Vespera asks for the lamps of Vell at dusk, and Sera gives her one true thing about them. */
+  private theLamps(): void {
+    this.act(() => {
+      this.quiet = true;
+      audio.music('vespera');
+    });
+    this.say(undefined, `Vespera is at the edge of the rock with the hem of her veil lifted out of the water. She does not turn round.`);
+    this.say('VESPERA', `I wanted to set the world down gently. She dropped it.`, { left: 'sera', right: 'vespera' });
+    this.wait(2);
+    this.say('VESPERA', `Tell me something, lamplighter. What did Vell’s lamps look like from the river at dusk?`, { left: 'sera', right: 'vespera' });
+    this.say('VESPERA', `I sang there nine years. I can’t find it.`, { left: 'sera', right: 'vespera', exprR: 'sad' });
+    this.queue.push({
+      kind: 'choice',
+      text: 'What Sera tells her.',
+      options: ['The order they were lit in', 'The colour on the water', 'Who was holding them'],
+      on: (i) => {
+        this.flags.add(`lamps:${['order', 'colour', 'hands'][i]}`);
+        if (i === 0) {
+          this.say('SERA', `The Row first. Then the Steps. Then the Oil Market all at once, because Maud did hers with a taper on a pole and wouldn’t wait.`, { left: 'sera', right: 'vespera' });
+          this.say('SERA', `From the river it looked like someone writing a word, and going back to dot it.`, { left: 'sera', right: 'vespera' });
+        } else if (i === 1) {
+          this.say('SERA', `Yellow. Not gold. Butter left out.`, { left: 'sera', right: 'vespera' });
+          this.say('SERA', `And every one of them twice, once up and once in the water. The one in the water was always the steadier.`, { left: 'sera', right: 'vespera' });
+        } else {
+          this.say('SERA', `You couldn’t see the lamps for the people. Dace on the bridge with his arm up. Maud. Old Garrow, who did the Court and took an hour over it.`, { left: 'sera', right: 'vespera' });
+          this.say('SERA', `From the river it looked like the lamps were being held up. They were.`, { left: 'sera', right: 'vespera' });
+        }
+        this.act(() => {
+          this.light = 'dusk';
+        });
+        this.wait(1.6);
+        this.say(undefined, `Vespera listens with her eyes shut. It gets dark while Sera is telling it.`);
+        this.wait(2);
+        this.say('VESPERA', `Thank you.`, { left: 'sera', right: 'vespera' });
+        this.wait(1.6);
+        this.say('VESPERA', `That was mine once. Now I only have that you told me.`, { left: 'sera', right: 'vespera', exprR: 'sad' });
+        this.wait(2);
+        this.act(() => {
+          this.vesperaX = -99;
+          audio.music(null);
+        });
+        this.say(undefined, `She offers nothing. She lets the veil down, and where she stood the rock is dry.`);
+        this.act(() => {
+          this.flags.add('lamps');
+          this.quiet = false;
+        });
+      },
+    });
+  }
+
+  /** Pell, the Ferrymen, and the boat. */
+  private theQuiet(): void {
+    this.act(() => {
+      this.quiet = true;
+      audio.music('reedways');
+    });
+    this.say('PELL', `You’ll be wanting to know why I’m dry.`, { left: 'sera', right: 'pell' });
+    this.wait(1.4);
+    this.say('PELL', `When the others sang the world, some of us would not be named. We stood at the back and kept our mouths shut.`, { left: 'sera', right: 'pell' });
+    this.say('PELL', `The aether can’t unmake what was never made. So we can sail it. That is all the Ferrymen are.`, { left: 'sera', right: 'pell' });
+    this.wait(2);
+    this.say('PELL', `We kept nothing. So nothing could be taken.`, { left: 'sera', right: 'pell' });
+    this.wait(1.6);
+    this.say('PELL', `It’s very quiet, child. I wouldn’t recommend it.`, { left: 'sera', right: 'pell' });
+    this.wait(1.6);
+    this.say(undefined, `Pell holds the boat to the rock with one foot. It has no name. The Ferrymen call it the Quiet, which is not one.`);
+    this.wait(1.4);
+    this.say(undefined, `Sera looks at the sea. The Downs are in it, and Quire, and Saltmere, and everyone.`);
+    this.wait(2.4);
+    this.say('SERA', `I can’t hold all of it.`, { left: 'sera', exprL: 'sad', right: undefined });
+    this.wait(2.4);
+    this.say('SERA', `I can hold them.`, { left: 'sera', right: undefined });
+    this.wait(1.6);
+    this.act(() => {
+      this.flags.add('quiet');
+      this.done = true;
+      this.fadeDir = 1;
+      this.pending = () => this.onDone?.();
+    });
+  }
+
+  /** The shoal: overcast and then dusk over a sea with no shore, a rock, and the top of a bell tower. */
+  private drawShoal(s: Screen, t: number, cam: number): void {
+    const dusk = this.light === 'dusk';
+    const HZ = 31;
+    const SKY = dusk ? [INK.panel, INK.plum, INK.plum, INK.ember, INK.brass] : [INK.slate, INK.slate, INK.dust, INK.dust, INK.frost];
+    for (let y = 3; y < HZ; y++) {
+      const f = ((y - 3) / (HZ - 3)) * (SKY.length - 1);
+      for (let x = 0; x < COLS; x++) {
+        // Slow cloud: the bands lean and drift.
+        const k = f + Math.sin((x + cam * 0.2) * 0.05 + y * 0.4 + t * 0.05) * 0.6;
+        const i = Math.max(0, Math.min(SKY.length - 1, Math.floor(k + bayerAt(x, y) * 0.9)));
+        s.g[y * COLS + x] = 0;
+        s.set(x, y, ' ', INK.ink, SKY[i]);
+      }
+    }
+    // What is left of the hills, a long way off.
+    for (let x = 0; x < COLS; x++) {
+      const wx = x + cam * 0.3;
+      const h = Math.max(0, Math.sin(wx * 0.045 + 1) * 2.2 + Math.sin(wx * 0.11) * 1 - 1.4);
+      for (let r = 0; r < Math.round(h); r++) s.set(x, HZ - 1 - r, ' ', INK.ink, dusk ? INK.panel : INK.slate);
+    }
+    // The sea.
+    for (let y = HZ; y <= 47; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const d = (y - HZ) / (47 - HZ);
+        const glint = Math.sin((x + cam) * (0.5 - d * 0.3) + y * 1.9 + t * (0.6 + d)) > 0.86;
+        const bg = d < 0.12 ? (dusk ? INK.plum : INK.slate) : d < 0.7 ? INK.panel : INK.ink;
+        s.g[y * COLS + x] = 0;
+        s.set(x, y, glint ? (d > 0.5 ? '~' : '-') : ' ', dusk ? INK.ember : INK.dust, bg);
+      }
+    }
+    // The rock: a low back of stone out of the water, wet at the edges.
+    for (let x = 0; x < COLS; x++) {
+      const wx = x + cam;
+      if (wx < 4 || wx > 150) continue;
+      const edge = Math.min(wx - 4, 150 - wx);
+      const top = FEET - (edge < 6 ? 0 : 1) + (edge < 3 ? 1 : 0) + (hash(wx >> 2, 61) > 0.7 && edge > 8 ? -0 : 0);
+      for (let y = top; y <= 47; y++) {
+        const wet = y >= FEET + 2 || edge < 3;
+        s.g[y * COLS + x] = 0;
+        s.set(x, y, hash(wx, y) > 0.82 ? (wet ? '~' : '.') : ' ', wet ? INK.dust : INK.slate, wet ? INK.slate : y === top ? (dusk ? INK.ember : INK.bone) : INK.dust);
+      }
+    }
+    // The top of a bell tower, to the sill of its last window. No bell in it.
+    const tx = 34 - cam;
+    for (let y = FEET - 13; y < FEET; y++) {
+      for (let dx = 0; dx < 13; dx++) {
+        const x = tx + dx;
+        if (x < 0 || x >= COLS) continue;
+        // Broken along the top.
+        if (y < FEET - 13 + Math.floor(hash(dx, 3) * 3)) continue;
+        const arch = dx >= 4 && dx <= 8 && y >= FEET - 9 && y <= FEET - 3 && !(y === FEET - 9 && (dx === 4 || dx === 8));
+        s.g[y * COLS + x] = 0;
+        s.set(x, y, arch ? ' ' : (dx + y) % 3 === 0 ? '_' : ' ', INK.slate, arch ? INK.ink : dx < 2 ? (dusk ? INK.ember : INK.bone) : dx > 10 ? INK.slate : INK.dust);
+      }
+    }
+    // Vespera at the edge.
+    const vx = this.vesperaX - cam;
+    if (this.vesperaX > 0 && vx > -20 && vx < COLS) drawFoe(s, 'vespera1', vx, FEET - 27, t, 'idle');
+    // The Quiet: a hull with nothing written on it, held to the rock.
+    if (this.flags.has('ferry')) this.drawQuiet(s, 131 - cam, t);
+  }
 
   // ------------------------------------------------------------------ Chapter 14: the Breaking of the Bell
 
@@ -3415,6 +4247,17 @@ export class Walk {
 
   private bellTalk(id: string): void {
     const o = !this.odalysAway;
+    if (this.bellStage >= 30) return this.isleTalk(id);
+    if (this.bellStage >= 20) {
+      // Chapter 15: the shoal.
+      if (id === 'stump') {
+        this.say(undefined, `The top of a bell tower, to the sill of its last window. This was the highest hill in the Bellwold.`);
+        this.say(undefined, `There is no bell in it.`);
+      } else if (id === 'edge') this.say(undefined, `Grey to every edge. No road in it. Things turn over in it a long way down: a door, a pew, a page.`);
+      else if (id === 'vespera' && !this.flags.has('lamps')) this.theLamps();
+      else if (id === 'pell' && !this.flags.has('quiet')) this.theQuiet();
+      return;
+    }
     if (this.bellStage >= 10) {
       // Chapter 14: the same tower, a day later.
       if (id === 'cellar') this.say(undefined, `The cellar steps. Yesterday there were six of them above the water. There are four.`);
@@ -3586,6 +4429,7 @@ export class Walk {
 
   private bellAfterFight(): void {
     this.fight = null;
+    if (this.bellStage >= 30) return this.isleAfterFight();
     if (this.bellStage >= 10) {
       if (!this.flags.has('scribes')) {
         this.flags.add('scribes');
@@ -3623,6 +4467,19 @@ export class Walk {
 
   private bellBeats(): void {
     if (this.busy || this.fadeDir !== 0 || this.fight || this.request) return;
+    if (this.bellStage >= 30) return this.isleBeats();
+    if (this.bellStage >= 20) {
+      if (this.flags.has('lamps') && !this.flags.has('ferry')) {
+        this.flags.add('ferry');
+        this.act(() => {
+          this.figures.push({ kind: 'folk', x: 136, style: { coat: INK.panel, trim: INK.slate, head: 'hood', prop: 'pole' }, name: '', flip: true });
+        });
+        this.wait(1.2);
+        this.say(undefined, `A boat comes out of the grey with no lamp on it, and no name on its bow. The Flood could not take a boat that has no name.`);
+        this.say('PELL', `There you are, child.`, { left: 'sera', right: 'pell' });
+      }
+      return;
+    }
     if (this.bellStage === 10 && !this.flags.has('ottilie') && this.x + 7 > 128) {
       this.flags.add('ottilie');
       this.theConcordance();
@@ -3664,6 +4521,8 @@ export class Walk {
   }
 
   private bellHint(): string {
+    if (this.bellStage >= 30) return this.flags.has('kiln') ? '' : this.flags.has('edge') ? '' : 'The smoke, at the far end of the island.';
+    if (this.bellStage >= 20) return this.flags.has('ferry') ? 'Pell is waiting with the boat.' : this.flags.has('lamps') ? '' : 'Someone is standing at the edge of the rock.';
     if (this.bellStage >= 10) return this.flags.has('ottilie') ? '' : 'The hammering, up under the bell.';
     if (this.bellStage === 0) return this.flags.has('deaf') ? 'The inn, up the street.' : '';
     if (this.bellStage === 1) return !this.flags.has('tollen') ? 'The bell at the top of the street, ringing a name.' : 'The road up to the Ever-Bell.';
@@ -5832,7 +6691,12 @@ export class Walk {
     else if (this.street === 'lanternroom') this.drawLanternRoom(s, t, cam);
     else if (this.street === 'belltown') this.drawBelltown(s, t, cam);
     else if (this.street === 'evertower') this.drawEvertower(s, t, cam);
-    else this.drawStreet(s, t, st, cam);
+    else if (this.street === 'shoal') this.drawShoal(s, t, cam);
+    else if (this.street === 'kilnisle') {
+      this.behindFight = true;
+      this.drawKilnIsle(s, t, cam);
+      this.behindFight = false;
+    } else this.drawStreet(s, t, st, cam);
     const dy = FEET - BATTLE_FEET;
     for (let r = 0; r < ROWS - dy; r++) {
       const to = r * COLS;
@@ -5878,6 +6742,8 @@ export class Walk {
     else if (this.street === 'lanternroom') this.drawLanternRoom(s, t, cam);
     else if (this.street === 'belltown') this.drawBelltown(s, t, cam);
     else if (this.street === 'evertower') this.drawEvertower(s, t, cam);
+    else if (this.street === 'shoal') this.drawShoal(s, t, cam);
+    else if (this.street === 'kilnisle') this.drawKilnIsle(s, t, cam);
     else this.drawStreet(s, t, st, cam);
     if (this.mode === 'bell' && this.bellStage >= 10 && this.street === 'evertower') this.drawBreaking(s, t, cam);
     if (this.street !== 'court') weather.drawFogBack(s, 12, FEET + 2, cam);
@@ -6887,7 +7753,7 @@ export class Walk {
     s.text(8, 1, this.named ? 'SERA VELL' : '\u2014', this.named ? INK.gold : INK.bone);
     const title = this.nightT > 0 ? 'THE LETHE-VELL' : this.street === 'tower' ? TOWER_FLOORS[towerFloor(this.x)].name.replace('THE CLOCK TOWER \u00b7 ', '') : st.name;
     s.text(Math.floor((COLS - title.length) / 2), 1, title, INK.bone);
-    const right = this.quiet ? '' : this.mode === 'old' && this.old ? `AN OLD PLACE \u00b7 DANGER ${this.old.level}` : this.mode === 'downs' ? 'CHAPTER 9 \u00b7 THE EMBER DOWNS' : this.mode === 'salt' ? 'CHAPTER 10 \u00b7 SALTMERE' : this.mode === 'glass' ? 'CHAPTER 11 \u00b7 THE GLASS ORCHARD' : this.mode === 'quire' ? 'CHAPTER 12 \u00b7 QUIRE' : this.mode === 'bell' ? (this.bellStage >= 10 ? 'CHAPTER 14 \u00b7 THE BREAKING OF THE BELL' : 'CHAPTER 13 \u00b7 THE BELLWOLD') : this.mode === 'reed' ? 'CHAPTER 8 \u00b7 THE REEDWAYS' : this.mode === 'scene' ? this.sceneTitle : this.mode === 'fare' ? 'CHAPTER 2 \u00b7 THE FERRY STEPS' : this.mode === 'leave' ? 'CHAPTER 7 \u00b7 LEAVING VELL' : this.mode === 'tower' ? 'CHAPTER 5 \u00b7 THE CLOCK TOWER' : this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
+    const right = this.quiet ? '' : this.mode === 'old' && this.old ? `AN OLD PLACE \u00b7 DANGER ${this.old.level}` : this.mode === 'downs' ? 'CHAPTER 9 \u00b7 THE EMBER DOWNS' : this.mode === 'salt' ? 'CHAPTER 10 \u00b7 SALTMERE' : this.mode === 'glass' ? 'CHAPTER 11 \u00b7 THE GLASS ORCHARD' : this.mode === 'quire' ? 'CHAPTER 12 \u00b7 QUIRE' : this.mode === 'bell' ? (this.bellStage >= 30 ? 'CHAPTER 16 \u00b7 THE KILN ISLAND' : this.bellStage >= 20 ? 'CHAPTER 15 \u00b7 THE SHOAL' : this.bellStage >= 10 ? 'CHAPTER 14 \u00b7 THE BREAKING OF THE BELL' : 'CHAPTER 13 \u00b7 THE BELLWOLD') : this.mode === 'reed' ? 'CHAPTER 8 \u00b7 THE REEDWAYS' : this.mode === 'scene' ? this.sceneTitle : this.mode === 'fare' ? 'CHAPTER 2 \u00b7 THE FERRY STEPS' : this.mode === 'leave' ? 'CHAPTER 7 \u00b7 LEAVING VELL' : this.mode === 'tower' ? 'CHAPTER 5 \u00b7 THE CLOCK TOWER' : this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
     s.text(157 - right.length, 1, right, this.running ? INK.ember : INK.dust);
     s.hline(0, 2, COLS, '-', INK.slate);
   }
@@ -6942,7 +7808,7 @@ export class Walk {
     if (this.running) s.text(5, 50, 'RUN.  The hall is at the far end of the Row.', Math.sin(t * 6) > -0.2 ? INK.ember : INK.plum);
     else if (this.street === 'court') s.text(5, 50, 'The whole city is here. Take your place at the altar when you are ready.', INK.slate);
     else s.text(5, 50, this.hint(), INK.slate);
-    if (n) s.text(5, 54, `Z  ${n.id === 'altar' ? 'take your place at the altar' : n.id === 'tollhouse' ? 'go into the Tollhouse' : ['hall', 'bakerLamp', 'ferry', 'court', 'ilm', 'post'].includes(n.id) || (n.spot && this.mode !== 'prologue' && this.mode !== 'reed' && !['hesk', 'amos', 'tam', 'tank', 'ottilie'].includes(n.id)) ? `look at ${n.label}` : `talk to ${n.label}`}`, INK.ink);
+    if (n) s.text(5, 54, `Z  ${n.id === 'altar' ? 'take your place at the altar' : n.id === 'tollhouse' ? 'go into the Tollhouse' : ['hall', 'bakerLamp', 'ferry', 'court', 'ilm', 'post'].includes(n.id) || (n.spot && this.mode !== 'prologue' && this.mode !== 'reed' && !['hesk', 'amos', 'tam', 'tank', 'ottilie', 'vespera', 'pell'].includes(n.id)) ? `look at ${n.label}` : `talk to ${n.label}`}`, INK.ink);
     s.text(120, 56, 'ARROWS  walk', INK.dust);
   }
 

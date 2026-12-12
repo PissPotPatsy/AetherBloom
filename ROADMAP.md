@@ -17,7 +17,7 @@ How to read it:
 
 Built and playable: the prologue in full (Vell at dusk on foot, the Reading, Backwards, the run); Act I's Ferry Steps, Lampwrights' Row (the ward fight), the Oil Market (the Wick-mother) and the Drowned Court (the Warden, Vespera the Veil, the glimpse); Under-Vell (The Long Feed) with the ledger; the first halls of Old Lethe (the Letting Gallery, the Sounding Hall explored, the Kept, the round door); the road across the whole 64×36 world with fights, banter, rumours and first sightings; all sixty-three foes and all sixteen bosses (the late ones only from the codex or the road); levels to 99 with 39 skills; Nan Tolly's and Tamsin Quill's shops with spells; mana on the road and Waystones; the guide (sixteen lessons); weight on every blow; recorded sound; phone play and install.
 
-Not built: Act III on, from Chapter 15 (the places, foes and bosses of Acts III and IV exist; their people, scenes and choices don't); Vespera as a guest in the party; the Quiet and the sea; the offers; the endings; six of the seven side stories.
+Built since: Chapter 16, the Kiln Island (Odalys rejoins, or doesn't). Not built: Act III from Chapter 17 (the places, foes and bosses of Acts III and IV exist; their people, scenes and choices don't); Vespera as a guest in the party; the offers; the endings; six of the seven side stories.
 
 ---
 
@@ -130,15 +130,15 @@ Build each when the first chapter that needs it is built, not before.
 - [ ] Dusk kept rare: it always means Vell.
 
 ### 2.5 The sea and the Quiet (Act III)
-- [ ] After Chapter 14 the world map is the Flood layer (built in the atlas). Travel over it by boat: **the Quiet**, Pell's ferry, a ship that can't be unmade.
-- [ ] Sailing mode on the road: sea cells passable, land cells only at islands; encounters at sea (Letterkin, Brined, drift); islands as places.
-- [ ] **Diving** into the aether shallows over sunken places: a held breath of light (a timer drawn as the lantern), used by Under-Vell drowned, the Bell Shards, Relighting Vell and Old Lethe's drowned ways.
+- [x] After Chapter 15 the world map is the Flood layer (`syncWorld` sets `world.act` from the story). Travel over it by boat: **the Quiet**, Pell's ferry, a ship that can't be unmade (`Journey.quiet`, `sail`).
+- [~] Sailing mode on the road: sea and shallows passable; the reef, the Ink Sea and the edge are not. Decided in the building: nothing comes for the Quiet at sea (a boat that was never named cannot be seen), so there are no sea encounters; fights are on the islands. Each island opens as its chapter is built (until then Pell holds the boat off it): the Kiln Island is open (Chapter 16).
+- [x] **Diving** into the aether shallows over sunken places (built: `dive.ts`): a held breath of light, drawn as the lantern emptying; something to look at on the bottom by the kind of place, and a purse the first time, kept only if she climbs out; hauled up with nothing if the light goes. Over the Oil Market it is the stair into drowned Under-Vell (alone: only the company that is there speaks). Still to do with it: the Bell Shards' own dive (Ch 19), Relighting Vell's story, Old Lethe's drowned ways.
 - [ ] Chapters 16 to 19 in any order; Chapter 20 opens after any three reunions; Act IV opens only when every companion has been found.
 
 ### 2.6 Special sequences
 - [x] **Timed theft** (Ch 9, built): Sera thins on screen each minute the lantern is gone while the party crosses the moor.
 - [x] **The split** (Ch 12, built): play alternates between Sera breaking out of a glass cell and Linnet leading the others through the Stacks; two parties, two positions, one save.
-- [ ] **Menus with holes** (Ch 15): greyed skills, an empty party slot she can't remember filling, I— where Ilm's name was; the Lantern capped at half.
+- [x] **Menus with holes** (Ch 15, built: `gaps` in shop.ts): two of Sera's skills greyed and unusable, I— where Ilm's name was in the codex, the Lantern capped at half. They heal with the reunions: +10 to the cap per companion found (`found:<hero>`), one skill back at the first, the other at the third. The battle party window shows I— where Ilm stood and a dotted row ("someone stood here").
 - [ ] **Giving Ilm back** (Ch 17): each companion picks a memory of Ilm from scenes they actually saw; needs a "scenes seen" log kept from the start.
 - [ ] **Taking a turn at the rope** (Ch 19) and **Vespera's name passed one syllable each** (Ch 22): a shared beat, one input per party member, no gap.
 - [ ] **Names greying out in every menu** (Ch 22) while Ilm reads each forward.
@@ -243,21 +243,23 @@ Wren and Tollen join. The road already crosses this country; each chapter turns 
 ## 4. Act III: The Unwritten Sea (14:10 to 22:05)
 
 ### Chapter 15: The Shoal (14:10 to 14:55) · overcast, then dusk
-- [ ] Sera alone on a rock in a grey sea, weeks later; the menus with holes; the Lantern capped at half (2.6).
-- [ ] **Vespera beside her**, veil lifted, not hostile: asks what Vell's lamps looked like from the river at dusk; Sera tells her (the scene ends at dusk).
-- [ ] **Pell's secret**: the Ferrymen are the First People who wouldn't be named; the aether can't unmake what was never made. "It's very quiet, child. I wouldn't recommend it."
-- [ ] **The Quiet** becomes the ship (2.5). The sea of islands opens.
-- [ ] "I can't hold all of it. I can hold them."
+- [x] Sera alone on a rock in a grey sea, weeks later; the menus with holes; the Lantern capped at half (2.6). Built as `Walk.shoal` (the Bellwold's mode from stage 20, street `shoal`); it follows the end of Act II directly.
+- [x] **Vespera beside her**, veil lifted, not hostile: asks what Vell's lamps looked like from the river at dusk; the player chooses which of three true things Sera tells her (`lamps:order`, `lamps:colour`, `lamps:hands`, kept for later); the scene ends at dusk. She offers nothing.
+- [x] **Pell's secret**: the Ferrymen are the First People who wouldn't be named; the aether can't unmake what was never made. "It's very quiet, child. I wouldn't recommend it."
+- [x] **The Quiet** becomes the ship (2.5). The sea of islands opens.
+- [x] "I can't hold all of it. I can hold them."
 - [ ] Opens side stories: Relighting Vell, The Last Hour.
 
-### Chapter 16: The Kiln Island (open, about 1:30)
-- [ ] The Downs as an island of standing stones; the Ashbinders burning everyone the sea brings in, the fading living too.
-- [ ] Odalys gone back to Hesk; the blank skin past her shoulder; the names on it are the people burned since the Flood. The party arrives as she unwraps her arm at the Great Kiln.
-- [ ] **Boss: the Overfed Kiln** (built), wired into the chapter.
-- [ ] **Hesk's request**: her name slipping, she asks Odalys to burn it into a stone (**Hesk Fenn, slipping**: built as a boss; wire the ending of it to this beat). The first chosen holding.
-- [ ] Odalys rejoins with **Last Rite**.
-- [ ] If Odalys took the Ch 7 offer: Hesk burns herself unasked; the chapter plays without the rejoin.
-- [ ] Opens side stories: Tamsin's Ledger, Cinder's Name.
+### Chapter 16: The Kiln Island (open, about 1:30) · an ash-pale day, no wind
+- [x] The Downs as an island of standing stones (built: `Walk.kilnIsle`, street `kilnisle`, the Bellwold's walk mode at `bellStage` 30; landed on by sailing the Quiet into it, `Journey.isles`); the Ashbinders burning everyone the sea brings in, the fading living too (the line, the Ashbinder with the slate, the man who is "not using it"; thin figures).
+- [x] Odalys gone back to Hesk; the blank skin past her shoulder; forty-one names since the water. Sera arrives as she unwinds her arm at the Great Kiln. A three-way choice of what Sera says (`kiln:downwind`, `kiln:ilm`, `kiln:wrappings`).
+- [x] **Boss: the Overfed Kiln**, wired into the chapter, at the sea's level and sized to the company (`bossSetup.level`, `bossSetup.company`, `seaFew`, `SEA_FIT`). Odalys's fire feeds it, so she counts as half a fighter there. Benched (`scripts/tools/seabench.py`): Sera alone 73%, Sera and Odalys 77%, a company of four at level 28 88%.
+- [x] **Hesk's request**, played as a fight that is not one (`bossSetup.asking`, `Battle.asking`): Hesk does not act and cannot be struck down; only Odalys saying her name ends it; no marks, no experience. The first chosen holding.
+- [x] Odalys rejoins (`found:odalys`, at the company's level) with **Last Rite** (`t_lastrite`: raises a fallen friend at half and gives back what was unmade).
+- [x] If Odalys took the Ch 7 offer: Hesk takes her own name unasked; Sera fights the Kiln alone; the chapter plays without the rejoin; the wrappings are left under MERRIN FENN.
+- [~] Opens side stories: the flags `side:cinder` and `side:tamsin` are set by talking to Cinder and to Tamsin (who has her shop there). The stories themselves are section 7's.
+- Decided in the building: **the sea's level** is `seaLevel(islands done)` = 22, 24, 26, 28, because the islands are open in any order. What Sera lost (two skills, half the Lantern) comes back by islands been to, not by companions found, so a company that answered the voice can still finish. Under the island's pale sky the lantern's dark in a fight comes down by shades instead of black squares.
+- Still to do: the smoke fight and the Kiln added to `bench.py`'s story set; a second look for the island once it is done (it is only held off).
 
 ### Chapter 17: The Drowned Registry (open, about 1:55)
 - [ ] Sunken Quire; ledgers floating under the glass roofs (a dive and drowned halls).

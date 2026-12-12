@@ -215,7 +215,11 @@ export class Explore {
   private t = 0;
   private story: Set<string>;
 
-  constructor(state: UnderState, story: Set<string>, fresh = true) {
+  /** Who is with Sera (their names as the dialogue has them). Lines by anyone else are not said. Null: everyone. */
+  company: string[] | null = null;
+
+  constructor(state: UnderState, story: Set<string>, fresh = true, company: string[] | null = null) {
+    this.company = company;
     this.state = state;
     this.story = story;
     this.flags = new Kept(story, state);
@@ -318,6 +322,7 @@ export class Explore {
   // ------------------------------------------------------------------ the script
 
   private say(who: string | undefined, text: string): void {
+    if (who && this.company && ['BRYN', 'LINNET', 'ODALYS', 'ILM', 'WREN', 'TOLLEN'].includes(who) && !this.company.includes(who)) return;
     this.queue.push({ kind: 'say', who, text });
   }
 

@@ -1,5 +1,5 @@
 import { Battle, hasStatus, ItemStack, Unit, weightMult } from './game';
-import { inv } from './shop';
+import { gaps, inv } from './shop';
 import { held } from './ledger';
 import { INK, Screen } from './render';
 import { STATUS_INK, STATUS_LABEL, UNMADE_INK } from './data';
@@ -36,7 +36,7 @@ export function drawHeader(s: Screen, battle: Battle): void {
   for (let i = 0; i < 3; i++) s.set(23 + i, 1, i < battle.flame ? '|' : '.', i < battle.flame ? INK.gold : INK.slate);
   s.text(27, 1, FLAME_WORD[battle.flame], battle.flame ? INK.brass : INK.dust);
   s.text(36, 1, `OIL ${String(Math.round(battle.oil)).padStart(3, ' ')}`, battle.oil < 20 ? INK.ember : INK.slate);
-  s.text(45, 1, `LIGHT ${inv.light}`, inv.light < 25 ? INK.ember : INK.gold);
+  s.text(45, 1, `LIGHT ${inv.light}${gaps.cap < 100 ? `/${gaps.cap}` : ''}`, inv.light < 25 ? INK.ember : INK.gold);
   const hz = battle.hazardLabel();
   if (hz) s.text(156 - round.length - 3 - hz.length, 1, hz, INK.frost);
   s.hline(0, 2, 160, '-', INK.slate);
@@ -91,6 +91,16 @@ export function drawPartyWindow(s: Screen, battle: Battle, t: number): void {
       s.set(41, y, Math.sin(t * 6) > -0.2 ? '>' : ' ', INK.gold);
     }
   });
+  // The menus with holes (Act III): where Ilm stood, I—; and a slot she cannot remember filling.
+  if (gaps.ilm) {
+    for (let i = battle.party.length; i < 3; i++) {
+      const y = 41 + i * 4;
+      const first = i === battle.party.length;
+      s.text(42, y, first ? 'I\u2014' : '\u00b7 \u00b7 \u00b7', INK.dust);
+      s.text(50, y, '\u00b7'.repeat(12), INK.dust);
+      if (!first) s.text(42, y + 1, 'someone stood here', INK.dust);
+    }
+  }
   // Whoever is waiting out of the fight, on one line under the three in it.
   const waiting = battle.reserve;
   if (waiting.length) {

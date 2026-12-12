@@ -162,11 +162,11 @@ export function keepRun(b: Battle): void {
 }
 
 /** Who a fight below the streets is against, set by the exploring scene before the fight starts. */
-export const belowSetup: { foes: string[]; lead: string; level?: number; place?: string; ally?: 'vespera' } = { foes: ['echo', 'wickman'], lead: 'Something comes along the pipes toward the light.' };
+export const belowSetup: { foes: string[]; lead: string; level?: number; place?: string; ally?: 'vespera'; /** Act III: how many are aboard, for creatures met by a company of one or two. */ company?: number } = { foes: ['echo', 'wickman'], lead: 'Something comes along the pipes toward the light.' };
 
 /** Who a fight on the road is against, and where: set by the journey before the fight starts. */
 /** Which boss a boss fight is against, where it came from, and the party's strength for a rehearsal. */
-export const bossSetup: { id: string; back: 'road' | 'codex' | 'map' | 'walk' } = { id: 'hourkeeper', back: 'road' };
+export const bossSetup: { id: string; back: 'road' | 'codex' | 'map' | 'walk'; level?: number; company?: number; asking?: boolean } = { id: 'hourkeeper', back: 'road' };
 
 /** A level every hero fights at instead of their own (a codex rehearsal, the balance bench); 0 for their own. */
 export const partyLevel = { at: 0 };
@@ -190,9 +190,41 @@ const BOSS_FIT: Record<string, { hp: number; atk: number }> = { hesk: { hp: 0.95
  */
 export function bossAt(id: string, boss = id): UnitDef {
   const d = BOSSES[boss];
+  if (!d) return FOES[id];
+  // An island of the sea: met at the sea's level by whoever Sera has found, which may be nobody.
+  if (bossSetup.level && bossSetup.id === boss) {
+    const few = seaFew(bossSetup.company ?? 4);
+    const fit = SEA_FIT[boss] ?? { hp: 1, atk: 1 };
+    return scaleDef(FOES[id], levelScale(ACT_LEVEL[d.actNo], bossSetup.level), { hp: few.hp * fit.hp, atk: few.atk * fit.atk });
+  }
   const at = BOSS_AT[boss];
-  if (!d || !at) return FOES[id];
+  if (!at) return FOES[id];
   return scaleDef(FOES[id], levelScale(ACT_LEVEL[d.actNo], at), id === boss ? BOSS_FIT[id] : undefined);
+}
+
+/**
+ * The sea's bosses were balanced against a company of four or five. Met by fewer they have less to chew through
+ * and fewer people to hit, so they carry less health and hit a little softer (fitted on fightbench.py, Chapter 16).
+ */
+export const SEA_FEW: Array<{ hp: number; atk: number }> = [{ hp: 0.24, atk: 0.64 }, { hp: 0.46, atk: 0.78 }, { hp: 0.7, atk: 0.85 }, { hp: 1, atk: 1 }];
+/** A boss met far below the act level it was balanced at, by a company that knows fewer skills (as BOSS_FIT, for the sea). */
+export const SEA_FIT: Record<string, { hp: number; atk: number }> = { overfedkiln: { hp: 0.85, atk: 0.85 } };
+
+/** The dials for a company of n, which need not be whole: someone who can't bring their strength to a fight counts as half. */
+export function seaFew(n: number): { hp: number; atk: number } {
+  const k = Math.min(4, Math.max(1, n)) - 1;
+  const a = SEA_FEW[Math.floor(k)];
+  const b = SEA_FEW[Math.min(3, Math.floor(k) + 1)];
+  const f = k - Math.floor(k);
+  return { hp: a.hp + (b.hp - a.hp) * f, atk: a.atk + (b.atk - a.atk) * f };
+}
+
+/** A creature of the sea's islands, as it is for a company of n. */
+function forFew(def: UnitDef, n?: number): UnitDef {
+  if (!n || n >= 4) return def;
+  const few = seaFew(n);
+  const st = def.stats;
+  return { ...def, stats: { ...st, hp: Math.round(st.hp * few.hp), atk: Math.round(st.atk * few.atk), mag: Math.round(st.mag * few.atk) } };
 }
 
 /** Fitted dials for creatures fought below their tier's level, by tier. */
@@ -423,6 +455,8 @@ export class Battle {
   released = 0;
   /** Someone who stands with the company for this fight without being commanded (Vespera, in Chapter 14). */
   ally: 'vespera' | null = null;
+  /** Chapter 16: Hesk has put the brand down. Nothing ends this but her name, said by the one she asked. */
+  asking = false;
   private spawned = 0;
   /** The fight ended with a name, not a blow: the last foe standing was given back. */
   endedByName = false;
@@ -446,7 +480,7 @@ export class Battle {
     if (encounter === 'wake') roster = roster.filter((k) => k === 'sera' || k === 'bryn' || k === 'linnet');
     this.rng = mulberry32(seed);
     this.encounter = encounter;
-    this.place = encounter === 'court' ? 'THE DROWNED COURT' : encounter === 'under' || encounter === 'guild' ? 'UNDER-VELL' : encounter === 'road' ? roadSetup.place : encounter === 'downs' ? 'THE EMBER DOWNS' : encounter === 'salt' ? 'SALTMERE' : encounter === 'glass' ? 'THE GLASS ORCHARD' : encounter === 'quire' ? 'QUIRE' : encounter === 'bell' ? 'THE BELLWOLD' : encounter === 'old' ? (belowSetup.place ?? 'AN OLD PLACE') : encounter === 'boss' ? (BOSSES[bossSetup.id]?.where ?? 'THE DARK').toUpperCase() : DISTRICTS.find((d) => d.id === encounter)?.name ?? 'VELL';
+    this.place = encounter === 'court' ? 'THE DROWNED COURT' : encounter === 'under' || encounter === 'guild' ? 'UNDER-VELL' : encounter === 'road' ? roadSetup.place : encounter === 'downs' ? 'THE EMBER DOWNS' : encounter === 'salt' ? 'SALTMERE' : encounter === 'glass' ? 'THE GLASS ORCHARD' : encounter === 'quire' ? 'QUIRE' : encounter === 'bell' ? (belowSetup.place ?? 'THE BELLWOLD') : encounter === 'old' ? (belowSetup.place ?? 'AN OLD PLACE') : encounter === 'boss' ? (BOSSES[bossSetup.id]?.where ?? 'THE DARK').toUpperCase() : DISTRICTS.find((d) => d.id === encounter)?.name ?? 'VELL';
     const units = roster.map((key, i) => {
       // Each hero comes in with what they carry and wear.
       const def = equippedDef(key, partyLevel.at || undefined);
@@ -496,7 +530,8 @@ export class Battle {
     };
     if (encounter === 'boss') {
       const d = BOSSES[bossSetup.id];
-      this.foeLevel = BOSS_AT[d.id];
+      this.foeLevel = bossSetup.level ?? BOSS_AT[d.id];
+      this.asking = !!bossSetup.asking && d.id === 'hesk2';
       // Alone, a boss stands in the middle of the field; with others, at the back of them.
       const boss = makeUnit(bossAt(d.id), 'foes', d.id, d.adds?.length ? 6 : Math.max(6, 46 - Math.floor(d.w / 2)), 37 - d.h);
       const adds = d.adds ?? [];
@@ -518,12 +553,12 @@ export class Battle {
           }
         }
       }
-      this.pushLog(d.lead, 'lilac');
+      this.pushLog(this.asking ? belowSetup.lead : d.lead, 'lilac');
     } else if (encounter === 'oil') {
       // The Oil Market: the Wick-mother and the wick-men she keeps lit.
       const d = BOSSES.wickmother;
       this.foes = [makeUnit(FOES.wickmother, 'foes', 'wickmother', 12, 37 - d.h), makeUnit(FOES.wickman, 'foes', 'wickA', 50, 18), makeUnit(FOES.wickman, 'foes', 'wickB', 72, 18)];
-      this.pushLog(d.lead, 'lilac');
+      this.pushLog(this.asking ? belowSetup.lead : d.lead, 'lilac');
     } else if (encounter === 'road') {
       const spots = lineUp(roadSetup.foes);
       this.foeLevel = roadSetup.level;
@@ -533,7 +568,7 @@ export class Battle {
       const spots: Array<[number, number]> = belowSetup.foes.length === 2 ? [[24, 19], [56, 17]] : [[16, 19], [40, 16], [64, 19]];
       this.foeLevel = encounter === 'under' || encounter === 'guild' ? undefined : belowSetup.level;
       this.ally = belowSetup.ally ?? null;
-      this.foes = belowSetup.foes.map((id, i) => makeUnit(foeAt(id, this.foeLevel), 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
+      this.foes = belowSetup.foes.map((id, i) => makeUnit(forFew(foeAt(id, this.foeLevel), belowSetup.company), 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
       this.pushLog(belowSetup.lead, 'lilac');
     } else if (encounter === 'row') {
       // Lampwrights' Row: Smoothfaces come down the street toward the sound of an old man reading.
@@ -907,6 +942,7 @@ export class Battle {
   }
 
   canUseSkill(unit: Unit, skill: Skill): boolean {
+    if (skill.lost) return false;
     if (unit.side === 'party' && (LANTERN_SKILLS[skill.id] ?? 0) > inv.light) return false;
     return unit.mp >= skill.cost && !hasStatus(unit, 'silence') && lostSkill(unit) !== skill;
   }
@@ -1389,9 +1425,24 @@ export class Battle {
     }
     if (skill.kind === 'heal') {
       for (const t of targets) {
-        if (t.hp <= 0) continue;
+        if (t.hp <= 0 && skill.id !== 'lastRite') continue;
         // Its look lands on whoever it is for, as a blow's would.
         this.emit({ kind: 'impact', target: t, element: skill.element, spell: skill.id, fx: skill.fx });
+        if (skill.id === 'lastRite') {
+          // The one fire that is asked for: it burns nothing, and what it touches is kept.
+          const back = t.unmade > 0;
+          t.unmade = 0;
+          if (t.hp <= 0) {
+            t.hp = Math.round(t.def.stats.hp * 0.5);
+            t.pose = 'idle';
+            this.emit({ kind: 'heal', target: t, amount: t.hp });
+            this.pushLog(`${t.def.short} asked. The fire keeps ${t.def.short}, who stands.`, 'gold');
+          } else {
+            this.heal(actor, t, skill.power);
+            this.pushLog(back ? `${t.def.short} asked. What was unmade is given back.` : `${t.def.short} asked, and is kept.`, 'gold');
+          }
+          continue;
+        }
         this.heal(actor, t, skill.power);
         if (skill.id === 'ringName') t.taunt = (skill.turns ?? 2) + 1;
         if (skill.status) {

@@ -16,6 +16,8 @@ export interface Stats {
 }
 
 export interface Skill {
+  /** A skill Sera had and cannot find (Act III, the menus with holes): listed, greyed, unusable. */
+  lost?: boolean;
   id: string;
   name: string;
   cost: number;
