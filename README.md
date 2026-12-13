@@ -154,6 +154,14 @@ Below, in the Stacks, one name is written on every wall and never spelled the sa
 
 ![Chapter 17: the hall under the glass, the voice, what Sera enters, the Stacks, Linnet, the Tollhouse's back wall, the Register, Benedek](docs/media/chapter-17-registry.png)
 
+![Ilm given back: a sleeve first, from the hand that holds the book](docs/media/ilm-given-back.gif)
+
+**Chapter 18: the Glass Reef.** The Glass Orchard is a reef now, and Pell won't take the Quiet over it ("She'd open on that like a letter"), so it is waded at low water, through Chapter 11's rows and up to its oldest grove with the sea to the knee. What that chapter decided is the first thing you see. If the grove was let go there is open water in the reef, and in the gaps glass seedlings the height of a hand, the first new thing Sera has seen since the Bell; Wren is glass only to the wrists, and she kept a place. If it was kept the reef is as thick as a hedge and all of it is humming a little out of time, the Mother Pane weeps light into the sea with Ysolde's face still in it, and Wren has to be called twice over the noise. The gardeners are coral. One of the Grafted comes up out of the row with Hob Sallow's hat on.
+
+Wren is rooted beside the Mother Pane and it is grafting her in ("It doesn't hurt. That's the trouble with it."). **The Overgraft** is every root in the orchard knotted into one animal. Wren can't move her feet, but she can still prune: she is beside the company in the fight without being in it, and takes the graft off whoever it has hold of (every round if only one of them is standing, every other round otherwise) or cuts a shardling back. Afterwards one graft is left, from the Pane into her wrist. In a kept grove Ysolde opens her eyes for the first time since the water and tells her to cut it. In a grove let go there is nobody in the pane to ask, so Wren hums the four notes herself. She has no shears: she closes her glass hand on it. The glass stops at her wrists and does not go back, which will matter, because those hands can hold the lantern without burning. "I'll say her name every day. That's enough. That was always enough."
+
+![Chapter 18: the rows as a reef, the Grafted, the grove, Wren rooted, the Overgraft, Ysolde, the cut](docs/media/chapter-18-reef.png)
+
 ![Chapter 14: Ottilie and the Concordance, Vespera, the fight beside her, the boss, Tollen in the bell, every name at once, the split, the Flood, the lamp](docs/media/chapter-14-breaking.png)
 
 ![The breaking, the Flood and the sinking](docs/media/the-breaking.gif)

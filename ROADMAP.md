@@ -17,7 +17,7 @@ How to read it:
 
 Built and playable: the prologue in full (Vell at dusk on foot, the Reading, Backwards, the run); Act I's Ferry Steps, Lampwrights' Row (the ward fight), the Oil Market (the Wick-mother) and the Drowned Court (the Warden, Vespera the Veil, the glimpse); Under-Vell (The Long Feed) with the ledger; the first halls of Old Lethe (the Letting Gallery, the Sounding Hall explored, the Kept, the round door); the road across the whole 64×36 world with fights, banter, rumours and first sightings; all sixty-three foes and all sixteen bosses (the late ones only from the codex or the road); levels to 99 with 39 skills; Nan Tolly's and Tamsin Quill's shops with spells; mana on the road and Waystones; the guide (sixteen lessons); weight on every blow; recorded sound; phone play and install.
 
-Built since: Chapter 16, the Kiln Island (Odalys rejoins, or doesn't), the island afterwards with the side stories Cinder's Name and Tamsin's Ledger, and Chapter 17, the Drowned Registry (Ilm and Linnet). Not built: Act III from Chapter 18 (the places, foes and bosses of Acts III and IV exist; their people, scenes and choices don't); Vespera as a guest in the party; the offers; the endings; six of the seven side stories.
+Built since: Chapter 16, the Kiln Island (Odalys rejoins, or doesn't), the island afterwards with the side stories Cinder's Name and Tamsin's Ledger, Chapter 17, the Drowned Registry (Ilm and Linnet), and Chapter 18, the Glass Reef (Wren). Not built: Act III from Chapter 19 (the places, foes and bosses of Acts III and IV exist; their people, scenes and choices don't); Vespera as a guest in the party; the offers; the endings; six of the seven side stories.
 
 ---
 
@@ -271,14 +271,16 @@ Wren and Tollen join. The road already crosses this country; each chapter turns 
 - [x] **Linnet** at a clerk's desk, inked to the elbow, copying; she knows the spelling and it was never the spelling. Rejoins (`found:linnet`) beside Sera when the Register turns round.
 - [x] **Benedek's name** on the Tollhouse's back wall, in tide-mark, filed by date (a landing: `tollhouseBenedek`; Pell comes up himself). The chapter is two dives with the Tollhouse between (`reg:linnet`, `reg:benedek`; the sea marks where to go).
 - [x] **Boss: the Register**, at the sea's level and the company's size (`SEA_FIT.register`; benched 63 to 88% across companies of two to six); at half her ink Linnet reads "Benedek"; "Oh. Of course. Benedek."; her ink runs out into the canal.
-- Still to do: a picture of Ilm half-gathered (he is frost and a book, then himself); the Register added to `bench.py`'s story set.
+- [x] Ilm half-gathered is drawn (`regGatherAt`): a sleeve from the hand that holds the book, a shoulder, then the rest, with frost and wet pages coming in; he stays where he was given back for the length of the scene.
+- Still to do: the Register added to `bench.py`'s story set.
 
-### Chapter 18: The Glass Reef (open, about 1:15)
-- [ ] The orchard as a reef; gardeners as coral; Wren glass almost to the heart by the Mother Pane.
-- [ ] **What Chapter 11 decided**: released grove = open water and glass seedlings, Wren less far gone; kept grove = overgrown, voices louder, Wren barely hears the party.
-- [ ] **Boss: the Overgraft** (built), wired in.
-- [ ] **Ysolde asks**; Wren cuts the graft with her own glass hands; her glass stops; her hands stay glass. "I'll say her name every day…" Wren rejoins.
-- [ ] Opens side story: Glass Seedlings (if released).
+### Chapter 18: The Glass Reef (open, about 1:15) · dusk, at low water
+- [x] The orchard as a glass reef, waded (built: `Walk.reef`, `bellStage` 50 over Chapter 11's `orchard` and `motherpane` streets with the sea in them; landed on by sailing into the reef); the gardeners as its coral; Wren rooted beside the Mother Pane.
+- [x] **What Chapter 11 decided**: let go (`grove:let`), open water, glass seedlings, Wren glass to the wrists, the Pane clear and empty; kept, overgrown and humming, Wren glass past the elbow and hard of hearing, Ysolde in the Pane.
+- [x] **Boss: the Overgraft**, at the sea's level and the company's size (`SEA_FIT.overgraft`); what it seeds is scaled as it is; **Wren as an ally** (`fight.ally: 'wren'`, `Battle.allyHolds`) prunes grafts and shardlings. Benched after it was brought up (2026-12-12): Sera alone 44%, two 91%, four 59%, five 54%.
+- [x] **Ysolde asks** (kept), or Wren hums the four notes herself (let go); she cuts the graft with her glass hand; her hands stay glass (`wren:hands`, for Act IV). `found:wren`.
+- [~] Glass Seedlings (side story, section 7): opened (`side:seedlings`) if the grove was let go; the story itself is not built.
+- Still to do: the reef afterwards (it is held off once done); the Grafted and the Overgraft added to `bench.py`'s story set.
 
 ### Chapter 19: The Bell Shards (open, about 1:15)
 - [ ] The Ever-Bell in pieces on the sea floor, each shard humming names; Tollen drifting, ringing at random, his name forgotten.

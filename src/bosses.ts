@@ -823,7 +823,8 @@ export const BOSSES: Record<string, BossDef> = {
     act(api, me) {
       const r = api.rng();
       if (r < 0.3) return one(api, move('Grafts You In', 'phys', 'verdant', 10, 'foe', 'graft'));
-      if (r < 0.5 && api.b.living('foes').length < 3) return self(me, move('Seeds', 'buff', 'verdant', 0, 'self', 'seed'));
+      // Against one or two it keeps fewer shardlings walking: they are as many as the company, never more.
+      if (r < 0.5 && api.b.living('foes').length < Math.min(3, 1 + api.b.living('party').length)) return self(me, move('Seeds', 'buff', 'verdant', 0, 'self', 'seed'));
       return all(api, move('Root-whip', 'phys', 'none', 12, 'foes'));
     },
     round(api, me) {

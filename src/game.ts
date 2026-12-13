@@ -162,7 +162,7 @@ export function keepRun(b: Battle): void {
 }
 
 /** Who a fight below the streets is against, set by the exploring scene before the fight starts. */
-export const belowSetup: { foes: string[]; lead: string; level?: number; place?: string; ally?: 'vespera'; /** Act III: how many are aboard, for creatures met by a company of one or two. */ company?: number } = { foes: ['echo', 'wickman'], lead: 'Something comes along the pipes toward the light.' };
+export const belowSetup: { foes: string[]; lead: string; level?: number; place?: string; ally?: 'vespera' | 'wren'; /** Act III: how many are aboard, for creatures met by a company of one or two. */ company?: number } = { foes: ['echo', 'wickman'], lead: 'Something comes along the pipes toward the light.' };
 
 /** Who a fight on the road is against, and where: set by the journey before the fight starts. */
 /** Which boss a boss fight is against, where it came from, and the party's strength for a rehearsal. */
@@ -208,7 +208,7 @@ export function bossAt(id: string, boss = id): UnitDef {
  */
 export const SEA_FEW: Array<{ hp: number; atk: number }> = [{ hp: 0.24, atk: 0.64 }, { hp: 0.46, atk: 0.78 }, { hp: 0.7, atk: 0.85 }, { hp: 1, atk: 1 }, { hp: 1.18, atk: 1.04 }, { hp: 1.36, atk: 1.08 }];
 /** A boss met far below the act level it was balanced at, by a company that knows fewer skills (as BOSS_FIT, for the sea). */
-export const SEA_FIT: Record<string, { hp: number; atk: number }> = { overfedkiln: { hp: 0.85, atk: 0.85 }, register: { hp: 1.25, atk: 0.88 } };
+export const SEA_FIT: Record<string, { hp: number; atk: number }> = { overfedkiln: { hp: 0.85, atk: 0.85 }, register: { hp: 1.25, atk: 0.88 }, overgraft: { hp: 1, atk: 1.32 } };
 
 /** The dials for a company of n, which need not be whole: someone who can't bring their strength to a fight counts as half. */
 export function seaFew(n: number): { hp: number; atk: number } {
@@ -454,7 +454,7 @@ export class Battle {
   /** Foes let go by name rather than beaten, and blows turned aside. */
   released = 0;
   /** Someone who stands with the company for this fight without being commanded (Vespera, in Chapter 14). */
-  ally: 'vespera' | null = null;
+  ally: 'vespera' | 'wren' | null = null;
   /** Chapter 16: Hesk has put the brand down. Nothing ends this but her name, said by the one she asked. */
   asking = false;
   private spawned = 0;
@@ -512,7 +512,9 @@ export class Battle {
       kill: (u) => this.kill(u),
       release: (u, as) => this.release(u, as),
       spawn: (id, x, y) => {
-        const def = FOES[id];
+        // What a boss of the sea grows is grown at the sea's level and for the company it is fighting, as the boss is.
+        const sea = encounter === 'boss' && bossSetup.level;
+        const def = sea && KIN[id] ? forFew(foeAt(id, bossSetup.level), bossSetup.company) : FOES[id];
         if (!def) return null;
         const u = makeUnit(def, 'foes', `${id}#${this.spawned++}`, x, y);
         this.foes.push(u);
@@ -532,6 +534,8 @@ export class Battle {
       const d = BOSSES[bossSetup.id];
       this.foeLevel = bossSetup.level ?? BOSS_AT[d.id];
       this.asking = !!bossSetup.asking && d.id === 'hesk2';
+      // An island's boss can have someone beside the company who is not in it (Wren, rooted, at the Glass Reef).
+      this.ally = bossSetup.back === 'walk' && bossSetup.level ? belowSetup.ally ?? null : null;
       // Alone, a boss stands in the middle of the field; with others, at the back of them.
       const boss = makeUnit(bossAt(d.id), 'foes', d.id, d.adds?.length ? 6 : Math.max(6, 46 - Math.floor(d.w / 2)), 37 - d.h);
       const adds = d.adds ?? [];
@@ -767,6 +771,25 @@ export class Battle {
   /** At each new round: the lantern burns, and the ground does what it does. */
   /** Chapter 14: Vespera holds one voice back each round. It is the only thing she does, and she does it well. */
   private allyHolds(): void {
+    if (this.ally === 'wren') {
+      // Rooted beside the Mother Pane, she can still prune: any graft on the company, or else the nearest shardling.
+      const held = [...this.party, ...this.reserve].filter((u) => u.hp > 0 && (u as Unit & { grafted?: number }).grafted);
+      // She is being grafted in herself: she gets a hand free every other round (every round, if only one of them is standing).
+      if (this.round % 2 === 1 && this.living('party').length > 1) return;
+      if (held.length) {
+        for (const u of held) (u as Unit & { grafted?: number }).grafted = 0;
+        this.pushLog(`Wren reaches from where she is rooted and prunes the graft off ${held.map((u) => u.def.short).join(' and ')}.`, 'frost');
+        this.emit({ kind: 'buff', target: held[0], element: 'frost' });
+        return;
+      }
+      const shard = this.living('foes').find((f) => f.def.id === 'shardling');
+      if (shard) {
+        shard.hp = Math.max(1, shard.hp - Math.round(shard.def.stats.hp * 0.4));
+        this.pushLog('Wren prunes a shardling back.', 'frost');
+        this.emit({ kind: 'impact', target: shard, element: 'frost' });
+      }
+      return;
+    }
     if (this.ally !== 'vespera') return;
     const loud = this.living('foes').filter((f) => !hasStatus(f, 'silence'));
     if (!loud.length) return;

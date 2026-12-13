@@ -229,7 +229,7 @@ const MARK: Partial<Record<Terrain, [string, number, number]>> = {
   shallows: ['~', INK.dust, INK.panel], island: ['o', INK.bone, INK.slate], reef: ['*', INK.frost, INK.plum], inksea: ['~', INK.rose, INK.ink], edge: ['*', INK.paper, INK.lilac],
 };
 
-export type JourneyOut = { kind: 'fight'; foes: string[]; lead: string; place: string; names?: string[]; level?: number } | { kind: 'boss'; id: string } | { kind: 'shop'; keeper: 'tamsin' } | { kind: 'dive' } | { kind: 'land'; isle: 'kiln' | 'tollhouse' } | { kind: 'leave' } | null;
+export type JourneyOut = { kind: 'fight'; foes: string[]; lead: string; place: string; names?: string[]; level?: number } | { kind: 'boss'; id: string } | { kind: 'shop'; keeper: 'tamsin' } | { kind: 'dive' } | { kind: 'land'; isle: 'kiln' | 'tollhouse' | 'reef' } | { kind: 'leave' } | null;
 
 /** Who waits at a place on the road, the first time the party comes to it. */
 export const ROAD_BOSSES: Record<string, { id: string; intro: Line[] }> = {
@@ -368,6 +368,11 @@ export class Journey {
   private sail(nx: number, ny: number): JourneyOut {
     const to = cellAt(nx, ny, world.act);
     if (to.name === 'The Kiln Island' && this.isles.kiln) return { kind: 'land', isle: 'kiln' };
+    if (to.terrain === 'reef' && this.isles.reef) {
+      if (this.isles.reef === 'open') return { kind: 'land', isle: 'reef' };
+      this.note = 'The Glass Reef. It rings when the swell goes through it. Pell stands the Quiet well off.';
+      return null;
+    }
     if (to.name.startsWith('The Tollhouse') && this.isles.tollhouse) {
       if (this.isles.tollhouse === 'open') return { kind: 'land', isle: 'tollhouse' };
       this.note = 'The Tollhouse, on its stilts. Pell lifts one hand to it, and poles on.';
