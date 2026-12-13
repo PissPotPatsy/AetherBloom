@@ -229,7 +229,7 @@ const MARK: Partial<Record<Terrain, [string, number, number]>> = {
   shallows: ['~', INK.dust, INK.panel], island: ['o', INK.bone, INK.slate], reef: ['*', INK.frost, INK.plum], inksea: ['~', INK.rose, INK.ink], edge: ['*', INK.paper, INK.lilac],
 };
 
-export type JourneyOut = { kind: 'fight'; foes: string[]; lead: string; place: string; names?: string[]; level?: number } | { kind: 'boss'; id: string } | { kind: 'shop'; keeper: 'tamsin' } | { kind: 'dive' } | { kind: 'land'; isle: 'kiln' } | { kind: 'leave' } | null;
+export type JourneyOut = { kind: 'fight'; foes: string[]; lead: string; place: string; names?: string[]; level?: number } | { kind: 'boss'; id: string } | { kind: 'shop'; keeper: 'tamsin' } | { kind: 'dive' } | { kind: 'land'; isle: 'kiln' | 'tollhouse' } | { kind: 'leave' } | null;
 
 /** Who waits at a place on the road, the first time the party comes to it. */
 export const ROAD_BOSSES: Record<string, { id: string; intro: Line[] }> = {
@@ -343,6 +343,8 @@ export class Journey {
   quiet = false;
   /** The islands of the sea whose chapters are written: open to land on, or done and left alone. Set by main.ts from the story. */
   isles: Record<string, 'open' | 'done' | undefined> = {};
+  /** Cells a side story is pointing at, marked on the sea like an errand. Set by main.ts from the story. */
+  wants: Array<[number, number]> = [];
 
   /** Put the Quiet on the water nearest a place (the shoal Sera woke on is inland of its own island). */
   launchNear(px: number, py: number): void {
@@ -365,9 +367,10 @@ export class Journey {
   /** A step aboard the Quiet: the sea and the shallows are hers; the reef, the Ink Sea and the edge are not; the islands open as their chapters are written. */
   private sail(nx: number, ny: number): JourneyOut {
     const to = cellAt(nx, ny, world.act);
-    if (to.name === 'The Kiln Island' && this.isles.kiln) {
-      if (this.isles.kiln === 'open') return { kind: 'land', isle: 'kiln' };
-      this.note = 'The Kiln Island. No smoke over it. Pell holds the Quiet off. “She’s asking them now. Let her work.”';
+    if (to.name === 'The Kiln Island' && this.isles.kiln) return { kind: 'land', isle: 'kiln' };
+    if (to.name.startsWith('The Tollhouse') && this.isles.tollhouse) {
+      if (this.isles.tollhouse === 'open') return { kind: 'land', isle: 'tollhouse' };
+      this.note = 'The Tollhouse, on its stilts. Pell lifts one hand to it, and poles on.';
       return null;
     }
     if (to.terrain !== 'sea' && to.terrain !== 'shallows') {
@@ -596,6 +599,7 @@ export class Journey {
       if (!this.heard.has(e.id) || this.done.has(e.id)) continue;
       if (Math.sin(t * 4) > -0.2) s.set(OX + e.at.x * 2, OY + e.at.y, '!', INK.ember, INK.ink);
     }
+    for (const [wx, wy] of this.wants) if (Math.sin(t * 4) > -0.2) s.set(OX + wx * 2, OY + wy, '!', INK.ember, INK.ink);
     // The party: the lantern, and its light round them.
     const px = OX + this.x * 2;
     const py = OY + this.y;

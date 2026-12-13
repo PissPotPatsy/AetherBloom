@@ -37,6 +37,63 @@ export function courtOffers(withOdalys: boolean): SceneSpec {
 }
 
 /** Chapter 8: inside the Tollhouse. Feeling: unease, gently. The Ferrymen gave up their names, and nobody made them. */
+/** Tamsin's Ledger: the Tollhouse on its stilts after the Flood, and one fare on its wall that is a jar label. */
+export function tollhouseLedger(party: HeroKey[]): SceneSpec {
+  return {
+    street: 'tollhouse',
+    light: 'night',
+    x: 46,
+    party,
+    title: 'THE TOLLHOUSE, ON ITS STILTS',
+    music: null,
+    figures: [{ kind: 'folk', x: 112, style: { coat: INK.panel, trim: INK.slate, head: 'hood', prop: 'pole' }, name: '', flip: true }],
+    lines: [
+      { quiet: true },
+      { text: 'The Tollhouse stands on its stilts in open sea, with the tide going through its lower hall. The walls are as they were: every name ever paid as a fare, pinned a hundred deep.' },
+      { wait: 1.2 },
+      { text: 'The newest are by the door, from the week of the water. Hundreds, in every hand, on whatever was in a pocket.' },
+      { text: 'One of them is not a slip. It is a jar label, gummed, in a round shopkeeper’s hand.' },
+      { who: 'A FERRYMAN', text: 'We don’t read them out, child.' },
+      { who: 'SERA', text: 'I’m not going to. I’m going to take it to its mother.', shot: { left: 'sera' } },
+      { who: 'A FERRYMAN', text: 'It’s paid. It stays on the wall.' },
+      { wait: 1.6 },
+      { who: 'A FERRYMAN', text: 'What you carry out in your head is no business of the wall’s.' },
+      { wait: 1.2 },
+      { text: 'Sera reads it once, with her lips shut. POSY.' },
+      { text: 'Not a name for a register. A name for calling up the stairs.' },
+      { quiet: false },
+    ],
+  };
+}
+
+/** Chapter 17: the Tollhouse's back wall, which keeps what the water took, and one line on it twenty springs old. */
+export function tollhouseBenedek(party: HeroKey[]): SceneSpec {
+  return {
+    street: 'tollhouse',
+    light: 'night',
+    x: 46,
+    party,
+    title: 'CHAPTER 17 · THE TOLLHOUSE',
+    music: null,
+    figures: [{ kind: 'folk', x: 112, style: { coat: INK.panel, trim: INK.slate, head: 'hood', prop: 'pole' }, name: '', flip: true }],
+    lines: [
+      { quiet: true },
+      { text: 'The Tollhouse, on its stilts. Pell ties the Quiet to a leg of it and comes up himself, which he has not done before.' },
+      { who: 'PELL', text: 'Not the fares. Further in. The ones nobody paid.', shot: { left: 'sera', right: 'pell' } },
+      { wait: 1.2 },
+      { text: 'The back wall is not papered. It is the planks themselves, and the names on them are in tide-mark: salt, in a hand nobody has. Every name the water ever took.' },
+      { text: 'They are in order. It is the only wall in the house that is. The water files by date.' },
+      { wait: 1.4 },
+      { text: 'Twenty springs back, one line, small. BENEDEK QUAIRE. FOUR MONTHS.' },
+      { who: 'PELL', text: 'We don’t read those either.', shot: { left: 'sera', right: 'pell' } },
+      { wait: 1.6 },
+      { who: 'PELL', text: 'I’ll be looking at the sea for a bit.', shot: { left: 'sera', right: 'pell' } },
+      { text: 'Sera lays Linnet’s clean sheet on the plank and rubs it with the flat of the lantern’s foot. The salt comes up on the paper, in the water’s own hand.' },
+      { quiet: false },
+    ],
+  };
+}
+
 export function tollhouseHall(withOdalys: boolean): SceneSpec {
   return {
     street: 'tollhouse',

@@ -28,8 +28,8 @@ import { Fx, SwingKind, TravelStyle } from './fx';
 import { Walk } from './walk';
 import { Gallery } from './gallery';
 import { bookAt, drawReadingBook } from './book';
-import { drawInsert } from './portraits';
-import { aubelGoesOut, tollhouseHall, courtOffers, maudAtHerWindow, nightArm, nightGlass, nightKnot, nightStew, nightTallies, nightWithLinnet, nightBell } from './scenes';
+import { drawInsert, namePlate } from './portraits';
+import { aubelGoesOut, tollhouseHall, tollhouseBenedek, tollhouseLedger, courtOffers, maudAtHerWindow, nightArm, nightGlass, nightKnot, nightStew, nightTallies, nightWithLinnet, nightBell } from './scenes';
 import type { SceneSpec } from './walk';
 import { Explore, UnderState, restoreUnderSeen, underSeen } from './explore';
 import { Dive, DiveKind } from './dive';
@@ -135,11 +135,20 @@ function startDive(): void {
     startUnder('drowned');
     return;
   }
+  // Chapter 17 is a dive: down the rope into the air the Registry's glass roof still holds.
+  if (c.name === 'The Drowned Registry' && !storyFlags.has('ch17')) {
+    startRegistry();
+    return;
+  }
   const kind: DiveKind = c.name === 'The Drowned Registry' ? 'registry' : c.region === 'bellwold' ? 'shards' : c.region === 'vell' ? 'vell' : c.name.startsWith('Drowned ') ? 'hamlet' : 'road';
   const key = `dive:${journey.x},${journey.y}`;
   // What is down there to bring up, once: more at a named place than under an empty road.
   const marks = storyFlags.has(key) ? 0 : (kind === 'road' ? 12 : 30) + ((journey.x * 7 + journey.y * 13) % 5) * 6;
-  dive = new Dive(kind, c.name, marks, 0.7 + inv.light / 100);
+  // Tamsin's Ledger: the jar she sold on is on a shelf under Ashby Rood.
+  const quest = storyFlags.has('tamsin:ledger') && !storyFlags.has('tamsin:jar') && journey.x === ASHBY_ROOD[0] && journey.y === ASHBY_ROOD[1]
+    ? ['On a shelf that is still a shelf: one of Tamsin’s jars, with the stopper out. Nothing in it but the sea.', 'Under it, a ferry ticket. The fare is a name. The widow had one to spare that wasn’t hers.', 'Sera takes the jar and the ticket up with her, if she gets up.']
+    : [];
+  dive = new Dive(kind, c.name, marks, 0.7 + inv.light / 100, quest);
   go('dive');
 }
 
@@ -148,6 +157,13 @@ function finishDive(): void {
   if (dive.out === 'hauled') {
     lightBy(-8);
     journey.note = 'The light goes. Pell hauls her up by the rope, hand over hand, and says nothing about it.';
+  } else if (dive.questUp && !storyFlags.has('tamsin:jar')) {
+    storyFlags.add('tamsin:jar');
+    if (dive.marks) {
+      inv.marks += dive.marks;
+      storyFlags.add(`dive:${journey.x},${journey.y}`);
+    }
+    journey.note = 'Back aboard, with an empty jar and a ferry ticket. A fare goes where every fare goes: the Tollhouse.';
   } else if (dive.found) {
     inv.marks += dive.marks;
     storyFlags.add(`dive:${journey.x},${journey.y}`);
@@ -911,7 +927,8 @@ function placeBattle(): void {
   // The fight is in the world's weather, as it is in this place: not a roll of its own.
   const wx = (walkFightOn && walk.indoorAir) || climateOf(cell, world.story);
   weather.climate(wx, true);
-  battle.setGround(hazardFor(cell.terrain, cell.landmark, wx, world.act));
+  // On the Kiln Island after the Kiln is out there is no heat off it.
+  battle.setGround(walkFightOn && walk.kilnCold ? null : hazardFor(cell.terrain, cell.landmark, wx, world.act));
 }
 
 /** How the place the company is in sounds. */
@@ -1189,7 +1206,66 @@ function syncWorld(): void {
   gaps.cap = sea ? Math.min(100, 50 + been * 10) : 100;
   gaps.ilm = sea && !storyFlags.has('found:ilm');
   if (inv.light > gaps.cap) inv.light = gaps.cap;
-  journey.isles = sea ? { kiln: storyFlags.has('ch16') ? 'done' : 'open' } : {};
+  // The Kiln Island can always be landed on; the Tollhouse only while Tamsin's jar has led there.
+  const jar = storyFlags.has('tamsin:jar') && !storyFlags.has('tamsin:name');
+  // And while Chapter 17 needs what its back wall keeps.
+  const page = storyFlags.has('reg:linnet') && !storyFlags.has('reg:benedek');
+  journey.isles = sea ? { kiln: 'open', tollhouse: jar || page ? 'open' : 'done' } : {};
+  // Where a side story is pointing, marked on the sea.
+  const wants: Array<[number, number]> = [];
+  if (sea && storyFlags.has('tamsin:ledger') && !storyFlags.has('tamsin:done')) {
+    if (!storyFlags.has('tamsin:jar')) wants.push(ASHBY_ROOD);
+    else if (!storyFlags.has('tamsin:name')) wants.push([PLACES.tollhouse.x, PLACES.tollhouse.y]);
+    else wants.push([PLACES.kilnhold.x, PLACES.kilnhold.y]);
+  }
+  if (sea && storyFlags.has('cinder:round') && !storyFlags.has('cinder:held')) wants.push([PLACES.kilnhold.x, PLACES.kilnhold.y]);
+  if (page) wants.push([PLACES.tollhouse.x, PLACES.tollhouse.y]);
+  else if (sea && storyFlags.has('reg:benedek') && !storyFlags.has('ch17')) wants.push([PLACES.quire.x, PLACES.quire.y]);
+  journey.wants = wants;
+  namePlate('cinder', storyFlags.has('cinder:held') ? 'AMA' : 'CINDER');
+}
+
+/** The drowned hamlet where Tamsin's jar is (the side story Tamsin's Ledger): a shallows cell the Quiet can reach. */
+const ASHBY_ROOD: [number, number] = [9, 6];
+/** The sea-steps the Quiet had made when Cinder's round was set, to know when a night has gone (not saved: after a load, one has). */
+let cinderRoundAt = -Infinity;
+
+/** Chapter 17: the Drowned Registry. Ilm given back; Linnet copying; the page from the Tollhouse; the Register. */
+function startRegistry(): void {
+  const begun = [...storyFlags].filter((f) => f.startsWith('reg:'));
+  const w = Walk.drowned(rosterNow().filter((k) => k !== 'sera'), seaLevel(islesDone()), storyFlags.has('offer_ilm'), { water: storyFlags.has('night:ilm'), bell: storyFlags.has('confession') }, begun);
+  w.onDone = () => {
+    isleSync();
+    journey.mode = 'map';
+    if (w.flags.has('reg:done')) {
+      storyFlags.add('ch17');
+      storyFlags.add('boss:register');
+      journey.beaten.add('register');
+      journey.note = 'Linnet counts the company twice on the way up the rope, and writes it down.';
+    } else if (storyFlags.has('reg:linnet') && !storyFlags.has('reg:benedek')) journey.note = 'The Tollhouse keeps what the water takes. It is west of here, on its stilts.';
+    else journey.note = 'Back aboard. Pell coils the rope. The Registry is still down there.';
+    go('journey');
+  };
+  nextWalk = w;
+  go('walk');
+}
+
+/** The Kiln Island once its chapter is done: Hesk asking, Cinder's people at their fire, Tamsin and her ledger. */
+function startKilnAfter(): void {
+  const has = (f: string): boolean => storyFlags.has(f);
+  const cinder = has('cinder:held') ? 3 : has('cinder:round') ? (journey.steps - cinderRoundAt >= 8 ? 2 : 1) : 0;
+  const tamsin = has('tamsin:done') ? 4 : has('tamsin:name') ? 3 : has('tamsin:jar') ? 2 : has('tamsin:ledger') ? 1 : 0;
+  const begun = [...storyFlags].filter((f) => f.startsWith('cinder:') || f.startsWith('tamsin:') || f.startsWith('side:'));
+  const w = Walk.kilnAfter(has('found:odalys'), rosterNow().filter((k) => k !== 'sera'), seaLevel(islesDone()), cinder, tamsin, begun);
+  w.onDone = () => {
+    isleSync();
+    journey.launchNear(PLACES.kilnhold.x, PLACES.kilnhold.y);
+    journey.mode = 'map';
+    journey.note = has('cinder:round') && !has('cinder:held') ? 'The Kiln Island, astern. There is no knowing until the lamp has been away a night.' : 'The Kiln Island, astern.';
+    go('journey');
+  };
+  nextWalk = w;
+  go('walk');
 }
 
 /** Act III's islands, in any order: the Kiln Island, the Drowned Registry, the Glass Reef, the Bell Shards. */
@@ -1217,11 +1293,20 @@ function startKilnIsland(): void {
 
 /** On the Kiln Island: what is opened along the way is the story's at once, and Odalys is in the company from the moment she turns round. */
 function isleSync(): void {
-  if (scene !== 'walk' || walk.street !== 'kilnisle') return;
-  for (const f of walk.flags) if ((f.startsWith('side:') || f.startsWith('kiln:')) && !storyFlags.has(f)) storyFlags.add(f);
-  if (walk.flags.has('found:odalys') && !storyFlags.has('found:odalys')) {
-    storyFlags.add('found:odalys');
-    inv.levels.odalys = { lv: Math.max(inv.levels.odalys?.lv ?? 1, joiningLevel('odalys')), xp: 0 };
+  if (scene !== 'walk' || !walk.island) return;
+  for (const f of walk.flags) {
+    if (storyFlags.has(f)) continue;
+    const who = /^found:(odalys|ilm|linnet|wren|tollen|bryn)$/.exec(f)?.[1] as Hero | undefined;
+    if (who) {
+      // In the company from the moment they turn round, at its level.
+      storyFlags.add(f);
+      inv.levels[who] = { lv: Math.max(inv.levels[who]?.lv ?? 1, joiningLevel(who)), xp: 0 };
+      continue;
+    }
+    if (!/^(side|kiln|cinder|tamsin|reg):/.test(f)) continue;
+    storyFlags.add(f);
+    if (f === 'cinder:round') cinderRoundAt = journey.steps;
+    if (f === 'cinder:held') namePlate('cinder', 'AMA');
   }
 }
 
@@ -1758,7 +1843,22 @@ function handleKey(k: string): void {
       if (out?.kind === 'leave') overlay = { kind: 'pause', sel: 0 };
       else if (out?.kind === 'shop') openShop(out.keeper, 'journey');
       else if (out?.kind === 'dive') startDive();
-      else if (out?.kind === 'land') startKilnIsland();
+      else if (out?.kind === 'land' && out.isle === 'tollhouse' && !(storyFlags.has('tamsin:jar') && !storyFlags.has('tamsin:name'))) {
+        // Chapter 17: the back wall.
+        playScene(tollhouseBenedek(rosterNow().filter((k) => k !== 'sera')), () => {
+          storyFlags.add('reg:benedek');
+          journey.mode = 'map';
+          journey.note = 'A page of salt, in the water’s own hand. The Registry is east of here, under its glass.';
+          go('journey');
+        });
+      } else if (out?.kind === 'land' && out.isle === 'tollhouse') {
+        playScene(tollhouseLedger(rosterNow().filter((k) => k !== 'sera')), () => {
+          storyFlags.add('tamsin:name');
+          journey.mode = 'map';
+          journey.note = 'Posy. Sera says it over to herself, going out through the stilts, so as to have it when she gets there.';
+          go('journey');
+        });
+      } else if (out?.kind === 'land') (storyFlags.has('ch16') ? startKilnAfter : startKilnIsland)();
       else if (out?.kind === 'boss') {
         bossSetup.id = out.id; bossSetup.level = undefined; bossSetup.company = undefined; bossSetup.asking = false;
         bossSetup.back = 'road';
@@ -3905,7 +4005,8 @@ function shopRows(): ShopRow[] {
     });
   }
   if (shopTab === TAB_SPELLS) {
-    return TOMES.filter((x) => x.keeper === shopKeeper).map((tome) => {
+    // Tamsin's rare stock waits for her ledger to be closed; and once it is, she is out of the grief line.
+    return TOMES.filter((x) => x.keeper === shopKeeper && (!x.after || storyFlags.has(x.after)) && !(x.id === 't_griefjar' && storyFlags.has('tamsin:done'))).map((tome) => {
       const left = tomeLearners(tome.id);
       return { label: tome.skill.name, price: left.length ? tome.price : undefined, note: left.length ? tome.who.map((h) => h[0].toUpperCase()).join(' ') : 'learned', ok: left.length > 0 && inv.marks >= tome.price, id: tome.id };
     });
@@ -3913,7 +4014,8 @@ function shopRows(): ShopRow[] {
   if (shopTab === 1 || shopTab === 2) {
     const stock = shopKeeper === 'tamsin' ? TAMSIN_STOCK : ACT_ONE_STOCK;
     // Gear for someone who doesn't walk with Sera yet isn't put out: the Mother-Pane Shears wait for Wren.
-    const ids = (shopTab === 1 ? stock.weapons : stock.wear).filter((id) => !gear(id)?.who || shopParty().includes(gear(id)!.who as Hero));
+    const rare = shopKeeper === 'tamsin' && shopTab === 2 && storyFlags.has('tamsin:done') ? ['emptyjar'] : [];
+    const ids = [...(shopTab === 1 ? stock.weapons : stock.wear), ...rare].filter((id) => !gear(id)?.who || shopParty().includes(gear(id)!.who as Hero));
     return ids.map((id) => {
       const g = gear(id)!;
       const n = owns(id);
@@ -4057,8 +4159,10 @@ function statLine(h: Hero): string {
 function drawShop(): void {
   screen.fill(0, 0, COLS, ROWS, INK.ink);
   const nan = shopKeeper === 'nan';
-  screen.text(2, 1, nan ? "NAN TOLLY'S STALL" : "TAMSIN QUILL'S BOAT", INK.gold);
-  screen.text(nan ? 21 : 23, 1, nan ? "THE LAMPLIGHTERS' HALL" : 'MOORED AT THE REEDWAYS', INK.dust);
+  // After the Flood she is on a crate of jars on the Kiln Island, by no boat anyone has seen.
+  const crate = !nan && storyFlags.has('ch15');
+  screen.text(2, 1, nan ? "NAN TOLLY'S STALL" : crate ? "TAMSIN QUILL'S CRATE" : "TAMSIN QUILL'S BOAT", INK.gold);
+  screen.text(nan ? 21 : crate ? 24 : 23, 1, nan ? "THE LAMPLIGHTERS' HALL" : crate ? 'ON THE KILN ISLAND' : 'MOORED AT THE REEDWAYS', INK.dust);
   const purse = `${inv.marks} MARKS`;
   screen.text(157 - purse.length, 1, purse, INK.brass);
   screen.hline(0, 2, COLS, '-', INK.slate);
@@ -5080,7 +5184,14 @@ if (debugHook) {
     storyFlags: () => storyFlags,
     saved: () => saved,
     scene: (id: string) => playScene(({ court: () => courtOffers(true), maud: maudAtHerWindow, aubel: aubelGoesOut, night: nightWithLinnet, knot: () => nightKnot(['bryn', 'linnet', 'ilm', 'odalys']), arm: () => nightArm(['bryn', 'linnet', 'ilm', 'odalys']), hands: () => nightArm(['bryn', 'linnet', 'ilm']), stew: () => nightStew(['bryn', 'linnet', 'ilm', 'odalys']), glass: () => nightGlass(['bryn', 'linnet', 'ilm', 'odalys', 'wren'], !storyFlags.has('grove:let')), tallies: () => nightTallies(['bryn', 'linnet', 'ilm', 'odalys', 'wren']), bell: () => nightBell(['bryn', 'linnet', 'ilm', 'odalys', 'wren', 'tollen']), tollhouse: () => tollhouseHall(true) } as Record<string, () => SceneSpec>)[id](), () => go('map')),
-    chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : n === 8 ? startReedways() : n === 9 ? startDowns() : n === 10 ? startSaltmere() : n === 11 ? startGlassOrchard() : n === 12 ? startQuire() : n === 16 ? startKilnIsland() : n === 15 ? startShoal() : n === 14 ? startBreaking() : n === 13 ? startBellwold() : startChapterOne()),
+    /** The Kiln Island once its chapter is done (the side stories). */
+    isleAfter: () => startKilnAfter(),
+    /** As if the Quiet had been away a night. */
+    nightGone: () => {
+      cinderRoundAt = -Infinity;
+    },
+    startDive: () => startDive(),
+    chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : n === 8 ? startReedways() : n === 9 ? startDowns() : n === 10 ? startSaltmere() : n === 11 ? startGlassOrchard() : n === 12 ? startQuire() : n === 17 ? startRegistry() : n === 16 ? startKilnIsland() : n === 15 ? startShoal() : n === 14 ? startBreaking() : n === 13 ? startBellwold() : startChapterOne()),
     screen,
     state: () => ({ scene, phase: battle.phase, outcome: battle.outcome, awaiting: battle.awaiting, mapSel }),
   };

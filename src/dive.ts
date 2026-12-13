@@ -56,7 +56,14 @@ export class Dive {
     readonly name: string,
     readonly marks: number,
     private readonly breath = 1,
+    /** Something in particular that is down here (a side story's), said after what the place itself shows. */
+    private readonly quest: string[] = [],
   ) {}
+
+  /** Whether the particular thing was found and brought up. */
+  get questUp(): boolean {
+    return this.quest.length > 0 && this.found && this.out === 'up';
+  }
 
   get reading(): boolean {
     return this.lineAt < this.lines.length;
@@ -87,6 +94,10 @@ export class Dive {
       this.lines = bottomLines(this.kind, this.name);
       if (this.marks > 0) {
         this.lines.push(`Wedged under a stone, a purse the water has not opened: ${this.marks} marks. She takes it up with her, if she gets up.`);
+        this.found = true;
+      }
+      if (this.quest.length) {
+        this.lines.push(...this.quest);
         this.found = true;
       }
       this.lineAt = 0;

@@ -589,3 +589,8 @@ export function drawInsert(s: Screen, x: number, y: number, w: number, h: number
   }
   f.resolve(s);
 }
+
+/** A name plate changed by the story: Cinder is AMA once the name holds. */
+export function namePlate(key: PortraitKey, name: string): void {
+  NAMES[key] = name;
+}

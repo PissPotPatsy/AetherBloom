@@ -206,22 +206,22 @@ export function bossAt(id: string, boss = id): UnitDef {
  * The sea's bosses were balanced against a company of four or five. Met by fewer they have less to chew through
  * and fewer people to hit, so they carry less health and hit a little softer (fitted on fightbench.py, Chapter 16).
  */
-export const SEA_FEW: Array<{ hp: number; atk: number }> = [{ hp: 0.24, atk: 0.64 }, { hp: 0.46, atk: 0.78 }, { hp: 0.7, atk: 0.85 }, { hp: 1, atk: 1 }];
+export const SEA_FEW: Array<{ hp: number; atk: number }> = [{ hp: 0.24, atk: 0.64 }, { hp: 0.46, atk: 0.78 }, { hp: 0.7, atk: 0.85 }, { hp: 1, atk: 1 }, { hp: 1.18, atk: 1.04 }, { hp: 1.36, atk: 1.08 }];
 /** A boss met far below the act level it was balanced at, by a company that knows fewer skills (as BOSS_FIT, for the sea). */
-export const SEA_FIT: Record<string, { hp: number; atk: number }> = { overfedkiln: { hp: 0.85, atk: 0.85 } };
+export const SEA_FIT: Record<string, { hp: number; atk: number }> = { overfedkiln: { hp: 0.85, atk: 0.85 }, register: { hp: 1.25, atk: 0.88 } };
 
 /** The dials for a company of n, which need not be whole: someone who can't bring their strength to a fight counts as half. */
 export function seaFew(n: number): { hp: number; atk: number } {
-  const k = Math.min(4, Math.max(1, n)) - 1;
+  const k = Math.min(SEA_FEW.length, Math.max(1, n)) - 1;
   const a = SEA_FEW[Math.floor(k)];
-  const b = SEA_FEW[Math.min(3, Math.floor(k) + 1)];
+  const b = SEA_FEW[Math.min(SEA_FEW.length - 1, Math.floor(k) + 1)];
   const f = k - Math.floor(k);
   return { hp: a.hp + (b.hp - a.hp) * f, atk: a.atk + (b.atk - a.atk) * f };
 }
 
 /** A creature of the sea's islands, as it is for a company of n. */
 function forFew(def: UnitDef, n?: number): UnitDef {
-  if (!n || n >= 4) return def;
+  if (!n || n === 4) return def;
   const few = seaFew(n);
   const st = def.stats;
   return { ...def, stats: { ...st, hp: Math.round(st.hp * few.hp), atk: Math.round(st.atk * few.atk), mag: Math.round(st.mag * few.atk) } };

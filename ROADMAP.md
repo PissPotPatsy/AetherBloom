@@ -17,7 +17,7 @@ How to read it:
 
 Built and playable: the prologue in full (Vell at dusk on foot, the Reading, Backwards, the run); Act I's Ferry Steps, Lampwrights' Row (the ward fight), the Oil Market (the Wick-mother) and the Drowned Court (the Warden, Vespera the Veil, the glimpse); Under-Vell (The Long Feed) with the ledger; the first halls of Old Lethe (the Letting Gallery, the Sounding Hall explored, the Kept, the round door); the road across the whole 64×36 world with fights, banter, rumours and first sightings; all sixty-three foes and all sixteen bosses (the late ones only from the codex or the road); levels to 99 with 39 skills; Nan Tolly's and Tamsin Quill's shops with spells; mana on the road and Waystones; the guide (sixteen lessons); weight on every blow; recorded sound; phone play and install.
 
-Built since: Chapter 16, the Kiln Island (Odalys rejoins, or doesn't). Not built: Act III from Chapter 17 (the places, foes and bosses of Acts III and IV exist; their people, scenes and choices don't); Vespera as a guest in the party; the offers; the endings; six of the seven side stories.
+Built since: Chapter 16, the Kiln Island (Odalys rejoins, or doesn't), the island afterwards with the side stories Cinder's Name and Tamsin's Ledger, and Chapter 17, the Drowned Registry (Ilm and Linnet). Not built: Act III from Chapter 18 (the places, foes and bosses of Acts III and IV exist; their people, scenes and choices don't); Vespera as a guest in the party; the offers; the endings; six of the seven side stories.
 
 ---
 
@@ -257,19 +257,21 @@ Wren and Tollen join. The road already crosses this country; each chapter turns 
 - [x] **Hesk's request**, played as a fight that is not one (`bossSetup.asking`, `Battle.asking`): Hesk does not act and cannot be struck down; only Odalys saying her name ends it; no marks, no experience. The first chosen holding.
 - [x] Odalys rejoins (`found:odalys`, at the company's level) with **Last Rite** (`t_lastrite`: raises a fallen friend at half and gives back what was unmade).
 - [x] If Odalys took the Ch 7 offer: Hesk takes her own name unasked; Sera fights the Kiln alone; the chapter plays without the rejoin; the wrappings are left under MERRIN FENN.
-- [~] Opens side stories: the flags `side:cinder` and `side:tamsin` are set by talking to Cinder and to Tamsin (who has her shop there). The stories themselves are section 7's.
+- [x] Opens side stories: Cinder's Name and Tamsin's Ledger, both built (section 7), on the island afterwards.
 - Decided in the building: **the sea's level** is `seaLevel(islands done)` = 22, 24, 26, 28, because the islands are open in any order. What Sera lost (two skills, half the Lantern) comes back by islands been to, not by companions found, so a company that answered the voice can still finish. Under the island's pale sky the lantern's dark in a fight comes down by shades instead of black squares.
-- Still to do: the smoke fight and the Kiln added to `bench.py`'s story set; a second look for the island once it is done (it is only held off).
+- [x] **The island afterwards** (`Walk.kilnAfter`, `bellStage` 31): landed on again with the company walking behind; Hesk asking; the line sat down; Pell's boat is the way off.
+- Still to do: the smoke fight and the Kiln added to `bench.py`'s story set.
 
-### Chapter 17: The Drowned Registry (open, about 1:55)
-- [ ] Sunken Quire; ledgers floating under the glass roofs (a dive and drowned halls).
-- [ ] **Ilm as a voice, a book and a scatter of frost**, reading floating pages; doesn't know the party.
-- [ ] **Giving him back** (2.6): each companion speaks a memory they saw; a body of frost and wet paper gathers.
-- [ ] If Ilm took the Ch 14 offer: he isn't here (he's in the Still); the chapter plays without him and the later consequences follow.
-- [ ] **The Perpetual Register**: Ottilie as ink, writing a name wrong on every wall.
-- [ ] **Linnet** in the Register's halls, inked to the elbow, copying; ashamed; rejoins.
-- [ ] **Benedek's name** on the Tollhouse wall (the Tollhouse is now an island; Pell lets them search).
-- [ ] **Boss: the Register** (built); once beaten, Linnet reads "Benedek"; "Oh. Of course. Benedek."; her ink runs out into the canal.
+### Chapter 17: The Drowned Registry (open, about 1:55) · under the glass, by lantern
+- [x] Sunken Quire; ledgers floating under the glass roof (built: `Walk.drowned`, the Bellwold's walk mode at `bellStage` 40 over Chapter 12's `registry` and `stacks` streets, flooded; begun by diving over the Drowned Registry).
+- [x] **Ilm as a voice, a book and a scatter of frost**, reading floating pages; doesn't know the party ("I am as far as I, and then the page is wet").
+- [x] **Giving him back**: each of the company enters one memory in his book; Sera's is chosen from what the player saw (`reg:gave:row|water|bell`; the ferry needs `night:ilm`, the Bell needs `confession`). `found:ilm`; his name is whole in the menus.
+- [x] If Ilm took the Ch 14 offer: the book lies shut on the water; the chapter plays without him.
+- [x] **The Perpetual Register**: one name on every wall, never spelled the same way; Ottilie as ink at the far end of the Stacks.
+- [x] **Linnet** at a clerk's desk, inked to the elbow, copying; she knows the spelling and it was never the spelling. Rejoins (`found:linnet`) beside Sera when the Register turns round.
+- [x] **Benedek's name** on the Tollhouse's back wall, in tide-mark, filed by date (a landing: `tollhouseBenedek`; Pell comes up himself). The chapter is two dives with the Tollhouse between (`reg:linnet`, `reg:benedek`; the sea marks where to go).
+- [x] **Boss: the Register**, at the sea's level and the company's size (`SEA_FIT.register`; benched 63 to 88% across companies of two to six); at half her ink Linnet reads "Benedek"; "Oh. Of course. Benedek."; her ink runs out into the canal.
+- Still to do: a picture of Ilm half-gathered (he is frost and a book, then himself); the Register added to `bench.py`'s story set.
 
 ### Chapter 18: The Glass Reef (open, about 1:15)
 - [ ] The orchard as a reef; gardeners as coral; Wren glass almost to the heart by the Mother Pane.
@@ -352,8 +354,8 @@ Each is a full ending with its own credits; Bloom is the intended one; none is a
 
 - [ ] **Relighting Vell** (opens Ch 15, 2:00): dive drowned Vell's streets; cut names into dead lamps with Aubel's knife and Linnet's ledger, street by street; each street raises Sera's Lantern cap; all 41 restores Aubel's workshop. Reward: Aubel's Shade (Sera's ultimate weapon). Needs: the dive, drowned versions of the prologue streets, a 41-street tracker on the map.
 - [~] **The Book of Returned Names** (opens Ch 4, runs all game, 1:30): naming foes is built; the Book isn't. Build: a page per foe kind and person, where what they lost is found (lamps, stones, the Tollhouse wall), the count, a radiant skill for each 10 returned, First Light for the full book.
-- [ ] **Tamsin's Ledger** (Ch 16, 1:00): her jars as sold names; her daughter's name, sold the winter the girl died; track the buyer across three islands. Reward: rare stock; she stops selling grief (the Jar of Grief leaves her shop).
-- [ ] **Cinder's Name** (Ch 16, 0:45): a name that holds because everyone she lives with calls her by it every day. Reward: the raiders join the Ch 22 fight in full.
+- [x] **Tamsin's Ledger** (Ch 16, built): the one line she can't read; the jar under Ashby Rood (a dive with something particular in it, `Dive.quest`); the fare on the Tollhouse wall (a landing, `tollhouseLedger`); "Posy"; she pours out the grief jar. Reward: the Jar of Grief leaves her shop, and the Empty Jar and A Lullaby Name are put out (`tamsin:done`). Changed in the building: three places (the island, the drowned hamlet, the Tollhouse) rather than three islands, because only one island is open.
+- [x] **Cinder's Name** (Ch 16, built): the Nameburnt's fire on the island afterwards; one fight; the name tied to the one thing each of four still does every day; a night away; the morning without the lantern. `cinder:held`; her name plate reads AMA. Reward: the raiders join the Ch 22 fight in full (the flag is kept for it).
 - [ ] **Glass Seedlings** (Ch 18 if released, 0:45): carry seedlings to islands with nothing growing. Reward: a glass tree on every island; a line in every ending.
 - [ ] **The Last Hour** (Ch 15, 0:30): climb the drowned Clock Tower (Chapter 5's tower under water) and restart it fully; it replays the hour Vell fell from outside the Court: Vespera's lips shape Mother. Reward: lore; the Hour-Keeper's chime as a summon.
 - [ ] **The First Name** (after Ch 23, 1:30): under the Ink Sea, the first thing ever sung, enormous and tired; Pell was there. Superboss (needs designing, bestiary page, bench at level 80 to 99); Pell's story; the Quiet can dive anywhere.
