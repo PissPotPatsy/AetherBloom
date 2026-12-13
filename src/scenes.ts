@@ -66,6 +66,64 @@ export function tollhouseLedger(party: HeroKey[]): SceneSpec {
   };
 }
 
+/** Glass Seedlings: the rock Sera woke on, where nothing has ever grown. */
+export function shoalSeedling(party: HeroKey[], last: boolean): SceneSpec {
+  return {
+    flags: ['seed:shoal', 'ferry'],
+    street: 'shoal',
+    light: 'day',
+    x: 52,
+    party,
+    title: 'THE SHOAL',
+    music: null,
+    lines: [
+      { quiet: true },
+      { text: 'The Shoal. The rock Sera woke on, and the stump of the bell tower, and the sea to every edge.' },
+      { who: 'WREN', text: 'Nothing growing. Not a weed. It’ll like that.', shot: { left: 'wren', right: 'sera' } },
+      { text: 'There is a crack in the sill of the tower’s last window with a thimble of rain in it. Wren sets the seedling there.' },
+      { wait: 1.4 },
+      { text: 'Sera looks at where she lay, and at the place Vespera stood. The rock is dry in both.' },
+      { who: 'SERA', text: 'I counted as far as one, here.', shot: { left: 'wren', right: 'sera' } },
+      { who: 'WREN', text: 'Count again.', shot: { left: 'wren', exprL: 'smile', right: 'sera' } },
+      ...seedsLast(last),
+      { quiet: false },
+    ],
+  };
+}
+
+/** Glass Seedlings: the Tollhouse, where the Ferrymen keep nothing. */
+export function tollhouseSeedling(party: HeroKey[], last: boolean): SceneSpec {
+  return {
+    street: 'tollhouse',
+    light: 'night',
+    x: 46,
+    party,
+    title: 'THE TOLLHOUSE, ON ITS STILTS',
+    music: null,
+    figures: [{ kind: 'folk', x: 112, style: { coat: INK.panel, trim: INK.slate, head: 'hood', prop: 'pole' }, name: '', flip: true }],
+    lines: [
+      { quiet: true },
+      { text: 'The Tollhouse. Nothing has ever been grown in it. Wren puts the bailing-tin down on the sill by the door, where the newest fares are.' },
+      { who: 'A FERRYMAN', text: 'We keep nothing, child.' },
+      { who: 'WREN', text: 'It isn’t keeping. You only have to let it.', shot: { left: 'wren' } },
+      { wait: 1.8 },
+      { text: 'He looks at it for some time. Then he moves a fare-box an inch along the sill, into the light, to make room.' },
+      ...seedsLast(last),
+      { quiet: false },
+    ],
+  };
+}
+
+/** What is said when the third of the three seedlings is in. */
+function seedsLast(last: boolean): SceneSpec['lines'] {
+  if (!last) return [];
+  return [
+    { wait: 1.2 },
+    { text: 'That is the last of the three.' },
+    { who: 'WREN', text: 'There’ll be a glass tree on each of them by the time anyone is there to see it. That’s the whole idea of a tree.', shot: { left: 'wren', right: 'sera' } },
+  ];
+}
+
 /** Chapter 17: the Tollhouse's back wall, which keeps what the water took, and one line on it twenty springs old. */
 export function tollhouseBenedek(party: HeroKey[]): SceneSpec {
   return {

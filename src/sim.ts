@@ -1,21 +1,31 @@
-import type { Element, EncounterId, HeroKey, Skill } from './data';
-import { Action, Battle, Unit, applyRun, belowSetup, bossSetup, keepRun, oldRun, partyLevel, roadSetup } from './game';
-import { ACT_LEVEL, BOSS_AT, REGION_LEVEL, TIER_LEVEL } from './levels';
+import type { EncounterId, HeroKey } from './data';
+import { ACT_ONE_ROSTER, Battle, COMPANY_ROSTER, applyRun, belowSetup, bossSetup, keepRun, oldRun, partyLevel, roadSetup, seaCompany } from './game';
+import { ACT_LEVEL, BOSS_AT, REGION_LEVEL, TIER_LEVEL, TOMES, seaLevel } from './levels';
 import { OLD_PLACES } from './oldplaces';
 import type { Hazard } from './tactics';
 import { KIN } from './kin';
 import { BOSSES, BOSS_ORDER } from './bosses';
 import { ledgerSnapshot, restoreLedger } from './ledger';
-import { inv } from './shop';
+import { gaps, inv } from './shop';
+import { hazardFor } from './tactics';
+import { ENCOUNTER_PLACE, PLACES, cellAt } from './world';
+import { ERRANDS } from './journey';
+import { PLAIN, PLAYERS, forgetFight, playOut } from './players';
+import type { Player } from './players';
+
+export { plainTurn, simPlayer } from './players';
 
 /**
- * The balance bench: fights played out in an instant by a sensible but plain player (no guards in
- * time, no team-ups, no lantern tricks; names only when the game spells them out), many times over, so each foe can be measured
- * against the party at the strength it would have when it meets it.
+ * The balance bench: fights played out in an instant, many times over, by each of the bench's players
+ * (players.ts: someone who only presses Attack, someone careless, someone plain and sensible, and someone
+ * who uses everything the company has), so each fight can be measured against the party at the strength
+ * it would have when it meets it, and against how well it is played.
  */
 
 export interface SimResult {
   label: string;
+  /** Who played it (players.ts). */
+  player?: string;
   runs: number;
   /** Share of fights won. */
   win: number;
@@ -31,101 +41,6 @@ export interface SimResult {
   crash?: string;
 }
 
-const STRIKE_POWER = 6;
-
-function estimate(actor: Unit, target: Unit, kind: 'phys' | 'mag', power: number, element: Element): number {
-  const a = actor.def.stats;
-  const d = target.def.stats;
-  const base = kind === 'phys' ? Math.max(1, a.atk * 2 - d.def) + power : Math.max(1, ((a.mag * 2 - d.res) * power) / 14);
-  const aff = target.def.affinities[element] ?? 1;
-  return aff < 0 ? -base : base * aff;
-}
-
-const tried = new WeakMap<Battle, Set<string>>();
-
-/** How the bench player plays: `names: false` is a player who has not yet learned that names end fights. */
-export const simPlayer = { names: true };
-
-/** A name worth saying now: one the game has told the player about, said once to each foe. */
-function nameToSay(b: Battle, foes: Unit[]): Action | null {
-  if (!simPlayer.names) return null;
-  const held = new Set(b.namesToSay());
-  const said = tried.get(b) ?? new Set<string>();
-  tried.set(b, said);
-  for (const f of foes) {
-    const boss = BOSSES[f.def.id];
-    // A person under the creature, weak enough to go; or a boss's own name (the three voices).
-    if (f.nameId && held.has(f.nameId) && (boss || f.hp <= f.def.stats.hp * 0.4) && !said.has(`${f.uid}:${f.nameId}`)) {
-      said.add(`${f.uid}:${f.nameId}`);
-      return { kind: 'name', id: f.nameId, target: f };
-    }
-    // A boss whose label is asking for a name: try each held name on it once.
-    if (boss?.named && boss.meter && /SAY|ASKING|NAMES ON IT/.test(boss.meter(f))) {
-      const id = [...held].find((n) => !said.has(`${f.uid}:${n}`));
-      if (id) {
-        said.add(`${f.uid}:${id}`);
-        return { kind: 'name', id, target: f };
-      }
-    }
-  }
-  return null;
-}
-
-/** What a plain, sensible player does with this hero's turn: it takes the game's hints about names. Auto battle plays it too. */
-export function plainTurn(b: Battle, actor: Unit): Action {
-  // On the Row, Ilm reading in the middle of the street is someone to keep alive like the rest.
-  const party = b.ward && b.ward.hp > 0 ? [...b.living('party'), b.ward] : b.living('party');
-  const foes = b.living('foes');
-  const named = nameToSay(b, foes);
-  if (named) return named;
-  // Someone close to falling: a tonic, if there is one.
-  const low = party.filter((u) => u.hp < u.def.stats.hp * 0.3).sort((x, y) => x.hp / x.def.stats.hp - y.hp / y.def.stats.hp)[0];
-  const tonic = b.items.find((st) => st.item.id === 'tonic' && st.count > 0);
-  if (low && tonic && b.canUseItems(actor)) return { kind: 'item', item: tonic.item, targets: [low] };
-  // A healing skill for anyone under half.
-  const hurt = party.filter((u) => u.hp < u.def.stats.hp * 0.5).sort((x, y) => x.hp / x.def.stats.hp - y.hp / y.def.stats.hp)[0];
-  const heal = actor.def.skills.find((sk) => sk.kind === 'heal' && b.canUseSkill(actor, sk) && (sk.target !== 'self' || hurt === actor));
-  if (hurt && heal) return { kind: 'skill', skill: heal, targets: heal.target === 'allies' ? b.living('party') : heal.target === 'self' ? [actor] : [hurt] };
-  // Otherwise the hardest blow it has, at whatever it hurts most (finishing anything it can).
-  let best: Action = { kind: 'attack', target: foes[0] };
-  let bestScore = -Infinity;
-  const consider = (score: number, act: Action): void => {
-    if (score > bestScore) {
-      bestScore = score;
-      best = act;
-    }
-  };
-  for (const f of foes) {
-    const dmg = estimate(actor, f, 'phys', STRIKE_POWER, actor.traits?.strike ?? 'none');
-    consider(dmg >= f.hp ? dmg * 1.5 : dmg, { kind: 'attack', target: f });
-  }
-  for (const sk of actor.def.skills as Skill[]) {
-    if ((sk.kind !== 'phys' && sk.kind !== 'mag') || !sk.power || !b.canUseSkill(actor, sk)) continue;
-    const kind = sk.kind;
-    if (sk.target === 'foes') {
-      const total = foes.reduce((sum, f) => sum + Math.min(f.hp, estimate(actor, f, kind, sk.power, sk.element)), 0);
-      consider(total * 0.95 - sk.cost * 0.4, { kind: 'skill', skill: sk, targets: foes });
-    } else if (sk.target === 'foe') {
-      for (const f of foes) {
-        const dmg = estimate(actor, f, kind, sk.power, sk.element);
-        consider((dmg >= f.hp ? dmg * 1.5 : dmg) - sk.cost * 0.4, { kind: 'skill', skill: sk, targets: [f] });
-      }
-    }
-  }
-  return best;
-}
-
-/** One fight, played to the end. */
-function play(b: Battle): Battle {
-  for (let step = 0; step < 40000 && !b.outcome; step++) {
-    if (b.awaiting && b.active?.side === 'party') {
-      if (!b.submit(plainTurn(b, b.active))) b.submit({ kind: 'defend' });
-    } else b.update(0.1);
-    if (b.round > 60) break;
-  }
-  return b;
-}
-
 /**
  * After the water at the end of Act I, Ilm fights too: the bench plays later fights with him in the
  * front three (Sera, Bryn, Ilm; Linnet and Odalys waiting), the way a player who has him uses him.
@@ -133,8 +48,11 @@ function play(b: Battle): Battle {
 export const WITH_ILM: HeroKey[] = ['sera', 'bryn', 'ilm', 'linnet', 'odalys'];
 
 /** Many fights against one line-up at one strength. */
-export function bench(label: string, encounter: EncounterId, setup: () => void, level: number, runs = 24, roster?: HeroKey[], ground?: Hazard): SimResult {
+export function bench(label: string, encounter: EncounterId, setup: () => void, level: number, runs = 24, roster?: HeroKey[], ground?: Hazard | null, who: Player = PLAIN): SimResult {
   const keep = JSON.stringify(inv);
+  // The smart player knows the fight a little before the counted attempts begin: a few goes at it first, not counted.
+  forgetFight();
+  const warm = who.id.startsWith('smart') ? 8 : 0;
   const ledger = ledgerSnapshot();
   let wins = 0;
   let rounds = 0;
@@ -142,16 +60,21 @@ export function bench(label: string, encounter: EncounterId, setup: () => void, 
   let fallen = 0;
   let foeLeft = 0;
   let crash: string | undefined;
-  for (let i = 0; i < runs; i++) {
+  for (let i = -warm; i < runs; i++) {
     setup();
     partyLevel.at = level;
     const b = new Battle(0x5eed + i * 7919, encounter, roster);
     partyLevel.at = 0;
     if (ground) b.setGround(ground);
     try {
-      play(b);
+      playOut(b, who, 0x51a7 + i * 104729);
     } catch (e) {
       crash ??= `${(e as Error).message} @ ${((e as Error).stack ?? '').split('\n').slice(1, 4).map((l) => l.trim()).join(' < ')} [round ${b.round}, log: ${b.log.slice(-3).map((l) => l.text).join(' / ')}]`;
+    }
+    if (i < 0) {
+      Object.assign(inv, JSON.parse(keep));
+      restoreLedger(ledger);
+      continue;
     }
     rounds += b.round;
     // Only who stood in the fight counts: a hero waiting in reserve the whole time is not health kept.
@@ -167,11 +90,11 @@ export function bench(label: string, encounter: EncounterId, setup: () => void, 
     restoreLedger(ledger);
   }
   const r = (n: number): number => Math.round(n * 100) / 100;
-  return { label, runs, win: r(wins / runs), rounds: r(rounds / runs), left: r(wins ? left / wins : 0), fallen: r(wins ? fallen / wins : 0), foeLeft: r(runs - wins ? foeLeft / (runs - wins) : 0), crash };
+  return { label, player: who.id, runs, win: r(wins / runs), rounds: r(rounds / runs), left: r(wins ? left / wins : 0), fallen: r(wins ? fallen / wins : 0), foeLeft: r(runs - wins ? foeLeft / (runs - wins) : 0), crash };
 }
 
 /** Each creature, met as a pair on the road, by a party at that creature's own level. */
-export function benchCreatures(runs = 24, only?: string[]): SimResult[] {
+export function benchCreatures(runs = 24, only?: string[], who: Player = PLAIN): SimResult[] {
   return Object.values(KIN)
     .filter((k) => !only || only.includes(k.id))
     .map((k) =>
@@ -188,6 +111,8 @@ export function benchCreatures(runs = 24, only?: string[]): SimResult[] {
         TIER_LEVEL[k.tier],
         runs,
         k.tier >= 2 ? WITH_ILM : undefined,
+        undefined,
+        who,
       ),
     );
 }
@@ -248,10 +173,12 @@ export function benchCountries(runs = 24, only?: string[]): SimResult[] {
  * Whole runs through each Old Place: its fights one after another, on its own ground, with no rest between
  * (health and mana carry, as in the game), by a company `under` levels below the place. A run won is every fight won.
  */
-export function benchOldRuns(runs = 24, under = 0): SimResult[] {
+export function benchOldRuns(runs = 24, under = 0, who: Player = PLAIN, only?: string): SimResult[] {
   const out: SimResult[] = [];
   const keep = JSON.stringify(inv);
   for (const op of Object.values(OLD_PLACES)) {
+    if (only && op.id !== only) continue;
+    forgetFight();
     const level = op.level - under;
     let wins = 0;
     let left = 0;
@@ -272,7 +199,7 @@ export function benchOldRuns(runs = 24, under = 0): SimResult[] {
         b.setGround(op.field.ground);
         applyRun(b);
         try {
-          play(b);
+          playOut(b, who, 0x01d + i * 104729 + k * 31);
         } catch (e) {
           crash ??= (e as Error).message;
         }
@@ -292,13 +219,13 @@ export function benchOldRuns(runs = 24, under = 0): SimResult[] {
     }
     oldRun.carry = null;
     roadSetup.level = undefined;
-    out.push({ label: `${op.id}@${level}`, win: +(wins / runs).toFixed(2), rounds: +(rounds / runs).toFixed(1), left: +(wins ? left / wins : 0).toFixed(2), fallen: 0, foeLeft: 0, crash } as SimResult);
+    out.push({ label: `${op.id}@${level}`, player: who.id, runs, win: +(wins / runs).toFixed(2), rounds: +(rounds / runs).toFixed(1), left: +(wins ? left / wins : 0).toFixed(2), fallen: 0, foeLeft: 0, crash } as SimResult);
   }
   return out;
 }
 
 /** Each boss, by a party at the level it should be by that act, as the codex rehearses it. */
-export function benchBosses(runs = 16, only?: string[]): SimResult[] {
+export function benchBosses(runs = 16, only?: string[], who: Player = PLAIN): SimResult[] {
   return BOSS_ORDER.filter((b) => !['warden', 'vespera1', 'vespera2'].includes(b.id) && (!only || only.includes(b.id))).map((d) =>
     bench(
       d.id,
@@ -310,29 +237,340 @@ export function benchBosses(runs = 16, only?: string[]): SimResult[] {
       BOSS_AT[d.id] ?? ACT_LEVEL[d.act],
       runs,
       d.act >= 2 ? WITH_ILM : undefined,
+      undefined,
+      who,
     ),
   );
 }
 
 /** The story's own fights of Act I, as written. */
-export function benchStory(runs = 16): SimResult[] {
+export function benchStory(runs = 16, who: Player = PLAIN, only?: string): SimResult[] {
   // The levels a company has as each begins, counted from the experience of the fights before it
   // (Chapter 1's pair, the Steps, the Row, the Wick-mother, the two on the climb).
   const at: Record<string, number> = { ferry: 2, row: 2, oil: 3, court: 5 };
   const street = (foes: string[]): (() => void) => () => {
     belowSetup.foes = foes;
   };
-  return [
+  const list: Array<[string, EncounterId, () => void, number]> = [
     // Chapter 1: two Smoothfaces, the three who woke.
-    bench('wake', 'wake', street(['smoothface', 'smoothface']), 1, runs),
-    ...(['ferry', 'row', 'oil'] as EncounterId[]).map((enc) => bench(enc, enc, () => undefined, at[enc], runs)),
+    ['wake', 'wake', street(['smoothface', 'smoothface']), 1],
+    ['ferry', 'ferry', () => undefined, at.ferry],
+    ['row', 'row', () => undefined, at.row],
+    ['oil', 'oil', () => undefined, at.oil],
     // Chapter 5: the climb, then the Hour-Keeper at the bell.
-    bench('clock:gears', 'clock', street(['sentry', 'sentry']), 5, runs),
-    bench('clock:escapement', 'clock', street(['sentry', 'lampmoth']), 5, runs),
-    bench('clock:hourkeeper', 'boss', () => {
+    ['clock:gears', 'clock', street(['sentry', 'sentry']), 5],
+    ['clock:escapement', 'clock', street(['sentry', 'lampmoth']), 5],
+    ['clock:hourkeeper', 'boss', () => {
       bossSetup.id = 'hourkeeper'; bossSetup.level = undefined; bossSetup.company = undefined; bossSetup.asking = false;
       bossSetup.back = 'walk';
-    }, 5, runs),
-    bench('court', 'court', () => undefined, at.court, runs),
+    }, 5],
+    ['court', 'court', () => undefined, at.court],
   ];
+  return list.filter(([label]) => !only || only === label).map(([label, enc, setup, level]) => bench(label, enc, setup, level, runs, undefined, undefined, who));
+}
+
+
+// ------------------------------------------------------------------ every fight in the game
+
+/**
+ * One fight the game can put in front of a player, as it is met: its foes at their level, the company that
+ * would be there in that order, and the ground it is fought on.
+ */
+export interface Fight {
+  id: string;
+  /**
+   * pair: each creature, two of it, at its tier. road: every pack a country's road can roll (one to three of what
+   * lives there). chapter: a chapter's own set fights. old: an Old Place's fights; oldrun: a whole run through one.
+   * story: Act I as written. boss: a boss as its chapter has it. sea: Act III's fights, for every company that can
+   * have been found by then. rehearsal: a boss as the codex rehearses it.
+   */
+  group: 'pair' | 'road' | 'chapter' | 'old' | 'oldrun' | 'story' | 'boss' | 'sea' | 'rehearsal' | 'drill';
+  level: number;
+  foes: string[];
+  /** A boss, or a fight with one in it. */
+  boss?: boolean;
+  /** Ended by a name by design, whatever else is done (the Wick-mother, the voices, Hesk asking). */
+  named?: boolean;
+  play(who: Player, runs: number): SimResult;
+}
+
+const calm = { rain: 0, fog: 0 };
+
+/** The ground a place is fought on in calm weather, as main.ts works it out. */
+function groundAt(place: string, act: number): Hazard | null {
+  const p = PLACES[place];
+  if (!p) return null;
+  const c = cellAt(p.x, p.y, act);
+  return hazardFor(c.terrain, c.landmark, calm, act);
+}
+
+const onRoad = (foes: string[], level?: number, names?: string[]): (() => void) => () => {
+  roadSetup.foes = foes;
+  roadSetup.lead = '';
+  roadSetup.place = 'THE BENCH';
+  roadSetup.names = names;
+  roadSetup.level = level;
+};
+
+const inStreet = (foes: string[], level?: number, company?: () => number, ally?: 'vespera' | 'wren', who?: HeroKey[]): (() => void) => () => {
+  belowSetup.foes = foes;
+  belowSetup.level = level;
+  belowSetup.company = company?.();
+  belowSetup.who = who?.join('+');
+  belowSetup.ally = ally;
+};
+
+const atBoss = (id: string, o: { level?: number; company?: () => number; who?: HeroKey[]; asking?: boolean; ally?: 'wren' } = {}): (() => void) => () => {
+  bossSetup.id = id;
+  bossSetup.back = 'walk';
+  bossSetup.level = o.level;
+  bossSetup.company = o.company?.();
+  bossSetup.who = o.who?.join('+');
+  bossSetup.asking = !!o.asking;
+  belowSetup.ally = o.ally;
+};
+
+function tidy(): void {
+  roadSetup.level = undefined;
+  roadSetup.names = undefined;
+  belowSetup.level = undefined;
+  belowSetup.company = undefined;
+  belowSetup.who = undefined;
+  belowSetup.ally = undefined;
+  bossSetup.level = undefined;
+  bossSetup.company = undefined;
+  bossSetup.asking = false;
+  bossSetup.who = undefined;
+  bossSetup.back = 'codex';
+}
+
+/** Every way of choosing one to `most` things from a list, order not counting. */
+function packs(pool: string[], most: number): string[][] {
+  const out: string[][] = [];
+  const go = (from: number, have: string[]): void => {
+    if (have.length) out.push(have);
+    if (have.length >= most) return;
+    for (let i = from; i < pool.length; i++) go(i, [...have, pool[i]]);
+  };
+  go(0, []);
+  return out;
+}
+
+/** Who walks each country's road, in the order they stand (main.ts rosterNow). */
+const ON_ROAD: Record<string, HeroKey[]> = {
+  vell: ACT_ONE_ROSTER,
+  reedways: COMPANY_ROSTER,
+  wilds: COMPANY_ROSTER,
+  downs: COMPANY_ROSTER,
+  saltmere: COMPANY_ROSTER,
+  orchard: COMPANY_ROSTER,
+  quire: [...COMPANY_ROSTER, 'wren'],
+  bellwold: ['sera', 'tollen', 'bryn', 'linnet', 'odalys', 'ilm', 'wren'],
+};
+
+/** The islands of Act III, who is found on each, and what is fought there. */
+const ISLANDS: Array<{ id: string; finds: HeroKey[] }> = [
+  { id: 'kiln', finds: ['odalys'] },
+  { id: 'registry', finds: ['linnet', 'ilm'] },
+  { id: 'reef', finds: ['wren'] },
+  { id: 'shards', finds: ['tollen'] },
+];
+
+const SEA_ORDER: HeroKey[] = ['sera', 'bryn', 'linnet', 'odalys', 'ilm', 'wren', 'tollen'];
+
+/** A fight of the sea, with what Sera has lost by then (skills, and the Lantern's cap) for as long as it is played. */
+function atSea<T>(done: number, f: () => T): T {
+  const was = { ...gaps };
+  const light = inv.light;
+  gaps.skills = done >= 3 ? 0 : done >= 1 ? 1 : 2;
+  gaps.cap = 50 + 10 * done;
+  inv.light = Math.min(inv.light, gaps.cap);
+  try {
+    return f();
+  } finally {
+    Object.assign(gaps, was);
+    inv.light = light;
+  }
+}
+
+let listed: Fight[] | null = null;
+
+/** Every fight in the game, as the bench plays it. */
+export function fights(): Fight[] {
+  if (listed) return listed;
+  const out: Fight[] = [];
+  const add = (id: string, group: Fight['group'], level: number, foes: string[], enc: EncounterId, setup: () => void, roster: HeroKey[] | undefined, ground: Hazard | null, extra: Partial<Fight> = {}, done = -1): void => {
+    out.push({
+      id,
+      group,
+      level,
+      foes,
+      ...extra,
+      play: (who, runs) => {
+        const go = (): SimResult => bench(id, enc, setup, level, runs, roster, ground, who);
+        const r = done >= 0 ? atSea(done, go) : go();
+        tidy();
+        return r;
+      },
+    });
+  };
+
+  // Each creature that is met at its tier's level (in Vell, below it, and out past the river's mouth), two of it.
+  // The creatures of Act II's countries are always met at their country's level: they are in the road's packs below.
+  for (const k of Object.values(KIN)) if (!k.regions.every((r) => REGION_LEVEL[r])) add(`pair:${k.id}`, 'pair', TIER_LEVEL[k.tier], [k.id, k.id], 'road', onRoad([k.id, k.id]), k.tier >= 2 ? COMPANY_ROSTER : ACT_ONE_ROSTER, null);
+
+  // Every pack a road can roll: one to three of what lives in the country, at the country's level.
+  for (const [region, roster] of Object.entries(ON_ROAD)) {
+    const pool = Object.values(KIN).filter((k) => k.regions.includes(region as never) && k.tier < 4).map((k) => k.id);
+    if (region === 'vell') pool.push('wickman', 'sentry');
+    const level = REGION_LEVEL[region] ?? TIER_LEVEL[1];
+    for (const foes of packs(pool, pool.length > 2 ? 3 : 2)) add(`road:${region}:${foes.join('+')}`, 'road', level, foes, 'road', onRoad(foes, REGION_LEVEL[region]), roster, null);
+  }
+  // The errands' own fights, where the road sends you.
+  for (const e of ERRANDS) {
+    if (!e.fight) continue;
+    const region = e.regions.find((r) => REGION_LEVEL[r]) ?? 'vell';
+    add(`errand:${e.id}`, 'road', REGION_LEVEL[region] ?? TIER_LEVEL[1], e.fight.foes, 'road', onRoad(e.fight.foes, REGION_LEVEL[region], e.fight.names), ON_ROAD[region], null, { named: !!e.fight.names });
+  }
+
+  // Act I as written.
+  for (const label of ['wake', 'ferry', 'row', 'oil', 'clock:gears', 'clock:escapement', 'clock:hourkeeper', 'court']) {
+    out.push({ id: `story:${label}`, group: 'story', level: label === 'wake' ? 1 : label === 'court' || label.startsWith('clock') ? 5 : label === 'oil' ? 3 : 2, foes: [label], boss: ['oil', 'clock:hourkeeper', 'court'].includes(label), named: label === 'oil', play: (who, runs) => benchStory(runs, who, label)[0] });
+  }
+  // Below Vell.
+  add('chapter:under:wickman+echo', 'chapter', 3, ['wickman', 'echo'], 'under', inStreet(['wickman', 'echo']), ACT_ONE_ROSTER, null);
+  // The halls of Old Lethe, found in Act II: the Kept stand at their own tier's level.
+  add('chapter:hall:kept+kept', 'chapter', TIER_LEVEL[2], ['kept', 'kept'], 'guild', inStreet(['kept', 'kept']), COMPANY_ROSTER, null);
+  add('chapter:hall:kept+kept+kept', 'chapter', TIER_LEVEL[2], ['kept', 'kept', 'kept'], 'guild', inStreet(['kept', 'kept', 'kept']), COMPANY_ROSTER, null);
+
+  // Act II's chapters: each one's own fights, in its own country, by who is there.
+  const quireCo: HeroKey[] = ['bryn', 'linnet', 'odalys', 'ilm', 'wren'];
+  const chapter = (enc: EncounterId, region: string, foes: string[], roster: HeroKey[], level = REGION_LEVEL[region], ally?: 'vespera'): void =>
+    add(`chapter:${region}:${foes.join('+')}${ally ? ':vespera' : ''}`, 'chapter', level, foes, enc, inStreet(foes, level, undefined, ally), roster, groundAt(ENCOUNTER_PLACE[enc] ?? 'steps', 1));
+  chapter('downs', 'downs', ['nameburnt', 'nameburnt'], COMPANY_ROSTER);
+  chapter('downs', 'downs', ['nameburnt', 'nameburnt', 'nameburnt'], COMPANY_ROSTER);
+  chapter('downs', 'downs', ['ashhound', 'ashhound'], COMPANY_ROSTER);
+  chapter('salt', 'saltmere', ['saltwight', 'saltwight'], COMPANY_ROSTER);
+  chapter('salt', 'saltmere', ['brined', 'brineeel', 'brined'], COMPANY_ROSTER);
+  chapter('salt', 'saltmere', ['saltcrab', 'saltcrab'], COMPANY_ROSTER);
+  chapter('glass', 'orchard', ['shardling', 'shardling'], COMPANY_ROSTER);
+  chapter('glass', 'orchard', ['grafted', 'grafted'], COMPANY_ROSTER);
+  chapter('glass', 'orchard', ['grafted', 'shardling', 'grafted'], [...COMPANY_ROSTER, 'wren']);
+  chapter('glass', 'orchard', ['echo', 'pruner', 'echo'], [...COMPANY_ROSTER, 'wren']);
+  chapter('quire', 'quire', ['shelfgolem', 'shelfgolem'], quireCo);
+  chapter('quire', 'quire', ['inkscribe', 'inkscribe', 'inkscribe'], quireCo);
+  chapter('quire', 'quire', ['marginghost', 'indexcrawler'], quireCo);
+  chapter('bell', 'bellwold', ['thedeaf', 'thedeaf'], ON_ROAD.bellwold);
+  chapter('bell', 'bellwold', ['clapperhound', 'clapperhound'], ON_ROAD.bellwold);
+  chapter('bell', 'bellwold', ['belfrybat', 'belfrybat'], ON_ROAD.bellwold);
+  chapter('bell', 'bellwold', ['belfrybat', 'weightgolem'], ON_ROAD.bellwold);
+  chapter('bell', 'bellwold', ['inkscribe', 'inkscribe', 'inkscribe'], ON_ROAD.bellwold, REGION_LEVEL.bellwold + 1, 'vespera');
+
+  // The Old Places: each fight on its own ground, and a whole run through with no rest between.
+  for (const op of Object.values(OLD_PLACES)) {
+    op.fights.forEach((f, i) => add(`old:${op.id}:${i + 1}:${f.foes.join('+')}`, 'old', op.level, f.foes, 'road', onRoad([...f.foes], op.level), WITH_ILM, op.field.ground));
+    out.push({ id: `oldrun:${op.id}`, group: 'oldrun', level: op.level, foes: op.fights.flatMap((f) => f.foes), play: (who, runs) => benchOldRuns(runs, 0, who, op.id)[0] });
+  }
+
+  // Act II's bosses where they are met, by who is there.
+  add('boss:hesk', 'boss', BOSS_AT.hesk, ['hesk'], 'boss', atBoss('hesk'), COMPANY_ROSTER, groundAt('greatkiln', 1), { boss: true });
+  add('boss:censor', 'boss', BOSS_AT.censor, ['censor'], 'boss', atBoss('censor'), [...COMPANY_ROSTER, 'wren'], groundAt('stacks', 1), { boss: true });
+  add('boss:concordance', 'boss', BOSS_AT.concordance, ['concordance'], 'boss', atBoss('concordance'), ON_ROAD.bellwold, groundAt('everbell', 1), { boss: true });
+  // Act IV's bosses have no chapters yet: they are met only as rehearsals, below.
+
+  // Act III: each island's fights for every company that can have been found before it.
+  for (const isle of ISLANDS) {
+    const others = ISLANDS.filter((o) => o !== isle);
+    for (let mask = 0; mask < 1 << others.length; mask++) {
+      const before = others.filter((_, i) => mask & (1 << i));
+      const done = before.length;
+      const level = seaLevel(done);
+      const found = before.flatMap((o) => o.finds);
+      const co = SEA_ORDER.filter((k) => k === 'sera' || found.includes(k));
+      const tag = `${done}:${co.join('+')}`;
+      if (isle.id === 'kiln') {
+        add(`sea:kiln:smokewife+embercrow@${tag}`, 'sea', level, ['smokewife', 'embercrow'], 'bell', inStreet(['smokewife', 'embercrow'], level, () => seaCompany(co), undefined, co), co, 'kiln', {}, done);
+        // Odalys comes down to the Kiln beside them, and counts half.
+        const withO = SEA_ORDER.filter((k) => co.includes(k) || k === 'odalys');
+        add(`sea:kiln:overfedkiln@${tag}`, 'sea', level, ['overfedkiln'], 'boss', atBoss('overfedkiln', { level, company: () => seaCompany(withO) - 0.5, who: withO }), withO, 'kiln', { boss: true }, done);
+        add(`sea:kiln:hesk2 asking@${tag}`, 'sea', level, ['hesk2'], 'boss', atBoss('hesk2', { level, company: () => seaCompany(withO), who: withO, asking: true }), withO, null, { boss: true, named: true }, done);
+        // Afterwards, the raiders who come for what she carries: Odalys is aboard by then.
+        add(`sea:kiln after:nameburnt+nameburnt@${tag}`, 'sea', seaLevel(done + 1), ['nameburnt', 'nameburnt'], 'bell', inStreet(['nameburnt', 'nameburnt'], seaLevel(done + 1), () => seaCompany(withO), undefined, withO), withO, null, {}, done + 1);
+      } else if (isle.id === 'registry') {
+        add(`sea:registry:register@${tag}`, 'sea', level, ['register'], 'boss', atBoss('register', { level, company: () => seaCompany(co), who: co }), co, groundAt('quire', 3), { boss: true }, done);
+      } else if (isle.id === 'reef') {
+        add(`sea:reef:overgraft@${tag}`, 'sea', level, ['overgraft'], 'boss', atBoss('overgraft', { level, company: () => seaCompany(co), who: co, ally: 'wren' }), co, groundAt('motherpane', 3), { boss: true }, done);
+      } else {
+        add(`sea:shards:sentrychoir@${tag}`, 'sea', level, ['sentrychoir'], 'boss', atBoss('sentrychoir', { level, company: () => seaCompany(co), who: co }), co, groundAt('everbell', 3), { boss: true }, done);
+      }
+    }
+  }
+
+  // Every boss as the codex rehearses it: the company its chapter had (the four of Act I, or the five), at the level
+  // the boss stands at there, on its own ground.
+  for (const d of BOSS_ORDER) {
+    if (['warden', 'vespera1', 'vespera2'].includes(d.id)) continue;
+    const level = BOSS_AT[d.id] ?? ACT_LEVEL[d.act];
+    const place = BOSSES[d.id].place;
+    out.push({
+      id: `rehearsal:${d.id}`,
+      group: 'rehearsal',
+      level,
+      foes: [d.id],
+      boss: true,
+      named: ['wickmother', 'voices'].includes(d.id),
+      play: (who, runs) => {
+        const r = bench(`rehearsal:${d.id}`, 'boss', () => {
+          bossSetup.id = d.id; bossSetup.level = undefined; bossSetup.company = undefined; bossSetup.asking = false;
+          bossSetup.back = 'codex';
+        }, level, runs, d.act >= 2 ? COMPANY_ROSTER : ACT_ONE_ROSTER, groundAt(place, d.act >= 3 ? 3 : 1), who);
+        tidy();
+        return r;
+      },
+    });
+  }
+  // The drill: all seven at a level where everything has been learned, against the last boss and against a pack.
+  // It is not a fight the story has; it is there so that every move in the game can be made on the bench.
+  const all: HeroKey[] = ['sera', 'bryn', 'linnet', 'odalys', 'ilm', 'wren', 'tollen'];
+  const turns: HeroKey[][] = [all, ['linnet', 'odalys', 'ilm', 'wren', 'tollen', 'sera', 'bryn'], ['wren', 'tollen', 'bryn', 'sera', 'linnet', 'odalys', 'ilm']];
+  turns.forEach((roster, i) => {
+    add(`drill:everkept:${i + 1}`, 'drill', 90, ['everkept'], 'boss', atBoss('everkept'), roster, null, { boss: true });
+    add(`drill:pack:${i + 1}`, 'drill', 90, ['unwritten', 'drowned', 'letterkin'], 'road', onRoad(['unwritten', 'drowned', 'letterkin'], 90), roster, null);
+  });
+  listed = out;
+  return out;
+}
+
+/** The pack of someone who has shopped and read everything: every tome learned by the first who can, and plenty of each thing to drink. */
+function fullKit(): void {
+  for (const t of TOMES) {
+    const who = t.who.find((k) => !inv.spells[k].includes(t.id));
+    if (who) inv.spells[who].push(t.id);
+  }
+  for (const id of ['tonic', 'ether', 'salt', 'draught', 'oil']) inv.items[id] = 6;
+}
+
+/**
+ * Fights by id, played by the named players. `kit: 'full'` plays them with every tome learned and a full pack,
+ * so every move there is can be made (it is how the every-move player goes in).
+ */
+export function arena(ids: string[], players: string[], runs: number, kit: 'bare' | 'full' = 'bare'): SimResult[] {
+  const all = fights();
+  const out: SimResult[] = [];
+  const keep = JSON.stringify(inv);
+  if (kit === 'full') fullKit();
+  try {
+    for (const id of ids) {
+      const f = all.find((x) => x.id === id);
+      if (!f) continue;
+      for (const p of players) {
+        const who = PLAYERS[p];
+        if (!who) continue;
+        out.push({ ...f.play(who, runs), label: id, player: p });
+      }
+    }
+  } finally {
+    Object.assign(inv, JSON.parse(keep));
+  }
+  return out;
 }

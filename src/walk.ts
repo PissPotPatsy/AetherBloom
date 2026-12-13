@@ -80,6 +80,7 @@ const CLIMATE: Record<string, WeatherSet> = {
   belltown: { wind: 0.35, rain: 0, fog: 0.04 },
   evertower: { wind: 0, rain: 0, fog: 0.1 },
   shoal: { wind: 0.3, rain: 0, fog: 0.4 },
+  shards: { wind: 0.2, rain: 0, fog: 0.25 },
   // No wind at all on the Kiln Island: the smoke goes straight up.
   kilnisle: { wind: 0, rain: 0, fog: 0.1 },
   run: { wind: -0.85, rain: 0.95, fog: 0.2, storm: true },
@@ -153,7 +154,7 @@ const PORTRAIT_OF: Record<string, PortraitKey> = {
  * the houses. The prologue is the first use: the city at dusk, the Reading in the Court, and the run.
  */
 
-export type StreetId = 'kilnisle' | 'shoal' | 'row' | 'market' | 'steps' | 'court' | 'tower' | 'reedways' | 'tollhouse' | 'kilnhold' | 'moor' | 'parish' | 'ring' | 'pans' | 'cellars' | 'orchard' | 'motherpane' | 'canal' | 'registry' | 'stacks' | 'lanternroom' | 'belltown' | 'evertower';
+export type StreetId = 'kilnisle' | 'shards' | 'shoal' | 'row' | 'market' | 'steps' | 'court' | 'tower' | 'reedways' | 'tollhouse' | 'kilnhold' | 'moor' | 'parish' | 'ring' | 'pans' | 'cellars' | 'orchard' | 'motherpane' | 'canal' | 'registry' | 'stacks' | 'lanternroom' | 'belltown' | 'evertower';
 
 interface House {
   x: number;
@@ -387,6 +388,22 @@ const STREETS: Record<StreetId, Street> = {
       { id: 'r4', x: 146, label: 'the one who hums' },
       { id: 'hesk', x: 254, label: 'Hesk' },
       { id: 'ama', x: 125, label: 'Cinder' },
+      { id: 'plant', x: 209, label: 'a bare place by the path' },
+    ],
+  },
+  // Chapter 19: the same rock and stump, with what is left of the Ever-Bell lying about it at low water.
+  shards: {
+    name: 'THE BELL SHARDS',
+    width: 160,
+    houses: [],
+    lamps: [],
+    npcs: [],
+    spots: [
+      { id: 's:boat', x: 10, label: 'Pell, and the Quiet' },
+      { id: 's:lip', x: 50, label: 'the lip of the bell' },
+      { id: 's:mark', x: 88, label: 'a piece with the founder’s mark' },
+      { id: 's:tollen', x: 126, label: 'the small bell' },
+      { id: 's:deep', x: 146, label: 'the deep side of the rock' },
     ],
   },
   // Chapter 15: a rock in a grey sea that was the highest hill in the Bellwold.
@@ -696,7 +713,7 @@ export class Walk {
   /** Chapter 2: where Pell's ferry is, coming in out of the dark (-30 before it is seen). */
   private pellX = -30;
   /** Chapter 8: what the walk asks main for (Tamsin's stall, the Tollhouse), and how far the chapter has got. */
-  request: 'shop' | 'tollhouse' | null = null;
+  request: 'shop' | 'tollhouse' | 'dive' | null = null;
   private reedStage = 0;
   /** A cutscene's people, and its header. */
   private figures: Figure[] = [];
@@ -2709,10 +2726,11 @@ export class Walk {
       if ((sp.id === 'vespera' && this.vesperaX < 0) || (sp.id === 'pell' && !this.flags.has('ferry'))) continue;
       // On the Kiln Island the line is not there to be spoken to once the Kiln is out and it has sat down.
       // The drowned Registry has its own things to look at; Chapter 12's are under water.
-      if ((this.mode === 'bell' && this.bellStage >= 40) !== sp.id.startsWith('d:')) continue;
+      if ((this.mode === 'bell' && this.bellStage >= 40 && this.bellStage < 60) !== sp.id.startsWith('d:')) continue;
       if (this.street === 'kilnisle') {
         const after = this.bellStage === 31;
         if (sp.id === 'ama' && !(after && this.flags.has('cinder:camp'))) continue;
+        if (sp.id === 'plant' && !(after && this.flags.has('seed:have') && !this.flags.has('seed:kiln') && this.followers.some((f) => f.key === 'wren'))) continue;
         if (!after && (['r1', 'r2', 'r3', 'r4', 'hesk'].includes(sp.id) || (this.flags.has('edge') && sp.id !== 'mother' && sp.id !== 'newstones'))) continue;
         if (after && (sp.id === 'man' || sp.id === 'binder')) continue;
         // Cinder is at her stone until she goes up to the fire; then she is spoken to there.
@@ -3665,9 +3683,30 @@ export class Walk {
         this.say('SERA', `Hesk Fenn.`, { left: 'sera', right: 'hesk' });
         this.say('HESK', `Is that right? I’ll have to take your word.`, { left: 'sera', right: 'hesk', exprR: 'sad' });
       }
+    } else if (id === 'plant') {
+      const last = this.flags.has('seed:shoal') && this.flags.has('seed:toll');
+      this.say(undefined, `Wren kneels in the ash by the path and makes a hole with one glass finger.`);
+      if (this.flags.has('odalys')) {
+        this.say('ODALYS', `Glass, in ash. It won’t take.`, { left: 'odalys', right: 'wren' });
+        this.say('WREN', `Ash is what glass is made of.`, { left: 'odalys', right: 'wren', exprR: 'smile' });
+      } else this.say('WREN', `Ash is what glass is made of. It’ll know where it is.`, { left: 'wren' });
+      this.act(() => {
+        this.flags.add('seed:kiln');
+      });
+      this.say(undefined, `It stands up in the grey with its two leaves. Some of the people sitting about the path turn round to look at something that is not going.`);
+      if (last) this.seedsDone();
     } else if (id === 'cinder' || id === 'ama') this.cinderTalk();
     else if (id === 'r1' || id === 'r2' || id === 'r3' || id === 'r4') this.raiderTalk(id);
     else if (id === 'tamsin') this.tamsinTalk();
+  }
+
+  /** Glass Seedlings: the third of three is in. */
+  private seedsDone(): void {
+    this.say(undefined, `That is the last of the three.`);
+    this.say('WREN', `There’ll be a glass tree on each of them by the time anyone is there to see it. That’s the whole idea of a tree.`, { left: 'wren', right: 'sera' });
+    this.act(() => {
+      this.flags.add('seed:done');
+    });
   }
 
   /** Cinder's Name: a name that holds because everyone she lives with says it, every day. */
@@ -4200,7 +4239,7 @@ export class Walk {
    * decided shows: a grove let go has open water and seedlings in it and has left Wren less far gone; a grove kept
    * is overgrown and loud, and Ysolde is still in the Mother Pane to ask.
    */
-  static reef(company: HeroKey[], level: number, let_: boolean): Walk {
+  static reef(company: HeroKey[], level: number, let_: boolean, after = false, begun: string[] = []): Walk {
     const w = new Walk('bell');
     w.street = 'orchard';
     w.light = 'dusk';
@@ -4219,6 +4258,13 @@ export class Walk {
     for (const k of company) w.join(k);
     w.placeCompany(w.x, 1);
     audio.music('orchard');
+    if (after) {
+      // Once its chapter is done: no fights, Wren walking in it, and the seedlings to be carried off (if the grove was let go).
+      w.bellStage = 51;
+      for (const f of ['reef', 'grove', 'wren', 'reef:done', ...begun]) w.flags.add(f);
+      w.say(undefined, `The reef at low water. It rings less than it did. Nothing in it is reaching for anything.`);
+      return w;
+    }
     w.quiet = true;
     w.say(undefined, `The Glass Orchard is a reef now. At low water the tops of the rows stand out of the sea, and the sea goes in and out between them, ringing.`);
     w.say('PELL', `No nearer. She’d open on that like a letter. You’ll have to wade.`, { left: 'sera', right: 'pell' });
@@ -4242,6 +4288,16 @@ export class Walk {
       });
     } else if (id === 'd:gardener') {
       this.say(undefined, again ? `He is humming. It is not a tune. It is one note, held.` : `A gardener, to the waist in the reef, with his shears still raised to a branch. Glass to the eyes. Coral has begun on his sleeves.`);
+    } else if (id === 'd:seedling' && this.bellStage === 51 && let_ && this.followers.some((f) => f.key === 'wren')) {
+      // Glass Seedlings: three at a time, in the bailing-tin.
+      if (this.flags.has('seed:done')) return this.say(undefined, `There are more of them than there were. Nobody planted these either.`);
+      if (this.flags.has('seed:have')) return this.say('WREN', `Three is what the tin holds. Ask me again when those are in.`, { left: 'wren', right: 'sera' });
+      this.say('WREN', `Three will travel. They want sea-water, and no lid. They need to hear what’s going on.`, { left: 'wren', right: 'sera' });
+      this.say(undefined, `Wren lifts three seedlings out of the sand with her glass fingers, which is the only way to do it without cutting them, and sets them in the Quiet’s bailing-tin.`);
+      this.say('WREN', `Somewhere with nothing growing. They don’t like company yet.`, { left: 'wren', right: 'sera', exprL: 'smile' });
+      this.act(() => {
+        this.flags.add('seed:have');
+      });
     } else if (id === 'd:seedling') {
       if (!let_) return this.say(undefined, `Roots as thick as an arm under the water, all going the same way: up the hill, to the Mother Pane.`);
       this.say(undefined, `A glass seedling the height of a hand, with two leaves. Nobody planted it.`);
@@ -4255,6 +4311,9 @@ export class Walk {
     } else if (id === 'd:down') {
       this.say(undefined, `The path down to the rows, and the long wade out.`);
       this.go('orchard', 300, -1);
+    } else if (id === 'd:pane' && this.bellStage === 51 && this.followers.some((f) => f.key === 'wren')) {
+      this.say('WREN', `Evening. Ysolde.`, { left: 'wren' });
+      this.say(undefined, let_ ? `The evening goes through the empty pane. She says it anyway. It is enough.` : `The face in the glass does not open its eyes. The humming goes on, four notes, and Wren joins it for one round.`);
     } else if (id === 'd:pane') {
       this.say(undefined, this.flags.has('found:wren') ? `The Mother Pane, with one clean break in it at the height of a wrist.` : let_ ? `The Mother Pane, clear from root to crown, and empty. The evening goes straight through it.` : `The Mother Pane. It weeps light into the sea. The face in the heart of it has its eyes shut.`);
     }
@@ -4263,6 +4322,7 @@ export class Walk {
   private reefBeats(): void {
     const cx = this.x + 7;
     const let_ = this.flags.has('grove:let');
+    if (this.bellStage === 51) return;
     if (this.street === 'orchard') {
       if (!this.flags.has('reef') && cx > 150) {
         this.say(undefined, this.followers.length ? `The Grafted come up out of the reef where the row was: gardeners, half glass, with their shears open.` : `One of the Grafted comes up out of the reef where the row was: a gardener, half glass, with his shears open.`);
@@ -4394,6 +4454,222 @@ export class Walk {
       }
       for (let d = -2; d < 16; d++) if (wx + d >= 0 && wx + d < COLS && d % 3 !== 1) s.set(wx + d, FEET - 7, d % 2 ? '~' : '%', INK.lilac);
     }
+  }
+
+  // ------------------------------------------------------------------ Chapter 19: The Bell Shards
+
+  /**
+   * Chapter 19: what is left of the Ever-Bell, about a rock at low water. Tollen drifts among the pieces, ringing
+   * them at random, his name forgotten. Three shards held his town: two on the rock, one down the deep side (a
+   * dive). Fitted, they will take one name; every Sentry in the sea comes to the sound; then each of the company
+   * takes a turn at the rope.
+   */
+  static shards(company: HeroKey[], level: number): Walk {
+    const w = new Walk('bell');
+    w.street = 'shards';
+    w.light = 'day';
+    w.x = 20;
+    w.facing = 1;
+    w.named = true;
+    w.lantern = true;
+    for (const f of ['aubel', 'dace']) w.flags.add(f);
+    w.bellStage = 60;
+    w.peal = 0;
+    w.vesperaX = -99;
+    w.isleLevel = level;
+    for (const k of company) w.join(k);
+    w.placeCompany(w.x, 1);
+    w.figures = [{ kind: 'hero', id: 'tollen', key: 'tollen', x: 124, flip: true }];
+    audio.music(null);
+    w.quiet = true;
+    w.say(undefined, `The Bell Shards. What is left of the Ever-Bell lies about a rock at low water, in pieces the size of houses, green already, and every one of them humming.`);
+    w.say(undefined, `Each piece has a handful of names in it. Put an ear to one and it is a street.`);
+    w.say(undefined, `Out in the shallows a small cracked bell is drifting from shard to shard, striking each as he comes to it. He does not keep time.`);
+    w.act(() => {
+      w.quiet = false;
+    });
+    return w;
+  }
+
+  private shardsTalk(id: string): void {
+    const again = this.flags.has(`sh2:${id}`);
+    this.flags.add(`sh2:${id}`);
+    const n = (): number => ['shard:1', 'shard:2', 'shard:3'].filter((f) => this.flags.has(f)).length;
+    if (id === 's:boat') {
+      this.say(undefined, `Pell, standing the Quiet off the bronze. “It’d ring her like a spoon on a glass.”`);
+      this.act(() => {
+        this.done = true;
+        this.fadeDir = 1;
+        this.pending = () => this.onDone?.();
+      });
+    } else if (id === 's:lip' || id === 's:mark') {
+      const f = id === 's:lip' ? 'shard:1' : 'shard:2';
+      if (this.flags.has(f)) return this.say(undefined, `The big piece hums on without the part she took. It has other streets in it.`);
+      this.say(undefined, id === 's:lip' ? `The lip of the Ever-Bell, on its side. Sera puts her ear to it. A street, said very fast, over and over: the ringers’ row, in the town under the hill.` : `A piece with the founder’s mark on it. Inside the hum: a chandler’s, a school, a well with a bucket. The same town.`);
+      if (!this.flags.has('tollen:met')) return this.say(undefined, `She does not know yet what she would want it for.`);
+      this.say(undefined, `Where the crack ran there is a piece no bigger than a plate, loose. It comes away in her hands, still saying its street.`);
+      this.act(() => {
+        this.flags.add(f);
+        if (n() === 3) this.fitted();
+      });
+    } else if (id === 's:deep') {
+      if (this.flags.has('shard:3')) return this.say(undefined, `The deep side of the rock. The rope is still wet.`);
+      if (!this.flags.has('tollen:met')) return this.say(undefined, `The deep side of the rock. The biggest piece went down here. The water over it is the colour of a bruise, and it hums.`);
+      this.say(undefined, again ? `The rope, and the deep side of the rock.` : `The biggest piece went down the deep side: the crown of the bell, where the ringers’ loft was. Pell throws the rope across without being asked.`);
+      this.act(() => {
+        this.request = 'dive';
+      });
+    } else if (id === 's:tollen' && this.figures.some((f) => f.id === 'tollen')) {
+      if (this.flags.has('tollen:met')) return this.say('TOLLEN', n() >= 2 ? `There’s a piece missing. I can hear where it isn’t.` : `Is it dawn yet?`, { left: 'sera', right: 'tollen' });
+      this.quiet = true;
+      this.say(undefined, `He comes round when she speaks, the way a weathercock does.`);
+      this.say('TOLLEN', `Is it dawn? I ring at dawn. There’s a thing I ring.`, { left: 'sera', right: 'tollen' });
+      this.say('SERA', `Your name.`, { left: 'sera', right: 'tollen' });
+      this.say('TOLLEN', `That’s it. What is it?`, { left: 'sera', right: 'tollen', exprR: 'sad' });
+      this.say('SERA', `Tollen.`, { left: 'sera', right: 'tollen' });
+      this.wait(1.4);
+      this.say('TOLLEN', `Tollen. Tollen. No. It doesn’t ring. It only gets said.`, { left: 'sera', right: 'tollen', exprR: 'sad' });
+      this.say('TOLLEN', `The second part used to take longer, some mornings. Now it’s both. It wants ringing, on something that knew me.`, { left: 'sera', right: 'tollen' });
+      this.say(undefined, `The town under the hill is in three of these pieces. Two are on the rock. The third went down the deep side.`);
+      this.act(() => {
+        this.flags.add('tollen:met');
+        this.quiet = false;
+      });
+    }
+  }
+
+  /** Back up the rope from the deep side, with the crown piece or without it. */
+  diveDone(found: boolean): void {
+    if (!found) return this.say(undefined, `Pell hauls her up over the lip of the rock with nothing. The crown is still down there, humming.`);
+    this.say(undefined, `The crown piece, with the ringers’ loft in it: a stair, a row of pegs, six ropes. It is the size of a hand and it weighs like a child.`);
+    this.flags.add('shard:3');
+    if (this.flags.has('shard:1') && this.flags.has('shard:2')) this.fitted();
+  }
+
+  /** Three pieces from three sides of one crack. */
+  private fitted(): void {
+    this.quiet = true;
+    // Over to the stump of the tower, where there is a window to hang it in.
+    this.placeCompany(62, -1);
+    this.say(undefined, `Three pieces, from three sides of the same crack. They fit, the way a name does when it is the right one.`);
+    this.say(undefined, `Sera binds them with the Quiet’s painter and hangs them in the stump of the tower, in its last window. It is a bell again, about the size of a bucket.`);
+    this.wait(1.2);
+    this.say(undefined, `The humming on the rock changes. Out on the water, every Sentry in the sea turns the same way.`);
+    this.act(() => {
+      this.flags.add('fitted');
+      this.quiet = false;
+      this.fight = { foes: ['sentrychoir'], boss: 'sentrychoir', sea: true, level: this.isleLevel, lead: 'Drawn to the broken bell, every Sentry in the sea has come. They begin to ring, one after another, in canon.' };
+    });
+  }
+
+  private shardsAfterFight(): void {
+    const has = (k: HeroKey): boolean => this.followers.some((f) => f.key === k);
+    this.flags.add('shards:done');
+    this.quiet = true;
+    this.placeCompany(64, -1);
+    const tf = this.figures.find((f) => f.id === 'tollen');
+    if (tf) {
+      tf.x = 46;
+      tf.flip = false;
+    }
+    this.say(undefined, `The Sentries hang where they stopped, and do not ring.`);
+    this.say(undefined, `The patched bell will take one name. Pell’s rope goes up over the sill. Tollen has drifted in under it without being called.`);
+    this.say(undefined, `Sera takes the rope first.`);
+    this.act(() => audio.sfx('storm'));
+    this.say(undefined, `TOL. LEN.`);
+    if (has('odalys')) {
+      this.say('ODALYS', `I’ve only ever burned them.`, { left: 'odalys' });
+      this.say(undefined, `She pulls. TOL. LEN.`);
+    }
+    if (has('linnet')) {
+      this.say('LINNET', `(Two syllables. I’ve checked.)`, { left: 'linnet' });
+      this.say(undefined, `She pulls. TOL. LEN.`);
+    }
+    if (has('ilm')) {
+      this.say('ILM', `One whole name, forward, with no gap. It is the only kind that holds.`, { left: 'ilm' });
+      this.say(undefined, `He pulls. TOL. LEN.`);
+    }
+    if (has('wren')) {
+      this.say('WREN', `My hands won’t mark the rope.`, { left: 'wren' });
+      this.say(undefined, `She pulls. TOL. LEN.`);
+    }
+    if (has('bryn')) {
+      this.say('BRYN', `Hauled worse than this.`, { left: 'bryn' });
+      this.say(undefined, `She pulls. TOL. LEN.`);
+    }
+    this.wait(1.6);
+    this.say('TOLLEN', `Tollen.`, { left: 'sera', right: 'tollen' });
+    this.wait(1.2);
+    this.say('TOLLEN', `Thank you. It’s very loud in here when it’s quiet.`, { left: 'sera', right: 'tollen' });
+    this.act(() => {
+      this.flags.add('found:tollen');
+      this.figures = this.figures.filter((f) => f.id !== 'tollen');
+      this.join('tollen');
+      const me = this.followers[this.followers.length - 1];
+      me.w.x = 46;
+      this.stay = 'tollen';
+    });
+    this.say('TOLLEN', `Behind me. When we go. I remember that part.`, { left: 'sera', right: 'tollen' });
+    this.say(undefined, `Tollen is with Sera again. The lantern takes a little more oil.`);
+    this.act(() => {
+      this.stay = null;
+    });
+    this.isleEnd();
+  }
+
+  /** What the Bell Shards add to the rock: the pieces, green and humming; the patched bell in the tower's last window. */
+  private drawShards(s: Screen, t: number, cam: number): void {
+    const piece = (x0: number, w: number, h: number, seed: number, taken: boolean): void => {
+      for (let d = 0; d < w; d++) {
+        const x = x0 - cam + d;
+        if (x < 0 || x >= COLS) continue;
+        // A curved wall of bronze lying on its side: higher at one end, the lip rolled.
+        const top = FEET - 1 - Math.round(h * Math.sin((d / (w - 1)) * Math.PI * 0.8 + 0.3));
+        for (let y = top; y <= FEET - 1; y++) {
+          const hum = Math.sin(t * 3 + d * 0.9 + seed) > 0.75 && y === top;
+          const green = hash(d + seed * 9, y) > 0.55;
+          s.g[y * COLS + x] = 0;
+          s.set(x, y, hum ? '~' : y === top ? '=' : green ? ':' : ' ', hum ? INK.paper : y === top ? INK.gold : INK.teal, green ? INK.sage : INK.brass);
+        }
+      }
+      // Where the plate-sized piece came away.
+      if (taken) {
+        const x = x0 - cam + Math.floor(w / 2);
+        if (x >= 1 && x < COLS - 1) for (let dx = -1; dx <= 1; dx++) s.set(x + dx, FEET - 3, ' ', INK.ink, INK.panel);
+      }
+    };
+    piece(40, 20, 7, 1, this.flags.has('shard:1'));
+    piece(80, 16, 5, 2, this.flags.has('shard:2'));
+    // Others, further out, half under.
+    for (const [x0, w] of [[108, 9], [142, 12]]) for (let d = 0; d < w; d++) {
+      const x = x0 - cam + d;
+      if (x < 0 || x >= COLS) continue;
+      const up = Math.round(2 * Math.sin((d / (w - 1)) * Math.PI));
+      for (let k = 0; k <= up; k++) s.set(x, FEET + 1 - k, k === up ? '=' : ' ', INK.gold, INK.brass);
+    }
+    // The patched bell, hung in the last window of the stump.
+    if (this.flags.has('fitted')) {
+      const bx = 34 - cam + 5;
+      const swing = this.flags.has('shards:done') ? Math.round(Math.sin(t * 2.2)) : 0;
+      for (let r = 0; r < 4; r++) for (let d = -r; d <= r; d++) {
+        const x = bx + 1 + d + swing;
+        if (x < 0 || x >= COLS || Math.abs(d) > 2) continue;
+        s.g[(FEET - 8 + r) * COLS + x] = 0;
+        s.set(x, FEET - 8 + r, r === 3 ? '_' : d === 0 && r === 1 ? '/' : ' ', INK.ink, r === 3 ? INK.gold : INK.brass);
+      }
+      if (bx + 1 >= 0 && bx + 1 < COLS) s.set(bx + 1, FEET - 9, '|', INK.bone);
+    }
+  }
+
+  /** A glass seedling that has been planted: two leaves, catching what light there is. */
+  private drawSapling(s: Screen, x: number, y: number, t: number, ink: number = INK.frost, glint: number = INK.paper): void {
+    if (x < 1 || x >= COLS - 1) return;
+    for (const yy of [y, y - 1, y - 2]) for (const xx of [x - 1, x, x + 1]) s.g[yy * COLS + xx] = 0;
+    s.set(x, y, '|', ink);
+    s.set(x, y - 1, '|', ink);
+    s.set(x - 1, y - 2, '\\', Math.sin(t * 2 + x) > 0.6 ? glint : ink);
+    s.set(x + 1, y - 2, '/', ink);
+    s.set(x, y - 2, Math.sin(t * 1.5 + x) > 0.8 ? '*' : '.', glint);
   }
 
   /** The Quiet: a hull with nothing written on it. */
@@ -4619,6 +4895,8 @@ export class Walk {
         }
       }
     }
+    // On the pale ash it is drawn dark, with a green glint: the only green on the island.
+    if (this.flags.has('seed:kiln')) this.drawSapling(s, 215 - cam, FEET - 2, t, INK.teal, INK.sage);
     // The Nameburnt's fire, afterwards: a pot on three stones.
     for (const f of this.figures) {
       if (f.kind !== 'fire' || this.behindFight) continue;
@@ -4800,11 +5078,14 @@ export class Walk {
         s.set(x, y, arch ? ' ' : (dx + y) % 3 === 0 ? '_' : ' ', INK.slate, arch ? INK.ink : dx < 2 ? (dusk ? INK.ember : INK.bone) : dx > 10 ? INK.slate : INK.dust);
       }
     }
+    if (this.flags.has('seed:shoal')) this.drawSapling(s, tx + 6, FEET - 4, t);
+    if (this.street === 'shards') this.drawShards(s, t, cam);
     // Vespera at the edge.
     const vx = this.vesperaX - cam;
     if (this.vesperaX > 0 && vx > -20 && vx < COLS) drawFoe(s, 'vespera1', vx, FEET - 27, t, 'idle');
     // The Quiet: a hull with nothing written on it, held to the rock.
     if (this.flags.has('ferry')) this.drawQuiet(s, 131 - cam, t);
+    if (this.street === 'shards') this.drawQuiet(s, -14 - cam, t);
   }
 
   // ------------------------------------------------------------------ Chapter 14: the Breaking of the Bell
@@ -5134,6 +5415,7 @@ export class Walk {
 
   private bellTalk(id: string): void {
     const o = !this.odalysAway;
+    if (this.bellStage >= 60) return this.shardsTalk(id);
     if (this.bellStage >= 50) return this.reefTalk(id);
     if (this.bellStage >= 40) return this.regTalk(id);
     if (this.bellStage >= 30) return this.isleTalk(id);
@@ -5318,6 +5600,7 @@ export class Walk {
 
   private bellAfterFight(): void {
     this.fight = null;
+    if (this.bellStage >= 60) return this.shardsAfterFight();
     if (this.bellStage >= 50) return this.reefAfterFight();
     if (this.bellStage >= 40) return this.regAfterFight();
     if (this.bellStage >= 30) return this.isleAfterFight();
@@ -5358,6 +5641,7 @@ export class Walk {
 
   private bellBeats(): void {
     if (this.busy || this.fadeDir !== 0 || this.fight || this.request) return;
+    if (this.bellStage >= 60) return;
     if (this.bellStage >= 50) return this.reefBeats();
     if (this.bellStage >= 40) return this.regBeats();
     if (this.bellStage >= 30) return this.isleBeats();
@@ -5414,6 +5698,8 @@ export class Walk {
   }
 
   private bellHint(): string {
+    if (this.bellStage >= 60) return !this.flags.has('tollen:met') ? 'A small bell, drifting, out at the far end of the rock.' : this.flags.has('fitted') ? '' : 'Three pieces held his town: two on the rock, one down the deep side.';
+    if (this.bellStage === 51) return this.flags.has('seed:have') && !this.flags.has('seed:done') ? 'Three seedlings, in the bailing-tin. Somewhere with nothing growing.' : 'Pell is standing the Quiet off the reef.';
     if (this.bellStage >= 50) return this.street === 'orchard' ? (this.flags.has('reef') ? 'The path up to the oldest grove, at the far end of the rows.' : 'The rows, and the wade between them.') : 'The Mother Pane, at the top of the grove.';
     if (this.bellStage >= 40) return this.street === 'registry' ? (this.flags.has('reg:ilm') ? 'The stair down to the Stacks, at the far end of the hall.' : this.flags.has('voice') ? 'The book.' : 'Somebody is reading aloud, further in.') : this.flags.has('reg:benedek') ? 'The far end of the Stacks, where the pen stopped.' : this.flags.has('reg:linnet') ? 'The Tollhouse keeps what the water takes. The stair up, and the rope.' : 'A pen, going, somewhere along the Stacks.';
     if (this.bellStage === 31) return this.flags.has('cinder:camp') && !this.flags.has('cinder:round') ? 'The Nameburnt’s fire, among the new stones.' : 'Pell is holding the boat at the landing.';
@@ -7587,7 +7873,7 @@ export class Walk {
     else if (this.street === 'lanternroom') this.drawLanternRoom(s, t, cam);
     else if (this.street === 'belltown') this.drawBelltown(s, t, cam);
     else if (this.street === 'evertower') this.drawEvertower(s, t, cam);
-    else if (this.street === 'shoal') this.drawShoal(s, t, cam);
+    else if (this.street === 'shoal' || this.street === 'shards') this.drawShoal(s, t, cam);
     else if (this.street === 'kilnisle') {
       this.behindFight = true;
       this.drawKilnIsle(s, t, cam);
@@ -7644,7 +7930,7 @@ export class Walk {
     else if (this.street === 'lanternroom') this.drawLanternRoom(s, t, cam);
     else if (this.street === 'belltown') this.drawBelltown(s, t, cam);
     else if (this.street === 'evertower') this.drawEvertower(s, t, cam);
-    else if (this.street === 'shoal') this.drawShoal(s, t, cam);
+    else if (this.street === 'shoal' || this.street === 'shards') this.drawShoal(s, t, cam);
     else if (this.street === 'kilnisle') this.drawKilnIsle(s, t, cam);
     else this.drawStreet(s, t, st, cam);
     if (this.mode === 'bell' && this.bellStage >= 10 && this.street === 'evertower') this.drawBreaking(s, t, cam);
@@ -8658,7 +8944,7 @@ export class Walk {
     s.text(8, 1, this.named ? 'SERA VELL' : '\u2014', this.named ? INK.gold : INK.bone);
     const title = this.nightT > 0 ? 'THE LETHE-VELL' : this.street === 'tower' ? TOWER_FLOORS[towerFloor(this.x)].name.replace('THE CLOCK TOWER \u00b7 ', '') : st.name;
     s.text(Math.floor((COLS - title.length) / 2), 1, title, INK.bone);
-    const right = this.quiet ? '' : this.mode === 'old' && this.old ? `AN OLD PLACE \u00b7 DANGER ${this.old.level}` : this.mode === 'downs' ? 'CHAPTER 9 \u00b7 THE EMBER DOWNS' : this.mode === 'salt' ? 'CHAPTER 10 \u00b7 SALTMERE' : this.mode === 'glass' ? 'CHAPTER 11 \u00b7 THE GLASS ORCHARD' : this.mode === 'quire' ? 'CHAPTER 12 \u00b7 QUIRE' : this.mode === 'bell' ? (this.bellStage >= 50 ? 'CHAPTER 18 \u00b7 THE GLASS REEF' : this.bellStage >= 40 ? 'CHAPTER 17 \u00b7 THE DROWNED REGISTRY' : this.bellStage === 31 ? 'THE KILN ISLAND, AFTERWARDS' : this.bellStage >= 30 ? 'CHAPTER 16 \u00b7 THE KILN ISLAND' : this.bellStage >= 20 ? 'CHAPTER 15 \u00b7 THE SHOAL' : this.bellStage >= 10 ? 'CHAPTER 14 \u00b7 THE BREAKING OF THE BELL' : 'CHAPTER 13 \u00b7 THE BELLWOLD') : this.mode === 'reed' ? 'CHAPTER 8 \u00b7 THE REEDWAYS' : this.mode === 'scene' ? this.sceneTitle : this.mode === 'fare' ? 'CHAPTER 2 \u00b7 THE FERRY STEPS' : this.mode === 'leave' ? 'CHAPTER 7 \u00b7 LEAVING VELL' : this.mode === 'tower' ? 'CHAPTER 5 \u00b7 THE CLOCK TOWER' : this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
+    const right = this.quiet ? '' : this.mode === 'old' && this.old ? `AN OLD PLACE \u00b7 DANGER ${this.old.level}` : this.mode === 'downs' ? 'CHAPTER 9 \u00b7 THE EMBER DOWNS' : this.mode === 'salt' ? 'CHAPTER 10 \u00b7 SALTMERE' : this.mode === 'glass' ? 'CHAPTER 11 \u00b7 THE GLASS ORCHARD' : this.mode === 'quire' ? 'CHAPTER 12 \u00b7 QUIRE' : this.mode === 'bell' ? (this.bellStage >= 60 ? 'CHAPTER 19 \u00b7 THE BELL SHARDS' : this.bellStage === 51 ? 'THE GLASS REEF, AFTERWARDS' : this.bellStage >= 50 ? 'CHAPTER 18 \u00b7 THE GLASS REEF' : this.bellStage >= 40 ? 'CHAPTER 17 \u00b7 THE DROWNED REGISTRY' : this.bellStage === 31 ? 'THE KILN ISLAND, AFTERWARDS' : this.bellStage >= 30 ? 'CHAPTER 16 \u00b7 THE KILN ISLAND' : this.bellStage >= 20 ? 'CHAPTER 15 \u00b7 THE SHOAL' : this.bellStage >= 10 ? 'CHAPTER 14 \u00b7 THE BREAKING OF THE BELL' : 'CHAPTER 13 \u00b7 THE BELLWOLD') : this.mode === 'reed' ? 'CHAPTER 8 \u00b7 THE REEDWAYS' : this.mode === 'scene' ? this.sceneTitle : this.mode === 'fare' ? 'CHAPTER 2 \u00b7 THE FERRY STEPS' : this.mode === 'leave' ? 'CHAPTER 7 \u00b7 LEAVING VELL' : this.mode === 'tower' ? 'CHAPTER 5 \u00b7 THE CLOCK TOWER' : this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
     s.text(157 - right.length, 1, right, this.running ? INK.ember : INK.dust);
     s.hline(0, 2, COLS, '-', INK.slate);
   }

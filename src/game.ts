@@ -1,3 +1,4 @@
+import { ADD_FIT, DRAWN_FIT, LEVEL_FIT, PACK, PACK_ID, SEA_BY, STORY_FIT } from './fitted';
 import { lookOf } from './looks';
 import { DISTRICTS, EncounterId, FOES, HeroKey, ITEMS, Item, Skill, StatusKind, UnitDef, Element } from './data';
 import { Traits, equippedDef, inv, lightBy, traitsOf } from './shop';
@@ -162,11 +163,11 @@ export function keepRun(b: Battle): void {
 }
 
 /** Who a fight below the streets is against, set by the exploring scene before the fight starts. */
-export const belowSetup: { foes: string[]; lead: string; level?: number; place?: string; ally?: 'vespera' | 'wren'; /** Act III: how many are aboard, for creatures met by a company of one or two. */ company?: number } = { foes: ['echo', 'wickman'], lead: 'Something comes along the pipes toward the light.' };
+export const belowSetup: { foes: string[]; lead: string; level?: number; place?: string; ally?: 'vespera' | 'wren'; /** Act III: how many are aboard, for creatures met by a company of one or two. */ who?: string; company?: number } = { foes: ['echo', 'wickman'], lead: 'Something comes along the pipes toward the light.' };
 
 /** Who a fight on the road is against, and where: set by the journey before the fight starts. */
 /** Which boss a boss fight is against, where it came from, and the party's strength for a rehearsal. */
-export const bossSetup: { id: string; back: 'road' | 'codex' | 'map' | 'walk'; level?: number; company?: number; asking?: boolean } = { id: 'hourkeeper', back: 'road' };
+export const bossSetup: { id: string; back: 'road' | 'codex' | 'map' | 'walk'; level?: number; company?: number; /** At sea: who is aboard, in order, joined with '+'. */ who?: string; asking?: boolean } = { id: 'hourkeeper', back: 'road' };
 
 /** A level every hero fights at instead of their own (a codex rehearsal, the balance bench); 0 for their own. */
 export const partyLevel = { at: 0 };
@@ -182,7 +183,7 @@ function scaleDef(def: UnitDef, m: number, fit = { hp: 1, atk: 1 }): UnitDef {
 }
 
 /** Fitted on the boss bench for bosses met well below the act level they were balanced at: a company that early knows fewer skills. */
-const BOSS_FIT: Record<string, { hp: number; atk: number }> = { hesk: { hp: 0.95, atk: 0.9 }, censor: { hp: 1.08, atk: 1 } };
+export const BOSS_FIT: Record<string, { hp: number; atk: number }> = { hesk: { hp: 0.95, atk: 0.9 }, censor: { hp: 1.08, atk: 1 } };
 
 /**
  * A boss, or one of the things that come with it, at the chapter it stands in (levels.ts BOSS_AT):
@@ -195,11 +196,20 @@ export function bossAt(id: string, boss = id): UnitDef {
   if (bossSetup.level && bossSetup.id === boss) {
     const few = seaFew(bossSetup.company ?? 4);
     const fit = SEA_FIT[boss] ?? { hp: 1, atk: 1 };
-    return scaleDef(FOES[id], levelScale(ACT_LEVEL[d.actNo], bossSetup.level), { hp: few.hp * fit.hp, atk: few.atk * fit.atk });
+    // And for exactly who is aboard, where that company has been played and fitted.
+    const by = SEA_BY[`${boss}@${bossSetup.who ?? ''}`] ?? { hp: 1, atk: 1 };
+    const add = id !== boss ? ADD_FIT[boss] ?? { hp: 1, atk: 1 } : { hp: 1, atk: 1 };
+    return scaleDef(FOES[id], levelScale(ACT_LEVEL[d.actNo], bossSetup.level), { hp: few.hp * fit.hp * by.hp * add.hp, atk: few.atk * fit.atk * by.atk * add.atk });
   }
   const at = BOSS_AT[boss];
-  if (!at) return FOES[id];
-  return scaleDef(FOES[id], levelScale(ACT_LEVEL[d.actNo], at), id === boss ? BOSS_FIT[id] : undefined);
+  const add = id !== boss ? ADD_FIT[boss] : undefined;
+  // In its chapter a boss meets whoever the story has there (Tollen in front, Wren newly come), which is not the
+  // company the codex rehearses it with: the chapter's own fit is on top.
+  const here = bossSetup.back === 'walk' ? STORY_FIT[`boss:${boss}`] : undefined;
+  const fit = id === boss ? BOSS_FIT[id] : add;
+  const both = here ? { hp: (fit?.hp ?? 1) * here.hp, atk: (fit?.atk ?? 1) * here.atk } : fit;
+  if (!at) return both ? scaleDef(FOES[id], 1, both) : FOES[id];
+  return scaleDef(FOES[id], levelScale(ACT_LEVEL[d.actNo], at), both);
 }
 
 /**
@@ -208,7 +218,7 @@ export function bossAt(id: string, boss = id): UnitDef {
  */
 export const SEA_FEW: Array<{ hp: number; atk: number }> = [{ hp: 0.24, atk: 0.64 }, { hp: 0.46, atk: 0.78 }, { hp: 0.7, atk: 0.85 }, { hp: 1, atk: 1 }, { hp: 1.18, atk: 1.04 }, { hp: 1.36, atk: 1.08 }];
 /** A boss met far below the act level it was balanced at, by a company that knows fewer skills (as BOSS_FIT, for the sea). */
-export const SEA_FIT: Record<string, { hp: number; atk: number }> = { overfedkiln: { hp: 0.85, atk: 0.85 }, register: { hp: 1.25, atk: 0.88 }, overgraft: { hp: 1, atk: 1.32 } };
+export const SEA_FIT: Record<string, { hp: number; atk: number }> = { overfedkiln: { hp: 0.85, atk: 0.85 }, register: { hp: 1.25, atk: 0.88 }, overgraft: { hp: 1, atk: 1.32 }, sentrychoir: { hp: 0.95, atk: 0.8 } };
 
 /** The dials for a company of n, which need not be whole: someone who can't bring their strength to a fight counts as half. */
 export function seaFew(n: number): { hp: number; atk: number } {
@@ -217,6 +227,40 @@ export function seaFew(n: number): { hp: number; atk: number } {
   const b = SEA_FEW[Math.min(SEA_FEW.length - 1, Math.floor(k) + 1)];
   const f = k - Math.floor(k);
   return { hp: a.hp + (b.hp - a.hp) * f, atk: a.atk + (b.atk - a.atk) * f };
+}
+
+/** The company at sea as a number: how many are aboard. Who they are is the fitted table's business (fitted.ts SEA_BY). */
+export function seaCompany(roster: HeroKey[]): number {
+  return roster.length;
+}
+
+/**
+ * A pack sized to its number (fitted.ts). Creatures are balanced two at a time. One met alone is an old one of its
+ * kind, with more to it and a heavier hand; three together are each a little less.
+ */
+function forPack(def: UnitDef, n: number): UnitDef {
+  const k = Math.max(1, Math.min(PACK.length, n));
+  const own = PACK_ID[def.id];
+  const p = (k === 1 ? own?.one : k === 3 ? own?.three : undefined) ?? PACK[k - 1];
+  if (p.hp === 1 && p.atk === 1) return def;
+  const st = def.stats;
+  return { ...def, stats: { ...st, hp: Math.round(st.hp * p.hp), atk: Math.round(st.atk * p.atk), mag: Math.round(st.mag * p.atk) } };
+}
+
+/** The Choir's own, met loose on the road or below the streets and not in the set pieces they were drawn for (fitted.ts). */
+function forLoose(def: UnitDef): UnitDef {
+  const p = DRAWN_FIT[def.id];
+  if (!p || (p.hp === 1 && p.atk === 1)) return def;
+  const st = def.stats;
+  return { ...def, stats: { ...st, hp: Math.round(st.hp * p.hp), atk: Math.round(st.atk * p.atk), mag: Math.round(st.mag * p.atk) } };
+}
+
+/** One of Act I's set fights, by how hard its own foes stand (fitted.ts). */
+function forStory(def: UnitDef, enc: string, foes?: string[]): UnitDef {
+  const p = (foes && STORY_FIT[`${enc}:${foes.join('+')}`]) ?? STORY_FIT[enc];
+  if (!p || (p.hp === 1 && p.atk === 1)) return def;
+  const st = def.stats;
+  return { ...def, stats: { ...st, hp: Math.round(st.hp * p.hp), atk: Math.round(st.atk * p.atk), mag: Math.round(st.mag * p.atk) } };
 }
 
 /** A creature of the sea's islands, as it is for a company of n. */
@@ -228,10 +272,18 @@ function forFew(def: UnitDef, n?: number): UnitDef {
 }
 
 /** Fitted dials for creatures fought below their tier's level, by tier. */
-const DOWN_FIT: Record<number, { hp: number; atk: number }> = { 3: { hp: 0.8, atk: 0.82 } };
+export const DOWN_FIT: Record<number, { hp: number; atk: number }> = { 3: { hp: 0.8, atk: 0.82 } };
 
 /** A creature as it stands at a level: its country's, on the road, or its own tier's. */
 export function foeAt(id: string, level?: number): UnitDef {
+  const def = grownTo(id, level);
+  const p = level ? LEVEL_FIT[`${id}@${level}`] : undefined;
+  if (!p) return def;
+  const st = def.stats;
+  return { ...def, stats: { ...st, hp: Math.round(st.hp * p.hp), atk: Math.round(st.atk * p.atk), mag: Math.round(st.mag * p.atk) } };
+}
+
+function grownTo(id: string, level?: number): UnitDef {
   const k = KIN[id];
   // The Choir's own (an Echo, a Warden) met later on the river: grown the way a creature grows with its country,
   // force as fast as a hero's and guard more gently, from the level they were drawn at in Vell.
@@ -470,6 +522,8 @@ export class Battle {
   private saidLow = false;
   /** Commands cut out of the party's menus (the Censor). */
   erased = new Set<string>();
+  /** One creature met alone on the road: an old one of its kind, harder than its pack-mates and worth more. */
+  old = false;
   /** How thin Sera came into this fight (Chapter 12's case): she starts it worn, and the room shows through her. */
   seraWorn = 0;
   /** What a boss can do to the fight. */
@@ -538,7 +592,8 @@ export class Battle {
       this.ally = bossSetup.back === 'walk' && bossSetup.level ? belowSetup.ally ?? null : null;
       // Alone, a boss stands in the middle of the field; with others, at the back of them.
       const boss = makeUnit(bossAt(d.id), 'foes', d.id, d.adds?.length ? 6 : Math.max(6, 46 - Math.floor(d.w / 2)), 37 - d.h);
-      const adds = d.adds ?? [];
+      // Met by one aboard the Quiet, a boss brings one of its own with it at most: three of anything is a wall to one lamplighter.
+      const adds = (d.adds ?? []).slice(0, bossSetup.level && (bossSetup.company ?? 4) <= 1 ? 1 : undefined);
       const sameKind = adds.every((a) => a === d.id);
       if (sameKind && adds.length) {
         // Linked parts of one boss stand side by side.
@@ -566,17 +621,27 @@ export class Battle {
     } else if (encounter === 'road') {
       const spots = lineUp(roadSetup.foes);
       this.foeLevel = roadSetup.level;
-      this.foes = roadSetup.foes.map((id, i) => makeUnit(foeAt(id, this.foeLevel), 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
+      // An errand's foe is someone in particular, not an old one of its kind: it stands as two of them would, each.
+      const many = roadSetup.names ? 2 : roadSetup.foes.length;
+      this.foes = roadSetup.foes.map((id, i) => makeUnit(forPack(forLoose(foeAt(id, this.foeLevel)), many), 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
       this.pushLog(roadSetup.lead, 'lilac');
+      this.old = many === 1;
+      if (this.old) this.pushLog(`${this.foes[0].def.name} is alone, and old. There is more to it than to the ones that go about together.`, 'dust');
     } else if (encounter === 'under' || encounter === 'guild' || encounter === 'wake' || encounter === 'clock' || encounter === 'downs' || encounter === 'old' || encounter === 'salt' || encounter === 'glass' || encounter === 'quire' || encounter === 'bell') {
       const spots: Array<[number, number]> = belowSetup.foes.length === 2 ? [[24, 19], [56, 17]] : [[16, 19], [40, 16], [64, 19]];
       this.foeLevel = encounter === 'under' || encounter === 'guild' ? undefined : belowSetup.level;
       this.ally = belowSetup.ally ?? null;
-      this.foes = belowSetup.foes.map((id, i) => makeUnit(forFew(foeAt(id, this.foeLevel), belowSetup.company), 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
+      // At sea a fight is sized to the company; everywhere else, to how many of them there are.
+      const loose = encounter === 'under' || encounter === 'guild' || encounter === 'glass' ? forLoose : (def: UnitDef): UnitDef => def;
+      // And at sea, for exactly who is aboard, where that company has been played and fitted.
+      const by = belowSetup.company ? SEA_BY[`${belowSetup.foes.join('+')}@${belowSetup.who ?? ''}`] : undefined;
+      const aboard = (def: UnitDef): UnitDef => (by ? { ...def, stats: { ...def.stats, hp: Math.round(def.stats.hp * by.hp), atk: Math.round(def.stats.atk * by.atk), mag: Math.round(def.stats.mag * by.atk) } } : def);
+      const sized = (def: UnitDef): UnitDef => forStory(belowSetup.company ? aboard(forFew(def, belowSetup.company)) : forPack(loose(def), belowSetup.foes.length), encounter, belowSetup.foes);
+      this.foes = belowSetup.foes.map((id, i) => makeUnit(sized(foeAt(id, this.foeLevel)), 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
       this.pushLog(belowSetup.lead, 'lilac');
     } else if (encounter === 'row') {
       // Lampwrights' Row: Smoothfaces come down the street toward the sound of an old man reading.
-      this.foes = [makeUnit(FOES.smoothface, 'foes', 'smoothA', 8, 18), makeUnit(FOES.smoothface, 'foes', 'smoothB', 32, 17)];
+      this.foes = [makeUnit(forStory(FOES.smoothface, 'row'), 'foes', 'smoothA', 8, 18), makeUnit(forStory(FOES.smoothface, 'row'), 'foes', 'smoothB', 32, 17)];
       const ilm = makeUnit(equippedDef('ilm'), 'party', 'ilm', 76, 14);
       // The reading wards him: blows on him land as if he were guarding.
       ilm.guard = true;
@@ -585,10 +650,10 @@ export class Battle {
       this.pushLog('Ilm reads. The Row comes up out of the water, a house at a time. Keep him standing.', 'lilac');
     } else if (encounter === 'ferry') {
       this.foes = [
-        makeUnit(FOES.sentry, 'foes', 'sentryA', 17, 21),
+        makeUnit(forStory(FOES.sentry, 'ferry'), 'foes', 'sentryA', 17, 21),
         // An Echo: a borrowed voice drifting down the steps toward the barge, for the names it is burning.
-        makeUnit(FOES.echo, 'foes', 'echoA', 40, 17),
-        makeUnit(FOES.sentry, 'foes', 'sentryB', 62, 21),
+        makeUnit(forStory(FOES.echo, 'ferry'), 'foes', 'echoA', 40, 17),
+        makeUnit(forStory(FOES.sentry, 'ferry'), 'foes', 'sentryB', 62, 21),
       ];
       this.pushLog('The bells come down the steps, tolling for no one, and a borrowed voice drifts after them toward the barge.', 'lilac');
       if (this.reserve.some((u) => u.def.id === 'odalys')) this.pushLog('Odalys stands by her pyre. Switch, and she steps in.', 'ember');
@@ -1027,6 +1092,9 @@ export class Battle {
   submit(action: Action): boolean {
     if (!this.awaiting || !this.active || this.runner) return false;
     const actor = this.active;
+    // A word the Censor has cut out of the menus cannot be chosen, by a hand or by Auto.
+    const word = action.kind === 'skill' ? 'skill' : action.kind === 'item' ? 'item' : action.kind === 'team' ? 'together' : action.kind === 'name' ? 'name' : action.kind === 'lantern' ? 'lantern' : action.kind === 'defend' ? 'defend' : '';
+    if (word && this.erased.has(word)) return false;
     if (action.kind === 'skill' && !this.canUseSkill(actor, action.skill)) return false;
     if (action.kind === 'item' && !this.canUseItems(actor)) return false;
     if (action.kind === 'item') {
@@ -1751,7 +1819,7 @@ export class Battle {
     for (const [x, y] of spots) {
       if (this.living('foes').length >= n) break;
       if (this.foes.some((f) => f.hp > 0 && Math.abs(f.x - x) < 10)) continue;
-      const u = makeUnit(FOES.smoothface, 'foes', `smooth${Math.floor(this.rng() * 99999)}`, x, y);
+      const u = makeUnit(forStory(FOES.smoothface, 'row'), 'foes', `smooth${Math.floor(this.rng() * 99999)}`, x, y);
       this.foes.push(u);
       this.christen(u);
       this.emit({ kind: 'spawn', unit: u, element: 'umbral' });

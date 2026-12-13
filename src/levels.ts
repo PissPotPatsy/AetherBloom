@@ -203,7 +203,7 @@ export const TOMES: Tome[] = [
   { id: 't_glaze', price: 760, keeper: 'tamsin', who: ['sera', 'bryn'], skill: sk('kilnGlaze', 'Fired Glaze', 'buff', 'ember', 'allies', 0, 16, 'wardAll', 'The glaze the Kiln puts on its tablets so they never crack. Ward 2, everyone.', 'ward', 2) },
   { id: 't_radiance', price: 2400, keeper: 'tamsin', who: ['sera', 'ilm'], skill: sk('radiance', 'Radiance', 'mag', 'radiant', 'foes', 20, 26, 'lumen', 'A lamplighter’s last spell, written down by one who never had a lantern. Radiant, every foe. Below the world, it lights the walls.') },
   // Tamsin's rare stock, put out when her ledger is closed (the side story Tamsin's Ledger).
-  { id: 't_lullaby', price: 1400, keeper: 'tamsin', after: 'tamsin:done', who: ['linnet', 'ilm', 'wren', 'odalys'], skill: sk('lullabyName', 'A Lullaby Name', 'heal', 'radiant', 'allies', 24, 20, 'glintward', 'A grandmother’s lullaby name, lightly used. Takes the edge off a bad night. Heals everyone, then Regen 3.', 'regen', 3) },
+  { id: 't_lullabyname', price: 1400, keeper: 'tamsin', after: 'tamsin:done', who: ['linnet', 'ilm', 'wren', 'odalys'], skill: sk('lullabyName', 'A Lullaby Name', 'heal', 'radiant', 'allies', 24, 20, 'glintward', 'A grandmother’s lullaby name, lightly used. Takes the edge off a bad night. Heals everyone, then Regen 3.', 'regen', 3) },
   // Given, not sold: Odalys comes back from the Kiln Island with it (Chapter 16).
   { id: 't_lastrite', price: 0, keeper: 'found', who: ['odalys'], skill: sk('lastRite', 'Last Rite', 'heal', 'ember', 'ally', 30, 22, 'ward', 'A fire that keeps a name only if its owner asks. Raises a fallen friend at half, and gives back what was unmade of them.') },
   // Found, not sold: an Old Place's (oldplaces.ts).

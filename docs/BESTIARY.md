@@ -84,13 +84,13 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 **What it is.** One phrase that outlived its person: a veil cut to a fringe, a hand lifted to a mouth that is not there. The Choir calls them up in pairs to stand in front of it.
 
-**Why it is like this.** When the Choir unsings someone, the last thing they said is the last thread to go. An Echo is that thread, still speaking. It has no body to hit, so a direct blow ends it and anything spread wide barely touches it.
+**Why it is like this.** When the Choir unsings someone, the last thing they said is the last thread to go. An Echo is that thread, still speaking. It has no body, only the phrase, and the habit of saying it.
 
 **Attacks**
 
 - **Hollow Word** (`UMBRAL 11 · ONE`): Says its one phrase at you. It raises a hand to its mouth first.
 
-**Armour.** A direct hit removes one outright; area damage leaves it at a sliver.
+**Armour.** Very little: there is not much of it to hit.
 
 **Tell.** It raises a hand to its mouth before Hollow Word.
 
@@ -150,7 +150,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 3 | 201 | 8 | 10 | 30 | WEAK radiant ×2, ember ×1.4 |
+| 3 | 237 | 8 | 10 | 30 | WEAK radiant ×2, ember ×1.4 |
 
 **What it is.** Moths the size of a hand, paper-pale, drawn to held names the way moths come to a flame. The more names Sera carries, the more of them come.
 
@@ -171,7 +171,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 3 | 187 | 10 | 14 | 18 | WEAK radiant ×1.4, ember ×1.3 · RESISTS frost ×0.55 |
+| 3 | 159 | 10 | 14 | 18 | WEAK radiant ×1.4, ember ×1.3 · RESISTS frost ×0.55 |
 
 **What it is.** Names washed off their shades into the gutters, crawling back up the drains as wet, broken letters. They rear up out of the water and spell nothing.
 
@@ -192,7 +192,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 19 | 162 | 18 | 13 | 28 | WEAK storm ×1.6 · RESISTS umbral ×0.55 |
+| 19 | 417 | 18 | 13 | 28 | WEAK storm ×1.6 · RESISTS umbral ×0.55 |
 
 **What it is.** A small Hollow Sentry that runs ahead of the bells on all fours, a bell for a head, tolling to call the rest of the pack.
 
@@ -213,7 +213,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 3 | 170 | 12 | 12 | 24 | WEAK radiant ×1.6 · RESISTS umbral ×0.55 · IMMUNE ember |
+| 3 | 237 | 12 | 12 | 24 | WEAK radiant ×1.6 · RESISTS umbral ×0.55 · IMMUNE ember |
 
 **What it is.** A lampwright’s apprentice gone to wick, still cutting letters into lamp-shades with a knife that leaves nothing behind. Some of them were children.
 
@@ -236,7 +236,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 18 | 326 | 27 | 22 | 10 | WEAK radiant ×1.8 · RESISTS umbral ×0.45, frost ×0.8 |
+| 18 | 506 | 27 | 22 | 10 | WEAK radiant ×1.8 · RESISTS umbral ×0.45, frost ×0.8 |
 
 **What it is.** One of the soft people of Old Lethe, the outlines in the light who go on with their day, gone hard: dark and heavy and crusted over with letters, standing where it stopped.
 
@@ -257,7 +257,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 3 | 180 | 14 | 12 | 12 | WEAK radiant ×1.4, ember ×1.6 · RESISTS umbral ×0.55 |
+| 3 | 279 | 14 | 12 | 12 | WEAK radiant ×1.4, ember ×1.6 · RESISTS umbral ×0.55 |
 
 **What it is.** Fat, dark things that live in the lamp-oil lines under Vell and drink what flows through them: oil, and the memory carried in it.
 
@@ -278,7 +278,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 18 | 229 | 22 | 16 | 14 | WEAK radiant ×1.6, storm ×1.3 · RESISTS umbral ×0.55 |
+| 18 | 435 | 22 | 16 | 14 | WEAK radiant ×1.6, storm ×1.3 · RESISTS umbral ×0.55 |
 
 **What it is.** A lamplighter fused to the valve wheel they turned for twenty years, still turning it, opening and shutting the oil to lamps that are out.
 
@@ -301,7 +301,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 3 | 165 | 8 | 18 | 26 | WEAK storm ×1.6, radiant ×1.2 |
+| 3 | 256 | 8 | 18 | 26 | WEAK storm ×1.6, radiant ×1.2 |
 
 **What it is.** A cloud of loose brass tags, the kind hung on every oil line in Under-Vell with a house name stamped on it, rattling together like a swarm.
 
@@ -322,7 +322,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 7 | 167 | 16 | 12 | 18 | WEAK ember ×1.3 · RESISTS frost ×0.7 |
+| 7 | 385 | 16 | 12 | 18 | WEAK ember ×1.3 · RESISTS frost ×0.7 |
 
 **What it is.** Stilt-folk of the Reedways in long hoods, with a pole and a ring of name-tags at the belt. They take a name as toll at the crossings and fight anyone who won’t pay.
 
@@ -345,7 +345,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 7 | 211 | 12 | 16 | 22 | WEAK ember ×1.8 · RESISTS frost ×0.55 |
+| 7 | 473 | 12 | 16 | 22 | WEAK ember ×1.8 · RESISTS frost ×0.55 |
 
 **What it is.** The shape of a drowned ferryman, woven out of reeds, standing up out of the beds and hissing when the wind goes through it.
 
@@ -366,7 +366,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 7 | 195 | 14 | 14 | 20 | WEAK storm ×1.8 · RESISTS frost ×0.7 |
+| 7 | 271 | 14 | 14 | 20 | WEAK storm ×1.8 · RESISTS frost ×0.7 |
 
 **What it is.** A long, pale eel that lives at the weirs, ringed all down its body with the brass tags it has swallowed over the years.
 
@@ -387,7 +387,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 7 | 189 | 23 | 18 | 8 | WEAK ember ×1.4 · RESISTS frost ×0.55, storm ×0.7 |
+| 7 | 509 | 23 | 18 | 8 | WEAK ember ×1.4 · RESISTS frost ×0.55, storm ×0.7 |
 
 **What it is.** A heap of river silt that weeps and reaches. It holds on to you, drags you down, and when it is hurt it cries itself whole again.
 
@@ -408,7 +408,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 10 | 168 | 17 | 15 | 20 | WEAK frost ×1.6 · IMMUNE ember |
+| 10 | 293 | 17 | 15 | 20 | WEAK frost ×1.6 · IMMUNE ember |
 
 **What it is.** Cinder’s people, charcoal-dark, cracked like burnt wood, faceless and gentle. They burned their own names into ash so that nothing could unsing them, and they fight to keep them.
 
@@ -452,7 +452,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 10 | 337 | 29 | 13 | 8 | WEAK storm ×1.6, frost ×1.3 · IMMUNE ember |
+| 10 | 338 | 29 | 13 | 8 | WEAK storm ×1.6, frost ×1.3 · IMMUNE ember |
 
 **What it is.** A stack of fired-clay name tablets from the Kiln, walking. Each tablet is someone’s name. Every hit cracks one off.
 
@@ -473,7 +473,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 10 | 193 | 10 | 21 | 22 | WEAK storm ×1.8, frost ×1.2 · IMMUNE ember |
+| 10 | 241 | 10 | 21 | 22 | WEAK storm ×1.8, frost ×1.2 · IMMUNE ember |
 
 **What it is.** A woman made of the Kiln’s smoke, carrying the last word of each name it burned. She breathes in, and the fire behind her dims.
 
@@ -494,7 +494,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 9 | 201 | 10 | 12 | 34 | WEAK storm ×1.6, frost ×1.3 |
+| 9 | 350 | 10 | 12 | 34 | WEAK storm ×1.6, frost ×1.3 |
 
 **What it is.** Black birds with coals for eyes that steal lit things: wicks, lanterns, embers, Sera’s light.
 
@@ -515,7 +515,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 13 | 199 | 24 | 24 | 12 | WEAK ember ×1.4 · RESISTS frost ×0.55 |
+| 13 | 378 | 24 | 24 | 12 | WEAK ember ×1.4 · RESISTS frost ×0.55 |
 
 **What it is.** Preserved elders of Saltmere who walk out of their brine tanks, slow and polite, apologising, asking to be put back.
 
@@ -539,7 +539,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 13 | 187 | 26 | 13 | 12 | WEAK storm ×1.6 · RESISTS frost ×0.55, umbral ×0.7 |
+| 13 | 356 | 26 | 13 | 12 | WEAK storm ×1.6 · RESISTS frost ×0.55, umbral ×0.7 |
 
 **What it is.** A crust of salt in the shape of someone who stood too long on the salt pans watching them dry, and never went home.
 
@@ -562,7 +562,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 13 | 226 | 15 | 15 | 24 | WEAK storm ×1.8 |
+| 13 | 315 | 15 | 15 | 24 | WEAK storm ×1.8 |
 
 **What it is.** An eel that lives in the brine tanks with the elders, coiling behind the glass. It guards them, and spits brine.
 
@@ -583,7 +583,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 13 | 258 | 32 | 17 | 12 | WEAK storm ×1.8 · RESISTS ember ×0.7 |
+| 13 | 381 | 32 | 17 | 12 | WEAK storm ×1.8 · RESISTS ember ×0.7 |
 
 **What it is.** A crab whose shell is grown from salt crystal and the names pressed into it. When threatened it brings both claws up and seals itself in.
 
@@ -604,7 +604,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 15 | 242 | 24 | 19 | 16 | WEAK storm ×1.8 · RESISTS ember ×0.55 |
+| 15 | 554 | 24 | 19 | 16 | WEAK storm ×1.8 · RESISTS ember ×0.55 |
 
 **What it is.** Gardeners of the Glass Orchard half turned to glass, with branches growing out of their arms. The branches ring when struck and bleed light.
 
@@ -627,7 +627,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 15 | 154 | 13 | 24 | 32 | WEAK storm ×1.6 · RESISTS radiant ×0.55 |
+| 15 | 346 | 13 | 24 | 32 | WEAK storm ×1.6 · RESISTS radiant ×0.55 |
 
 **What it is.** A moth of clear glass whose wings split light into seven harmless colours, and an eighth one that hurts.
 
@@ -648,7 +648,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 15 | 146 | 19 | 13 | 26 | WEAK storm ×2 |
+| 15 | 335 | 19 | 13 | 26 | WEAK storm ×2 |
 
 **What it is.** Glass seedlings that pulled themselves out of the ground and walk on their roots, points turned toward you, calling more of the grove when threatened.
 
@@ -669,7 +669,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 15 | 141 | 15 | 19 | 36 | WEAK storm ×1.8 · RESISTS radiant ×0.7 |
+| 15 | 315 | 15 | 19 | 36 | WEAK storm ×1.8 · RESISTS radiant ×0.7 |
 
 **What it is.** A fox as clear as water. You only see it by what it reflects, and for a moment there is nothing there at all.
 
@@ -690,7 +690,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 17 | 285 | 33 | 18 | 8 | WEAK ember ×1.8, storm ×1.2 |
+| 17 | 655 | 33 | 18 | 8 | WEAK ember ×1.8, storm ×1.2 |
 
 **What it is.** A bookcase of the Registry, walking, slamming its shelves. When it falls open it swallows whatever is near.
 
@@ -711,7 +711,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 17 | 150 | 18 | 26 | 20 | WEAK ember ×1.6, frost ×1.2 · RESISTS radiant ×0.8 |
+| 17 | 347 | 18 | 26 | 20 | WEAK ember ×1.6, frost ×1.2 · RESISTS radiant ×0.8 |
 
 **What it is.** Ottilie Quaire’s clerks in ink-black collars, dipping quills and writing the party into the register as they fight.
 
@@ -734,7 +734,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 17 | 170 | 20 | 24 | 18 | WEAK ember ×1.6, storm ×1.3 |
+| 17 | 392 | 20 | 24 | 18 | WEAK ember ×1.6, storm ×1.3 |
 
 **What it is.** A small blot of standing ink with a pair of shears, broken off the Censor in the Stacks. It cuts words out of the menu until it is beaten.
 
@@ -755,7 +755,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 17 | 185 | 20 | 18 | 22 | WEAK ember ×1.8 |
+| 17 | 338 | 20 | 18 | 22 | WEAK ember ×1.8 |
 
 **What it is.** A long, many-legged thing made of card files, riffling as it comes. It finds you by your name and cross-references everyone you know.
 
@@ -776,7 +776,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 17 | 246 | 11 | 26 | 26 | WEAK ember ×1.6, radiant ×1.3 |
+| 17 | 552 | 11 | 26 | 26 | WEAK ember ×1.6, radiant ×1.3 |
 
 **What it is.** A note someone scribbled in a book’s margin, still arguing with the page. It underlines things twice.
 
@@ -797,7 +797,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 19 | 130 | 27 | 13 | 28 | WEAK storm ×1.6 · RESISTS umbral ×0.55 |
+| 19 | 440 | 27 | 13 | 28 | WEAK storm ×1.6 · RESISTS umbral ×0.55 |
 
 **What it is.** Iron bell-clappers on four legs, ringing as they run, loud enough to stop your mouth.
 
@@ -818,7 +818,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 19 | 249 | 22 | 20 | 16 | WEAK ember ×1.4 · RESISTS storm ×0.55 |
+| 19 | 572 | 22 | 20 | 16 | WEAK ember ×1.4 · RESISTS storm ×0.55 |
 
 **What it is.** Wax-eared townsfolk of the Bellwold who can’t hear their own names any more. They hit anything that speaks.
 
@@ -841,7 +841,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 19 | 280 | 11 | 16 | 36 | WEAK radiant ×1.6, storm ×1.3 |
+| 19 | 453 | 11 | 16 | 36 | WEAK radiant ×1.6, storm ×1.3 |
 
 **What it is.** Bats that hang still in the belfries and shriek on the hour, every hour, whether a bell rings or not.
 
@@ -862,7 +862,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 19 | 264 | 36 | 24 | 12 | WEAK storm ×1.8, radiant ×1.2 |
+| 19 | 409 | 36 | 24 | 12 | WEAK storm ×1.8, radiant ×1.2 |
 
 **What it is.** A shape grown out of weight-glass, heavy and slow. Everything near it leans in, and everything it touches slows down.
 
@@ -883,7 +883,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 7 | 160 | 14 | 14 | 24 | WEAK storm ×1.6, ember ×1.2 |
+| 7 | 369 | 14 | 14 | 24 | WEAK storm ×1.6, ember ×1.2 |
 
 **What it is.** Something that stands in the shallows, too tall, wearing a fisherman’s coat. Its neck draws back before it spears.
 
@@ -906,7 +906,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 7 | 170 | 18 | 23 | 14 | WEAK radiant ×1.6, ember ×1.3 · RESISTS umbral ×0.55 |
+| 7 | 367 | 18 | 23 | 14 | WEAK radiant ×1.6, ember ×1.3 · RESISTS umbral ×0.55 |
 
 **What it is.** A ferry-boat with no one in it, drifting up to the bank with its lantern lit, asking for a fare.
 
@@ -927,7 +927,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 9 | 156 | 12 | 19 | 24 | WEAK radiant ×1.6, ember ×1.4 · RESISTS umbral ×0.55 |
+| 9 | 423 | 12 | 19 | 24 | WEAK radiant ×1.6, ember ×1.4 · RESISTS umbral ×0.55 |
 
 **What it is.** A borrowed voice caught in a hedgerow, saying the last thing someone said on this road, over and over.
 
@@ -948,7 +948,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 9 | 153 | 17 | 12 | 24 | NO FIXED WEAKNESS |
+| 9 | 293 | 17 | 12 | 24 | NO FIXED WEAKNESS |
 
 **What it is.** Living people, cudgels and boots, who rob travellers of names and sell them to the Registry at a shilling apiece.
 
@@ -971,7 +971,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 57 | 789 | 32 | 32 | 12 | WEAK radiant ×1.6, storm ×1.4 · RESISTS ember ×0.4 |
+| 57 | 986 | 32 | 32 | 12 | WEAK radiant ×1.6, storm ×1.4 · RESISTS ember ×0.4 |
 
 **What it is.** The Smoothfaces and the Brined under the sea after the Flood, walking slowly toward the lights they remember. Bubbles rise from where the mouth was.
 
@@ -1015,7 +1015,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 19 | 294 | 29 | 20 | 22 | WEAK storm ×1.8 · RESISTS umbral ×0.55 |
+| 19 | 456 | 29 | 20 | 22 | WEAK storm ×1.8 · RESISTS umbral ×0.55 |
 
 **What it is.** A broken piece of a bell, still ringing, drifting through the water toward sound.
 
@@ -1036,7 +1036,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 57 | 513 | 38 | 32 | 14 | WEAK storm ×1.8 · RESISTS ember ×0.55 |
+| 57 | 795 | 38 | 32 | 14 | WEAK storm ×1.8 · RESISTS ember ×0.55 |
 
 **What it is.** The Orchard’s gardeners after the Flood, glass gone to coral. The coral opens like a hand, and gives off spores.
 
@@ -1059,7 +1059,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 57 | 389 | 30 | 38 | 24 | WEAK radiant ×2 · ABSORBS umbral |
+| 57 | 487 | 30 | 38 | 24 | WEAK radiant ×2 · ABSORBS umbral |
 
 **What it is.** An outline with nothing inside it. For a moment you can see straight through it.
 
@@ -1243,7 +1243,7 @@ In story order. Several can be ended with a name instead of a blow.
 - **Cuts the Air** (`UMBRAL 9 · ALL`): Letters cut into the air, falling on everyone.
 - **Lights the Wicks** (`HEAL · WICK-MEN`): Heals her wick-men by 40% and relights a fallen one at half.
 
-**Armour.** Each radiant hit on her makes Sera’s lantern gutter (-6 oil). Say AUBEL after round three, and she goes.
+**Armour.** Each radiant hit on her makes Sera’s lantern gutter (-6 oil). Say AUBEL after round three, and she goes. Silence takes more often than not, less each time; while it holds, it has only its body.
 
 **Tell.** Her crown of wicks drops low before she lights her wick-men; the knife goes back before it cuts.
 
@@ -1257,7 +1257,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 5 | 1134 | 26 | 22 | 14 | WEAK storm ×1.6 · RESISTS umbral ×0.55, ember ×0.7 |
+| 5 | 907 | 26 | 22 | 14 | WEAK storm ×1.6 · RESISTS umbral ×0.55, ember ×0.7 |
 
 **What it is.** A Hollow Sentry welded to the great bell of Vell’s clock tower, above the stopped gearworks. The hands on its face move every turn.
 
@@ -1268,6 +1268,8 @@ In story order. Several can be ended with a name instead of a blow.
 - **Swings** (`PHYS 10 · ONE`): On the first and second chimes.
 - **Tolls** (`SLOW 2T · ONE`): On the first and second chimes, sometimes, instead.
 - **The Hour** (`STORM 16 · ALL`): Every third chime it strikes the hour on everyone. Count them.
+
+**Armour.**  Silence takes about half the time, less each time; while it holds, it has only its body.
 
 **Tell.** It chimes once a turn, and the hand moves round. Every third chime is the hour, and the hour strikes everyone. Count them.
 
@@ -1342,7 +1344,7 @@ In story order. Several can be ended with a name instead of a blow.
 - **Ash on the Wind** (`BURN 2T · ALL`): Ash everywhere, burning.
 - **Kiln-hand** (`PHYS 14 · ONE`): A heavy blow. She draws back first.
 
-**Armour.** Odalys hits her twice as hard: she will not guard against her sister. At a quarter she steps back into the smoke.
+**Armour.** Odalys hits her twice as hard: she will not guard against her sister. At a quarter she steps back into the smoke. Silence takes about half the time, less each time; while it holds, it has only its body.
 
 **Tell.** She raises the brand before she feeds the Kiln; she draws back before she strikes.
 
@@ -1356,7 +1358,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 18 | 1390 | 28 | 32 | 22 | WEAK ember ×1.4, radiant ×1.4 · RESISTS umbral ×0.4 |
+| 18 | 2016 | 28 | 32 | 22 | WEAK ember ×1.4, radiant ×1.4 · RESISTS umbral ×0.4 |
 
 **What it is.** A living blot of the Registry’s ink, standing up between the shelves of the Stacks with a pair of shears. Where it touches a page, the names go white.
 
@@ -1368,7 +1370,7 @@ In story order. Several can be ended with a name instead of a blow.
 - **Blots** (`UMBRAL 10 · ALL`): Ink thrown over the whole party.
 - **Drowns in Ink** (`UMBRAL 15 · ONE`): A heavy dose of ink that silences for a turn.
 
-**Armour.** Every quarter of its ink you take off gives a cut word back; radiant light restores one too.
+**Armour.** Every quarter of its ink you take off gives a cut word back; radiant light restores one too. Silence takes about one time in three, less each time; while it holds, it has only its body.
 
 **Tell.** The shears open wide before it cuts a word.
 
@@ -1382,7 +1384,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 21 | 1336 | 34 | 30 | 16 | WEAK storm ×1.6, frost ×1.2 · RESISTS ember ×0.7 |
+| 21 | 1938 | 34 | 30 | 16 | WEAK storm ×1.6, frost ×1.2 · RESISTS ember ×0.7 |
 
 **What it is.** Ottilie’s machine of brass and ink under the Ever-Bell, built to ring every name in the registers at once, with two Ink-scribes feeding it.
 
@@ -1394,7 +1396,7 @@ In story order. Several can be ended with a name instead of a blow.
 - **Ink Spray** (`UMBRAL 8 · ALL`): Ink from the feed lines, everywhere.
 - **Every Name at Once** (`STORM 18+ · ALL`): At five tones. +2 for every name the party holds.
 
-**Armour.** Every guard in the party drops the gauge a tone; storm jars a tone loose.
+**Armour.** Every guard in the party drops the gauge a tone; storm jars a tone loose. Silence takes about one time in four, less each time; while it holds, it has only its body.
 
 **Tell.** The gauge climbs a tone every turn. At five, it rings every name at once.
 
@@ -1420,7 +1422,7 @@ In story order. Several can be ended with a name instead of a blow.
 - **Coughs Ash** (`EMBER 11 · ALL`): Burning ash on everyone, for two turns.
 - **Kiln-stamp** (`PHYS 18 · ONE`): Its whole weight.
 
-**Armour.** Fire heals it. Each third you knock off crumbles away, and what is left is hasted.
+**Armour.** Fire heals it. Each third you knock off crumbles away, and what is left is hasted. Silence takes about half the time, less each time; while it holds, it has only its body.
 
 **Tell.** Its kiln-door mouth opens wide before it swallows.
 
@@ -1446,7 +1448,7 @@ In story order. Several can be ended with a name instead of a blow.
 - **Every Wall** (`UMBRAL 12 · ALL`): The writing on every wall at once.
 - **Strikes Through** (`UMBRAL 18 · ONE`): Crosses a name out: it hits hard and unmakes.
 
-**Armour.** Below half her ink, say BENEDEK, the name off the Tollhouse wall, and she goes at peace.
+**Armour.** Below half her ink, say BENEDEK, the name off the Tollhouse wall, and she goes at peace. Silence takes about half the time, less each time; while it holds, it has only its body.
 
 **Tell.** She lifts the quill before she writes someone down.
 
@@ -1460,7 +1462,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 42 | 3270 | 30 | 26 | 18 | WEAK storm ×1.8 · RESISTS ember ×0.6 |
+| 42 | 3924 | 30 | 26 | 18 | WEAK storm ×1.8 · RESISTS ember ×0.6 |
 
 **What it is.** Every root of the Glass Orchard knotted into one animal on the Glass Reef. It reaches for you the way a gardener reaches for a cutting.
 
@@ -1472,7 +1474,7 @@ In story order. Several can be ended with a name instead of a blow.
 - **Seeds** (`SUMMON`): Grows a Shardling off its side.
 - **Root-whip** (`PHYS 12 · ALL`): Every root at once.
 
-**Armour.** Storm, or any Together, breaks the graft.
+**Armour.** Storm, or any Together, breaks the graft. Silence takes about one time in three, less each time; while it holds, it has only its body.
 
 **Tell.** Its head pulls back, and the roots tighten.
 
@@ -1498,7 +1500,7 @@ In story order. Several can be ended with a name instead of a blow.
 - **Undertone** (`SLOW 2T · ONE`): A low note that drags.
 - **All Three Together** (`STORM 22 · ALL`): At the end of any round while all three still stand.
 
-**Armour.** Break one bell and the canon breaks.
+**Armour.** Break one bell and the canon breaks. Silence never takes.
 
 **Tell.** Each bell swings back in turn. When all three are still standing at the end of a round, they ring together.
 
@@ -1523,7 +1525,7 @@ In story order. Several can be ended with a name instead of a blow.
 - **Brand** (`EMBER 15 · ONE`): Burns one of you for three turns.
 - **To Keep You** (`EMBER 12 · ALL`): Burns everyone and unmakes a little of each.
 
-**Armour.** She loses 3% of herself every turn. Below 45% she asks: say HESK, and Odalys burns her name into a stone.
+**Armour.** She loses 3% of herself every turn. Below 45% she asks: say HESK, and Odalys burns her name into a stone. Silence takes about half the time, less each time; while it holds, it has only its body.
 
 **Tell.** She raises the brand before she burns someone.
 
@@ -1537,7 +1539,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 62 | 379 | 24 | 32 | 24 | WEAK radiant ×1.6 · ABSORBS umbral |
+| 62 | 550 | 24 | 32 | 24 | WEAK radiant ×1.6 · ABSORBS umbral |
 
 **What it is.** Ione, Mabyn and Cassia, Vespera’s choir-sisters, risen in the organ loft of the Drowned Choir as three masks on long throats, singing the parts they sang at the Reading.
 
@@ -1549,7 +1551,7 @@ In story order. Several can be ended with a name instead of a blow.
 - **Harmony** (`UMBRAL 9 · ALL`): All three parts at once.
 - **Held Note** (`SILENCE 2T · ONE`): Holds one of you on a single note.
 
-**Armour.** One that falls is sung back by the others after two rounds. From round three Ilm knows their names: each one said releases her.
+**Armour.** One that falls is sung back by the others after two rounds. From round three Ilm knows their names: each one said releases her. Silence never takes.
 
 **Tell.** A mask opens its mouth wide before it sings at you.
 
@@ -1587,7 +1589,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 62 | 2880 | 36 | 34 | 20 | WEAK radiant ×1.4 |
+| 62 | 3456 | 36 | 34 | 20 | WEAK radiant ×1.4 |
 
 **What it is.** A serpent of every unmade name in the world, rising out of the Ink Sea under a red eclipse, written all over in glyphs. Some of them you know.
 
@@ -1599,7 +1601,7 @@ In story order. Several can be ended with a name instead of a blow.
 - **Half-words** (`UMBRAL 14 · ALL`): A mouthful of half-names that unmakes everyone a little.
 - **Undertow** (`SLOW 2T · ALL`): The sea pulls at everyone.
 
-**Armour.** Its armour is names: blows do a third while it wears them. Read a name off it to peel one away.
+**Armour.** Its armour is names: blows do a third while it wears them. Read a name off it to peel one away. Silence takes about one time in four, less each time; while it holds, it has only its body.
 
 **Tell.** It rears its head back before it bites; it opens its mouth of half-words before it speaks.
 
@@ -1624,7 +1626,7 @@ In story order. Several can be ended with a name instead of a blow.
 - **Every Page ... Every Lamp** (`14-24 · ALL`): One per phase (ink, bells, glass, salt, ash, lamps), harder each time.
 - **The Weight** (`PHYS 22 · ONE`): Slows the one it falls on for two turns.
 
-**Armour.** Takes 60% from anyone but the right one: each phase is weak (x2.5) to Linnet, storm, storm, Bryn, Odalys, then Sera.
+**Armour.** Takes 60% from anyone but the right one: each phase is weak (x2.5) to Linnet, storm, storm, Bryn, Odalys, then Sera. Silence takes about one time in four, less each time; while it holds, it has only its body.
 
 **Tell.** The layer that is speaking lights up before it acts.
 

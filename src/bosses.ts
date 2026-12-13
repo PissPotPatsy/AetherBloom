@@ -652,7 +652,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   hourkeeper: {
     id: 'hourkeeper', hush: 0.5, name: 'The Hour-Keeper', short: 'HOUR-KEEPER', role: 'A Sentry welded to the great bell', actNo: 1, place: 'clock', where: 'The Clock Tower',
-    lead: 'Above the stopped gearworks, a Sentry hangs welded to the great bell. The hands on its face begin to move.', w: 30, h: 25, stats: [1134, 40, 26, 13, 22, 14], aff: { storm: 1.6, umbral: 0.55, ember: 0.7 }, death: 'shatter',
+    lead: 'Above the stopped gearworks, a Sentry hangs welded to the great bell. The hands on its face begin to move.', w: 30, h: 25, stats: [907, 68, 26, 22, 22, 14], aff: { storm: 1.6, umbral: 0.55, ember: 0.7 }, death: 'shatter',
     tell: 'It chimes once a turn, and the hand moves round. Every third chime is the hour, and the hour strikes everyone. Count them.',
     note: 'Its attacks come on the chimes. On the first and second it tolls one of you; on the third it strikes the hour across the whole party. Guard on the hour, or turn it with Z as it lands.',
     paint: paintHourKeeper,
@@ -697,7 +697,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   censor: {
     id: 'censor', hush: 0.3, name: 'The Censor', short: 'CENSOR', role: 'A living blot of ink that erases', actNo: 2, place: 'stacks', where: 'The Stacks',
-    lead: 'Between the shelves the ink has stood up. Where it touches the pages, the names go white.', w: 32, h: 24, stats: [1344, 61, 28, 85, 32, 22], aff: { ember: 1.4, radiant: 1.4, umbral: 0.4 }, death: 'unravel',
+    lead: 'Between the shelves the ink has stood up. Where it touches the pages, the names go white.', w: 32, h: 24, stats: [1949, 61, 28, 85, 32, 22], aff: { ember: 1.4, radiant: 1.4, umbral: 0.4 }, death: 'unravel',
     tell: 'The shears open wide before it cuts a word.',
     note: 'It cuts the party’s commands out of their menus, one by one. Every quarter of its ink you take off gives a word back, and radiant light shows a word again where it was cut.',
     paint: paintCensor,
@@ -725,7 +725,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   concordance: {
     id: 'concordance', hush: 0.25, name: 'The Concordance', short: 'CONCORDANCE', role: 'Ottilie’s machine, to ring every name at once', actNo: 2, place: 'everbell', where: 'The Ever-Bell',
-    lead: 'Under the Ever-Bell, Ottilie’s machine of brass and ink raises its hammers. "No one will ever be forgotten again."', w: 34, h: 25, stats: [1306, 41, 34, 45, 30, 16], aff: { storm: 1.6, frost: 1.2, ember: 0.7 }, death: 'shatter',
+    lead: 'Under the Ever-Bell, Ottilie’s machine of brass and ink raises its hammers. "No one will ever be forgotten again."', w: 34, h: 25, stats: [1894, 47, 34, 52, 30, 16], aff: { storm: 1.6, frost: 1.2, ember: 0.7 }, death: 'shatter',
     adds: ['inkscribe', 'inkscribe'],
     tell: 'The gauge climbs a tone every turn. At five, it rings every name at once.',
     note: 'It gathers tones toward ringing everything: the more names the party holds, the harder that lands. Every guard in the party dampens it a tone; storm jars a tone loose. It cannot be fully stopped, only made to ring less.',
@@ -787,7 +787,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   register: {
     id: 'register', hush: 0.45, name: 'The Register', short: 'REGISTER', role: 'What Ottilie Quaire became', actNo: 3, place: 'quire', where: 'The Drowned Registry',
-    lead: 'In the drowned halls a body of ink in a clerk’s collar is writing one name over every wall, and never spelling it the same way.', w: 28, h: 25, stats: [5455, 45, 26, 79, 36, 22], aff: { ember: 1.4, radiant: 1.3, frost: 0.7 }, death: 'unravel',
+    lead: 'In the drowned halls a body of ink in a clerk’s collar is writing one name over every wall, and never spelling it the same way.', w: 28, h: 25, stats: [5455, 58, 26, 103, 36, 22], aff: { ember: 1.4, radiant: 1.3, frost: 0.7 }, death: 'unravel',
     tell: 'She lifts the quill before she writes someone down.',
     note: 'She writes the party into her register: whoever is written down is held still for a turn. Once her ink is half spent, her son’s name, read off the Tollhouse wall, can be given back to her.',
     paint: paintRegister,
@@ -816,7 +816,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   overgraft: {
     id: 'overgraft', hush: 0.3, name: 'The Overgraft', short: 'OVERGRAFT', role: 'Every root in the orchard, knotted into one animal', actNo: 3, place: 'motherpane', where: 'The Glass Reef',
-    lead: 'The roots of the orchard have knotted into one animal. It reaches for you the way a gardener reaches for a cutting.', w: 40, h: 25, stats: [3270, 32, 30, 28, 26, 18], aff: { storm: 1.8, ember: 0.6 }, death: 'shatter',
+    lead: 'The roots of the orchard have knotted into one animal. It reaches for you the way a gardener reaches for a cutting.', w: 40, h: 25, stats: [3924, 27, 30, 24, 26, 18], aff: { storm: 1.8, ember: 0.6 }, death: 'shatter',
     tell: 'Its head pulls back, and the roots tighten.',
     note: 'It grafts one of the party in: they are held, and drained to feed it, until someone breaks the graft with storm or Together. Shardlings grow off it.',
     paint: paintOvergraft,
@@ -932,7 +932,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   voices: {
     id: 'voices', hush: 0, name: 'The three voices', short: 'VOICE', role: 'Vespera’s choir-sisters, masks on long throats', actNo: 4, place: 'choir', where: 'The Drowned Choir',
-    lead: 'In the organ loft three masks rise on long throats out of their veils, and take up the parts they sang at the Reading.', w: 18, h: 25, stats: [379, 39, 24, 56, 32, 24], aff: { radiant: 1.6, umbral: -1 }, death: 'unravel',
+    lead: 'In the organ loft three masks rise on long throats out of their veils, and take up the parts they sang at the Reading.', w: 18, h: 25, stats: [550, 45, 24, 64, 32, 24], aff: { radiant: 1.6, umbral: -1 }, death: 'unravel',
     adds: ['voices', 'voices'],
     tell: 'A mask opens its mouth wide before it sings at you.',
     note: 'Three linked voices. If one falls and the others still stand two rounds later, they sing it back. Bring them down close together, or say their names: after two rounds of listening, Ilm knows each one from the Choir’s roll.',
@@ -986,7 +986,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   leviathan: {
     id: 'leviathan', hush: 0.25, name: 'The Leviathan', short: 'LEVIATHAN', role: 'A serpent of every unmade name', actNo: 4, place: 'inksea', where: 'The Ink Sea',
-    lead: 'Out of the black water, under the red eclipse, a serpent rises written all over in names. Some of them you know.', w: 44, h: 25, stats: [2880, 105, 36, 105, 34, 20], aff: { radiant: 1.4 }, death: 'unravel',
+    lead: 'Out of the black water, under the red eclipse, a serpent rises written all over in names. Some of them you know.', w: 44, h: 25, stats: [3456, 121, 36, 121, 34, 20], aff: { radiant: 1.4 }, death: 'unravel',
     tell: 'It rears its head back before it bites; it opens its mouth of half-words before it speaks.',
     note: 'Its armour is names: while it wears them, blows do a third. Read a name you know off it (Name, to it) and that piece peels away with a blaze of light. Among them: Dace Rook, Aubel, Ellis Ferrow, and Vespera’s family.',
     paint: paintLeviathan,
@@ -1028,7 +1028,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   everkept: {
     id: 'everkept', hush: 0.2, name: 'The Everkept', short: 'EVERKEPT', role: 'The weight itself', actNo: 4, place: 'edge', where: 'The Sea’s Edge',
-    lead: 'Out of the aether rises the weight itself: every lamp, ash-stone, glass tree, bell, register page and salted body the world would not put down, fused into one shape that wants nothing ever to end.', w: 42, h: 25, stats: [3970, 85, 34, 85, 34, 18], aff: {}, death: 'unravel',
+    lead: 'Out of the aether rises the weight itself: every lamp, ash-stone, glass tree, bell, register page and salted body the world would not put down, fused into one shape that wants nothing ever to end.', w: 42, h: 25, stats: [3970, 98, 34, 98, 34, 18], aff: {}, death: 'unravel',
     tell: 'The layer that is speaking lights up before it acts.',
     note: 'Its phases are the regions in reverse: ink, bells, glass, salt, ash, lamps. Each is weak to whoever learned that place’s lesson: ink to Linnet, salt to Bryn, ash to Odalys, lamps to Sera, and bells and glass to storm, since Tollen and Wren are not here. In its last phase it speaks in every loving voice.',
     paint: paintEverkept,

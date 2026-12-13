@@ -566,10 +566,12 @@ export function drawFooting(s: Screen, v: Vista, t: number): void {
                 ? [INK.lilac, INK.paper]
                 : v.cell.name === 'The Kiln Island'
                   ? [INK.dust, INK.bone]
+                  : v.cell.name === 'The Shoal' || v.cell.name === 'The Bell Shards'
+                    ? [INK.slate, INK.bone]
                   : [INK.teal, INK.sage];
     for (let c = x0; c < COLS; c++) {
       const rise = Math.round(Math.sin((c - x0) * 0.15) * 0.8);
-      for (let y = top + rise; y < top + 4; y++) s.set(c, y, (c + y) % 5 === 0 ? (v.cell.name === 'The Kiln Island' ? '.' : '"') : ' ', mark, ink);
+      for (let y = top + rise; y < top + 4; y++) s.set(c, y, (c + y) % 5 === 0 ? (v.cell.name === 'The Kiln Island' || v.cell.name === 'The Shoal' || v.cell.name === 'The Bell Shards' ? '.' : '"') : ' ', mark, ink);
     }
   }
   // Sera's lantern is always somewhere near: a post on the quay, a hook on the deck.

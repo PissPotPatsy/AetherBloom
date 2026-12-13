@@ -6,7 +6,7 @@ import { NAMES, knows, learn } from './ledger';
 import { COLS, INK, ROWS, Screen } from './render';
 import { gaps, inv, lightBy, manaShare } from './shop';
 import { REGION_LEVEL, TIER_LEVEL } from './levels';
-import { OLD_PLACES } from './oldplaces';
+import { OLD_PLACES, oldPlaceAt } from './oldplaces';
 import { HAMLETS, PLACES, Region, Terrain, WORLD_H, WORLD_W, cellAt, climateOf, world } from './world';
 import { PRESETS, weather } from './weather';
 
@@ -229,7 +229,7 @@ const MARK: Partial<Record<Terrain, [string, number, number]>> = {
   shallows: ['~', INK.dust, INK.panel], island: ['o', INK.bone, INK.slate], reef: ['*', INK.frost, INK.plum], inksea: ['~', INK.rose, INK.ink], edge: ['*', INK.paper, INK.lilac],
 };
 
-export type JourneyOut = { kind: 'fight'; foes: string[]; lead: string; place: string; names?: string[]; level?: number } | { kind: 'boss'; id: string } | { kind: 'shop'; keeper: 'tamsin' } | { kind: 'dive' } | { kind: 'land'; isle: 'kiln' | 'tollhouse' | 'reef' } | { kind: 'leave' } | null;
+export type JourneyOut = { kind: 'fight'; foes: string[]; lead: string; place: string; names?: string[]; level?: number } | { kind: 'boss'; id: string } | { kind: 'shop'; keeper: 'tamsin' } | { kind: 'dive' } | { kind: 'land'; isle: 'kiln' | 'tollhouse' | 'reef' | 'shoal' | 'shards' } | { kind: 'leave' } | null;
 
 /** Who waits at a place on the road, the first time the party comes to it. */
 export const ROAD_BOSSES: Record<string, { id: string; intro: Line[] }> = {
@@ -368,11 +368,10 @@ export class Journey {
   private sail(nx: number, ny: number): JourneyOut {
     const to = cellAt(nx, ny, world.act);
     if (to.name === 'The Kiln Island' && this.isles.kiln) return { kind: 'land', isle: 'kiln' };
-    if (to.terrain === 'reef' && this.isles.reef) {
-      if (this.isles.reef === 'open') return { kind: 'land', isle: 'reef' };
-      this.note = 'The Glass Reef. It rings when the swell goes through it. Pell stands the Quiet well off.';
-      return null;
-    }
+    if (to.terrain === 'reef' && this.isles.reef) return { kind: 'land', isle: 'reef' };
+    if (to.name === 'The Bell Shards' && to.terrain === 'island' && this.isles.shards === 'open') return { kind: 'land', isle: 'shards' };
+    // The Shoal's own cell is inland of its island: any shore of that island will do to land on.
+    if (this.isles.shoal === 'open' && to.terrain === 'island' && Math.hypot(nx - PLACES.everbell.x, ny - PLACES.everbell.y) < 4.7) return { kind: 'land', isle: 'shoal' };
     if (to.name.startsWith('The Tollhouse') && this.isles.tollhouse) {
       if (this.isles.tollhouse === 'open') return { kind: 'land', isle: 'tollhouse' };
       this.note = 'The Tollhouse, on its stilts. Pell lifts one hand to it, and poles on.';
@@ -471,6 +470,9 @@ export class Journey {
       meet();
       return null;
     }
+    // An Old Place is not the road: stepping onto its cell goes in (main.ts), and nothing of the road's happens there
+    // first. (A fight rolled on that step used to leave the company standing on the place without having entered it.)
+    if (oldPlaceAt(nx, ny, PLACES)) return null;
     // Otherwise, now and then, something on the road.
     const quiet = to.terrain === 'road' ? 0.07 : to.terrain === 'hamlet' ? 0.05 : to.landmark ? 0.03 : 0.12;
     if (this.rng() > quiet + (this.light === 'night' ? 0.04 : 0)) return null;
