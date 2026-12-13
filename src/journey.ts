@@ -229,7 +229,7 @@ const MARK: Partial<Record<Terrain, [string, number, number]>> = {
   shallows: ['~', INK.dust, INK.panel], island: ['o', INK.bone, INK.slate], reef: ['*', INK.frost, INK.plum], inksea: ['~', INK.rose, INK.ink], edge: ['*', INK.paper, INK.lilac],
 };
 
-export type JourneyOut = { kind: 'fight'; foes: string[]; lead: string; place: string; names?: string[]; level?: number } | { kind: 'boss'; id: string } | { kind: 'shop'; keeper: 'tamsin' } | { kind: 'dive' } | { kind: 'land'; isle: 'kiln' | 'tollhouse' | 'reef' | 'shoal' | 'shards' } | { kind: 'leave' } | null;
+export type JourneyOut = { kind: 'fight'; foes: string[]; lead: string; place: string; names?: string[]; level?: number } | { kind: 'boss'; id: string } | { kind: 'shop'; keeper: 'tamsin' } | { kind: 'dive' } | { kind: 'land'; isle: 'kiln' | 'tollhouse' | 'reef' | 'shoal' | 'shards' | 'saltmere' } | { kind: 'leave' } | null;
 
 /** Who waits at a place on the road, the first time the party comes to it. */
 export const ROAD_BOSSES: Record<string, { id: string; intro: Line[] }> = {
@@ -370,6 +370,12 @@ export class Journey {
     if (to.name === 'The Kiln Island' && this.isles.kiln) return { kind: 'land', isle: 'kiln' };
     if (to.terrain === 'reef' && this.isles.reef) return { kind: 'land', isle: 'reef' };
     if (to.name === 'The Bell Shards' && to.terrain === 'island' && this.isles.shards === 'open') return { kind: 'land', isle: 'shards' };
+    // Saltmere, once any three have been found: Bryn is there. Before that, and afterwards, Pell only stands off it.
+    if (to.name === 'Saltmere Island' && this.isles.saltmere) {
+      if (this.isles.saltmere === 'open') return { kind: 'land', isle: 'saltmere' };
+      this.note = 'Saltmere, with the doors standing open. Isk Marrow lifts a boat-hook to them from the steps.';
+      return null;
+    }
     // The Shoal's own cell is inland of its island: any shore of that island will do to land on.
     if (this.isles.shoal === 'open' && to.terrain === 'island' && Math.hypot(nx - PLACES.everbell.x, ny - PLACES.everbell.y) < 4.7) return { kind: 'land', isle: 'shoal' };
     if (to.name.startsWith('The Tollhouse') && this.isles.tollhouse) {

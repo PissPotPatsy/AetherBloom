@@ -17,7 +17,7 @@ How to read it:
 
 Built and playable: the prologue in full (Vell at dusk on foot, the Reading, Backwards, the run); Act I's Ferry Steps, Lampwrights' Row (the ward fight), the Oil Market (the Wick-mother) and the Drowned Court (the Warden, Vespera the Veil, the glimpse); Under-Vell (The Long Feed) with the ledger; the first halls of Old Lethe (the Letting Gallery, the Sounding Hall explored, the Kept, the round door); the road across the whole 64×36 world with fights, banter, rumours and first sightings; all sixty-three foes and all sixteen bosses (the late ones only from the codex or the road); levels to 99 with 39 skills; Nan Tolly's and Tamsin Quill's shops with spells; mana on the road and Waystones; the guide (sixteen lessons); weight on every blow; recorded sound; phone play and install.
 
-Built since: Chapter 16, the Kiln Island (Odalys rejoins, or doesn't), the island afterwards with the side stories Cinder's Name and Tamsin's Ledger, Chapter 17, the Drowned Registry (Ilm and Linnet), Chapter 18, the Glass Reef (Wren), with Glass Seedlings, and Chapter 19, the Bell Shards (Tollen). Not built: Act III's Chapter 20 (the places, foes and bosses of Acts III and IV exist; their people, scenes and choices don't); Vespera as a guest in the party; the offers; the endings; six of the seven side stories.
+Built since: Chapter 16, the Kiln Island (Odalys rejoins, or doesn't), the island afterwards with the side stories Cinder's Name and Tamsin's Ledger, Chapter 17, the Drowned Registry (Ilm and Linnet), Chapter 18, the Glass Reef (Wren), with Glass Seedlings, Chapter 19, the Bell Shards (Tollen), and Chapter 20, the Clear Children (Bryn; the Choir rises; the third offer), which ends Act III. Not built: Act IV (its places, foes and bosses exist; its people, scenes and choices don't); Vespera as a guest in the party; the last offer (Sera's own); the endings; six of the seven side stories.
 
 ---
 
@@ -111,7 +111,7 @@ Build each when the first chapter that needs it is built, not before.
 
 ### 2.2 The offers (Acts I to IV)
 - [ ] One night scene shape for all four: the party asleep, Vespera's voice to one of them, the choice to wake them before they answer. Night is required.
-- [x] Ch 7 Odalys (built). - [x] Ch 14 Ilm (built). - [ ] Ch 20 Tollen, Ch 21 Sera (Sera's own: accepting goes straight to the Release ending).
+- [x] Ch 7 Odalys (built). - [x] Ch 14 Ilm (built). - [x] Ch 20 Tollen (built: he is rung, not called). - [ ] Ch 21 Sera (Sera's own: accepting goes straight to the Release ending).
 - [ ] Whoever goes leaves the roster and is found in the Still, whole, kind and a stranger.
 - [ ] Every consequence listed under the chapters and endings wired to the flag.
 
@@ -134,7 +134,7 @@ Build each when the first chapter that needs it is built, not before.
 - [x] After Chapter 15 the world map is the Flood layer (`syncWorld` sets `world.act` from the story). Travel over it by boat: **the Quiet**, Pell's ferry, a ship that can't be unmade (`Journey.quiet`, `sail`).
 - [~] Sailing mode on the road: sea and shallows passable; the reef, the Ink Sea and the edge are not. Decided in the building: nothing comes for the Quiet at sea (a boat that was never named cannot be seen), so there are no sea encounters; fights are on the islands. Each island opens as its chapter is built (until then Pell holds the boat off it): the Kiln Island is open (Chapter 16).
 - [x] **Diving** into the aether shallows over sunken places (built: `dive.ts`): a held breath of light, drawn as the lantern emptying; something to look at on the bottom by the kind of place, and a purse the first time, kept only if she climbs out; hauled up with nothing if the light goes. Over the Oil Market it is the stair into drowned Under-Vell (alone: only the company that is there speaks). Still to do with it: the Bell Shards' own dive (Ch 19), Relighting Vell's story, Old Lethe's drowned ways.
-- [ ] Chapters 16 to 19 in any order; Chapter 20 opens after any three reunions; Act IV opens only when every companion has been found.
+- [~] Chapters 16 to 19 in any order (built); Chapter 20 opens after any three reunions (built: `isles.saltmere`); Act IV opens only when every companion has been found (not built).
 
 ### 2.6 Special sequences
 - [x] **Timed theft** (Ch 9, built): Sera thins on screen each minute the lantern is gone while the party crosses the moor.
@@ -293,12 +293,14 @@ Wren and Tollen join. The road already crosses this country; each chapter turns 
 - Still to do: the shards afterwards; a sound for the patched bell (it uses the storm's for now).
 
 ### Chapter 20: The Clear Children (about 1:15, after any three reunions)
-- [ ] Saltmere's island; babies born clear; names sliding off.
-- [ ] **Bryn at the doors** with Isk, weeks of shifts; her sister's baby clear; Bryn has stopped saying the name.
-- [ ] **Sera tries to name a child**; it won't hold, but the lantern flares brighter than since the prologue.
-- [ ] **The understanding**, said by whoever the player brings: Hold starves the unborn, Release kills the love, maybe a third thing.
-- [ ] **The Drowned Choir rises** at the river's mouth, rose window lilac against a darkening sky.
-- [ ] **The third offer** (2.2): to Tollen, that night ("You could stop ringing"). END OF ACT III.
+- [x] Saltmere's island; babies born clear; names sliding off (built: `Walk.clear`, `bellStage` 70, streets `pans` and `cellars`; landed on at a Saltmere Island cell once three islands are done). The pans are drawn under an evening sea, to the Brine-House rise.
+- [x] **Bryn at the doors** with Isk, weeks of shifts; her sister's baby clear; Bryn has stopped saying the name. Decided in the building: there is one fight, the night's tide (two salt-wights and a salt-crab), and Bryn is in the company from there; the doors open only after it.
+- [x] **Sera tries to name a child**; it won't hold, but the lantern flares brighter than since the prologue. Decided in the building: the name is Lowen, and Bryn has to be asked for it; Isk names a boy first, to show how it goes; where Amos was let go (Chapter 9) the last child keeps her name longest. From here the Lantern's cap and Sera's skills are whole again (`gaps`).
+- [x] **The understanding**, said by whoever the player brings: Ilm, else Wren, else Odalys, else Bryn herself.
+- [x] **The Drowned Choir rises** at the river's mouth, rose window lilac against a darkening sky (`Walk.rise`). The tide leaving the doors is what frees Bryn to go.
+- [x] **The third offer** (2.2): to Tollen, that night ("You could stop ringing"). A said name does nothing for a bell: he has to be rung, inside sixteen seconds (`thirdOffer`, `offer3`, `offer_tollen`). If Tollen has not been found, the offer is owed (`offer3:owed`) and is made on the water the night Chapter 19 ends. END OF ACT III (`act3End`).
+- [x] The tide is in the arena for every company that can reach it (five), fitted by who is aboard (`SEA_BY`).
+- Still to do: Saltmere afterwards (the island can't be walked again once the chapter is done); Tollen in the Still if he took the offer (2.2).
 
 ---
 

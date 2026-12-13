@@ -333,6 +333,11 @@ const STREETS: Record<StreetId, Street> = {
     spots: [
       { id: 'pump', x: 112, label: 'the wind-pump' },
       { id: 'door', x: 302, label: 'the Brine-House door' },
+      // Chapter 20, with the sea over the pans.
+      { id: 'd:boat', x: 10, label: 'the Quiet' },
+      { id: 'd:pump', x: 112, label: 'the wind-pump' },
+      { id: 'd:effie', x: 150, label: 'Effie Harrow' },
+      { id: 'd:door', x: 302, label: 'the Brine-House doors' },
     ],
   },
   // Chapter 13: the Bellwold. The bell towns, and the Ever-Bell's tower.
@@ -536,6 +541,13 @@ const STREETS: Record<StreetId, Street> = {
       { id: 'shelf', x: 44, label: 'the salt-cake shelf' },
       { id: 'tank', x: 96, label: 'an elder in the brine' },
       { id: 'amos', x: 240, label: 'Grandfather Salt' },
+      // Chapter 20: the salt-boxes between the tanks.
+      { id: 'd:stairs', x: 12, label: 'the steps up' },
+      { id: 'd:shelf', x: 44, label: 'the salt-cake shelf' },
+      { id: 'd:tank', x: 84, label: 'an elder in the brine' },
+      { id: 'd:cradle', x: 170, label: 'a salt-box' },
+      { id: 'd:niece', x: 238, label: 'the last salt-box' },
+      { id: 'd:amos', x: 266, label: 'the great tank' },
     ],
   },
   // Chapter 8: the Ferrymen's hall, papered floor to rafters with fares.
@@ -2726,7 +2738,7 @@ export class Walk {
       if ((sp.id === 'vespera' && this.vesperaX < 0) || (sp.id === 'pell' && !this.flags.has('ferry'))) continue;
       // On the Kiln Island the line is not there to be spoken to once the Kiln is out and it has sat down.
       // The drowned Registry has its own things to look at; Chapter 12's are under water.
-      if ((this.mode === 'bell' && this.bellStage >= 40 && this.bellStage < 60) !== sp.id.startsWith('d:')) continue;
+      if ((this.mode === 'bell' && ((this.bellStage >= 40 && this.bellStage < 60) || this.bellStage >= 70)) !== sp.id.startsWith('d:')) continue;
       if (this.street === 'kilnisle') {
         const after = this.bellStage === 31;
         if (sp.id === 'ama' && !(after && this.flags.has('cinder:camp'))) continue;
@@ -3006,6 +3018,9 @@ export class Walk {
     this.dt = dt;
     if (this.breakT >= 0) this.breakT += dt;
     if (this.flood >= 0) this.flood = Math.min(this.floodTo, this.flood + dt * 0.14);
+    if (this.rise < this.riseTo) this.rise = Math.min(this.riseTo, this.rise + dt / 9);
+    if (this.flare > 0.35) this.flare = Math.max(0.35, this.flare - dt * 0.16);
+    if (this.showT > 0) this.showT -= dt;
     if (this.sink >= 0) this.sink += dt;
     if (this.sinkEnd >= 0) this.sinkEnd += dt;
     if (this.fadeDir !== 0) {
@@ -4456,6 +4471,505 @@ export class Walk {
     }
   }
 
+  // ------------------------------------------------------------------ Chapter 20: The Clear Children
+
+  /** The Drowned Choir coming up out of the sea at the river's mouth: 0 under, 1 standing. */
+  private rise = 0;
+  private riseTo = 0;
+  /** The lantern going up like a struck match as Sera says a child's name: 1 at the word, falling to what it keeps. */
+  private flare = 0;
+
+  /**
+   * Chapter 20: Saltmere's island. The pans are under the sea; the Brine-House stands on its rise with the doors
+   * barred against every tide, and Bryn asleep against them. Since the water the babies are born clear, and no
+   * name will stay on them: the cellar is so full of names held that there is no room for a new one. Sera, who
+   * was a clear thing once, says one anyway. It does not hold; her lantern goes up. Then the tide goes out all at
+   * once, and the Drowned Choir stands up at the river's mouth.
+   */
+  static clear(company: HeroKey[], level: number, amosKept: boolean): Walk {
+    const w = new Walk('bell');
+    w.street = 'pans';
+    w.light = 'dusk';
+    w.x = 14;
+    w.facing = 1;
+    w.named = true;
+    w.lantern = true;
+    for (const f of ['aubel', 'dace', 'cake', amosKept ? 'amos:kept' : 'amos:let']) w.flags.add(f);
+    w.bellStage = 70;
+    w.peal = 0;
+    w.vesperaX = -99;
+    w.isleLevel = level;
+    for (const k of company) w.join(k);
+    w.placeCompany(w.x, 1);
+    w.figures = [
+      { kind: 'folk', id: 'effie', x: 150, style: EFFIE, name: '', flip: true },
+      { kind: 'folk', id: 'isk', x: 284, style: ISK, name: '' },
+      { kind: 'sleeper', id: 'bryn', x: 300, ink: INK.brass },
+    ];
+    audio.music('saltmere');
+    w.quiet = true;
+    w.say(undefined, `Saltmere is an island. The pans are still there, white under a foot of sea, and the Brine-House stands on its rise at the end of them with the water on three sides.`);
+    w.say('PELL', `I’ll hold her off the pans. There’s walls under there I can’t see.`, { left: 'sera', right: 'pell' });
+    w.wait(1.2);
+    w.say(undefined, `It is very quiet, for a town with new babies in it.`);
+    w.act(() => {
+      w.quiet = false;
+    });
+    return w;
+  }
+
+  private clearTalk(id: string): void {
+    const again = this.flags.has(`cl2:${id}`);
+    this.flags.add(`cl2:${id}`);
+    const let_ = this.flags.has('amos:let');
+    if (id === 'd:boat') {
+      if (this.flags.has('found:bryn') && !this.flags.has('clear:done')) return this.say(undefined, `Pell lifts a hand from the Quiet. Bryn does not look at the boat.`);
+      this.say(undefined, `Pell, standing the Quiet off the drowned pans.`);
+      this.act(() => {
+        this.done = true;
+        this.fadeDir = 1;
+        this.pending = () => this.onDone?.();
+      });
+    } else if (id === 'd:pump') {
+      this.say(undefined, again ? `It turns. Nothing comes up the pipe.` : `The wind-pump, turning, with the sea round its feet and nothing left to pump the sea out of.`);
+    } else if (id === 'd:effie') {
+      if (again) return this.say('EFFIE HARROW', `She’s at the doors. She’s always at the doors.`, { left: 'effie', right: 'sera' });
+      this.say('EFFIE HARROW', `Sera. You’ll be wanting Bryn. She’s at the doors. She’s always at the doors.`, { left: 'effie', right: 'sera' });
+      this.say(undefined, `The bundle in her arms is a child. Sera can see the weave of the blanket through its hand.`);
+      this.wait(1.2);
+      this.say('EFFIE HARROW', `She’s well. She feeds, she sleeps, she shouts. She just won’t keep what we call her.`, { left: 'effie', right: 'sera', exprL: 'sad' });
+    } else if (id === 'd:door') {
+      if (!this.flags.has('cl:tide')) return;
+      this.say(undefined, `The Brine-House doors, with an oar through the handles and the salt worn off them in the shape of a back.`);
+      this.go('cellars', 24, 1);
+      // Down there it is the tanks' light and the lantern's, and nothing else.
+      const turn = this.pending;
+      this.pending = () => {
+        turn?.();
+        this.light = 'night';
+      };
+    } else if (id === 'd:stairs') {
+      if (!this.flags.has('clear:done')) return this.say(undefined, `The steps up, and the doors, and the sea on the other side of them.`);
+      this.say(undefined, `The steps up. The doors stand open. Nobody has barred them.`);
+      this.go('pans', 280, -1);
+    } else if (id === 'd:shelf') {
+      this.say(undefined, again ? `A hundred and forty salt-cakes, each with a name pressed in it, each one dry.` : `The salt-cake shelf. Bryn’s is on the top row, where she put it the day the pans would not dry. It is dry. She has kept it dry.`);
+    } else if (id === 'd:tank') {
+      this.say('AN ELDER', again ? `Is it spring?` : `Is it spring yet?`);
+      if (!again) this.say(undefined, `It has asked every day since the water. Nobody has the heart to say which spring.`);
+    } else if (id === 'd:niece') {
+      if (this.flags.has('cl:niece')) return;
+      if (!this.flags.has('cl:named')) return this.say(undefined, `The last salt-box, under the great tank. Bryn is not looking at it.`);
+      this.lastBox();
+    } else if (id === 'd:cradle') {
+      this.say(undefined, again ? `Asleep. You can see the pillow through her.` : `A salt-box with a blanket in it, and in the blanket a child as clear as water, asleep, with one fist up by her ear.`);
+    } else if (id === 'd:amos') {
+      if (let_) return this.say(undefined, again ? `Fresh water, and nobody in it.` : `Grandfather Salt’s tank. The water in it is fresh, and clear, and there is nobody in it. Someone has kept it filled.`);
+      this.say('GRANDFATHER SALT', again ? `Ask me in the spring.` : `Little Bryn’s friend. With the lamp. I asked you, and you kept me. I have been thinking about that.`, { left: 'amos', right: 'sera' });
+      if (!again) this.say('GRANDFATHER SALT', `I take up a great deal of room. Don’t I.`, { left: 'amos', right: 'sera' });
+    }
+  }
+
+  private clearBeats(): void {
+    const cx = this.x + 7;
+    if (this.street === 'pans') {
+      if (!this.flags.has('cl:doors') && cx > 246) {
+        this.flags.add('cl:doors');
+        this.quiet = true;
+        this.say(undefined, `The doors are barred from outside with an oar. Bryn is lying across the foot of them under her coat, asleep, and Isk Marrow is standing over her with a boat-hook.`);
+        this.say('ISK MARROW', `Don’t wake her. It’s her hour.`, { left: 'isk', right: 'sera' });
+        this.wait(1.2);
+        this.act(() => {
+          this.figures = this.figures.filter((f) => f.id !== 'bryn');
+          this.figures.push({ kind: 'hero', id: 'bryn', key: 'bryn', x: 298, flip: true });
+        });
+        this.say('BRYN', `I’m awake. I’m always awake.`, { left: 'bryn', right: 'sera' });
+        this.wait(1.6);
+        this.say('BRYN', `Sera.`, { left: 'bryn', right: 'sera', exprL: 'smile' });
+        this.say('BRYN', `You took your time. Stand on the top step. It’s on the turn.`, { left: 'bryn', right: 'sera' });
+        this.say(undefined, `It comes up the steps the way it has come four times a day for weeks. It does not come empty.`);
+        this.act(() => {
+          // She is in the company from here: she has been fighting this fight without one.
+          this.figures = this.figures.filter((f) => f.id !== 'bryn');
+          this.flags.add('found:bryn');
+          this.join('bryn');
+          this.followers[this.followers.length - 1].w.x = 298;
+          this.quiet = false;
+          this.fight = { foes: ['saltwight', 'saltwight', 'saltcrab'], sea: true, level: this.isleLevel, lead: 'What the pans kept comes in with every tide. It wants the dry dark behind the doors, and the salt that is in it.' };
+        });
+      }
+      return;
+    }
+    // The Brine-House.
+    if (!this.flags.has('cl:in')) {
+      this.flags.add('cl:in');
+      this.quiet = true;
+      this.say(undefined, `The Brine-House. The elders sit in their tanks as they always have, and between the tanks, where there was room, there are salt-boxes with blankets in them.`);
+      this.say('ISK MARROW', `Eleven since the water. Come and see what I do every morning, and what comes of it.`, { left: 'isk', right: 'sera' });
+      this.act(() => {
+        this.quiet = false;
+        this.figures = [
+          { kind: 'folk', id: 'isk', x: 122, style: ISK, name: '' },
+        ];
+      });
+      return;
+    }
+    if (!this.flags.has('cl:named') && cx > 104) {
+      this.flags.add('cl:named');
+      this.quiet = true;
+      this.say(undefined, `Isk Marrow wets her thumb, touches salt, touches the child’s tongue, and says a name.`);
+      this.act(() => {
+        this.shown = 0;
+        this.showT = 2.6;
+      });
+      this.say(undefined, `For the length of the word the child is there: a boy, cross about it, with somebody’s ears.`);
+      this.wait(1.6);
+      this.say(undefined, `Then it runs off him like water off a glazed dish, and he is clear again.`);
+      this.say('ISK MARROW', `By noon, the first week. Now it’s gone before I’ve finished saying it.`, { left: 'isk', right: 'sera' });
+      this.say('ISK MARROW', `There’s a hundred and forty names in this cellar, and every one of them holding. There’s no room left for a new one to stand.`, { left: 'isk', right: 'sera', exprL: 'sad' });
+      this.say(undefined, `Bryn has not stopped to watch. She has gone on down the cellar, to the last salt-box, and is standing over it.`);
+      this.act(() => {
+        const b = this.followers.find((f) => f.key === 'bryn');
+        if (b) {
+          b.w.x = 246;
+          b.w.facing = -1;
+        }
+        this.stay = 'bryn';
+        this.quiet = false;
+      });
+    }
+  }
+
+  /** The last salt-box: her sister's child. Bryn's name for her, and Sera asking to be told it. */
+  private lastBox(): void {
+    {
+      this.flags.add('cl:niece');
+      this.quiet = true;
+      const let_ = this.flags.has('amos:let');
+      this.say(undefined, let_ ? `Bryn has stopped at the last salt-box, beside the tank where her great-grandfather is not. Her sister’s.` : `Bryn has stopped at the last salt-box, under her great-grandfather’s tank. Her sister’s.`);
+      this.say('BRYN', `I had a name for her. I picked it on the river, coming home, before any of this.`, { left: 'bryn', right: 'sera' });
+      this.say('BRYN', `I don’t say it now. I can’t watch it come off her.`, { left: 'bryn', right: 'sera', exprL: 'sad' });
+      if (let_) this.say('ISK MARROW', `That one keeps hers longest. Till supper, some days. Only her, and only in that corner. I couldn’t tell you why.`, { left: 'isk', right: 'sera' });
+      this.wait(1.6);
+      this.say(undefined, `Sera looks at the child a long time. She was this once: a clear thing on a step, before Aubel cut her a lamp.`);
+      this.say('SERA', `Tell me it. Once.`, { left: 'sera', right: 'bryn' });
+      this.wait(2.2);
+      this.say('BRYN', `Lowen.`, { left: 'bryn', right: 'sera' });
+      this.queue.push({
+        kind: 'choice',
+        text: `The salt is in a dish on the tank’s rim.`,
+        options: ['Say her name'],
+        on: () => this.nameHer(),
+      });
+    }
+  }
+
+  /** Sera says a child's name. It does not hold. The lantern goes up. */
+  private nameHer(): void {
+    const has = (k: HeroKey): boolean => this.followers.some((f) => f.key === k);
+    this.say(undefined, `Sera wets her thumb, and touches salt, and touches the child’s tongue.`);
+    this.wait(1.2);
+    this.say('SERA', `Lowen.`, { left: 'sera' });
+    this.act(() => {
+      this.shown = 1;
+      this.showT = 3.4;
+      this.flare = 1;
+      this.flags.add('clear:lit');
+      audio.sfx('lantern');
+    });
+    this.say(undefined, `For the length of the word there is a girl in the box, looking at the lamp.`);
+    this.wait(2.4);
+    this.say(undefined, `Then it slides off her, like salt off glass.`);
+    this.wait(1.2);
+    this.say(undefined, `The lantern has gone up like a struck match. It has not burned like this since the night of the Reading, and it does not go back down.`);
+    this.say('BRYN', `It took. For a breath, it took.`, { left: 'bryn', right: 'sera' });
+    this.wait(1.6);
+    // The understanding, said by whoever is there to say it.
+    if (has('ilm')) {
+      this.say('ILM', `Keep every name, and the unborn have nowhere to stand. Let every name go, and no one is left who loved them.`, { left: 'ilm', right: 'sera' });
+      this.say('ILM', `There may be a third way to do it. A letting go that leaves seed.`, { left: 'ilm', right: 'sera' });
+      this.say('ILM', `I do not know its grammar yet.`, { left: 'ilm', right: 'sera', exprL: 'sad' });
+    } else if (has('wren')) {
+      this.say('WREN', `Hold on to all of it and nothing new can root. Clear it all and there’s nobody left to tend what comes up.`, { left: 'wren', right: 'sera' });
+      this.say('WREN', `There’s a third thing. You let go, and you leave seed.`, { left: 'wren', right: 'sera' });
+      this.say('WREN', `I don’t know how. I only know the reef did it.`, { left: 'wren', right: 'sera' });
+    } else if (has('odalys')) {
+      this.say('ODALYS', `Keep them all and the babies go without. Burn them all and there’s no one left who’d know a name if they heard one.`, { left: 'odalys', right: 'sera' });
+      this.say('ODALYS', `There’s a third way to let go. One that leaves something in the ash.`, { left: 'odalys', right: 'sera' });
+      this.say('ODALYS', `Don’t ask me how.`, { left: 'odalys', right: 'sera' });
+    } else {
+      this.say('BRYN', `If we hold every one of them, she never gets hers. If we let it all go, there’s no one left to call her by it.`, { left: 'bryn', right: 'sera' });
+      this.say('BRYN', `There has to be a third thing. A letting go that leaves something. The way a pan leaves salt.`, { left: 'bryn', right: 'sera' });
+      this.say('BRYN', `I don’t know how yet.`, { left: 'bryn', right: 'sera' });
+    }
+    this.wait(2);
+    this.act(() => audio.music(null));
+    this.say(undefined, `Every tank in the cellar rings, very slightly, like a glass with a wet finger on it. The elders have stopped speaking.`);
+    this.say('ISK MARROW', `Bryn. The tide’s gone out. All of it. It isn’t due.`, { left: 'isk', right: 'bryn' });
+    this.act(() => {
+      this.fadeDir = 1;
+      this.pending = () => {
+        this.street = 'pans';
+        this.light = 'night';
+        this.stay = null;
+        this.placeCompany(250, 1);
+        this.figures = [{ kind: 'folk', id: 'isk', x: 292, style: ISK, name: '', flip: true }];
+        this.flags.add('cl:out');
+      };
+    });
+    this.wait(1.6);
+    this.say(undefined, `From the Brine-House steps the whole sea is running one way: east, to the river’s mouth, where it has begun to boil.`);
+    this.act(() => {
+      this.riseTo = 1;
+      audio.music('vespera');
+    });
+    this.wait(3.2);
+    this.say(undefined, `Something is coming up out of it. A spire first. Then a roof the length of a town.`);
+    this.wait(3.4);
+    this.say(undefined, `The Drowned Choir stands up out of the sea, streaming. Its rose window is still lit: lilac, against a sky going dark.`);
+    this.wait(2.6);
+    this.say('BRYN', `It doesn’t want the doors any more.`, { left: 'bryn', right: 'isk' });
+    this.say('ISK MARROW', `No. Go on, girl. I’ve held these with worse help than Effie.`, { left: 'isk', right: 'bryn' });
+    this.wait(1.6);
+    this.say('BRYN', `I said if it came up the river I’d meet it holding the lamp.`, { left: 'bryn', right: 'sera' });
+    this.say('BRYN', `It’s come up.`, { left: 'bryn', right: 'sera' });
+    this.say(undefined, `Bryn Harrow is with Sera again. The lantern takes a little more oil, and has it to spare.`);
+    this.act(() => {
+      this.flags.add('clear:done');
+    });
+    this.clearNight();
+  }
+
+  /** The night after: Bryn salts the stew; Tollen rings softly; and the third offer, if he is there to hear it. */
+  private clearNight(): void {
+    const has = (k: HeroKey): boolean => this.followers.some((f) => f.key === k);
+    this.act(() => {
+      this.fadeDir = 1;
+      this.pending = () => {
+        this.street = 'cellars';
+        this.light = 'night';
+        this.placeCompany(150, 1);
+        this.figures = [];
+        audio.music('sera');
+      };
+    });
+    this.wait(1.6);
+    this.say(undefined, `Isk will not hear of the boat. They eat on the Brine-House floor, between the salt-boxes, and Bryn salts the stew the way she does: twice, tasting between.`);
+    this.say('BRYN', `Needs more.`, { left: 'bryn' });
+    this.say(undefined, `It does not. She adds it anyway. Nobody says so.`);
+    this.act(() => {
+      this.flags.add('night:bryn');
+    });
+    if (!has('tollen')) {
+      this.wait(1.6);
+      this.act(() => audio.music(null));
+      this.say(undefined, `They sleep there. Out past the doors the sea has gone somewhere else for the night.`);
+      return this.isleEnd();
+    }
+    this.wait(1.6);
+    this.say(undefined, `Tollen has hung himself from a beam over the children, and rings the hours very softly, so as not to wake them.`);
+    this.act(() => {
+      this.flags.add('night:tollen');
+      audio.music(null);
+    });
+    this.wait(2.6);
+    this.thirdOffer(`Later. The lamp is turned down. A voice comes down the steps with the damp. It is speaking to Tollen, and only to Tollen.`, 'ON THE STAIR');
+  }
+
+  /** The third offer: Vespera to Tollen. A name said does not reach him; he has to be rung. */
+  private thirdOffer(lead: string, where: string): void {
+    this.act(() => audio.music('vespera'));
+    this.say(undefined, lead);
+    this.queue.push({
+      kind: 'wake',
+      who: `A VOICE ${where}`,
+      text: 'Bell. You have rung for every one of them, and every one of them is still gone. You could stop ringing. Come and hang in my tower, where it is always the hour before. Only be still, and it’s done.',
+      secs: 16,
+      prompt: 'ring his name',
+      on: (rung) => {
+        audio.music(null);
+        if (rung) {
+          this.say(undefined, `Sera does not say it. She reaches up in the dark and rings him with her knuckles, twice.`);
+          this.act(() => audio.sfx('storm'));
+          this.say(undefined, `TOL. LEN.`);
+          this.wait(1.4);
+          this.say('TOLLEN', `I was listening. I’m sorry. It was a very quiet voice.`, { left: 'tollen', right: 'sera' });
+          this.say('TOLLEN', `I’ll ring the next hour a little louder.`, { left: 'tollen', right: 'sera' });
+        } else {
+          this.act(() => this.flags.add('offer_tollen'));
+          this.wait(1.6);
+          this.say(undefined, `He listens. It is what a bell is for.`);
+          this.wait(2.2);
+          this.act(() => {
+            const i = this.followers.findIndex((f) => f.key === 'tollen');
+            if (i >= 0) this.followers.splice(i, 1);
+          });
+          this.say(undefined, `In the morning there is a hook in the beam, and nothing on it. Nobody heard the hour.`);
+        }
+        this.isleEnd();
+      },
+    });
+  }
+
+  private clearAfterFight(): void {
+    this.flags.add('cl:tide');
+    this.quiet = true;
+    this.say(undefined, `They go back down with the water. It has six hours in it before the next.`);
+    this.say('BRYN', `Fourth today. I stopped counting days. I count tides.`, { left: 'bryn', right: 'sera' });
+    this.say('ISK MARROW', `Bring her in out of it. She’ll want to show you why she won’t leave, and she won’t say it out here.`, { left: 'isk', right: 'sera' });
+    this.act(() => {
+      this.quiet = false;
+    });
+  }
+
+  /** Whose face shows for a breath as a name is said over a salt-box (0 Isk's boy, 1 Lowen), and for how long yet. */
+  private shown = -1;
+  private showT = 0;
+
+  /** What Chapter 20 adds to Saltmere: the sea over the pans, the oar through the doors, the salt-boxes, the Choir rising. */
+  private drawClear(s: Screen, t: number, cam: number): void {
+    if (this.street === 'pans') {
+      const night = this.light === 'night';
+      // The Drowned Choir, out at the river's mouth: a roof the length of a town, three towers, a rose window.
+      if (this.rise > 0) {
+        const cx = 92 - Math.round(cam * 0.08);
+        const base = 21;
+        const k = Math.min(1, this.rise);
+        // It comes up whole: the building is drawn sunk by however much of it is still under, and the
+        // sea hides what is below the waterline. So the spire breaks the surface first, then the roof.
+        const up = Math.round(18 * k);
+        const sunk = 18 - up;
+        const put = (x: number, y: number, ch: string, fg: number, bg: number): void => {
+          const yy = y + sunk;
+          if (x >= 0 && x < COLS && yy >= 3 && yy <= base) s.set(x, yy, ch, fg, bg);
+        };
+        const stone = INK.plum;
+        // The nave: long and low, a row of lancets along it, buttresses between.
+        for (let d = -40; d <= 40; d++) for (let h = 0; h < 7; h++) {
+          const edge = h === 6;
+          const lancet = h >= 2 && h <= 4 && d % 6 === 0;
+          const buttress = d % 6 === 3 && h < 5;
+          put(cx + d, base - h, edge ? (d % 2 ? '^' : '-') : lancet ? 'i' : buttress ? '|' : ' ', edge ? INK.lilac : lancet ? (Math.sin(t * 0.9 + d) > 0.2 ? INK.lilac : INK.slate) : INK.slate, stone);
+        }
+        // The towers: the middle one tallest, each tapering to a spire.
+        for (const [dx, half, tall] of [[-27, 4, 12], [0, 6, 18], [27, 4, 13]] as Array<[number, number, number]>) {
+          for (let h = 6; h < tall; h++) {
+            const taper = h > tall - 6 ? Math.ceil(((h - (tall - 6)) / 5) * half) : 0;
+            const wide = half - taper;
+            for (let d = -wide; d <= wide; d++) {
+              const rim = Math.abs(d) === wide;
+              put(cx + dx + d, base - h, wide === 0 ? '+' : rim ? (taper ? (d < 0 ? '/' : '\\') : '|') : h % 4 === 1 && !taper && Math.abs(d) < wide - 1 ? ':' : ' ', wide === 0 ? INK.paper : rim ? INK.lilac : INK.slate, stone);
+            }
+          }
+        }
+        // The rose window, in the face of the middle tower: still lit, and the only light out there.
+        const wy = base - 9;
+        if (wy + sunk + 2 <= base) {
+          const beat = 0.5 + 0.5 * Math.sin(t * 1.3);
+          const rose = ['  .-.  ', ' (*|*) ', '(-=@=-)', ' (*|*) ', "  '-'  "];
+          rose.forEach((row, r) => {
+            // Glass with a light behind it: lilac panes, dark tracery, and a pale heart that breathes.
+            for (let c = 0; c < row.length; c++) if (row[c] !== ' ') {
+              const heart = row[c] === '@' || (r === 2 && Math.abs(c - 3) === 1);
+              const pane = row[c] === '*' || row[c] === '=' || row[c] === '|' || row[c] === '-';
+              put(cx - 3 + c, wy - 2 + r, row[c], heart ? INK.plum : pane ? INK.ink : INK.lilac, heart ? (beat > 0.4 ? INK.paper : INK.frost) : pane ? INK.lilac : INK.ink);
+            }
+          });
+          light.add(cx, wy + sunk, 16 + beat * 4, 0.9, 0);
+        }
+        // The sea running off its roofs, and boiling where it stands.
+        for (let d = -44; d <= 44; d++) {
+          const x = cx + d;
+          if (x < 0 || x >= COLS) continue;
+          if (Math.sin(t * 5 + d * 1.7) > 0.1 - (1 - k) * 0.7) s.set(x, base, hash(d + Math.floor(t * 6), 97) > 0.5 ? 'o' : '~', INK.frost, INK.slate);
+          if (hash(d, 311) > 0.55) {
+            // A fall of water down the stone, quick while it is still rising and thinning once it stands.
+            const fall = Math.floor((t * (k < 1 ? 9 : 5) + hash(d, 313) * 9) % 9);
+            const y = base - 7 + fall + (Math.abs(d) < 7 ? -8 : Math.abs(Math.abs(d) - 27) < 5 ? -4 : 0);
+            if (k < 1 || hash(d + Math.floor(t * 2), 317) > 0.6) put(x, y, "'", INK.frost, stone);
+          }
+        }
+      }
+      // The rise the Brine-House stands on, and its doors, with an oar through the handles.
+      const dx = 300 - cam;
+      for (let x = Math.max(0, 268 - cam); x < COLS; x++) {
+        const wx = x + cam;
+        const lift = Math.min(3, Math.floor((wx - 268) / 6));
+        for (let y = FEET - 4 - lift; y <= FEET + 2; y++) s.set(x, y, y === FEET - 4 - lift ? (wx % 6 === 0 ? '_' : '=') : hash(wx, y) > 0.9 ? '.' : ' ', INK.bone, night ? INK.slate : INK.dust);
+      }
+      if (dx > -20 && dx < COLS + 4) {
+        for (let y = 14; y <= FEET - 8; y++) for (let d = -2; d < 16; d++) {
+          const x = dx + d;
+          if (x < 0 || x >= COLS) continue;
+          const post = d === -2 || d === 15 || d === 6 || d === 7;
+          s.set(x, y, post ? '|' : y === 14 ? '=' : (d + y) % 5 === 0 ? ':' : ' ', post ? INK.slate : INK.dust, night ? INK.panel : INK.bone);
+        }
+        // The oar, until the sea stops wanting the doors.
+        if (!this.flags.has('cl:out')) for (let d = -4; d < 18; d++) if (dx + d >= 0 && dx + d < COLS) s.set(dx + d, 26, d > 13 ? '#' : '=', INK.brass, INK.ink);
+      }
+      // Effie's bundle: a child, and the weave of the blanket showing through her hand.
+      const ef = this.figures.find((f) => f.id === 'effie');
+      if (ef) {
+        const ex = ef.x - cam + 3;
+        for (let d = 0; d < 4; d++) if (ex + d >= 0 && ex + d < COLS) s.set(ex + d, FEET - 13, d === 3 ? ')' : d === 0 ? '(' : (d + Math.floor(t * 2)) % 2 ? '.' : ':', INK.frost);
+      }
+      return;
+    }
+  }
+
+  /** What stands in front of the company in the Brine-House: the salt-boxes they gather behind, and the lantern's flare. */
+  private drawClearFront(s: Screen, t: number, cam: number): void {
+    if (this.street !== 'cellars') return;
+    if (this.flare > 0.36) {
+      // The lantern, gone up like a struck match: rays as the word is said, thinning to what it keeps.
+      const lx = Math.round(this.x - cam) + 7 + this.facing * 4;
+      const ly = FEET - 9;
+      const reach = 4 + (this.flare - 0.35) * 34;
+      for (let a = 0; a < 20; a++) {
+        const ang = (a / 20) * Math.PI * 2 + Math.sin(t * 2 + a) * 0.05;
+        for (let r = 3; r < reach; r += 1) {
+          const x = Math.round(lx + Math.cos(ang) * r * 2);
+          const y = Math.round(ly + Math.sin(ang) * r);
+          if (x < 0 || x >= COLS || y < 4 || y > FEET) continue;
+          if (hash(a * 7 + Math.floor(r), Math.floor(t * 9)) > 0.45 + r / (reach * 2)) s.set(x, y, r < reach * 0.4 ? '*' : r < reach * 0.75 ? '+' : '.', r < reach * 0.5 ? INK.paper : INK.gold);
+        }
+      }
+    }
+    // The salt-boxes between the tanks: a hood, a blanket, and a child you can see the blanket through.
+    const boxes = [98, 132, 166, 200, 234];
+    boxes.forEach((bx0, i) => {
+      const bx = bx0 - cam;
+      if (bx < -14 || bx > COLS) return;
+      const lit = this.showT > 0 && ((this.shown === 0 && i === 1) || (this.shown === 1 && i === 4));
+      // Where her great-grandfather was let go, the last of them keeps a little of what she is called.
+      const faint = i === 4 && this.flags.has('amos:let') && !lit;
+      const put = (d: number, y: number, ch: string, fg: number, bg?: number): void => {
+        if (bx + d < 0 || bx + d >= COLS) return;
+        // Over the company's boots: clear their fine print first.
+        s.g[y * COLS + bx + d] = 0;
+        s.set(bx + d, y, ch, fg, bg ?? INK.ink);
+      };
+      const top = FEET - 4;
+      // The hood, at the head end.
+      for (let d = 0; d < 5; d++) put(d, top, d === 0 ? '.' : d === 4 ? '.' : '-', INK.bone, INK.slate);
+      put(0, top + 1, '|', INK.bone, INK.slate);
+      put(4, top + 1, ')', INK.bone, INK.slate);
+      // The child: clear (the blanket's weave showing through), or for the length of a word, there.
+      const skin = lit ? INK.paper : faint ? INK.dust : INK.frost;
+      put(2, top + 1, lit ? 'o' : faint ? 'o' : '.', skin, lit ? INK.rose : INK.slate);
+      for (let d = 5; d < 12; d++) put(d, top + 1, lit ? (d === 5 ? '=' : '~') : d % 2 ? '.' : ':', lit ? INK.paper : faint && d === 5 ? INK.dust : INK.frost, lit ? INK.rose : INK.slate);
+      // The box and its blanket.
+      for (let d = 0; d < 13; d++) {
+        put(d, top + 2, d === 0 || d === 12 ? '|' : (d + (lit ? Math.floor(t * 4) : 0)) % 3 === 0 ? '~' : '-', d === 0 || d === 12 ? INK.bone : INK.sage, INK.slate);
+        put(d, top + 3, d === 0 ? '\\' : d === 12 ? '/' : '_', INK.bone, INK.slate);
+      }
+      // Rockers.
+      put(1, top + 4, '(', INK.dust);
+      put(11, top + 4, ')', INK.dust);
+      if (lit) light.add(bx + 5, top + 1, 12, 0.8, 0);
+    });
+  }
+
   // ------------------------------------------------------------------ Chapter 19: The Bell Shards
 
   /**
@@ -4464,7 +4978,7 @@ export class Walk {
    * dive). Fitted, they will take one name; every Sentry in the sea comes to the sound; then each of the company
    * takes a turn at the rope.
    */
-  static shards(company: HeroKey[], level: number): Walk {
+  static shards(company: HeroKey[], level: number, owed = false): Walk {
     const w = new Walk('bell');
     w.street = 'shards';
     w.light = 'day';
@@ -4480,6 +4994,7 @@ export class Walk {
     for (const k of company) w.join(k);
     w.placeCompany(w.x, 1);
     w.figures = [{ kind: 'hero', id: 'tollen', key: 'tollen', x: 124, flip: true }];
+    if (owed) w.flags.add('offer3:owed');
     audio.music(null);
     w.quiet = true;
     w.say(undefined, `The Bell Shards. What is left of the Ever-Bell lies about a rock at low water, in pieces the size of houses, green already, and every one of them humming.`);
@@ -4614,6 +5129,20 @@ export class Walk {
     this.act(() => {
       this.stay = null;
     });
+    if (this.flags.has('offer3:owed')) {
+      // The Choir stood up before he was found: her voice has been waiting for him.
+      this.act(() => {
+        this.fadeDir = 1;
+        this.pending = () => {
+          this.light = 'night';
+          this.flags.add('night:tollen');
+        };
+      });
+      this.wait(1.6);
+      this.say(undefined, `They sleep on the rock, under the patched bell. Tollen hangs in the window beside it and rings the hours very softly, so as not to wake them.`);
+      this.wait(2.6);
+      return this.thirdOffer(`Later. A voice comes in over the water with the tide. It is speaking to Tollen, and only to Tollen.`, 'ON THE WATER');
+    }
     this.isleEnd();
   }
 
@@ -5415,6 +5944,7 @@ export class Walk {
 
   private bellTalk(id: string): void {
     const o = !this.odalysAway;
+    if (this.bellStage >= 70) return this.clearTalk(id);
     if (this.bellStage >= 60) return this.shardsTalk(id);
     if (this.bellStage >= 50) return this.reefTalk(id);
     if (this.bellStage >= 40) return this.regTalk(id);
@@ -5600,6 +6130,7 @@ export class Walk {
 
   private bellAfterFight(): void {
     this.fight = null;
+    if (this.bellStage >= 70) return this.clearAfterFight();
     if (this.bellStage >= 60) return this.shardsAfterFight();
     if (this.bellStage >= 50) return this.reefAfterFight();
     if (this.bellStage >= 40) return this.regAfterFight();
@@ -5641,6 +6172,7 @@ export class Walk {
 
   private bellBeats(): void {
     if (this.busy || this.fadeDir !== 0 || this.fight || this.request) return;
+    if (this.bellStage >= 70) return this.clearBeats();
     if (this.bellStage >= 60) return;
     if (this.bellStage >= 50) return this.reefBeats();
     if (this.bellStage >= 40) return this.regBeats();
@@ -5698,6 +6230,7 @@ export class Walk {
   }
 
   private bellHint(): string {
+    if (this.bellStage >= 70) return this.flags.has('clear:done') ? '' : this.street === 'cellars' ? (this.flags.has('cl:niece') ? '' : this.flags.has('cl:named') ? 'Bryn has gone on down the cellar, to the last salt-box.' : 'Isk Marrow, among the salt-boxes.') : this.flags.has('cl:tide') ? 'The Brine-House doors.' : 'The Brine-House, on its rise at the far end of the pans.';
     if (this.bellStage >= 60) return !this.flags.has('tollen:met') ? 'A small bell, drifting, out at the far end of the rock.' : this.flags.has('fitted') ? '' : 'Three pieces held his town: two on the rock, one down the deep side.';
     if (this.bellStage === 51) return this.flags.has('seed:have') && !this.flags.has('seed:done') ? 'Three seedlings, in the bailing-tin. Somewhere with nothing growing.' : 'Pell is standing the Quiet off the reef.';
     if (this.bellStage >= 50) return this.street === 'orchard' ? (this.flags.has('reef') ? 'The path up to the oldest grove, at the far end of the rows.' : 'The rows, and the wade between them.') : 'The Mother Pane, at the top of the grove.';
@@ -6456,16 +6989,24 @@ export class Walk {
   }
 
   /** The drowned Stacks' water, over the company's legs: to the knee, black, a page going by now and then. */
-  private drawFlood(s: Screen, cam: number, t: number): void {
+  private drawFlood(s: Screen, cam: number, t: number, until = Infinity, dusk = false): void {
     // The company stands with its feet at about FEET - 4; knee-deep is three rows above that.
     for (let y = FEET - 7; y <= FEET; y++) for (let x = 0; x < COLS; x++) {
       const wx = x + cam;
+      // Dry ground beyond `until` (the rise the Brine-House stands on).
+      if (wx >= until) continue;
       const surface = y === FEET - 7;
       // The surface catches what little light there is; under it, black water with the legs gone into it.
       if (surface && Math.sin(wx * 0.5 + t * 2) < -0.5) continue;
       s.g[y * COLS + x] = 0;
       const page = hash(Math.floor((wx + t * 2) / 4), y + 30) > 0.95;
       const ripple = !surface && Math.sin(wx * 0.3 + t * 1.4 + y * 2) > 0.92;
+      if (dusk) {
+        // Open water under an evening sky: it holds the sky's colours, and darkens toward the company's feet.
+        const glint = !surface && hash(Math.floor((wx + t * 3) / 3), y + 61) > 0.93;
+        s.set(x, y, surface ? '~' : glint ? '-' : ripple ? '~' : ' ', surface ? INK.gold : glint ? INK.gold : INK.rose, surface ? INK.rose : y <= FEET - 5 ? INK.plum : y <= FEET - 2 ? INK.slate : INK.panel);
+        continue;
+      }
       s.set(x, y, surface ? '~' : page ? '=' : ripple ? '-' : ' ', surface ? INK.frost : page ? INK.bone : INK.slate, surface ? INK.slate : y === FEET - 6 ? INK.panel : INK.ink);
     }
   }
@@ -7934,7 +8475,8 @@ export class Walk {
     else if (this.street === 'kilnisle') this.drawKilnIsle(s, t, cam);
     else this.drawStreet(s, t, st, cam);
     if (this.mode === 'bell' && this.bellStage >= 10 && this.street === 'evertower') this.drawBreaking(s, t, cam);
-    if (this.mode === 'bell' && this.bellStage >= 50) this.drawReef(s, t, cam);
+    if (this.mode === 'bell' && this.bellStage >= 70) this.drawClear(s, t, cam);
+    else if (this.mode === 'bell' && this.bellStage >= 50) this.drawReef(s, t, cam);
     else if (this.mode === 'bell' && this.bellStage >= 40) this.drawDrowned(s, t, cam);
     if (this.street !== 'court') weather.drawFogBack(s, 12, FEET + 2, cam);
     if (W) sceneSnap.take(s);
@@ -7966,6 +8508,7 @@ export class Walk {
       drawHero(s, 'sera', Math.round(this.x - cam), FEET - 18, t, this.moving ? 'walk' : 'idle', 0, { flip: this.facing > 0, lantern: this.lantern });
     }
 
+    if (this.mode === 'bell' && this.bellStage >= 70) this.drawClearFront(s, t, cam);
     if (this.running && this.street !== 'court') this.drawDark(s, cam, t);
     if (this.mode === 'wake') this.drawWake(s, cam, t);
     if (this.mode === 'tower') this.drawTowerFront(s, cam, t);
@@ -7992,6 +8535,7 @@ export class Walk {
     if (this.street !== 'court' && this.nightT <= 0) weather.drawFront(s, 3, FEET + 2, [FEET, FEET + 1], written.on);
     // The drowned Stacks' water, over everyone's legs; Sera thinning in the case. Last, so nothing draws over them.
     if ((this.street === 'stacks' && this.light === 'night') || (this.mode === 'bell' && this.bellStage >= 40 && (this.street === 'registry' || this.street === 'orchard' || this.street === 'motherpane'))) this.drawFlood(s, cam, t);
+    if (this.mode === 'bell' && this.bellStage >= 70 && this.street === 'pans' && !this.flags.has('cl:out')) this.drawFlood(s, cam, t, 266, true);
     if (this.thin > 0 && this.lead === 'sera' && !this.past) this.drawThin(s, Math.round(this.x - cam), t);
 
     // The close-up of the first unmade face.
@@ -8670,7 +9214,8 @@ export class Walk {
     this.lastWriteT = t;
     const sx = Math.round(this.x - cam);
     // Sera's lantern, once she carries it, is the brightest thing on any street.
-    if (this.lantern) light.add(sx + 7 + this.facing * 4, FEET - 9, 30, 1.15, 0.05 * Math.sin(t * 11));
+    // Chapter 20: it goes up like a struck match as she says the child's name, and keeps some of that.
+    if (this.lantern) light.add(sx + 7 + this.facing * 4, FEET - 9, 30 + this.flare * 46, 1.15 + this.flare * 0.5, 0.05 * Math.sin(t * 11));
     else light.add(sx + 7, FEET - 9, 9, 0.22);
     reveal(s, 3, FEET + 2, t);
     bleed(s, 3, FEET + 2, t);
@@ -8944,7 +9489,7 @@ export class Walk {
     s.text(8, 1, this.named ? 'SERA VELL' : '\u2014', this.named ? INK.gold : INK.bone);
     const title = this.nightT > 0 ? 'THE LETHE-VELL' : this.street === 'tower' ? TOWER_FLOORS[towerFloor(this.x)].name.replace('THE CLOCK TOWER \u00b7 ', '') : st.name;
     s.text(Math.floor((COLS - title.length) / 2), 1, title, INK.bone);
-    const right = this.quiet ? '' : this.mode === 'old' && this.old ? `AN OLD PLACE \u00b7 DANGER ${this.old.level}` : this.mode === 'downs' ? 'CHAPTER 9 \u00b7 THE EMBER DOWNS' : this.mode === 'salt' ? 'CHAPTER 10 \u00b7 SALTMERE' : this.mode === 'glass' ? 'CHAPTER 11 \u00b7 THE GLASS ORCHARD' : this.mode === 'quire' ? 'CHAPTER 12 \u00b7 QUIRE' : this.mode === 'bell' ? (this.bellStage >= 60 ? 'CHAPTER 19 \u00b7 THE BELL SHARDS' : this.bellStage === 51 ? 'THE GLASS REEF, AFTERWARDS' : this.bellStage >= 50 ? 'CHAPTER 18 \u00b7 THE GLASS REEF' : this.bellStage >= 40 ? 'CHAPTER 17 \u00b7 THE DROWNED REGISTRY' : this.bellStage === 31 ? 'THE KILN ISLAND, AFTERWARDS' : this.bellStage >= 30 ? 'CHAPTER 16 \u00b7 THE KILN ISLAND' : this.bellStage >= 20 ? 'CHAPTER 15 \u00b7 THE SHOAL' : this.bellStage >= 10 ? 'CHAPTER 14 \u00b7 THE BREAKING OF THE BELL' : 'CHAPTER 13 \u00b7 THE BELLWOLD') : this.mode === 'reed' ? 'CHAPTER 8 \u00b7 THE REEDWAYS' : this.mode === 'scene' ? this.sceneTitle : this.mode === 'fare' ? 'CHAPTER 2 \u00b7 THE FERRY STEPS' : this.mode === 'leave' ? 'CHAPTER 7 \u00b7 LEAVING VELL' : this.mode === 'tower' ? 'CHAPTER 5 \u00b7 THE CLOCK TOWER' : this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
+    const right = this.quiet ? '' : this.mode === 'old' && this.old ? `AN OLD PLACE \u00b7 DANGER ${this.old.level}` : this.mode === 'downs' ? 'CHAPTER 9 \u00b7 THE EMBER DOWNS' : this.mode === 'salt' ? 'CHAPTER 10 \u00b7 SALTMERE' : this.mode === 'glass' ? 'CHAPTER 11 \u00b7 THE GLASS ORCHARD' : this.mode === 'quire' ? 'CHAPTER 12 \u00b7 QUIRE' : this.mode === 'bell' ? (this.bellStage >= 70 ? 'CHAPTER 20 \u00b7 THE CLEAR CHILDREN' : this.bellStage >= 60 ? 'CHAPTER 19 \u00b7 THE BELL SHARDS' : this.bellStage === 51 ? 'THE GLASS REEF, AFTERWARDS' : this.bellStage >= 50 ? 'CHAPTER 18 \u00b7 THE GLASS REEF' : this.bellStage >= 40 ? 'CHAPTER 17 \u00b7 THE DROWNED REGISTRY' : this.bellStage === 31 ? 'THE KILN ISLAND, AFTERWARDS' : this.bellStage >= 30 ? 'CHAPTER 16 \u00b7 THE KILN ISLAND' : this.bellStage >= 20 ? 'CHAPTER 15 \u00b7 THE SHOAL' : this.bellStage >= 10 ? 'CHAPTER 14 \u00b7 THE BREAKING OF THE BELL' : 'CHAPTER 13 \u00b7 THE BELLWOLD') : this.mode === 'reed' ? 'CHAPTER 8 \u00b7 THE REEDWAYS' : this.mode === 'scene' ? this.sceneTitle : this.mode === 'fare' ? 'CHAPTER 2 \u00b7 THE FERRY STEPS' : this.mode === 'leave' ? 'CHAPTER 7 \u00b7 LEAVING VELL' : this.mode === 'tower' ? 'CHAPTER 5 \u00b7 THE CLOCK TOWER' : this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
     s.text(157 - right.length, 1, right, this.running ? INK.ember : INK.dust);
     s.hline(0, 2, COLS, '-', INK.slate);
   }

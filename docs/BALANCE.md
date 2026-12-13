@@ -4,7 +4,7 @@
 
 The rule the game is balanced to: **if the player sucks they will die and lose; if they are smart they will win.** A fight is well made when it tells players apart, so every fight in the game is played by several different players, hundreds of times each, and its numbers are fitted until each player gets what they have earned.
 
-This page is the game as it stands: 738 fights, each played 300 times by each of thirteen players, 2,878,200 fights in all, with no crash in any of them.
+This page is the game as it stands: 743 fights, each played 300 times by each of thirteen players, 2,897,700 fights in all, with no crash in any of them.
 
 ## The players
 
@@ -37,9 +37,9 @@ Auto battle will get a company down most of a road. It will not carry them past 
 | Old Places, fight by fight | 6 | 6 | 98% | 100% | 100% | 100% | 100% |
 | Old Places, whole runs | 2 | 2 | 0% | 17% | 96% | 100% | 100% |
 | Act II's bosses in their chapters | 3 | 3 | 0% | 3% | 51% | 92% | 100% |
-| Act III, for every company that can be found | 56 | 49 | 1% | 4% | 60% | 95% | 100% |
+| Act III, for every company that can be found | 61 | 54 | 1% | 3% | 74% | 96% | 100% |
 | Every boss as the codex rehearses it | 13 | 11 | 0% | 0% | 33% | 93% | 100% |
-| **all** | **738** | **695** | | | | | |
+| **all** | **743** | **700** | | | | | |
 
 The win rates in that table are the middle fight of each kind. A fight counts as inside its bands with three points of leeway, which is about the bench's own noise at this many runs.
 
@@ -172,6 +172,11 @@ The islands can be sailed in any order, so each island's fights are played for e
 | shards: sentrychoir (sera, odalys, wren) | 26 | 0% | 0% | 46% | 91% | 100% | 11.57 | 69% |  |
 | shards: sentrychoir (sera, linnet, ilm, wren) | 26 | 0% | 0% | 16% | 69% | 99% | 13.35 | 74% |  |
 | shards: sentrychoir (sera, linnet, odalys, ilm, wren) | 28 | 0% | 0% | 50% | 98% | 100% | 9.19 | 79% |  |
+| saltmere: saltwight + saltwight + saltcrab (sera, bryn, linnet, odalys, ilm, wren) | 28 | 0% | 1% | 79% | 100% | 100% | 5.72 | 93% |  |
+| saltmere: saltwight + saltwight + saltcrab (sera, bryn, linnet, odalys, ilm, tollen) | 28 | 0% | 0% | 75% | 100% | 100% | 5.72 | 93% |  |
+| saltmere: saltwight + saltwight + saltcrab (sera, bryn, odalys, wren, tollen) | 28 | 1% | 10% | 100% | 100% | 100% | 3.55 | 80% |  |
+| saltmere: saltwight + saltwight + saltcrab (sera, bryn, linnet, ilm, wren, tollen) | 28 | 0% | 0% | 74% | 100% | 100% | 5.72 | 93% |  |
+| saltmere: saltwight + saltwight + saltcrab (sera, bryn, linnet, odalys, ilm, wren, tollen) | 30 | 0% | 0% | 83% | 100% | 100% | 5.73 | 93% |  |
 
 ## The Old Places
 
@@ -258,7 +263,7 @@ The errands' own fights:
 
 ## What is still outside its band
 
-43 of 738 fights. 22 of them only cost the smart player less than they should. 2 are held where they are by decision (the Court and the Sentry Choir). The other 19:
+43 of 743 fights. 22 of them only cost the smart player less than they should. 2 are held where they are by decision (the Court and the Sentry Choir). The other 19:
 
 | fight | level | masher | careless | plain | thought alone | smart | rounds | health kept | |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -288,23 +293,23 @@ Counted across every player: 92 different skills and spells were used, the least
 
 | move | times |
 | --- | --- |
-| attack | 8,093,346 |
-| switch | 3,979,827 |
-| guard in time | 3,286,464 |
-| item: tonic | 2,731,793 |
-| together: break | 2,529,810 |
-| name: said | 1,940,735 |
-| lantern: up | 1,485,809 |
-| together: mend | 733,563 |
-| defend | 343,921 |
-| item: ether | 337,444 |
-| lantern: down | 301,419 |
-| together: unravel | 300,891 |
-| item: draught | 293,474 |
-| item: salt | 291,482 |
-| item: oil | 278,035 |
-| lantern: feed | 252,383 |
-| together: light | 206,763 |
-| together: shield | 206,487 |
-| name: burned | 45,480 |
+| attack | 8,125,165 |
+| switch | 4,004,162 |
+| guard in time | 3,296,287 |
+| item: tonic | 2,741,137 |
+| together: break | 2,533,539 |
+| name: said | 1,963,008 |
+| lantern: up | 1,500,414 |
+| together: mend | 734,734 |
+| defend | 345,121 |
+| item: ether | 338,922 |
+| together: unravel | 306,699 |
+| lantern: down | 302,535 |
+| item: draught | 294,722 |
+| item: salt | 292,664 |
+| item: oil | 279,199 |
+| lantern: feed | 253,382 |
+| together: light | 207,665 |
+| together: shield | 207,289 |
+| name: burned | 45,657 |
 | flee | 747 |

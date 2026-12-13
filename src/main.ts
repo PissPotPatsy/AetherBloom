@@ -293,7 +293,7 @@ let tr: { to: Scene; t: number; swapped: boolean } | null = null;
 const saved = new Set<EncounterId>();
 let mapSel = 0;
 let encounter: EncounterId = 'ferry';
-type PlateKind = 'district' | 'court' | 'actEnd' | 'act2End' | 'rowEnd' | 'oilEnd';
+type PlateKind = 'district' | 'court' | 'actEnd' | 'act2End' | 'act3End' | 'rowEnd' | 'oilEnd';
 let plate: PlateKind = 'district';
 let plateId: EncounterId = 'oil';
 let nextPlate: { kind: PlateKind; id: EncounterId } | null = null;
@@ -785,7 +785,8 @@ let rehearseAll = false;
 /** Who fights: the four of Act I, and Ilm once he has joined them at the water (or in a rehearsal of a later act). */
 function rosterNow(): Hero[] {
   // After the Flood the company is whoever Sera has found again.
-  if (storyFlags.has('ch15')) return COMPANY.filter((k) => k === 'sera' || storyFlags.has(`found:${k}`));
+  // (Tollen, found and then let listen to the third offer, is gone again.)
+  if (storyFlags.has('ch15')) return COMPANY.filter((k) => k === 'sera' || (storyFlags.has(`found:${k}`) && !(k === 'tollen' && storyFlags.has('offer_tollen'))));
   if (rehearsing) return rehearseAll ? COMPANY_ROSTER : ACT_ONE_ROSTER;
   const roster: Hero[] = storyFlags.has('ilm') ? [...COMPANY_ROSTER] : [...ACT_ONE_ROSTER];
   // Wren, from the Glass Orchard on (Chapter 11).
@@ -801,7 +802,7 @@ function rosterNow(): Hero[] {
   }
   // Whoever took Vespera's offer is gone from the company.
   // So is Ilm, if he listened in the water under the Ever-Bell (Chapter 14).
-  return roster.filter((k) => !(k === 'odalys' && storyFlags.has('offer_odalys')) && !(k === 'ilm' && storyFlags.has('offer_ilm')));
+  return roster.filter((k) => !(k === 'odalys' && storyFlags.has('offer_odalys')) && !(k === 'ilm' && storyFlags.has('offer_ilm')) && !(k === 'tollen' && storyFlags.has('offer_tollen')));
 }
 
 function standAgain(): void {
@@ -985,7 +986,7 @@ function applyScene(to: Scene): void {
       pendingStage = null;
     }
   }
-  else if (to === 'plate' && (nextPlate?.kind === 'actEnd' || nextPlate?.kind === 'act2End')) weather.climate(PRESETS.mist, true);
+  else if (to === 'plate' && (nextPlate?.kind === 'actEnd' || nextPlate?.kind === 'act2End' || nextPlate?.kind === 'act3End')) weather.climate(PRESETS.mist, true);
   else if (to === 'plate' && nextPlate) {
     const place = PLACES[ENCOUNTER_PLACE[nextPlate.id] ?? 'steps'];
     weather.climate(climateOf(cellAt(place.x, place.y, world.act), world.story), true);
@@ -1221,8 +1222,9 @@ function syncWorld(): void {
   // What Sera lost comes back by the islands she has been to, whether or not anyone was there to be found:
   // a company that answered the voice must still be able to finish.
   const been = islesDone();
-  gaps.skills = sea ? (been >= 3 ? 0 : been >= 1 ? 1 : 2) : 0;
-  gaps.cap = sea ? Math.min(100, 50 + been * 10) : 100;
+  gaps.skills = sea && !storyFlags.has('ch20') ? (been >= 3 ? 0 : been >= 1 ? 1 : 2) : 0;
+  // The Lantern's cap comes back by the islands too, and all of it the night it flares over a salt-box (Chapter 20).
+  gaps.cap = sea && !storyFlags.has('ch20') ? Math.min(100, 50 + been * 10) : 100;
   gaps.ilm = sea && !storyFlags.has('found:ilm');
   if (inv.light > gaps.cap) inv.light = gaps.cap;
   // The Kiln Island can always be landed on; the Tollhouse only while Tamsin's jar has led there.
@@ -1232,7 +1234,7 @@ function syncWorld(): void {
   // Glass Seedlings: three places with nothing growing.
   const tin = sea && storyFlags.has('seed:have') && !storyFlags.has('seed:done');
   const seedAt = (f: string): boolean => tin && !storyFlags.has(f);
-  journey.isles = sea ? { kiln: 'open', tollhouse: jar || page || seedAt('seed:toll') ? 'open' : 'done', reef: 'open', shoal: seedAt('seed:shoal') ? 'open' : 'done', shards: storyFlags.has('ch19') ? 'done' : 'open' } : {};
+  journey.isles = sea ? { kiln: 'open', tollhouse: jar || page || seedAt('seed:toll') ? 'open' : 'done', reef: 'open', shoal: seedAt('seed:shoal') ? 'open' : 'done', shards: storyFlags.has('ch19') ? 'done' : 'open', saltmere: storyFlags.has('ch20') ? 'done' : been >= 3 ? 'open' : undefined } : {};
   // Where a side story is pointing, marked on the sea.
   const wants: Array<[number, number]> = [];
   if (sea && storyFlags.has('tamsin:ledger') && !storyFlags.has('tamsin:done')) {
@@ -1241,6 +1243,8 @@ function syncWorld(): void {
     else wants.push([PLACES.kilnhold.x, PLACES.kilnhold.y]);
   }
   if (sea && storyFlags.has('cinder:round') && !storyFlags.has('cinder:held')) wants.push([PLACES.kilnhold.x, PLACES.kilnhold.y]);
+  // Three found: Saltmere, where Bryn is.
+  if (sea && been >= 3 && !storyFlags.has('ch20')) wants.push([PLACES.saltmere.x, PLACES.saltmere.y]);
   if (page) wants.push([PLACES.tollhouse.x, PLACES.tollhouse.y]);
   else if (sea && storyFlags.has('reg:benedek') && !storyFlags.has('ch17')) wants.push([PLACES.quire.x, PLACES.quire.y]);
   if (seedAt('seed:kiln')) wants.push([PLACES.kilnhold.x, PLACES.kilnhold.y]);
@@ -1290,17 +1294,43 @@ function plantSeedling(flag: 'seed:shoal' | 'seed:toll'): void {
 
 /** Chapter 19: the Bell Shards. Tollen drifting; three pieces of his town; the Sentry Choir; a turn each at the rope. */
 function startShards(): void {
-  const w = Walk.shards(rosterNow().filter((k) => k !== 'sera'), seaLevel(islesDone()));
+  // If the Choir has already stood up (Chapter 20), the third offer has been waiting for Tollen to be found.
+  const w = Walk.shards(rosterNow().filter((k) => k !== 'sera'), seaLevel(islesDone()), storyFlags.has('ch20') && !storyFlags.has('offer3'));
   w.onDone = () => {
     isleSync();
     journey.mode = 'map';
+    if (w.flags.has('night:tollen')) for (const f of ['night:tollen', 'offer3']) storyFlags.add(f);
+    if (w.flags.has('offer_tollen')) storyFlags.add('offer_tollen');
     if (w.flags.has('shards:done')) {
       storyFlags.add('ch19');
       storyFlags.add('boss:sentrychoir');
       journey.beaten.add('sentrychoir');
-      journey.note = 'Tollen hangs in the bow and rings the half-hours, to be sure of them.';
+      journey.note = w.flags.has('offer_tollen') ? 'The bow is empty. Nobody rings the half-hours.' : 'Tollen hangs in the bow and rings the half-hours, to be sure of them.';
     } else journey.note = 'Back aboard. The shards hum behind them, and a small bell among them, out of time.';
     go('journey');
+  };
+  nextWalk = w;
+  go('walk');
+}
+
+/** Chapter 20: Saltmere's island, once any three have been found. Bryn; the clear children; the Choir rising; the third offer. */
+function startClear(): void {
+  const w = Walk.clear(rosterNow().filter((k) => k !== 'sera'), seaLevel(islesDone()), storyFlags.has('amos:kept'));
+  w.onDone = () => {
+    isleSync();
+    journey.mode = 'map';
+    for (const f of ['night:bryn', 'night:tollen', 'offer_tollen']) if (w.flags.has(f)) storyFlags.add(f);
+    if (!w.flags.has('clear:done')) {
+      journey.note = w.flags.has('found:bryn') ? 'Back aboard. Bryn has gone back to the doors.' : 'Back aboard. The Brine-House stands on its rise with the sea on three sides.';
+      return go('journey');
+    }
+    storyFlags.add('ch20');
+    // Whether or not he was there to hear it: if he was not, it waits for him.
+    if (w.flags.has('night:tollen')) storyFlags.add('offer3');
+    syncWorld();
+    inv.light = 100;
+    journey.note = 'The Drowned Choir stands at the river\u2019s mouth, with its window lit. Bryn is in the bow with her coat on.';
+    openPlate('act3End', 'court');
   };
   nextWalk = w;
   go('walk');
@@ -1314,6 +1344,7 @@ function islePlace(): { at: { x: number; y: number }; name: string } | null {
   if (s === 'orchard' || s === 'motherpane') return { at: PLACES.motherpane, name: 'THE GLASS REEF' };
   if (s === 'registry' || s === 'stacks') return { at: PLACES.quire, name: 'THE DROWNED REGISTRY' };
   if (s === 'shards') return { at: PLACES.everbell, name: 'THE BELL SHARDS' };
+  if (s === 'pans' || s === 'cellars') return { at: PLACES.saltmere, name: 'SALTMERE ISLAND' };
   return null;
 }
 
@@ -1599,6 +1630,13 @@ function mapNodes(): MapNode[] {
 }
 
 function plateText(): { kicker: string; title: string; body: string } {
+  if (plate === 'act3End') {
+    return {
+      kicker: 'END OF ACT III',
+      title: 'The Choir stands up.',
+      body: `The Drowned Choir is standing at the river's mouth with the sea running off its roofs, and its rose window lit. Bryn is in the bow with her coat on. ${storyFlags.has('offer_tollen') ? 'Nobody rings the half-hours. There is a hook in a beam on Saltmere, and nothing on it.' : storyFlags.has('found:tollen') ? 'Tollen rings the half-hours, a little louder than he did.' : 'Out on the Bell Shards a small bell is still drifting, out of time.'} In the Brine-House eleven children are asleep, and one of them was called by her name for the length of a word.`,
+    };
+  }
   if (plate === 'act2End') {
     return {
       kicker: 'END OF ACT II',
@@ -1943,6 +1981,7 @@ function handleKey(k: string): void {
       else if (out?.kind === 'dive') startDive();
       else if (out?.kind === 'land' && out.isle === 'reef') startReef();
       else if (out?.kind === 'land' && out.isle === 'shards') startShards();
+      else if (out?.kind === 'land' && out.isle === 'saltmere') startClear();
       else if (out?.kind === 'land' && out.isle === 'shoal') plantSeedling('seed:shoal');
       else if (out?.kind === 'land' && out.isle === 'tollhouse' && !(storyFlags.has('tamsin:jar') && !storyFlags.has('tamsin:name')) && !(storyFlags.has('reg:linnet') && !storyFlags.has('reg:benedek'))) plantSeedling('seed:toll');
       else if (out?.kind === 'land' && out.isle === 'tollhouse' && !(storyFlags.has('tamsin:jar') && !storyFlags.has('tamsin:name'))) {
@@ -2071,6 +2110,8 @@ function handleKey(k: string): void {
           go('battle');
         } else if (plate === 'rowEnd' || plate === 'oilEnd') {
           go('map');
+        } else if (plate === 'act3End') {
+          go('journey');
         } else if (plate === 'act2End') {
           startShoal();
         } else {
@@ -4499,6 +4540,7 @@ let mapTalkSpoken = 0;
 function plateVista(): Vista {
   if (plate === 'actEnd') return { cell: cellAt(PLACES.steps.x, PLACES.steps.y, 1), light: 'dawn', outside: PRESETS.mist, act: 1 };
   if (plate === 'act2End') return { cell: cellAt(PLACES.everbell.x, PLACES.everbell.y, 3), light: 'night', outside: PRESETS.mist, act: 3 };
+  if (plate === 'act3End') return { cell: cellAt(PLACES.saltmere.x, PLACES.saltmere.y, 3), light: 'night', outside: PRESETS.mist, act: 3 };
   const place = PLACES[ENCOUNTER_PLACE[plateId] ?? 'steps'];
   return { cell: cellAt(place.x, place.y, world.act), light: world.light, outside: PRESETS[world.story], act: world.act };
 }
@@ -4535,7 +4577,7 @@ function drawPlate(): void {
       }
     }
   };
-  const label = plate === 'act2End' ? 'ACT II' : 'ACT I';
+  const label = plate === 'act3End' ? 'ACT III' : plate === 'act2End' ? 'ACT II' : 'ACT I';
   screen.text(18, 12, label, INK.brass);
   screen.tracked(18, 14, card.kicker, INK.brass, 1);
   const { title, body, total } = plateLines();
@@ -4579,7 +4621,12 @@ function drawPlate(): void {
     drawFoe(screen, 'vespera1', 112, 15, t * 0.6, 'idle');
     caption = 'VESPERA';
   } else {
-    if (plate === 'act2End') {
+    if (plate === 'act3End') {
+      // The end of Act III: Sera with the lamp burning as it has not since the Reading, and Bryn beside her.
+      drawHero(screen, 'sera', 106, 19, t * 0.5, 'idle', 1, { lantern: true });
+      drawHero(screen, 'bryn', 124, 20, t * 0.5, 'idle');
+      caption = 'SERA AND BRYN';
+    } else if (plate === 'act2End') {
       // The end of Act II: Sera, and the lamp.
       drawHero(screen, 'sera', 115, 19, t * 0.5, 'idle', 1, { lantern: true });
       caption = 'SERA';
@@ -4601,7 +4648,7 @@ function drawPlate(): void {
     screen.text(18, 42, 'Z  FACE THE BELLS     X  MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   } else if (plate === 'district') {
     screen.text(18, 42, 'Z  ENTER THE STREET     X  MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
-  } else if (plate === 'act2End') {
+  } else if (plate === 'act2End' || plate === 'act3End') {
     screen.text(18, 42, 'Z  GO ON', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   } else if (plate === 'rowEnd' || plate === 'oilEnd') {
     screen.text(18, 42, 'Z  BACK TO THE MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
@@ -5340,7 +5387,7 @@ if (debugHook) {
       cinderRoundAt = -Infinity;
     },
     startDive: () => startDive(),
-    chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : n === 8 ? startReedways() : n === 9 ? startDowns() : n === 10 ? startSaltmere() : n === 11 ? startGlassOrchard() : n === 12 ? startQuire() : n === 19 ? startShards() : n === 18 ? startReef() : n === 17 ? startRegistry() : n === 16 ? startKilnIsland() : n === 15 ? startShoal() : n === 14 ? startBreaking() : n === 13 ? startBellwold() : startChapterOne()),
+    chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : n === 8 ? startReedways() : n === 9 ? startDowns() : n === 10 ? startSaltmere() : n === 11 ? startGlassOrchard() : n === 12 ? startQuire() : n === 19 ? startShards() : n === 20 ? startClear() : n === 18 ? startReef() : n === 17 ? startRegistry() : n === 16 ? startKilnIsland() : n === 15 ? startShoal() : n === 14 ? startBreaking() : n === 13 ? startBellwold() : startChapterOne()),
     screen,
     state: () => ({ scene, phase: battle.phase, outcome: battle.outcome, awaiting: battle.awaiting, mapSel }),
   };

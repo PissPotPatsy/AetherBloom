@@ -172,6 +172,18 @@ The sound brings **the Sentry Choir**, every Sentry in the sea, ringing in canon
 
 ![Chapter 19: the shards, Tollen out of time, a piece taken, the crown on the bottom, the fitting, the Sentry Choir, the rope](docs/media/chapter-19-shards.png)
 
+**Chapter 20: the Clear Children.** Saltmere's island opens once three of the company have been found. The pans are under an evening sea and the river has come as far as the Brine-House doors, which have an oar through the handles and Bryn Harrow asleep across the foot of them: weeks of shifts with Isk Marrow, the tide at the wood every night. The babies born since the Flood are clear. You can see the blanket through them, and a name said over one holds for the length of the word and runs off. She wakes for the tide, and that one fight is hers and the company's together.
+
+Down in the cellar the elders sit in their tanks as they always have, and between the tanks there are salt-boxes. Isk names a boy, to show Sera. Bryn goes on to the last box, her sister's, and will not say what she picked on the river coming home. "Tell me it. Once." Sera wets her thumb, and touches salt, and says it, and for the length of the word there is a girl in the box looking at the lamp. It doesn't hold. But the lantern goes up like a struck match and does not go back down: its light and Sera's lost skills are whole again from here. Whoever is aboard says what that means (Ilm, else Wren, else Odalys, else Bryn herself): keep every name and the unborn have nowhere to stand, let every name go and no one is left who loved them, and there may be a third way, a letting go that leaves seed. Where Amos was let go in Chapter 9, that last child keeps her name longest, "only her, and only in that corner".
+
+Then the tide goes out, all of it, and it isn't due. **The Drowned Choir stands up** at the river's mouth with the sea running off its roofs and its rose window lit. The water has left the doors, which is what lets Bryn leave them.
+
+![The Drowned Choir rising at the river's mouth](docs/media/chapter-20-choir-rises.gif)
+
+That night Bryn salts the stew twice, tasting between, and Tollen hangs himself from a beam over the children and rings the hours very softly. **The third offer** is made to him, on the stair: "You could stop ringing." A name said aloud does nothing for a bell. Sera has to ring him, with her knuckles, and there are sixteen seconds to do it in; if nobody does, in the morning there is a hook in the beam and nothing on it. If Tollen has not been found yet, the offer waits for the night he is. End of Act III.
+
+![Chapter 20: the drowned pans, Bryn at the doors, the tide, a boy named, Lowen, the Choir, the voice on the stair, the end of the act](docs/media/chapter-20-clear-children.png)
+
 ![Chapter 14: Ottilie and the Concordance, Vespera, the fight beside her, the boss, Tollen in the bell, every name at once, the split, the Flood, the lamp](docs/media/chapter-14-breaking.png)
 
 ![The breaking, the Flood and the sinking](docs/media/the-breaking.gif)

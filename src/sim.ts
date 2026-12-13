@@ -506,6 +506,18 @@ export function fights(): Fight[] {
     }
   }
 
+  // Chapter 20, Saltmere's island: what comes in with the tide, for every company of three or four reunions. Bryn
+  // is in it from the doors.
+  for (let mask = 0; mask < 1 << ISLANDS.length; mask++) {
+    const before = ISLANDS.filter((_, i) => mask & (1 << i));
+    if (before.length < 3) continue;
+    const found = before.flatMap((o) => o.finds);
+    const co = SEA_ORDER.filter((k) => k === 'sera' || k === 'bryn' || found.includes(k));
+    const level = seaLevel(before.length);
+    const foes = ['saltwight', 'saltwight', 'saltcrab'];
+    add(`sea:saltmere:${foes.join('+')}@${before.length}:${co.join('+')}`, 'sea', level, foes, 'bell', inStreet(foes, level, () => seaCompany(co), undefined, co), co, groundAt('saltmere', 3), {}, before.length);
+  }
+
   // Every boss as the codex rehearses it: the company its chapter had (the four of Act I, or the five), at the level
   // the boss stands at there, on its own ground.
   for (const d of BOSS_ORDER) {
