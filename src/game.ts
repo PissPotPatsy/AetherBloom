@@ -167,7 +167,7 @@ export const belowSetup: { foes: string[]; lead: string; level?: number; place?:
 
 /** Who a fight on the road is against, and where: set by the journey before the fight starts. */
 /** Which boss a boss fight is against, where it came from, and the party's strength for a rehearsal. */
-export const bossSetup: { id: string; back: 'road' | 'codex' | 'map' | 'walk'; level?: number; company?: number; /** At sea: who is aboard, in order, joined with '+'. */ who?: string; asking?: boolean } = { id: 'hourkeeper', back: 'road' };
+export const bossSetup: { id: string; back: 'road' | 'codex' | 'map' | 'walk'; /** Things the story says that a boss needs to know. */ told?: string[]; level?: number; company?: number; /** At sea: who is aboard, in order, joined with '+'. */ who?: string; asking?: boolean } = { id: 'hourkeeper', back: 'road' };
 
 /** A level every hero fights at instead of their own (a codex rehearsal, the balance bench); 0 for their own. */
 export const partyLevel = { at: 0 };
@@ -514,6 +514,12 @@ export class Battle {
   endedByName = false;
   /** Who was given back by name in this fight, in order. */
   givenBack: string[] = [];
+  /** Names read off a foe that wears them (the Leviathan), in the order read. */
+  readOff: string[] = [];
+  /** Set while two of the party land a Together, so a foe can tell two voices from one (the First Name). */
+  together = false;
+  /** What the story says is true about this fight that a boss may need: 'ilm:last' (his name is on the Leviathan). */
+  told = new Set<string>();
   parries = 0;
   /** A blow that cannot miss in the dark (the lantern held right up to it). */
   private sure = false;
@@ -586,6 +592,7 @@ export class Battle {
     };
     if (encounter === 'boss') {
       const d = BOSSES[bossSetup.id];
+      for (const f of bossSetup.told ?? []) this.told.add(f);
       this.foeLevel = bossSetup.level ?? BOSS_AT[d.id];
       this.asking = !!bossSetup.asking && d.id === 'hesk2';
       // An island's boss can have someone beside the company who is not in it (Wren, rooted, at the Glass Reef).
@@ -1308,7 +1315,14 @@ export class Battle {
           p.pose = 'strike';
         }
       });
-      r.at(0.8, () => this.landTeam(actor, p, action.goal, action.target));
+      r.at(0.8, () => {
+        this.together = true;
+        try {
+          this.landTeam(actor, p, action.goal, action.target);
+        } finally {
+          this.together = false;
+        }
+      });
       r.at(1.35, () => {
         actor.pose = 'idle';
         p.pose = p.hp > 0 ? 'idle' : 'fallen';

@@ -7,7 +7,7 @@ import { drawHero } from './art';
  * something to bring up; then back up the rope before the light goes. If it goes first, Pell hauls her up by the
  * rope and what she had in her hand is left behind.
  */
-export type DiveKind = 'hamlet' | 'registry' | 'shards' | 'vell' | 'road';
+export type DiveKind = 'hamlet' | 'registry' | 'shards' | 'vell' | 'road' | 'deep';
 
 const hash = (x: number, y: number): number => {
   const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
@@ -25,6 +25,8 @@ function bottomLines(kind: DiveKind, name: string): string[] {
       return ['Bronze, in pieces the size of houses, lying where they fell. The lip of the Ever-Bell, with the dust washed off it.', 'One of the pieces is still humming. She can feel it in her teeth.'];
     case 'vell':
       return ['A street of Vell, lamp by lamp, and every one of them out. She knows whose each one was.', 'She does not read them. She has not the breath.'];
+    case 'deep':
+      return ['Nothing was ever built here. The floor of the aether, pale lines laid one over another, and letters drifted into ripples on it.', 'A shell, with a name worn so smooth inside it that it is only a shape now. She leaves it where it is.'];
     default:
       return ['A road, with its milestones. The lantern finds the next one, and the one after. It goes on down.'];
   }
@@ -142,6 +144,12 @@ export class Dive {
         if (k === 20 && up < 11) return ['|', INK.slate];
         if (k >= 19 && k <= 21 && up >= 11 && up <= 12) return [up === 12 ? '^' : 'O', INK.dust];
         if (k < 17 && up < 13) return [k >= 6 && k <= 9 && up < 6 ? ' ' : (k + up) % 3 === 0 ? '_' : ' ', k >= 6 && k <= 9 && up < 6 ? INK.ink : INK.dust];
+        return null;
+      }
+      case 'deep': {
+        // Open sea: the floor of the aether, lines of the first song, and loose letters drifted on them.
+        if (up % 2 === 0 && up < 5) return [hash(x, up) > 0.9 ? '~' : '-', up ? INK.dust : INK.bone];
+        if (up === 1 && hash(x, 7) > 0.86) return ['AEILNORSTV'[Math.floor(hash(x, 3) * 10)], INK.frost];
         return null;
       }
       default: {

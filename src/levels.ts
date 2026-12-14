@@ -237,7 +237,7 @@ export const TIER_LEVEL = [0, 3, 18, 38, 57];
 export const REGION_LEVEL: Record<string, number> = { reedways: 7, wilds: 9, downs: 10, saltmere: 13, orchard: 15, quire: 17, bellwold: 19 };
 
 /** The Act II bosses, by the chapter they stand in: Hesk at the Great Kiln (Ch 9), the Censor in the Stacks (Ch 12), the Concordance at the Bell (Ch 14). */
-export const BOSS_AT: Record<string, number> = { hesk: 11, censor: 18, concordance: 21 };
+export const BOSS_AT: Record<string, number> = { hesk: 11, censor: 18, concordance: 21, firstname: 90 };
 
 /** How much a creature's strength moves when it stands at a level other than its tier's: as much as a hero's would. */
 export function levelScale(fromLv: number, toLv: number): number {

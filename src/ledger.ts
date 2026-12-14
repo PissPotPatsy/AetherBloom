@@ -27,6 +27,43 @@ export interface NameDef {
 }
 
 export const NAMES: Record<string, NameDef> = {
+  // Chapter 23: names the Leviathan wears, read off it in the Ink Sea.
+  aubel: {
+    name: 'Aubel',
+    where: 'On the Leviathan, the Ink Sea',
+    tag: 'AUBEL \u00b7 LAMPWRIGHT \u00b7 LAMPWRIGHTS\u2019 ROW',
+    note: 'The lampwright who cut Sera her lamp and her name. She went out in the Oil Market. The piece of the serpent that was her came away like cooling wax.',
+  },
+  vesp_mother: {
+    name: 'Orla Vey',
+    where: 'On the Leviathan, the Ink Sea',
+    tag: 'ORLA VEY \u00b7 THE FEVER YEAR',
+    note: "Vespera's mother. Vespera sang her name every year at the Reading until the year she sang it backwards.",
+  },
+  vesp_father: {
+    name: 'Teague Vey',
+    where: 'On the Leviathan, the Ink Sea',
+    tag: 'TEAGUE VEY \u00b7 THE FEVER YEAR',
+    note: "Vespera's father. A ferryman's son who never went on the water.",
+  },
+  vesp_brother: {
+    name: 'Wil Vey',
+    where: 'On the Leviathan, the Ink Sea',
+    tag: 'LITTLE WIL \u00b7 THE FEVER YEAR \u00b7 SIX',
+    note: "Vespera's little brother, six. Everyone called him Little Wil, so that is how it was cut.",
+  },
+  ilm_whole: {
+    name: 'Ossian Vael Ilm',
+    where: 'On the Leviathan, the Ink Sea',
+    tag: 'OSSIAN VAEL ILM \u00b7 CANTOR \u00b7 DESERTED',
+    note: 'Ilm\u2019s whole name. The Choir unsang all of it but the last syllable when he left them. It washed up here with everything else, and was read into the lantern so it would not be lost.',
+  },
+  forty_one: {
+    name: 'The Forty-One',
+    where: 'On the Leviathan, the Ink Sea',
+    tag: 'FORTY-ONE \u00b7 PRESSED AT HESK \u00b7 SINCE THE WATER',
+    note: 'The forty-one Odalys pressed into brick at the Kiln after the Flood. Their names came up on her arm one by one, in her own hand; when they went, they washed up here with everything else. She read them off the serpent herself, every one.',
+  },
   // Chapter 11: Wren's mother, grafted into the Mother Pane. Only in the ledger if the grove was let go.
   ysolde: {
     name: 'Ysolde Ashgraft',

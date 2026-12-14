@@ -442,6 +442,17 @@ export const LORE: Record<string, Lore> = {
     ],
     armour: 'Its armour is names: blows do a third while it wears them. Read a name off it to peel one away.',
   },
+  firstname: {
+    what: 'The first thing ever sung, curled on the floor of the aether, a thread going up off it for every name since. Enormous, and very tired.',
+    why: 'Before there were names, everyone who would sang one sound together. They held it, and when they were gone the holding went on: ten thousand years. Pell was there, mouth shut.',
+    attacks: [
+      a('A Word of It', 'RADIANT 30 \u00b7 ONE', 'One syllable of it, at one of you.'),
+      a('It Turns Over', 'PHYS 16 \u00b7 ALL \u00b7 SLOW', 'The floor of the sea moves.'),
+      a('Ten Thousand Years', 'SLOW 2T \u00b7 ALL', 'How long it has been held, all at once.'),
+      a('The First Song', 'RADIANT 30 \u00b7 ALL', 'Awake: it draws breath, then sings. Guard.'),
+    ],
+    armour: 'Blows struck alone do half; two together land in full and more. Asleep (every third turn) it lies open. It cannot be named, and fire goes out on it after a turn.',
+  },
   everkept: {
     what: 'The weight itself, at the Sea’s Edge: every lamp, ash-stone, glass tree, bell, register page and salted body the world would not put down, fused into one shape that wants nothing ever to end.',
     why: 'It is not evil. It is love that would not let go, a thousand years of it. It speaks in every loving voice because every one of them helped make it.',

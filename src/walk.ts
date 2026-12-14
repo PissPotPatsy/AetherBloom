@@ -85,6 +85,10 @@ const CLIMATE: Record<string, WeatherSet> = {
   ring: { wind: 0.45, rain: 0, fog: 0.08, carry: 'ash' },
   pans: { wind: 0.55, rain: 0, fog: 0.05 },
   cellars: { wind: 0, rain: 0, fog: 0.14 },
+  // Under the Ink Sea: still water, clear.
+  deep: { wind: 0, rain: 0, fog: 0.05 },
+  // The Ink Sea: no wind; the eclipse's light is thick with it.
+  inksea: { wind: 0.08, rain: 0, fog: 0.1 },
   // The Choir: still air, and the sea's damp in it.
   nave: { wind: 0, rain: 0, fog: 0.08 },
   undercroft: { wind: 0, rain: 0, fog: 0.16 },
@@ -176,7 +180,7 @@ const PORTRAIT_OF: Record<string, PortraitKey> = {
  * the houses. The prologue is the first use: the city at dusk, the Reading in the Court, and the run.
  */
 
-export type StreetId = 'nave' | 'undercroft' | 'loft' | 'still' | 'kilnisle' | 'shards' | 'shoal' | 'row' | 'market' | 'steps' | 'court' | 'tower' | 'reedways' | 'tollhouse' | 'kilnhold' | 'moor' | 'parish' | 'ring' | 'pans' | 'cellars' | 'orchard' | 'motherpane' | 'canal' | 'registry' | 'stacks' | 'lanternroom' | 'belltown' | 'evertower';
+export type StreetId = 'deep' | 'inksea' | 'nave' | 'undercroft' | 'loft' | 'still' | 'kilnisle' | 'shards' | 'shoal' | 'row' | 'market' | 'steps' | 'court' | 'tower' | 'reedways' | 'tollhouse' | 'kilnhold' | 'moor' | 'parish' | 'ring' | 'pans' | 'cellars' | 'orchard' | 'motherpane' | 'canal' | 'registry' | 'stacks' | 'lanternroom' | 'belltown' | 'evertower';
 
 interface House {
   x: number;
@@ -230,6 +234,34 @@ const PEW_B: FolkStyle = { coat: INK.rose, trim: INK.ember, head: 'bun', hair: I
 const FERRY: FolkStyle = { coat: INK.panel, trim: INK.slate, head: 'hood', prop: 'pole' };
 
 const STREETS: Record<StreetId, Street> = {
+  // The First Name (side story): the floor of the aether under the Ink Sea.
+  deep: {
+    name: 'UNDER THE INK SEA',
+    width: 300,
+    houses: [],
+    lamps: [],
+    npcs: [],
+    spots: [
+      { id: 'd:pell', x: 16, label: 'Pell' },
+      { id: 'd:floor', x: 90, label: 'the floor' },
+      { id: 'd:threads', x: 170, label: 'threads of light' },
+    ],
+  },
+  // Chapter 23: the Ink Sea. Islands of loose letters under the red eclipse.
+  inksea: {
+    name: 'THE INK SEA',
+    width: 300,
+    houses: [],
+    lamps: [],
+    npcs: [],
+    spots: [
+      { id: 'd:boat', x: 8, label: 'Pell, and the Quiet' },
+      { id: 'd:vespera', x: 30, label: 'Vespera' },
+      { id: 'd:letters', x: 70, label: 'the letters' },
+      { id: 'd:half', x: 140, label: 'the waterline' },
+      { id: 'd:clear', x: 177, label: 'clear water' },
+    ],
+  },
   // Chapter 22: the Drowned Choir, risen. The nave (the narthex at its foot), the Undercroft under it, the organ loft.
   nave: {
     name: 'THE NAVE',
@@ -5100,6 +5132,491 @@ export class Walk {
     });
   }
 
+  // ------------------------------------------------------------------ The First Name (side story, after Chapter 23)
+
+  /**
+   * The First Name: Pell takes the Quiet down through the clear water to the floor of the aether, where the first
+   * thing ever sung has been held for ten thousand years. Pell tells his story on the way. Waking it is a fight met
+   * at level 90 (a superboss, for a company that has grown that far); leaving it sleeping is always allowed.
+   */
+  static firstName(company: HeroKey[], vespera: boolean): Walk {
+    const w = new Walk('bell');
+    w.street = 'deep';
+    w.light = 'night';
+    w.x = 22;
+    w.facing = 1;
+    w.named = true;
+    w.lantern = true;
+    w.bellStage = 110;
+    w.peal = 0;
+    w.vesperaX = -99;
+    w.isleLevel = 90;
+    if (vespera) w.flags.add('vesp:with');
+    for (const k of company) w.join(k);
+    w.placeCompany(w.x, 1);
+    w.figures = [];
+    audio.music('still');
+    w.quiet = true;
+    w.say(undefined, `Pell does not put the rope out. He sets the pole down into the clear water, leans on it, and the Quiet goes under: not sinking, only going down, the way a boat goes along.`);
+    w.say('PELL', `She was never a boat that floats. She’s a boat nothing has a name for. The water can’t tell she’s there.`, { left: 'pell', right: 'sera' });
+    w.say(undefined, `Under the Ink Sea the aether is clear and very deep. Letters go up past the hull like bubbles. A long way down there is a light, and the light is breathing.`);
+    w.say(undefined, `The Quiet settles on the floor of it as if on a shore.`);
+    w.act(() => {
+      w.quiet = false;
+    });
+    return w;
+  }
+
+  private firstTalk(id: string): void {
+    const again = this.flags.has(`fn:${id}`);
+    this.flags.add(`fn:${id}`);
+    const has = (k: HeroKey): boolean => this.followers.some((f) => f.key === k);
+    if (id === 'd:pell') {
+      if (this.flags.has('first:done')) return this.say('PELL', `Let’s go up. It’s lighter, going up.`, { left: 'pell', right: 'sera' });
+      if (again) {
+        this.say('PELL', `It’s tired, child. I can hear it from here. I always could.`, { left: 'pell', right: 'sera' });
+        this.queue.push({
+          kind: 'choice',
+          text: 'Go back up?',
+          options: ['Stay', 'Go back up'],
+          on: (i) => {
+            if (i === 1) this.act(() => this.leaveFirst());
+          },
+        });
+        return;
+      }
+      this.say('PELL', `I was there when it was sung. Not a ferryman then. Not anything. Nobody was anything.`, { left: 'pell', right: 'sera' });
+      this.say('PELL', `There was the aether, and all of us in it, and none of us had a name, because there was nothing to tell anyone apart from. Then some of us sang.`, { left: 'pell', right: 'sera' });
+      this.say('PELL', `Everyone who would, at once. One sound. It wasn’t anyone’s name: it was the name of there being someone. Everything after was sung off the end of it, the way you light a lamp off a lamp.`, { left: 'pell', right: 'sera' });
+      this.say('SERA', `And you didn’t sing.`, { left: 'sera', right: 'pell' });
+      this.say('PELL', `I didn’t want to be told apart. I stood at the back with the others who wouldn’t, and we kept our mouths shut, and we’ve been the Ferrymen ever since.`, { left: 'pell', right: 'sera' });
+      this.say('PELL', `They held it. You have to hold a thing you sing, or it goes. They held it so hard that when they were gone the holding went on without them. Ten thousand years. Nobody has ever once let it go.`, { left: 'pell', right: 'sera' });
+    } else if (id === 'd:floor') {
+      this.say(undefined, again ? `The pale lines, one over another, humming under her boots.` : `The floor of the aether is made of the first song: long pale lines laid one over another, like a stave nobody ever wrote notes on. Where Sera’s boots touch it, it hums.`);
+      if (!again && has('tollen')) this.say('TOLLEN', `(It’s the note under every bell I ever was. I didn’t know it had a bottom.)`, { left: 'tollen', right: 'sera' });
+    } else if (id === 'd:threads') {
+      this.say(undefined, again ? `Threads of light, going up into the dark. Some of them are hers.` : `Up close, things are coming off it: fine threads of light, going up into the dark, thousands of them. Every name ever sung was lit off one of those threads.`);
+      if (!again) this.say(undefined, `Sera finds one going up past her, thin as a hair, and knows it without being told. It is the one her own name hangs from.`);
+      if (!again && has('linnet')) this.say('LINNET', `(Mine is the thinnest thing I have ever seen. I could break it with a breath. I won’t.)`, { left: 'linnet', right: 'sera' });
+      if (!again && this.flags.has('vesp:with')) this.say('VESPERA', `I cut so many of these. I never once saw where they went.`, { left: 'vespera', exprL: 'sad', right: 'sera' });
+    }
+  }
+
+  /** Back up the clear water, with nothing woken. The side story stays open. */
+  private leaveFirst(): void {
+    this.say(undefined, `Pell leans on the pole, and the Quiet goes up the way it came down.`);
+    this.say('PELL', `It’ll be here. It isn’t going anywhere. That’s the whole trouble.`, { left: 'pell', right: 'sera' });
+    this.isleEnd();
+  }
+
+  private firstBeats(): void {
+    if (this.quiet || this.queue.length || this.fight || this.flags.has('first:done')) return;
+    if (this.x > 214 && !this.flags.has('fn:near')) {
+      this.flags.add('fn:near');
+      this.quiet = true;
+      this.say(undefined, `It is lying along the floor of the aether, curled, the way something sleeps that has been tired for a very long time. It is enormous. Sera cannot see the end of it.`);
+      this.say(undefined, `Its breathing is the whole sea going in and out. Every thread of light in the dark goes back to it.`);
+      this.say('PELL', `That’s it. That’s the first one. It doesn’t know us. It doesn’t know anything; it’s only held.`, { left: 'pell', right: 'sera' });
+      const low = this.followers.length ? Math.min(...this.followers.map((f) => inv.levels[f.key]?.lv ?? 1), inv.levels.sera?.lv ?? 1) : 1;
+      if (low < 80) this.say('PELL', `If you wake it, you fight it. You’re not grown enough for that yet. I wouldn’t. But it isn’t mine to say.`, { left: 'pell', right: 'sera' });
+      this.queue.push({
+        kind: 'choice',
+        text: 'Wake it?',
+        options: ['Wake it', 'Let it sleep'],
+        on: (i) => {
+          if (i === 1) {
+            this.say(undefined, `Sera steps back from it. It goes on breathing.`);
+            this.act(() => {
+              this.flags.delete('fn:near');
+              this.x = 190;
+              this.placeCompany(this.x, -1);
+              this.quiet = false;
+            });
+            return;
+          }
+          this.say(undefined, `Sera lifts the lantern and says, out loud, the only thing anyone has ever said to it: nothing. A sound. The one sound.`);
+          this.say(undefined, `It opens one eye, and the eye is the size of the dark.`);
+          this.act(() => {
+            this.flags.add('fn:woke');
+            this.fight = { foes: ['firstname'], boss: 'firstname', lead: 'The first thing ever sung opens one eye.', sea: true, level: 90, ally: this.flags.has('vesp:with') ? 'vespera' : undefined };
+          });
+        },
+      });
+    }
+  }
+
+  private firstAfterFight(): void {
+    this.say(undefined, `It does not die. It can’t; it was the first thing that was. It stops holding itself up, and lies down along the floor of the aether, and the light in it goes the colour of a lamp turned low.`);
+    this.say('PELL', `There’s nobody left holding it but you. The lantern would take it. It’s been waiting for this one since the glass was cut.`, { left: 'pell', right: 'sera' });
+    this.queue.push({
+      kind: 'choice',
+      text: 'The first name.',
+      options: ['Hold it: into the lantern', 'Let it go'],
+      on: (i) => {
+        if (i === 0) {
+          this.say(undefined, `Sera holds the lantern up, and the first name goes into it, all of it. The lantern does not get heavier. It gets steadier, the way a flame does out of the wind.`);
+          this.say('PELL', `Somebody has to, I suppose. Better you than the dark.`, { left: 'pell', right: 'sera' });
+          this.act(() => {
+            this.flags.add('first:held');
+            inv.light = 100;
+          });
+        } else {
+          this.say(undefined, `Sera sets the lantern down on the stave and says nothing. For the first time in ten thousand years, nobody is holding it.`);
+          this.wait(1.6);
+          this.say(undefined, `It lets out one breath, the whole aether going out at once, and does not take another.`);
+          this.say(undefined, `Up above, everything is still there. Nothing needed it held after all. It only needed singing once.`);
+          this.say(undefined, `Pell puts his hood back. Under it, for a moment, there is a face, very old and quite ordinary. Then he puts the hood up again.`);
+          this.say('PELL', `Well. That’s that, then.`, { left: 'pell', right: 'sera' });
+          this.act(() => this.flags.add('first:let'));
+        }
+        this.say('PELL', `Feel the water? It’s lighter. Nothing’s holding the sea shut any more. The Quiet can go down anywhere now.`, { left: 'pell', right: 'sera' });
+        this.act(() => this.flags.add('first:done'));
+        this.isleEnd();
+      },
+    });
+  }
+
+  private firstHint(): string {
+    if (this.flags.has('first:done')) return '';
+    if (!this.flags.has('fn:d:pell')) return 'Pell, by the Quiet, has something to say.';
+    return 'At the far end, the light is breathing. Pell, by the Quiet, will take you back up.';
+  }
+
+  /** Under the Ink Sea: clear aether going down to a floor of pale lines, and the first name curled on it. */
+  private drawDeep(s: Screen, t: number, cam: number): void {
+    // Black overhead (the Ink Sea's underside), with the clear window they came down through; then down into deep blues.
+    // Dithered all the way down, not in bands: black under the ink, deepening blues, and the first name's own light
+    // coming up from the far end, so the water is lit from below where it lies.
+    const stops: number[] = [INK.ink, INK.panel, INK.slate];
+    const gx = 300 - cam;
+    for (let y = 3; y < FEET - 1; y++) for (let x = 0; x < COLS; x++) {
+      const v = Math.min(stops.length - 1.001, ((y - 3) / (FEET - 4)) * (stops.length - 1) * 1.15);
+      const i = Math.floor(v);
+      let bg = bayerAt(x, y) < v - i ? stops[i + 1] : stops[i];
+      const g = 1 - Math.hypot((x - gx) / 110, (y - 30) / 34);
+      if (g > 0) bg = bayerAt(x + 3, y) < g * 1.4 ? (bayerAt(x, y + 5) < g * 0.9 ? INK.lilac : INK.teal) : bg;
+      s.set(x, y, ' ', INK.ink, bg);
+    }
+    const wx0 = 20 - Math.round(cam * 0.25);
+    for (let y = 3; y < 6; y++) for (let x = wx0 - 9 + (y - 3) * 2; x <= wx0 + 9 - (y - 3) * 2; x++) if (x >= 0 && x < COLS) s.set(x, y, y === 3 ? '~' : ' ', INK.frost, INK.teal);
+    // Letters going up like bubbles.
+    for (let i = 0; i < 60; i++) {
+      const x = Math.floor((hash(i, 11) * 600 - cam * (0.3 + hash(i, 13) * 0.5)) % COLS + COLS) % COLS;
+      const y = FEET - 2 - Math.floor((t * (1 + hash(i, 17) * 2) + hash(i, 19) * 40) % 40);
+      if (y > 3) s.set(x, y, 'AEILMNORSTUV'[i % 12], hash(i, 23) > 0.7 ? INK.frost : INK.dust);
+    }
+    // Threads of light going up from the far end, thicker toward it.
+    for (let i = 0; i < 70; i++) {
+      const wx = 150 + Math.floor(hash(i, 29) * 190);
+      const x = wx - cam;
+      if (x < 0 || x >= COLS) continue;
+      const top = 4 + Math.floor(hash(i, 31) * 14);
+      for (let y = top; y < FEET - 1; y++) if ((y + i) % 3 && hash(wx, y) > 0.35 - (wx - 150) / 600) s.set(x, y, (y + Math.floor(t * 2)) % 6 ? ':' : '.', hash(i, 37) > 0.6 ? INK.paper : INK.bone);
+    }
+    // The floor: the first song, pale lines laid one over another.
+    for (let x = 0; x < COLS; x++) {
+      const wx = x + cam;
+      for (let y = FEET - 1; y < 48; y++) {
+        const line = (y - (FEET - 1)) % 2 === 0;
+        s.set(x, y, line ? (hash(wx, y) > 0.92 ? '~' : '-') : ' ', (y + Math.floor(wx / 9)) % 3 ? INK.bone : INK.frost, INK.panel);
+      }
+    }
+    // The Quiet, resting on the floor, and Pell beside her.
+    for (let d = 0; d < 18; d++) {
+      const x = 2 + d - cam;
+      if (x < 0 || x >= COLS) continue;
+      s.set(x, FEET - 3, d === 0 || d === 17 ? (d ? '/' : '\\') : '_', INK.brass, INK.panel);
+      s.set(x, FEET - 2, ' ', INK.ink, INK.brass);
+    }
+    if (14 - cam > -12 && 14 - cam < COLS) drawFolk(s, 14 - cam, FEET - FOLK_H, t, { coat: INK.panel, trim: INK.slate, head: 'hood', prop: 'pole' }, false, 'PELL');
+    // The first name, curled at the far end, breathing: drawn while it is asleep and not being fought.
+    if (!this.fight) {
+      const done = this.flags.has('first:done');
+      const cx = 300 - cam;
+      const cy = 30;
+      const br = Math.sin(t * (done ? 0.2 : 0.5)) * (done ? 0.5 : 1.5);
+      const rx = 52 + br;
+      const ry = 18 + br * 0.4;
+      for (let y = 8; y < FEET - 1; y++) for (let x = Math.max(0, Math.floor(cx - rx)); x < Math.min(COLS, Math.ceil(cx + rx)); x++) {
+        const d = Math.hypot((x - cx) / rx, (y - cy) / ry);
+        if (d > 1) continue;
+        // A curl, not rings: the groove winds in toward the heart, the way something sleeps wrapped round itself.
+        const a = Math.atan2((y - cy) / ry, (x - cx) / rx) / (Math.PI * 2);
+        const groove = ((d * 4.5 - a + t * 0.02) % 1 + 1) % 1 < 0.16;
+        const bg = groove ? (d < 0.5 ? INK.lilac : INK.plum) : d < 0.3 ? (done ? INK.bone : INK.paper) : d < 0.62 ? INK.bone : d < 0.86 ? INK.lilac : bayerAt(x, y) < (1 - d) * 6 ? INK.lilac : INK.plum;
+        s.set(x, y, groove && hash(x, y) > 0.8 ? '~' : ' ', INK.paper, bg);
+      }
+      // Its eye, shut: a line far up on the curl.
+      for (let d = -4; d <= 4; d++) if (cx - 22 + d >= 0 && cx - 22 + d < COLS) s.set(cx - 22 + d, cy - 9, '-', INK.plum, INK.bone);
+      if (cx > -60 && cx < COLS + 60) light.add(cx, cy, 46, done ? 0.4 : 0.75, 0.06 * Math.sin(t * 0.5));
+    }
+    // Vespera, a little behind the company, if she came down with them.
+    if (this.flags.has('vesp:with') && !this.fight) {
+      const rear = this.followers.reduce((m, f) => (this.facing > 0 ? Math.min(m, f.w.x) : Math.max(m, f.w.x)), this.x);
+      const vx = Math.round(rear - this.facing * 16) - cam;
+      if (vx > -30 && vx < COLS) drawFoe(s, 'vespera1', vx, FEET - 28, t, 'idle');
+    }
+  }
+
+  // ------------------------------------------------------------------ Chapter 23: The Ink Sea
+
+  /**
+   * Chapter 23: the Ink Sea, under the red eclipse, where unmade names wash up. The Quiet goes out over black water
+   * to islands of loose letters; Vespera is with them, and fights beside them on her own. The Leviathan rises, and is
+   * read: every name the company knows on it peels a piece away.
+   */
+  static inkSea(company: HeroKey[], level: number, ilmLast: boolean, unmade = false): Walk {
+    const w = new Walk('bell');
+    w.street = 'inksea';
+    w.light = 'dusk';
+    w.x = 12;
+    w.facing = 1;
+    w.named = true;
+    w.lantern = true;
+    for (const f of ['aubel', 'dace', 'cake']) w.flags.add(f);
+    if (ilmLast) w.flags.add('ilm:last');
+    if (unmade) w.flags.add('unmade:all');
+    w.bellStage = 100;
+    w.peal = 0;
+    w.vesperaX = -99;
+    w.isleLevel = level;
+    for (const k of company) w.join(k);
+    w.placeCompany(w.x, 1);
+    w.figures = [];
+    audio.music('vespera');
+    w.quiet = true;
+    w.say(undefined, `Past the river’s mouth the sea goes black. Not dark: black, the way ink is, and it takes the oar the way ink would. Overhead the sun has a disc across it, and the light that gets round the edge is red.`);
+    w.say('PELL', `I’ve never been out this far. Nobody has. There’s no fare out here. Nobody to pay it.`, { left: 'pell', right: 'sera' });
+    w.say(undefined, `There are islands, low ones, and they are made of letters: loose letters, washed up and drifted together, the way wrack does on a beach.`);
+    w.say('VESPERA', `This is where they come. Everything I ever unsang. I never came to look.`, { left: 'vespera', right: 'sera' });
+    w.act(() => {
+      w.quiet = false;
+    });
+    return w;
+  }
+
+  private inkTalk(id: string): void {
+    const again = this.flags.has(`ink2:${id}`);
+    this.flags.add(`ink2:${id}`);
+    const has = (k: HeroKey): boolean => this.followers.some((f) => f.key === k);
+    if (id === 'd:boat') {
+      this.say(undefined, `Pell, holding the Quiet against an island of letters with the pole. The ink won’t let go of it.`);
+      this.act(() => {
+        this.done = true;
+        this.fadeDir = 1;
+        this.pending = () => this.onDone?.();
+      });
+    } else if (id === 'd:letters') {
+      this.say(undefined, again ? `Letters, drifted together. An M, a lot of Es.` : `Sera puts her hand into the letters. They are cold, and they hold the shapes of hands that cut them: a lamp-maker’s A, a clerk’s R, an E burned into stone.`);
+      if (!again) this.say(undefined, `None of them spells anything. They were names once, all of them, and then they were unsung, and this is what is left: the letters, and no one to be them.`);
+      // Nobody held them in the Choir: some of what the song took from the company washed up here.
+      if (!again && this.flags.has('unmade:all')) {
+        this.say(undefined, `Some of them are still warm. An S with a lamp-maker’s serif. A B, an R, a Y, in a hand Sera knows. Bits of the company, come out here on the tide after the Choir, when nobody was there to hold them.`);
+        this.say('SERA', `Those are ours.`, { left: 'sera' });
+        this.say(undefined, `She takes them, all she can find, and puts them in the lantern. They do not make anyone whole. They are not lost, either.`);
+        this.act(() => this.flags.add('ink:kept'));
+      }
+    } else if (id === 'd:half') {
+      this.say(undefined, `At the waterline the letters are moving, crawling together into half-words: MAR, ELLI, SOM. Trying to be someone again, and not knowing who.`);
+      if (!again && has('linnet')) this.say('LINNET', `(I could finish some of them. I have the other halves. That is a terrible thing to know.)`, { left: 'linnet', right: 'sera' });
+    } else if (id === 'd:vespera') {
+      if (this.flags.has('ink:done')) return this.say('VESPERA', this.flags.has('vesp:grief') ? `I keep saying their names, under my breath. To see if it still hurts. It does.` : `I keep feeling I’ve put something down. I can’t see what.`, { left: 'vespera', right: 'sera' });
+      this.say('VESPERA', again ? `I’m only walking beside you. You don’t have to keep looking round to see if I’m still here.` : `I sang a city out from under itself. I remember doing it. I don’t remember why it seemed so kind.`, { left: 'vespera', right: 'sera', exprL: 'sad' });
+      if (!again) this.say('VESPERA', `I had people. I can feel the shape of where they were. Like a tooth that’s gone.`, { left: 'vespera', right: 'sera', exprL: 'sad' });
+    } else if (id === 'd:clear') {
+      if (again) return this.say(undefined, `The clear water, going down. A long way down, there is a light.`);
+      this.say(undefined, `In one place the ink is clear, a circle of it, like a window. Under it the water goes down a very long way, and at the bottom something is lit.`);
+      this.say(undefined, `The First Score pointed here. The place where the first name was said: not held, not unsung, only said, once, and still there.`);
+      if (this.flags.has('first:score')) this.say('SERA', `It’s what the Score was pointing at.`, { left: 'sera' });
+      this.say('PELL', `Not today. Too deep for one breath of light. Some day, maybe.`, { left: 'pell', right: 'sera' });
+      this.act(() => this.flags.add('first:open'));
+    }
+  }
+
+  private inkBeats(): void {
+    if (this.quiet || this.queue.length || this.fight) return;
+    if (this.x > 110 && !this.flags.has('ink:kin')) {
+      this.flags.add('ink:kin');
+      this.quiet = true;
+      this.say(undefined, `The half-words have noticed the lantern. They come up out of the ink toward it, the way the Echoes did in Vell, wanting to be read.`);
+      this.act(() => {
+        this.fight = { foes: ['letterkin', 'letterkin'], lead: 'Letters crawl up out of the ink toward the lantern.', sea: true, level: this.isleLevel, ally: 'vespera' };
+      });
+      return;
+    }
+    if (this.x > 196 && this.flags.has('ink:kinDone') && !this.flags.has('ink:brood')) {
+      this.flags.add('ink:brood');
+      this.quiet = true;
+      this.say(undefined, `Something the length of a boat goes under the Quiet, and then several smaller somethings, written all over, come up the side of the island.`);
+      this.act(() => {
+        this.fight = { foes: ['brood', 'brood', 'letterkin'], lead: 'The Leviathan’s brood come up out of the ink.', sea: true, level: this.isleLevel, ally: 'vespera' };
+      });
+      return;
+    }
+    if (this.x > 250 && this.flags.has('ink:broodDone') && !this.flags.has('ink:lev')) {
+      this.flags.add('ink:lev');
+      this.quiet = true;
+      this.act(() => audio.music(null));
+      this.say(undefined, `The ink heaves. Out of it, under the red eclipse, a serpent rises, written all over in names, coil after coil of them, more than the sea has room for.`);
+      this.say(undefined, `Some of them you know.`);
+      this.say('VESPERA', `I made that. One name at a time, for nine years.`, { left: 'vespera', exprL: 'sad', right: 'sera' });
+      this.act(() => {
+        this.fight = { foes: ['leviathan'], boss: 'leviathan', lead: 'The Leviathan rises out of the Ink Sea.', sea: true, level: this.isleLevel, ally: 'vespera' };
+      });
+    }
+  }
+
+  private inkAfterFight(): void {
+    const read = (id: string): boolean => this.flags.has(`read:${id}`);
+    if (this.flags.has('ink:lev')) return this.afterLeviathan();
+    if (this.flags.has('ink:brood')) {
+      this.flags.add('ink:broodDone');
+      this.say(undefined, `They go back under. The big one does not come up. Not yet.`);
+    } else {
+      this.flags.add('ink:kinDone');
+      this.say(undefined, `The letters fall apart again on the shingle of other letters, and lie still.`);
+    }
+    void read;
+    this.act(() => (this.quiet = false));
+  }
+
+  private afterLeviathan(): void {
+    const read = (id: string): boolean => this.flags.has(`read:${id}`);
+    const family = read('vesp_mother') && read('vesp_father') && read('vesp_brother');
+    this.say(undefined, `The Leviathan goes down into the ink in pieces, coil by coil, and the letters it was made of spread out on the black water like a slick, and go still.`);
+    if (read('dace')) this.say(undefined, `Far behind them, on a stair in the Drowned Choir, a lamp-pole falls over. Somewhere, a boy’s voice says: Sera. You ran.`);
+    if (read('ilm_whole')) {
+      this.say(undefined, `In the lantern, among all the others, three words burn that were not there this morning. Ossian Vael Ilm. Sera did not let them go out over the water. She is not going to.`);
+      this.act(() => this.flags.add('ilm_name'));
+    } else if (this.flags.has('ilm:last')) this.say(undefined, `Somewhere in the slick, among the loose letters, is what was left of Ilm’s name. Nobody read it. The ink closes over it.`);
+    // The forty-one, read off it by the one who pressed them.
+    if (read('forty_one') && this.followers.some((f) => f.key === 'odalys')) {
+      this.say(undefined, `Odalys is sitting on the shingle of letters with her sleeve rolled up. The skin of her arm is her own, wrist to shoulder.`);
+      this.say('ODALYS', `I said them. All of them. I thought they would come back up on me after. They didn’t.`, { left: 'odalys', right: 'sera' });
+      this.say('PELL', `There was never a fare on those. You paid it anyway.`, { left: 'pell', right: 'odalys' });
+      this.act(() => this.flags.add('odalys:said'));
+    }
+    if (family) {
+      this.say(undefined, `Vespera is sitting in the bottom of the Quiet with her hands over where her face was.`);
+      this.say('VESPERA', `Orla. Teague. Little Wil.`, { left: 'vespera', exprL: 'sad', right: 'sera' });
+      this.say('VESPERA', `Oh. It’s heavy. I’d forgotten it was heavy because I loved them.`, { left: 'vespera', exprL: 'sad', right: 'sera' });
+      this.wait(1.6);
+      this.say('SERA', `You could put it down again. Nobody would blame you. I wouldn’t.`, { left: 'sera', right: 'vespera' });
+      this.say('VESPERA', `No. I’ll carry it. It’s the only thing of theirs I have.`, { left: 'vespera', right: 'sera' });
+      this.act(() => this.flags.add('vesp:grief'));
+    } else {
+      this.say(undefined, `Vespera watches the letters spread on the water. Some of them were hers. She does not know which, and does not ask.`);
+    }
+    this.act(() => {
+      this.flags.add('ink:done');
+      audio.music('sera');
+    });
+    this.wait(1.2);
+    this.say(undefined, `East of here the black water runs to an edge, and over the edge the aether is rising like a tide that has forgotten how to stop. The Sea’s Edge.`);
+    this.say('PELL', `I’ll take you to it. I won’t take you over.`, { left: 'pell', right: 'sera' });
+    this.isleEnd();
+  }
+
+  private inkHint(): string {
+    if (this.flags.has('ink:done')) return '';
+    if (!this.flags.has('ink:kinDone')) return 'Islands of loose letters. Vespera is with the company.';
+    if (!this.flags.has('ink:broodDone')) return 'Further out, the islands are moving.';
+    return 'Something very large is under the ink, at the far end.';
+  }
+
+  /** The Ink Sea: black water under a red eclipse, and islands of loose letters. */
+  private drawInkSea(s: Screen, t: number, cam: number): void {
+    // The sky: red at the rim, black overhead, and the eclipsed sun with its corona.
+    // Bands from black overhead to ember at the rim, each seam dithered into the next so they do not read as stripes.
+    const bands: Array<[number, number]> = [[7, INK.ink], [11, INK.panel], [15, INK.plum], [19, INK.rose], [22, INK.ember]];
+    for (let b = 0, y = 3; b < bands.length; b++) {
+      const [to, ink] = bands[b];
+      const next = bands[b + 1]?.[1];
+      for (; y < to; y++) for (let x = 0; x < COLS; x++) {
+        const seam = next !== undefined && y === to - 1 && (x + y) % 2 === 0;
+        const near = next !== undefined && y === to - 2 && hash(x, y) > 0.8;
+        s.set(x, y, seam ? ':' : near ? '.' : ' ', next ?? ink, ink);
+      }
+    }
+    const sx = 116 - Math.round(cam * 0.04);
+    const sy = 9;
+    for (let y = 3; y < 18; y++) for (let x = sx - 16; x <= sx + 16; x++) {
+      if (x < 0 || x >= COLS) continue;
+      const r = Math.hypot((x - sx) / 2, y - sy);
+      if (r < 3.4) s.set(x, y, ' ', INK.ink, INK.ink);
+      else if (r < 4.4) s.set(x, y, (Math.floor(t * 3) + x + y) % 3 === 0 ? '*' : ' ', INK.gold, INK.ember);
+      else if (r < 6.5 && hash(x, y + Math.floor(t)) > 0.55) s.set(x, y, '.', INK.rose);
+    }
+    light.add(sx, sy, 20, 0.5, 0.04 * Math.sin(t * 2));
+    // The sea: black, flat, with dull red where the eclipse catches it.
+    for (let y = 22; y < 48; y++) for (let x = 0; x < COLS; x++) {
+      const wx = x + Math.round(cam * (0.3 + (y - 22) / 40));
+      const glint = hash(Math.floor((wx + t * 2) / 2), y) > (y < 26 ? 0.9 : 0.96);
+      s.set(x, y, glint ? '-' : ' ', y < 26 ? INK.rose : INK.plum, INK.ink);
+    }
+    // Far off, letters floating on the water.
+    for (let i = 0; i < 46; i++) {
+      const x = Math.floor((hash(i, 3) * 900 - cam * 0.5 + t * 1.5) % COLS);
+      const y = 23 + Math.floor(hash(i, 5) * 10);
+      if (x >= 0 && x < COLS) s.set(x, y, 'AEIMNORSTLV'[i % 11], hash(i, 7) > 0.5 ? INK.dust : INK.slate, INK.ink);
+    }
+    // The islands of letters the company walks on: low heaps, with the clear water between two of them.
+    const ground = (wx: number): number => {
+      if (wx > 168 && wx < 186) return 99;
+      return FEET - 1 - Math.round(1.5 + Math.sin(wx * 0.07) * 1.2);
+    };
+    for (let x = 0; x < COLS; x++) {
+      const wx = x + cam;
+      const top = ground(wx);
+      if (top === 99) {
+        // The clear water: a window down, with a light a long way below.
+        for (let y = FEET - 2; y < 48; y++) {
+          const deep = y - (FEET - 2);
+          // Clear water going down: teal under the surface, darker below, and one far point of light at the bottom.
+          const point = y === 47 && Math.abs(wx - 177) < 1;
+          const bg = deep === 0 ? INK.teal : deep < 2 ? INK.slate : INK.panel;
+          s.set(x, y, deep === 0 ? '~' : point ? '*' : hash(wx, y + Math.floor(t * 2)) > 0.88 ? '.' : ' ', point ? INK.paper : INK.frost, bg);
+        }
+        continue;
+      }
+      for (let y = top; y < 48; y++) {
+        const h = hash(wx, y);
+        s.set(x, y, 'ABCDEFGHIKLMNOPRSTUVWY'[Math.floor(h * 22)], h > 0.7 ? INK.bone : h > 0.35 ? INK.dust : INK.slate, y === top ? INK.panel : INK.ink);
+      }
+    }
+    light.add(177 - cam, FEET + 2, 10, this.flags.has('first:open') ? 0.9 : 0.5, 0.1 * Math.sin(t * 3));
+    // The Quiet, held against the first island.
+    const qx = 0 - cam;
+    for (let d = 0; d < 16; d++) {
+      const x = qx + d;
+      if (x < 0 || x >= COLS) continue;
+      s.set(x, FEET - 2, d === 0 || d === 15 ? (d ? '/' : '\\\\') : '_', INK.brass, INK.ink);
+      s.set(x, FEET - 1, ' ', INK.ink, INK.brass);
+    }
+    // Vespera, walking with them: a veil a little behind the company's line, not in it. Not while she is in a fight.
+    if (!this.fight) {
+      const rear = this.followers.reduce((m, f) => (this.facing > 0 ? Math.min(m, f.w.x) : Math.max(m, f.w.x)), this.x);
+      const vx = Math.round(rear - this.facing * 16) - cam;
+      if (vx > -30 && vx < COLS) drawFoe(s, 'vespera1', vx, FEET - 28, t, 'idle');
+    }
+    // The Leviathan, before it is fought: three humps of written serpent far out, rising and going under.
+    if (this.flags.has('ink:kinDone') && !this.flags.has('ink:lev')) {
+      const letters = 'OSSIANVAELDACEAUBELORLATEAGUEWIL';
+      for (let k = 0; k < 3; k++) {
+        const cx = 120 + k * 14 - Math.round(cam * 0.35);
+        const rise = 2.6 + Math.sin(t * 0.7 + k * 1.3) * 1.2;
+        for (let d = -6; d <= 6; d++) {
+          const x = cx + d;
+          if (x < 0 || x >= COLS) continue;
+          const top = Math.round(23.5 - rise * Math.sqrt(Math.max(0, 1 - (d / 6.5) ** 2)));
+          // Only the arch shows: its written back, and a dark band of body under it; the ink hides the rest.
+          s.set(x, top, letters[(k * 13 + d + 6) % letters.length], INK.bone, INK.plum);
+          if (top + 1 <= 23) s.set(x, top + 1, hash(x, k) > 0.7 ? '.' : ' ', INK.lilac, INK.panel);
+        }
+      }
+    }
+  }
+
   // ------------------------------------------------------------------ Chapter 22: The Drowned Choir
 
   /** Chapter 22: which syllable of her name is being sung (-1: not yet), and whether the song is still running. */
@@ -7130,6 +7647,8 @@ export class Walk {
 
   private bellTalk(id: string): void {
     const o = !this.odalysAway;
+    if (this.bellStage >= 110) return this.firstTalk(id);
+    if (this.bellStage >= 100) return this.inkTalk(id);
     if (this.bellStage >= 90) return this.choirTalk(id);
     if (this.bellStage >= 80) return this.stillTalk(id);
     if (this.bellStage >= 70) return this.clearTalk(id);
@@ -7318,6 +7837,8 @@ export class Walk {
 
   private bellAfterFight(): void {
     this.fight = null;
+    if (this.bellStage >= 110) return this.firstAfterFight();
+    if (this.bellStage >= 100) return this.inkAfterFight();
     if (this.bellStage >= 90) return this.choirAfterFight();
     if (this.bellStage >= 80) return;
     if (this.bellStage >= 70) return this.clearAfterFight();
@@ -7362,6 +7883,8 @@ export class Walk {
 
   private bellBeats(): void {
     if (this.busy || this.fadeDir !== 0 || this.fight || this.request) return;
+    if (this.bellStage >= 110) return this.firstBeats();
+    if (this.bellStage >= 100) return this.inkBeats();
     if (this.bellStage >= 90) return this.choirBeats();
     if (this.bellStage >= 80) return this.stillBeats();
     if (this.bellStage >= 70) return this.clearBeats();
@@ -7422,6 +7945,8 @@ export class Walk {
   }
 
   private bellHint(): string {
+    if (this.bellStage >= 110) return this.firstHint();
+    if (this.bellStage >= 100) return this.inkHint();
     if (this.bellStage >= 90) return this.choirHint();
     if (this.bellStage >= 80) return this.stillHint();
     if (this.bellStage >= 70) return this.flags.has('clear:done') ? '' : this.street === 'cellars' ? (this.flags.has('cl:niece') ? '' : this.flags.has('cl:named') ? 'Bryn has gone on down the cellar, to the last salt-box.' : 'Isk Marrow, among the salt-boxes.') : this.flags.has('cl:tide') ? 'The Brine-House doors.' : 'The Brine-House, on its rise at the far end of the pans.';
@@ -9601,6 +10126,8 @@ export class Walk {
     else if (this.street === 'pans') this.drawPans(s, t, cam);
     else if (this.street === 'still') this.drawStill(s, t, cam);
     else if (this.street === 'nave' || this.street === 'undercroft' || this.street === 'loft') this.drawChoir(s, t, cam);
+    else if (this.street === 'inksea') this.drawInkSea(s, t, cam);
+    else if (this.street === 'deep') this.drawDeep(s, t, cam);
     else if (this.street === 'cellars') this.drawCellars(s, t, cam);
     else if (this.street === 'orchard') this.drawOrchard(s, t, cam);
     else if (this.street === 'motherpane') this.drawMotherPane(s, t, cam);
@@ -9660,6 +10187,8 @@ export class Walk {
     else if (this.street === 'pans') this.drawPans(s, t, cam);
     else if (this.street === 'still') this.drawStill(s, t, cam);
     else if (this.street === 'nave' || this.street === 'undercroft' || this.street === 'loft') this.drawChoir(s, t, cam);
+    else if (this.street === 'inksea') this.drawInkSea(s, t, cam);
+    else if (this.street === 'deep') this.drawDeep(s, t, cam);
     else if (this.street === 'cellars') this.drawCellars(s, t, cam);
     else if (this.street === 'orchard') this.drawOrchard(s, t, cam);
     else if (this.street === 'motherpane') this.drawMotherPane(s, t, cam);
@@ -10687,7 +11216,7 @@ export class Walk {
     s.text(8, 1, this.named ? 'SERA VELL' : '\u2014', this.named && this.unsung < 0.3 ? INK.gold : this.named ? INK.dust : INK.bone);
     const title = this.nightT > 0 ? 'THE LETHE-VELL' : this.street === 'tower' ? TOWER_FLOORS[towerFloor(this.x)].name.replace('THE CLOCK TOWER \u00b7 ', '') : st.name;
     s.text(Math.floor((COLS - title.length) / 2), 1, title, INK.bone);
-    const right = this.quiet ? '' : this.mode === 'old' && this.old ? `AN OLD PLACE \u00b7 DANGER ${this.old.level}` : this.mode === 'downs' ? 'CHAPTER 9 \u00b7 THE EMBER DOWNS' : this.mode === 'salt' ? 'CHAPTER 10 \u00b7 SALTMERE' : this.mode === 'glass' ? 'CHAPTER 11 \u00b7 THE GLASS ORCHARD' : this.mode === 'quire' ? 'CHAPTER 12 \u00b7 QUIRE' : this.mode === 'bell' ? (this.bellStage >= 90 ? 'CHAPTER 22 \u00b7 THE DROWNED CHOIR' : this.bellStage >= 80 ? 'CHAPTER 21 \u00b7 THE STILL' : this.bellStage >= 70 ? 'CHAPTER 20 \u00b7 THE CLEAR CHILDREN' : this.bellStage >= 60 ? 'CHAPTER 19 \u00b7 THE BELL SHARDS' : this.bellStage === 51 ? 'THE GLASS REEF, AFTERWARDS' : this.bellStage >= 50 ? 'CHAPTER 18 \u00b7 THE GLASS REEF' : this.bellStage >= 40 ? 'CHAPTER 17 \u00b7 THE DROWNED REGISTRY' : this.bellStage === 31 ? 'THE KILN ISLAND, AFTERWARDS' : this.bellStage >= 30 ? 'CHAPTER 16 \u00b7 THE KILN ISLAND' : this.bellStage >= 20 ? 'CHAPTER 15 \u00b7 THE SHOAL' : this.bellStage >= 10 ? 'CHAPTER 14 \u00b7 THE BREAKING OF THE BELL' : 'CHAPTER 13 \u00b7 THE BELLWOLD') : this.mode === 'reed' ? 'CHAPTER 8 \u00b7 THE REEDWAYS' : this.mode === 'scene' ? this.sceneTitle : this.mode === 'fare' ? 'CHAPTER 2 \u00b7 THE FERRY STEPS' : this.mode === 'leave' ? 'CHAPTER 7 \u00b7 LEAVING VELL' : this.mode === 'tower' ? 'CHAPTER 5 \u00b7 THE CLOCK TOWER' : this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
+    const right = this.quiet ? '' : this.mode === 'old' && this.old ? `AN OLD PLACE \u00b7 DANGER ${this.old.level}` : this.mode === 'downs' ? 'CHAPTER 9 \u00b7 THE EMBER DOWNS' : this.mode === 'salt' ? 'CHAPTER 10 \u00b7 SALTMERE' : this.mode === 'glass' ? 'CHAPTER 11 \u00b7 THE GLASS ORCHARD' : this.mode === 'quire' ? 'CHAPTER 12 \u00b7 QUIRE' : this.mode === 'bell' ? (this.bellStage >= 110 ? 'THE FIRST NAME \u00b7 A SIDE STORY' : this.bellStage >= 100 ? 'CHAPTER 23 \u00b7 THE INK SEA' : this.bellStage >= 90 ? 'CHAPTER 22 \u00b7 THE DROWNED CHOIR' : this.bellStage >= 80 ? 'CHAPTER 21 \u00b7 THE STILL' : this.bellStage >= 70 ? 'CHAPTER 20 \u00b7 THE CLEAR CHILDREN' : this.bellStage >= 60 ? 'CHAPTER 19 \u00b7 THE BELL SHARDS' : this.bellStage === 51 ? 'THE GLASS REEF, AFTERWARDS' : this.bellStage >= 50 ? 'CHAPTER 18 \u00b7 THE GLASS REEF' : this.bellStage >= 40 ? 'CHAPTER 17 \u00b7 THE DROWNED REGISTRY' : this.bellStage === 31 ? 'THE KILN ISLAND, AFTERWARDS' : this.bellStage >= 30 ? 'CHAPTER 16 \u00b7 THE KILN ISLAND' : this.bellStage >= 20 ? 'CHAPTER 15 \u00b7 THE SHOAL' : this.bellStage >= 10 ? 'CHAPTER 14 \u00b7 THE BREAKING OF THE BELL' : 'CHAPTER 13 \u00b7 THE BELLWOLD') : this.mode === 'reed' ? 'CHAPTER 8 \u00b7 THE REEDWAYS' : this.mode === 'scene' ? this.sceneTitle : this.mode === 'fare' ? 'CHAPTER 2 \u00b7 THE FERRY STEPS' : this.mode === 'leave' ? 'CHAPTER 7 \u00b7 LEAVING VELL' : this.mode === 'tower' ? 'CHAPTER 5 \u00b7 THE CLOCK TOWER' : this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
     s.text(157 - right.length, 1, right, this.running ? INK.ember : INK.dust);
     s.hline(0, 2, COLS, '-', INK.slate);
   }

@@ -321,13 +321,14 @@ const inStreet = (foes: string[], level?: number, company?: () => number, ally?:
   belowSetup.names = undefined;
 };
 
-const atBoss = (id: string, o: { level?: number; company?: () => number; who?: HeroKey[]; asking?: boolean; ally?: 'wren' } = {}): (() => void) => () => {
+const atBoss = (id: string, o: { level?: number; company?: () => number; who?: HeroKey[]; asking?: boolean; ally?: 'wren' | 'vespera'; told?: string[] } = {}): (() => void) => () => {
   bossSetup.id = id;
   bossSetup.back = 'walk';
   bossSetup.level = o.level;
   bossSetup.company = o.company?.();
   bossSetup.who = o.who?.join('+');
   bossSetup.asking = !!o.asking;
+  bossSetup.told = o.told;
   belowSetup.ally = o.ally;
 };
 
@@ -342,6 +343,7 @@ function tidy(): void {
   bossSetup.company = undefined;
   bossSetup.asking = false;
   bossSetup.who = undefined;
+  bossSetup.told = undefined;
   bossSetup.back = 'codex';
 }
 
@@ -530,6 +532,28 @@ export function fights(): Fight[] {
       add(`sea:choir:${foes.join('+')}@${tag}`, 'sea', level, foes, 'bell', inStreet(foes, level, () => seaCompany(co), undefined, co), co, groundAt('choir', 4), foes[0] === 'vespera2' ? { boss: true } : {}, ISLANDS.length);
     }
     add(`sea:choir:voices@${tag}`, 'sea', level, ['voices'], 'boss', atBoss('voices', { level, company: () => seaCompany(co), who: co }), co, groundAt('choir', 4), { boss: true, named: true }, ISLANDS.length);
+  }
+
+  // Chapter 23, the Ink Sea: Ilm is gone by now, one way or the other; Vespera fights beside whoever is left.
+  for (let mask = 0; mask < 4; mask++) {
+    const gone = (['odalys', 'tollen'] as HeroKey[]).filter((_, i) => mask & (1 << i));
+    const co = SEA_ORDER.filter((k) => k !== 'ilm' && !gone.includes(k));
+    const level = seaLevel(ISLANDS.length) + 2;
+    const tag = `${ISLANDS.length}:${co.join('+')}`;
+    for (const foes of [['letterkin', 'letterkin'], ['brood', 'brood', 'letterkin']]) {
+      add(`sea:inksea:${foes.join('+')}@${tag}`, 'sea', level, foes, 'bell', inStreet(foes, level, () => seaCompany(co), 'vespera', co), co, groundAt('inksea', 4), {}, ISLANDS.length);
+    }
+    add(`sea:inksea:leviathan@${tag}`, 'sea', level, ['leviathan'], 'boss', atBoss('leviathan', { level, company: () => seaCompany(co), who: co, ally: 'vespera', told: ['ilm:last'] }), co, groundAt('inksea', 4), { boss: true }, ISLANDS.length);
+  }
+
+  // The First Name (side story after Chapter 23): a superboss, met at level 90 and judged there (bands.py SUPER);
+  // the same fight at 80 and 99 is played too, to see the climb to it, and judged only for crashes.
+  for (let mask = 0; mask < 4; mask++) {
+    const gone = (['odalys', 'tollen'] as HeroKey[]).filter((_, i) => mask & (1 << i));
+    const co = SEA_ORDER.filter((k) => k !== 'ilm' && !gone.includes(k));
+    for (const level of [80, 90, 99]) {
+      add(`sea:first:firstname@${level}:${co.join('+')}`, 'sea', level, ['firstname'], 'boss', atBoss('firstname', { level, company: () => seaCompany(co), who: co, ally: 'vespera' }), co, groundAt('inksea', 4), { boss: true }, ISLANDS.length);
+    }
   }
 
   // Every boss as the codex rehearses it: the company its chapter had (the four of Act I, or the five), at the level

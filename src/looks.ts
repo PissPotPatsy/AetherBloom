@@ -271,6 +271,13 @@ const KIN_LOOKS: Record<string, Look> = {
 /** Bosses, by move name. */
 const BOSS_LOOKS: Record<string, Look> = {
   'Ash on the Wind': L('gust', dust, ',', ember, true),
+  // The First Name: a syllable of it, the floor turning over, ten thousand years, its sleep, its breath, its song.
+  'A Word of It': L('script', paper, '*', lilac, true),
+  'Draws Breath': L('call', frost, '.', lilac),
+  'It Turns Over': L('tide', lilac, '~', bone, true),
+  Sleeps: L('veil', slate, '.', dust),
+  'Ten Thousand Years': L('sink', bone, '#', plum, true),
+  'The First Song': L('nova', paper, '*', gold, true),
   Bite: L('jaws', bone, 'v', paper, true),
   Blots: L('sink', plum, '%', panel, true),
   Brand: L('stamp', ember, '^', paper, true),

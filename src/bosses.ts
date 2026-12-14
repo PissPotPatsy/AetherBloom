@@ -554,6 +554,50 @@ function paintLeviathan(f: Fine, u: BossPaint): void {
   for (let x = 0; x < 84; x += 2) if (s1(u.t * 2 + x * 0.4) > -0.3) f.plot(ox + x, oy + 92, INK.rose);
 }
 
+/** The First Name: the first thing ever sung, curled on the floor of the aether like something asleep. Threads of light
+ * go up off it: every name since was lit off one. Its eye opens when it wakes; while it sleeps, it breathes. */
+function paintFirstName(f: Fine, u: BossPaint): void {
+  const ox = u.x * 2;
+  const oy = u.y * 4;
+  const s = u.s;
+  const asleep = (s.sleep ?? 0) > 0;
+  const awake = (s.awake ?? 0) > 0;
+  const breath = s1(u.t * (asleep ? 0.5 : 0.9)) * (asleep ? 3 : 1.5) + (u.pose === 'cast' ? 3 : 0);
+  // The body: a great curl, ring inside ring, pale at the heart where it was sung hardest.
+  const cx = ox + 46;
+  const cy = oy + 68;
+  const rx = 42 + breath;
+  const ry = 30 + breath * 0.6;
+  f.ellipse(cx, cy, rx, ry, (x, y) => {
+    const d = Math.hypot((x - cx) / rx, (y - cy) / ry);
+    const ring = Math.floor(d * 7 + u.t * (awake ? 0.6 : 0.2)) % 3;
+    if (d < 0.28) return asleep ? INK.bone : INK.paper;
+    if (d < 0.55) return ring === 0 ? INK.paper : INK.bone;
+    if (d < 0.8) return ring === 0 ? INK.bone : INK.lilac;
+    return ring === 0 ? INK.lilac : INK.plum;
+  });
+  // The curl's tail, wrapped round under it.
+  for (let i = 0; i < 30; i++) {
+    const a = i / 30;
+    f.ellipse(cx + 40 - a * 70, cy + 24 - s1(a * Math.PI) * 6, 7 - a * 4, 5 - a * 3, a > 0.5 ? INK.plum : INK.lilac);
+  }
+  // The eye, far up on the curl: shut, a line; open, gold, and it looks at you.
+  const ex = cx - 18;
+  const ey = cy - 16;
+  if (asleep || (!awake && u.pose === 'idle')) f.line(ex - 6, ey, ex + 6, ey, INK.plum);
+  else {
+    f.ellipse(ex, ey, 7, awake ? 4 : 2.5, INK.gold);
+    f.ellipse(ex + (u.pose === 'strike' ? 1 : 0), ey, 2, awake ? 3 : 2, INK.ink);
+  }
+  f.outline(INK.ink);
+  // The threads going up off it, thin and many: drawn after the outline, so they stay threads and not a fence.
+  for (let i = 0; i < 22; i++) {
+    const x = ox + 10 + ((i * 37) % 72) + s1(u.t * 0.4 + i) * 1.5;
+    const top = oy + 2 + ((i * 13) % 18);
+    for (let y = top; y < oy + 44; y += 3) if ((y + i) % 5) f.plot(x + s1(y * 0.2 + i) * 0.8, y, (i + y) % 7 === 0 ? INK.paper : INK.bone);
+  }
+}
+
 /** The Everkept: the weight itself, everything the world would not put down, fused. Its phase lights its layer. */
 function paintEverkept(f: Fine, u: BossPaint): void {
   const ox = u.x * 2;
@@ -986,13 +1030,23 @@ export const BOSSES: Record<string, BossDef> = {
   },
   leviathan: {
     id: 'leviathan', hush: 0.25, name: 'The Leviathan', short: 'LEVIATHAN', role: 'A serpent of every unmade name', actNo: 4, place: 'inksea', where: 'The Ink Sea',
-    lead: 'Out of the black water, under the red eclipse, a serpent rises written all over in names. Some of them you know.', w: 44, h: 25, stats: [3456, 121, 36, 121, 34, 20], aff: { radiant: 1.4 }, death: 'unravel',
+    lead: 'Out of the black water, under the red eclipse, a serpent rises written all over in names. Some of them you know.', w: 44, h: 25, stats: [5011, 103, 36, 103, 34, 20], aff: { radiant: 1.4 }, death: 'unravel',
     tell: 'It rears its head back before it bites; it opens its mouth of half-words before it speaks.',
-    note: 'Its armour is names: while it wears them, blows do a third. Read a name you know off it (Name, to it) and that piece peels away with a blaze of light. Among them: Dace Rook, Aubel, Ellis Ferrow, and Vespera’s family.',
+    note: 'Its armour is names: while it wears them, blows do a third. Read a name you know off it (Name, to it) and that piece peels away with a blaze of light. Among them: Dace Rook, Aubel, Ellis Ferrow, Vespera’s family, and, if Odalys is with you, the forty-one on her arm.',
     paint: paintLeviathan,
     start(api) {
       for (const id of ['dace', 'aubel', 'ellis', 'vesp_mother', 'vesp_father', 'vesp_brother']) api.learn(id);
       api.log('Among its glyphs you can read: DACE ROOK. AUBEL. ELLIS FERROW. And three names Vespera has not said in years. (NAMES)', 'gold');
+      // Ilm went into the Choir's song in the loft: what was left of his name washed up here with the rest.
+      if (api.b.told.has('ilm:last')) {
+        api.learn('ilm_whole');
+        api.log('And low on its throat, three words in a cantor’s hand: OSSIAN VAEL ILM. (NAMES)', 'gold');
+      }
+      // The forty-one Odalys pressed at Hesk since the water: they came up on her arm, and when they went they came here.
+      if ([...api.b.party, ...api.b.reserve].some((u) => u.def.id === 'odalys')) {
+        api.learn('forty_one');
+        api.log('Down one flank, close-written, in a hand Odalys knows because it is hers: forty-one names. (NAMES)', 'gold');
+      }
     },
     act(api) {
       const r = api.rng();
@@ -1005,7 +1059,7 @@ export const BOSSES: Record<string, BossDef> = {
       return left > 0 ? amount / 3 : amount;
     },
     named(api, me, id) {
-      const known = ['dace', 'aubel', 'ellis', 'vesp_mother', 'vesp_father', 'vesp_brother', 'pip', 'hask', 'marren', 'tobin', 'corin', 'crane', 'hesper'];
+      const known = ['dace', 'aubel', 'ellis', 'vesp_mother', 'vesp_father', 'vesp_brother', 'pip', 'hask', 'marren', 'tobin', 'corin', 'crane', 'hesper', 'ilm_whole', 'forty_one'];
       const s = st(me);
       const read = (s.readMask ?? 0) | 0;
       const bit = known.indexOf(id);
@@ -1019,12 +1073,79 @@ export const BOSSES: Record<string, BossDef> = {
         vesp_mother: 'Orla Vey. Vespera makes a sound, and does not know why.',
         vesp_father: 'Teague Vey. Vespera puts her hand to where her mouth was.',
         vesp_brother: '"Little Wil." Vespera remembers them, and the pain comes back with them. "Oh. It’s heavy. I’d forgotten it was heavy because I loved them."',
+        ilm_whole: 'Ossian Vael Ilm. Sera reads it into the lantern, not out over the water, and it burns there with the rest. It will not be lost.',
+        forty_one: 'Odalys reads them herself: forty-one names, one after another, in the hand she pressed them in, and does not stop until they are all said. That whole flank of it comes away.',
       };
+      api.b.readOff.push(id);
       api.log(line[id] ?? `${NAMES[id]?.name ?? id}. That piece of it peels away.`, 'gold');
       api.hit(me, me, me.def.stats.hp * 0.1, 'radiant', false);
       return true;
     },
     meter: (me) => `NAMES ON IT ${Math.max(0, 6 - (st(me).peeled ?? 0))}`,
+  },
+  // A side story's superboss (The First Name, after Chapter 23): met at level 90, for a company that has grown that far.
+  firstname: {
+    id: 'firstname', hush: 0.12, name: 'The First Name', short: 'FIRST NAME', role: 'The first thing ever sung, held ten thousand years', actNo: 4, place: 'inksea', where: 'Under the Ink Sea',
+    lead: 'On the floor of the aether, the first thing ever sung opens one eye. It is very tired, and it is the size of the dark.', w: 46, h: 25, stats: [4200, 125, 44, 125, 44, 14], aff: { umbral: 0.5, radiant: 0.8 }, death: 'fold',
+    tell: 'It draws breath before it sings: the aether goes still for a round. Every third turn it sleeps.',
+    note: 'Sung by everyone at once, it barely hears one voice: blows struck alone do half, two together (Together) land in full and more. Every third turn it sleeps, and lies open. Halfway down it wakes and sings, drawing breath first. It cannot be named; fire goes out on it after a turn.',
+    paint: paintFirstName,
+    start(api) {
+      api.log('Pell, from the Quiet: "It was sung by everybody at once. One voice is nothing to it. Two together, it hears." (TOGETHER)', 'gold');
+    },
+    round(api, me) {
+      const s = st(me);
+      // It was sung before there was fire: fire goes out on it after one turn.
+      if (me.statuses.some((x) => x.kind === 'burn')) {
+        me.statuses = me.statuses.filter((x) => x.kind !== 'burn');
+        api.log('The fire on it goes out. It was sung before there was fire.', 'dust');
+      }
+      if (!s.awake && me.hp < me.def.stats.hp * 0.5) {
+        s.awake = 1;
+        s.beat = 0;
+        api.log('It is awake. It has not been awake since the world was sung, and it remembers how.', 'lilac');
+      }
+    },
+    act(api, me) {
+      const s = st(me);
+      s.beat = (s.beat ?? 0) + 1;
+      s.sleep = 0;
+      if (s.breath) {
+        s.breath = 0;
+        return all(api, move('The First Song', 'mag', 'radiant', 30, 'foes'));
+      }
+      // Tired: every third turn it sleeps (asleep, it lies open).
+      if (s.beat % 3 === 0) {
+        s.sleep = 1;
+        api.log('It sleeps. Its breath is the whole aether going in, and out.', 'dust');
+        return self(me, move('Sleeps', 'buff', 'none', 0, 'self'));
+      }
+      // Awake, it sings: one turn drawing breath, the next the song.
+      if (s.awake && s.beat % 3 === 1) {
+        s.breath = 1;
+        api.log('It draws breath. The aether goes still from one end of the sea to the other.', 'lilac');
+        return self(me, move('Draws Breath', 'buff', 'none', 0, 'self'));
+      }
+      const r = api.rng();
+      if (r < 0.4) return all(api, move('It Turns Over', 'phys', 'none', 16, 'foes', 'none', 'slow', 1));
+      if (r < 0.8) return one(api, move('A Word of It', 'mag', 'radiant', 30, 'foe'));
+      return all(api, move('Ten Thousand Years', 'status', 'none', 0, 'foes', 'none', 'slow', 2));
+    },
+    struck(api, me, _by, amount) {
+      const s = st(me);
+      let k = api.b.together ? 1.25 : 0.5;
+      if (api.b.together && !s.heard) {
+        s.heard = 1;
+        api.log('Two voices at once. It hears that.', 'gold');
+      }
+      if (s.sleep) k *= 1.5;
+      return amount * k;
+    },
+    named(api) {
+      api.log('It has no letters. Nobody ever knew it; it was only ever sung.', 'dust');
+      return false;
+    },
+    meter: (me) => (st(me).sleep ? 'ASLEEP' : st(me).breath ? 'DRAWS BREATH' : st(me).awake ? 'AWAKE' : 'TIRED'),
   },
   everkept: {
     id: 'everkept', hush: 0.2, name: 'The Everkept', short: 'EVERKEPT', role: 'The weight itself', actNo: 4, place: 'edge', where: 'The Sea’s Edge',
@@ -1076,6 +1197,7 @@ export const BOSS_ORDER: Array<{ id: string; title: string; act: number; where: 
   { id: 'vespera2', title: 'Vespera, the Choir', act: 4, where: 'The Drowned Choir' },
   { id: 'leviathan', title: 'The Leviathan', act: 4, where: 'The Ink Sea' },
   { id: 'everkept', title: 'The Everkept', act: 4, where: 'The Sea’s Edge' },
+  { id: 'firstname', title: 'The First Name', act: 4, where: 'Under the Ink Sea' },
 ];
 
 /** A mask of a boss for the page (dust, frames, bounds). */

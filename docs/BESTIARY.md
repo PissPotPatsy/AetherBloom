@@ -9,7 +9,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 ## Contents
 
 - [Creatures](#creatures) (55)
-- [Bosses](#bosses) (16)
+- [Bosses](#bosses) (17)
 
 ## Creatures
 
@@ -1589,7 +1589,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 62 | 3456 | 36 | 34 | 20 | WEAK radiant ×1.4 |
+| 62 | 5011 | 36 | 34 | 20 | WEAK radiant ×1.4 |
 
 **What it is.** A serpent of every unmade name in the world, rising out of the Ink Sea under a red eclipse, written all over in glyphs. Some of them you know.
 
@@ -1605,7 +1605,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 **Tell.** It rears its head back before it bites; it opens its mouth of half-words before it speaks.
 
-**How the fight goes.** Its armour is names: while it wears them, blows do a third. Read a name you know off it (Name, to it) and that piece peels away with a blaze of light. Among them: Dace Rook, Aubel, Ellis Ferrow, and Vespera’s family.
+**How the fight goes.** Its armour is names: while it wears them, blows do a third. Read a name you know off it (Name, to it) and that piece peels away with a blaze of light. Among them: Dace Rook, Aubel, Ellis Ferrow, Vespera’s family, and, if Odalys is with you, the forty-one on her arm.
 
 ### The Everkept
 
@@ -1631,3 +1631,30 @@ In story order. Several can be ended with a name instead of a blow.
 **Tell.** The layer that is speaking lights up before it acts.
 
 **How the fight goes.** Its phases are the regions in reverse: ink, bells, glass, salt, ash, lamps. Each is weak to whoever learned that place’s lesson: ink to Linnet, salt to Bryn, ash to Odalys, lamps to Sera, and bells and glass to storm, since Tollen and Wren are not here. In its last phase it speaks in every loving voice.
+
+### The First Name
+
+![The First Name: idle, wind-up, strike, cast, hurt, death](media/bestiary/firstname.gif)
+
+*The first thing ever sung, held ten thousand years.* Act IV · Under the Ink Sea.
+
+| Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
+|---|---|---|---|---|---|
+| 90 | 5450 | 47 | 47 | 14 | RESISTS umbral ×0.5, radiant ×0.8 |
+
+**What it is.** The first thing ever sung, curled on the floor of the aether, a thread going up off it for every name since. Enormous, and very tired.
+
+**Why it is like this.** Before there were names, everyone who would sang one sound together. They held it, and when they were gone the holding went on: ten thousand years. Pell was there, mouth shut.
+
+**Attacks**
+
+- **A Word of It** (`RADIANT 30 · ONE`): One syllable of it, at one of you.
+- **It Turns Over** (`PHYS 16 · ALL · SLOW`): The floor of the sea moves.
+- **Ten Thousand Years** (`SLOW 2T · ALL`): How long it has been held, all at once.
+- **The First Song** (`RADIANT 30 · ALL`): Awake: it draws breath, then sings. Guard.
+
+**Armour.** Blows struck alone do half; two together land in full and more. Asleep (every third turn) it lies open. It cannot be named, and fire goes out on it after a turn. Silence takes about one time in four, less each time; while it holds, it has only its body.
+
+**Tell.** It draws breath before it sings: the aether goes still for a round. Every third turn it sleeps.
+
+**How the fight goes.** Sung by everyone at once, it barely hears one voice: blows struck alone do half, two together (Together) land in full and more. Every third turn it sleeps, and lies open. Halfway down it wakes and sings, drawing breath first. It cannot be named; fire goes out on it after a turn.

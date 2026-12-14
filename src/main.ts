@@ -142,10 +142,10 @@ function startDive(): void {
     startRegistry();
     return;
   }
-  const kind: DiveKind = c.name === 'The Drowned Registry' ? 'registry' : c.region === 'bellwold' ? 'shards' : c.region === 'vell' ? 'vell' : c.name.startsWith('Drowned ') ? 'hamlet' : 'road';
+  const kind: DiveKind = c.terrain !== 'shallows' ? 'deep' : c.name === 'The Drowned Registry' ? 'registry' : c.region === 'bellwold' ? 'shards' : c.region === 'vell' ? 'vell' : c.name.startsWith('Drowned ') ? 'hamlet' : 'road';
   const key = `dive:${journey.x},${journey.y}`;
   // What is down there to bring up, once: more at a named place than under an empty road.
-  const marks = storyFlags.has(key) ? 0 : (kind === 'road' ? 12 : 30) + ((journey.x * 7 + journey.y * 13) % 5) * 6;
+  const marks = storyFlags.has(key) ? 0 : (kind === 'road' || kind === 'deep' ? 12 : 30) + ((journey.x * 7 + journey.y * 13) % 5) * 6;
   // Tamsin's Ledger: the jar she sold on is on a shelf under Ashby Rood.
   const quest = storyFlags.has('tamsin:ledger') && !storyFlags.has('tamsin:jar') && journey.x === ASHBY_ROOD[0] && journey.y === ASHBY_ROOD[1]
     ? ['On a shelf that is still a shelf: one of Tamsin’s jars, with the stopper out. Nothing in it but the sea.', 'Under it, a ferry ticket. The fare is a name. The widow had one to spare that wasn’t hers.', 'Sera takes the jar and the ticket up with her, if she gets up.']
@@ -1234,7 +1234,9 @@ function syncWorld(): void {
   // Glass Seedlings: three places with nothing growing.
   const tin = sea && storyFlags.has('seed:have') && !storyFlags.has('seed:done');
   const seedAt = (f: string): boolean => tin && !storyFlags.has(f);
-  journey.isles = sea ? { kiln: 'open', tollhouse: jar || page || seedAt('seed:toll') ? 'open' : 'done', reef: 'open', shoal: seedAt('seed:shoal') ? 'open' : 'done', shards: storyFlags.has('ch19') ? 'done' : 'open', saltmere: storyFlags.has('ch20') ? 'done' : been >= 3 ? 'open' : undefined, still: storyFlags.has('ch21') ? 'done' : storyFlags.has('ch20') && been >= ISLES.length ? 'open' : undefined, choir: storyFlags.has('ch22') ? 'done' : storyFlags.has('ch21') ? 'open' : undefined } : {};
+  journey.isles = sea ? { kiln: 'open', tollhouse: jar || page || seedAt('seed:toll') ? 'open' : 'done', reef: 'open', shoal: seedAt('seed:shoal') ? 'open' : 'done', shards: storyFlags.has('ch19') ? 'done' : 'open', saltmere: storyFlags.has('ch20') ? 'done' : been >= 3 ? 'open' : undefined, still: storyFlags.has('ch21') ? 'done' : storyFlags.has('ch20') && been >= ISLES.length ? 'open' : undefined, choir: storyFlags.has('ch22') ? 'done' : storyFlags.has('ch21') ? 'open' : undefined, inksea: storyFlags.has('ch23') ? 'done' : storyFlags.has('ch22') ? 'open' : undefined, first: storyFlags.has('first:open') && !storyFlags.has('first:done') ? 'open' : undefined } : {};
+  // The First Name let the sea open: the Quiet can go down anywhere.
+  journey.deep = storyFlags.has('first:done');
   // Where a side story is pointing, marked on the sea.
   const wants: Array<[number, number]> = [];
   if (sea && storyFlags.has('tamsin:ledger') && !storyFlags.has('tamsin:done')) {
@@ -1248,6 +1250,8 @@ function syncWorld(): void {
   // Act IV: once the Choir has stood up and everyone is found, the Still is where the story goes.
   if (sea && storyFlags.has('ch20') && been >= ISLES.length && !storyFlags.has('ch21')) wants.push([PLACES.still.x, PLACES.still.y]);
   if (sea && storyFlags.has('ch21') && !storyFlags.has('ch22')) wants.push([PLACES.choir.x, PLACES.choir.y]);
+  if (sea && storyFlags.has('ch22') && !storyFlags.has('ch23')) wants.push([PLACES.inksea.x, PLACES.inksea.y]);
+  if (sea && storyFlags.has('first:open') && !storyFlags.has('first:done')) wants.push([PLACES.inksea.x, PLACES.inksea.y]);
   if (page) wants.push([PLACES.tollhouse.x, PLACES.tollhouse.y]);
   else if (sea && storyFlags.has('reg:benedek') && !storyFlags.has('ch17')) wants.push([PLACES.quire.x, PLACES.quire.y]);
   if (seedAt('seed:kiln')) wants.push([PLACES.kilnhold.x, PLACES.kilnhold.y]);
@@ -1393,6 +1397,54 @@ function startChoir(): void {
   go('walk');
 }
 
+/**
+ * Chapter 23: the Ink Sea, with Vespera beside the company. What was read off the Leviathan is kept: Ilm's whole
+ * name in the lantern, and Vespera's grief, if her family was read.
+ */
+function startInkSea(): void {
+  const w = Walk.inkSea(rosterNow().filter((k) => k !== 'sera'), seaLevel(islesDone()) + 2, storyFlags.has('ilm:last'), storyFlags.has('unmade:all'));
+  if (storyFlags.has('ch2:score')) w.flags.add('first:score');
+  w.onDone = () => {
+    isleSync();
+    journey.mode = 'map';
+    if (w.flags.has('first:open')) storyFlags.add('first:open');
+    if (!w.flags.has('ink:done')) {
+      journey.note = 'Back from the islands of letters. The ink has closed behind the Quiet.';
+      return go('journey');
+    }
+    for (const f of ['ilm_name', 'vesp:grief', 'ink:kept', 'odalys:said']) if (w.flags.has(f)) storyFlags.add(f);
+    for (const f of w.flags) if (f.startsWith('read:')) storyFlags.add(f);
+    storyFlags.add('ch23');
+    syncWorld();
+    journey.note = storyFlags.has('vesp:grief') ? 'Vespera is saying three names under her breath, over and over, to see if they still hurt.' : 'The Ink Sea is behind them. East, the Sea\u2019s Edge.';
+    go('journey');
+  };
+  nextWalk = w;
+  go('walk');
+}
+
+/**
+ * The First Name (side story, after Chapter 23): down through the clear water with Pell. Waking it is a fight met at
+ * level 90; leaving it is always allowed, and the side story stays open. Held or let go, the sea opens after.
+ */
+function startFirstName(): void {
+  const w = Walk.firstName(rosterNow().filter((k) => k !== 'sera'), storyFlags.has('vespera:guest'));
+  w.onDone = () => {
+    isleSync();
+    journey.mode = 'map';
+    if (!w.flags.has('first:done')) {
+      journey.note = 'Back up through the clear water. Under it, the light goes on breathing.';
+      return go('journey');
+    }
+    for (const f of ['first:done', 'first:held', 'first:let']) if (w.flags.has(f)) storyFlags.add(f);
+    syncWorld();
+    journey.note = 'The sea is lighter. Over any water at all, Z: the Quiet goes down.';
+    go('journey');
+  };
+  nextWalk = w;
+  go('walk');
+}
+
 /** Where an island's own fights are fought: its cell on the sea (for the ground and the weather), and its name in the header. */
 function islePlace(): { at: { x: number; y: number }; name: string } | null {
   if (!walkFightOn || !walk.island) return null;
@@ -1403,6 +1455,8 @@ function islePlace(): { at: { x: number; y: number }; name: string } | null {
   if (s === 'shards') return { at: PLACES.everbell, name: 'THE BELL SHARDS' };
   if (s === 'pans' || s === 'cellars') return { at: PLACES.saltmere, name: 'SALTMERE ISLAND' };
   if (s === 'nave' || s === 'undercroft' || s === 'loft') return { at: PLACES.choir, name: 'THE DROWNED CHOIR' };
+  if (s === 'inksea') return { at: PLACES.inksea, name: 'THE INK SEA' };
+  if (s === 'deep') return { at: PLACES.inksea, name: 'UNDER THE INK SEA' };
   return null;
 }
 
@@ -1877,6 +1931,7 @@ function update(dt: number): void {
       bossSetup.company = walk.fight.sea ? aboard : undefined;
       bossSetup.who = walk.fight.sea ? rosterNow().join('+') : undefined;
       bossSetup.asking = !!walk.fight.asking;
+      bossSetup.told = [...storyFlags].filter((f) => f === 'ilm:last');
       // An asking pays nothing. A boss of the sea pays by the level it stood at.
       if (walk.fight.asking) REWARD.boss = 0;
       else if (walk.fight.sea && walk.fight.level) REWARD.boss = Math.round(8 * (10 + 1.5 * walk.fight.level));
@@ -2067,6 +2122,8 @@ function handleKey(k: string): void {
       else if (out?.kind === 'land' && out.isle === 'saltmere') startClear();
       else if (out?.kind === 'land' && out.isle === 'still') startStill();
       else if (out?.kind === 'land' && out.isle === 'choir') startChoir();
+      else if (out?.kind === 'land' && out.isle === 'inksea') startInkSea();
+      else if (out?.kind === 'land' && out.isle === 'first') startFirstName();
       else if (out?.kind === 'land' && out.isle === 'shoal') plantSeedling('seed:shoal');
       else if (out?.kind === 'land' && out.isle === 'tollhouse' && !(storyFlags.has('tamsin:jar') && !storyFlags.has('tamsin:name')) && !(storyFlags.has('reg:linnet') && !storyFlags.has('reg:benedek'))) plantSeedling('seed:toll');
       else if (out?.kind === 'land' && out.isle === 'tollhouse' && !(storyFlags.has('tamsin:jar') && !storyFlags.has('tamsin:name'))) {
@@ -2086,7 +2143,7 @@ function handleKey(k: string): void {
         });
       } else if (out?.kind === 'land') (storyFlags.has('ch16') ? startKilnAfter : startKilnIsland)();
       else if (out?.kind === 'boss') {
-        bossSetup.id = out.id; bossSetup.level = undefined; bossSetup.company = undefined; bossSetup.asking = false; bossSetup.who = undefined;
+        bossSetup.id = out.id; bossSetup.level = undefined; bossSetup.company = undefined; bossSetup.asking = false; bossSetup.who = undefined; bossSetup.told = undefined;
         bossSetup.back = 'road';
         REWARD.boss = 0;
         encounter = 'boss';
@@ -2241,6 +2298,8 @@ function handleKey(k: string): void {
       if (fromWalk() && (k === 'cancel' || k === 'confirm')) {
         walkFightOn = false;
         if (battle.encounter === 'old') keepRun(battle);
+        // What was read off a foe that wears names, for the walk to answer.
+        for (const id of battle.readOff) walk.flags.add(`read:${id}`);
         walk.afterFight();
         keepWalk = true;
         go('walk');
@@ -2875,7 +2934,7 @@ const MATERIAL: Record<string, Material> = {
   lineleech: 'soft', reedwraith: 'soft', mudmourner: 'soft', drowned: 'soft', brined: 'soft', saltwight: 'soft', weireel: 'soft',
   brineeel: 'soft', hedgeecho: 'soft', ferryghost: 'soft', heronthing: 'soft', nameburnt: 'soft', gutterlost: 'soft',
   shadecutter: 'soft', smoothface: 'soft', smokewife: 'soft', lampmoth: 'soft', voices: 'soft', wickmother: 'soft',
-  leviathan: 'soft', brood: 'soft', echo: 'soft', wickman: 'soft', vespera1: 'soft', vespera2: 'soft',
+  leviathan: 'soft', firstname: 'soft', brood: 'soft', echo: 'soft', wickman: 'soft', vespera1: 'soft', vespera2: 'soft',
 };
 /** The heroes whose weapons make a sound of their own as they land. */
 const WEAPON_SOUND: Partial<Record<string, Weapon>> = { sera: 'blade', bryn: 'hook', linnet: 'pen' };
@@ -5169,7 +5228,7 @@ function rehearse(id: string): void {
   }
   bossSetup.id = id; bossSetup.level = undefined; bossSetup.company = undefined; bossSetup.asking = false;
   // A telling is of the fight as its chapter had it: nobody's count of who is aboard carries into it.
-  bossSetup.who = undefined;
+  bossSetup.who = undefined; bossSetup.told = undefined;
   encounter = 'boss';
   newBattle();
   go('battle');
@@ -5548,7 +5607,9 @@ if (debugHook) {
       cinderRoundAt = -Infinity;
     },
     startDive: () => startDive(),
-    chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : n === 8 ? startReedways() : n === 9 ? startDowns() : n === 10 ? startSaltmere() : n === 11 ? startGlassOrchard() : n === 12 ? startQuire() : n === 19 ? startShards() : n === 22 ? startChoir() : n === 21 ? startStill() : n === 20 ? startClear() : n === 18 ? startReef() : n === 17 ? startRegistry() : n === 16 ? startKilnIsland() : n === 15 ? startShoal() : n === 14 ? startBreaking() : n === 13 ? startBellwold() : startChapterOne()),
+    /** The First Name side story, straight down the clear water. */
+    firstName: () => startFirstName(),
+    chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : n === 8 ? startReedways() : n === 9 ? startDowns() : n === 10 ? startSaltmere() : n === 11 ? startGlassOrchard() : n === 12 ? startQuire() : n === 19 ? startShards() : n === 23 ? startInkSea() : n === 22 ? startChoir() : n === 21 ? startStill() : n === 20 ? startClear() : n === 18 ? startReef() : n === 17 ? startRegistry() : n === 16 ? startKilnIsland() : n === 15 ? startShoal() : n === 14 ? startBreaking() : n === 13 ? startBellwold() : startChapterOne()),
     screen,
     state: () => ({ scene, phase: battle.phase, outcome: battle.outcome, awaiting: battle.awaiting, mapSel }),
   };
