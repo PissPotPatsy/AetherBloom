@@ -593,7 +593,9 @@ export class Battle {
       // Alone, a boss stands in the middle of the field; with others, at the back of them.
       const boss = makeUnit(bossAt(d.id), 'foes', d.id, d.adds?.length ? 6 : Math.max(6, 46 - Math.floor(d.w / 2)), 37 - d.h);
       // Met by one aboard the Quiet, a boss brings one of its own with it at most: three of anything is a wall to one lamplighter.
-      const adds = (d.adds ?? []).slice(0, bossSetup.level && (bossSetup.company ?? 4) <= 1 ? 1 : undefined);
+      // Someone alone meets a boss with one of its company at most. The Sentry Choir is the exception: its
+      // three bells are the boss, and the canon only rings while all three stand, so it comes whole to anyone.
+      const adds = (d.adds ?? []).slice(0, d.id !== 'sentrychoir' && bossSetup.level && (bossSetup.company ?? 4) <= 1 ? 1 : undefined);
       const sameKind = adds.every((a) => a === d.id);
       if (sameKind && adds.length) {
         // Linked parts of one boss stand side by side.
@@ -623,7 +625,16 @@ export class Battle {
       this.foeLevel = roadSetup.level;
       // An errand's foe is someone in particular, not an old one of its kind: it stands as two of them would, each.
       const many = roadSetup.names ? 2 : roadSetup.foes.length;
-      this.foes = roadSetup.foes.map((id, i) => makeUnit(forPack(forLoose(foeAt(id, this.foeLevel)), many), 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
+      // A pack whose members pull against each other (one too soft for the other's company) carries its own
+      // fit, by who is in it and the country's level (fitted.ts, keys `road:<ids, sorted>@<level>`).
+      const packKey = `road:${[...roadSetup.foes].sort().join('+')}@${roadSetup.level ?? 0}`;
+      const packFit = roadSetup.names ? undefined : STORY_FIT[packKey];
+      const inPack = (def: UnitDef): UnitDef => {
+        if (!packFit || (packFit.hp === 1 && packFit.atk === 1)) return def;
+        const st = def.stats;
+        return { ...def, stats: { ...st, hp: Math.round(st.hp * packFit.hp), atk: Math.round(st.atk * packFit.atk), mag: Math.round(st.mag * packFit.atk) } };
+      };
+      this.foes = roadSetup.foes.map((id, i) => makeUnit(inPack(forPack(forLoose(foeAt(id, this.foeLevel)), many)), 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
       this.pushLog(roadSetup.lead, 'lilac');
       this.old = many === 1;
       if (this.old) this.pushLog(`${this.foes[0].def.name} is alone, and old. There is more to it than to the ones that go about together.`, 'dust');

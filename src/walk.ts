@@ -4719,13 +4719,18 @@ export class Walk {
     });
     this.wait(1.6);
     this.say(undefined, `From the Brine-House steps the whole sea is running one way: east, to the river’s mouth, where it has begun to boil.`);
+    // The rise keeps to the telling, however long anyone lingers on a line: the spire, and it waits there;
+    // then the rest of it, while nothing is said.
     this.act(() => {
-      this.riseTo = 1;
+      this.riseTo = 0.34;
       audio.music('vespera');
     });
     this.wait(3.2);
     this.say(undefined, `Something is coming up out of it. A spire first. Then a roof the length of a town.`);
-    this.wait(3.4);
+    this.act(() => {
+      this.riseTo = 1;
+    });
+    this.wait(4.4);
     this.say(undefined, `The Drowned Choir stands up out of the sea, streaming. Its rose window is still lit: lilac, against a sky going dark.`);
     this.wait(2.6);
     this.say('BRYN', `It doesn’t want the doors any more.`, { left: 'bryn', right: 'isk' });
@@ -4790,7 +4795,7 @@ export class Walk {
         audio.music(null);
         if (rung) {
           this.say(undefined, `Sera does not say it. She reaches up in the dark and rings him with her knuckles, twice.`);
-          this.act(() => audio.sfx('storm'));
+          this.act(() => audio.toll('knuckles'));
           this.say(undefined, `TOL. LEN.`);
           this.wait(1.4);
           this.say('TOLLEN', `I was listening. I’m sorry. It was a very quiet voice.`, { left: 'tollen', right: 'sera' });
@@ -4949,23 +4954,45 @@ export class Walk {
         s.g[y * COLS + bx + d] = 0;
         s.set(bx + d, y, ch, fg, bg ?? INK.ink);
       };
-      const top = FEET - 4;
-      // The hood, at the head end.
-      for (let d = 0; d < 5; d++) put(d, top, d === 0 ? '.' : d === 4 ? '.' : '-', INK.bone, INK.slate);
-      put(0, top + 1, '|', INK.bone, INK.slate);
-      put(4, top + 1, ')', INK.bone, INK.slate);
-      // The child: clear (the blanket's weave showing through), or for the length of a word, there.
-      const skin = lit ? INK.paper : faint ? INK.dust : INK.frost;
-      put(2, top + 1, lit ? 'o' : faint ? 'o' : '.', skin, lit ? INK.rose : INK.slate);
-      for (let d = 5; d < 12; d++) put(d, top + 1, lit ? (d === 5 ? '=' : '~') : d % 2 ? '.' : ':', lit ? INK.paper : faint && d === 5 ? INK.dust : INK.frost, lit ? INK.rose : INK.slate);
-      // The box and its blanket.
-      for (let d = 0; d < 13; d++) {
-        put(d, top + 2, d === 0 || d === 12 ? '|' : (d + (lit ? Math.floor(t * 4) : 0)) % 3 === 0 ? '~' : '-', d === 0 || d === 12 ? INK.bone : INK.sage, INK.slate);
-        put(d, top + 3, d === 0 ? '\\' : d === 12 ? '/' : '_', INK.bone, INK.slate);
+      const top = FEET - 5;
+      // A cradle from the side: a hood at the head end, the blanket drawn up, the box on its rockers.
+      for (let d = 0; d < 5; d++) put(d, top, d === 0 || d === 4 ? '.' : '-', INK.bone, INK.slate);
+      for (const y of [top + 1, top + 2]) {
+        put(0, y, '|', INK.bone, INK.slate);
+        for (let d = 1; d < 5; d++) put(d, y, ' ', INK.slate, INK.slate);
       }
-      // Rockers.
+      put(4, top + 1, ')', INK.bone, INK.slate);
+      // The blanket: its weave when the child is clear, and for the length of a word a colour.
+      for (let d = 5; d < 12; d++) {
+        const wave = (d + (lit ? Math.floor(t * 4) : 0)) % 3 === 0;
+        put(d, top + 1, d === 11 ? '.' : wave ? '~' : '-', lit ? INK.paper : INK.sage, lit ? INK.rose : INK.slate);
+        put(d, top + 2, d % 2 ? ':' : '.', lit ? INK.paper : INK.frost, lit ? INK.rose : INK.slate);
+      }
+      put(4, top + 2, lit ? '=' : ':', lit ? INK.paper : INK.frost, lit ? INK.rose : INK.slate);
+      put(12, top + 2, '|', INK.bone, INK.slate);
+      for (let d = 0; d < 13; d++) put(d, top + 3, d === 0 ? '\\' : d === 12 ? '/' : '_', INK.bone, INK.slate);
       put(1, top + 4, '(', INK.dust);
       put(11, top + 4, ')', INK.dust);
+      // The child's head on the pillow. Clear, it is an outline with the pillow showing through it.
+      // Said, it is a face: hair, two eyes, turned to the lamp.
+      if (bx + 1 >= 0 && bx + 4 < COLS) {
+        const hx = (bx + 2) * 2 + 1.5;
+        const hy = (top + 1) * 4 + 3.5;
+        if (lit) {
+          // A face is two inks, like everyone's: the skin, and the dark of the eyes and the mouth.
+          fine.ellipse(hx, hy, 3.2, 3.4, (x, y) => ((y === Math.floor(hy) && (x === Math.floor(hx) - 1 || x === Math.floor(hx) + 2)) || (y === Math.floor(hy) + 2 && x === Math.floor(hx) + 1) ? INK.slate : INK.paper));
+        } else {
+          const rim = faint ? INK.bone : INK.frost;
+          fine.ellipse(hx, hy, 3.2, 3.4, rim);
+          fine.ellipse(hx, hy, 2.2, 2.4, INK.slate);
+          if (faint) {
+            // A little of her stays: the eyes, some days till supper.
+            fine.plot(Math.floor(hx) - 1, Math.floor(hy), INK.bone);
+            fine.plot(Math.floor(hx) + 2, Math.floor(hy), INK.bone);
+          }
+        }
+        fine.resolve(s, INK.slate);
+      }
       if (lit) light.add(bx + 5, top + 1, 12, 0.8, 0);
     });
   }
@@ -5090,26 +5117,31 @@ export class Walk {
     this.say(undefined, `The Sentries hang where they stopped, and do not ring.`);
     this.say(undefined, `The patched bell will take one name. Pell’s rope goes up over the sill. Tollen has drifted in under it without being called.`);
     this.say(undefined, `Sera takes the rope first.`);
-    this.act(() => audio.sfx('storm'));
+    this.act(() => audio.toll('patched'));
     this.say(undefined, `TOL. LEN.`);
     if (has('odalys')) {
       this.say('ODALYS', `I’ve only ever burned them.`, { left: 'odalys' });
+      this.act(() => audio.toll('patched'));
       this.say(undefined, `She pulls. TOL. LEN.`);
     }
     if (has('linnet')) {
       this.say('LINNET', `(Two syllables. I’ve checked.)`, { left: 'linnet' });
+      this.act(() => audio.toll('patched'));
       this.say(undefined, `She pulls. TOL. LEN.`);
     }
     if (has('ilm')) {
       this.say('ILM', `One whole name, forward, with no gap. It is the only kind that holds.`, { left: 'ilm' });
+      this.act(() => audio.toll('patched'));
       this.say(undefined, `He pulls. TOL. LEN.`);
     }
     if (has('wren')) {
       this.say('WREN', `My hands won’t mark the rope.`, { left: 'wren' });
+      this.act(() => audio.toll('patched'));
       this.say(undefined, `She pulls. TOL. LEN.`);
     }
     if (has('bryn')) {
       this.say('BRYN', `Hauled worse than this.`, { left: 'bryn' });
+      this.act(() => audio.toll('patched'));
       this.say(undefined, `She pulls. TOL. LEN.`);
     }
     this.wait(1.6);

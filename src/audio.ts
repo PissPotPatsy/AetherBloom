@@ -376,10 +376,12 @@ const TRACKS: Record<TrackId, Track> = {
     steps: 2,
     loop: true,
     parts: [
-      { inst: 'hat', gain: 0.03, pattern: 'x . x . x . x . | x . x . x . x . | x . x . x . x . | x . x . x . x . |' },
-      { inst: 'pluck', gain: 0.07, pattern: 'D4 . F4 . A4 . F4 . | D4 . F4 . A4 . F4 . | C#4 . E4 . A4 . E4 . | C#4 . E4 . G4 . E4 . |' },
-      { inst: 'choir', gain: 0.05, pattern: 'A3 - D4 - D4 - C4 - | Bb3 - A3 - G3 - E3 - | A3 - D4 - D4 - C4 - | Bb3 - A3 - G3 - E3 - |' },
-      { inst: 'bass', gain: 0.08, pattern: 'D2 - - - - - - - | D2 - - - - - - - | A1 - - - - - - - | A1 - - - - - - - |' },
+      // Measured in the mix it sat 6.5 dB under the other countries, so coming into Quire the sound dropped
+      // away: every part is up by a little under 3 dB, which puts it beside the Bellwold. Still the quietest.
+      { inst: 'hat', gain: 0.042, pattern: 'x . x . x . x . | x . x . x . x . | x . x . x . x . | x . x . x . x . |' },
+      { inst: 'pluck', gain: 0.098, pattern: 'D4 . F4 . A4 . F4 . | D4 . F4 . A4 . F4 . | C#4 . E4 . A4 . E4 . | C#4 . E4 . G4 . E4 . |' },
+      { inst: 'choir', gain: 0.07, pattern: 'A3 - D4 - D4 - C4 - | Bb3 - A3 - G3 - E3 - | A3 - D4 - D4 - C4 - | Bb3 - A3 - G3 - E3 - |' },
+      { inst: 'bass', gain: 0.112, pattern: 'D2 - - - - - - - | D2 - - - - - - - | A1 - - - - - - - | A1 - - - - - - - |' },
     ],
   },
   // The Bellwold: the hymn's first line tolled very slowly on a deep bell, the next bell already ringing before
@@ -818,6 +820,22 @@ class AudioEngine {
     // drawn blow throttles itself out and a plain hit is silent wherever the takes cannot be loaded.)
     this.lastSfx.delete(crit ? 'crit' : 'hit');
     this.sfx(crit ? 'crit' : 'hit');
+  }
+
+  /**
+   * A name rung on bronze, in two strokes: TOL. LEN. The patched bell of the Shards is the size of a bucket and
+   * cracked, so it is the recorded bell struck low, the second stroke lower. Knuckles on Tollen himself are the
+   * same bell small, dry and close.
+   */
+  toll(how: 'patched' | 'knuckles'): void {
+    const big = how === 'patched';
+    const first = this.takeKey('hit_bell', big ? 0.72 : 1.3, big ? 1.3 : 0.6);
+    if (!first) {
+      // Nothing recorded to strike: what stood in for it before.
+      this.sfx('storm');
+      return;
+    }
+    this.takeKey('hit_bell', big ? 0.6 : 1.1, big ? 1.2 : 0.55, big ? 0.55 : 0.3);
   }
 
   /**

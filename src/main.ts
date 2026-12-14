@@ -2001,7 +2001,7 @@ function handleKey(k: string): void {
         });
       } else if (out?.kind === 'land') (storyFlags.has('ch16') ? startKilnAfter : startKilnIsland)();
       else if (out?.kind === 'boss') {
-        bossSetup.id = out.id; bossSetup.level = undefined; bossSetup.company = undefined; bossSetup.asking = false;
+        bossSetup.id = out.id; bossSetup.level = undefined; bossSetup.company = undefined; bossSetup.asking = false; bossSetup.who = undefined;
         bossSetup.back = 'road';
         REWARD.boss = 0;
         encounter = 'boss';
@@ -3578,6 +3578,35 @@ function toScriptChar(): string {
 }
 /** Light to dark, for shading a pale field by steps (the Kiln Island's fights). */
 const ASH_LADDER: number[] = [INK.paper, INK.bone, INK.dust, INK.slate, INK.panel, INK.ink];
+/**
+ * One step toward night for each ink, keeping its hue as long as it has one. By day the lantern's dark is
+ * shade, not black: a bright sky goes down these steps where the light does not reach, the way dusk does.
+ */
+const SHADE: number[] = [];
+SHADE[INK.ink] = INK.ink;
+SHADE[INK.panel] = INK.ink;
+SHADE[INK.slate] = INK.panel;
+SHADE[INK.dust] = INK.slate;
+SHADE[INK.lilac] = INK.dust;
+SHADE[INK.frost] = INK.lilac;
+SHADE[INK.teal] = INK.dust;
+SHADE[INK.sage] = INK.teal;
+SHADE[INK.plum] = INK.slate;
+SHADE[INK.rose] = INK.plum;
+SHADE[INK.ember] = INK.plum;
+SHADE[INK.brass] = INK.plum;
+SHADE[INK.gold] = INK.brass;
+SHADE[INK.bone] = INK.lilac;
+SHADE[INK.paper] = INK.bone;
+const shade = (ink: number, steps: number): number => {
+  let c = ink;
+  for (let k = 0; k < steps && c < SHADE.length; k++) c = SHADE[c];
+  return c;
+};
+/** A cell the night has not already got to: anything brighter than slate. */
+const bright = (ink: number): boolean => ink !== INK.ink && ink !== INK.panel && ink !== INK.slate && ink < SHADE.length;
+/** The field as the dark left it, before anyone was drawn on it: what shows through a shape in the dark. */
+const darkBg = new Uint8Array(COLS * ROWS);
 let battleMarkClock = 0;
 let battleMarkSeed = 0;
 let lastCast: { x: number; y: number; name: string } | null = null;
@@ -3629,6 +3658,14 @@ function drawBattle(): void {
             if (at >= 0) screen.bg[i] = ASH_LADDER[Math.min(ASH_LADDER.length - 1, at + steps)];
             else if (steps > 1) screen.bg[i] = INK.panel;
           }
+        } else if (bright(screen.bg[y * COLS + x])) {
+          // By day or at dusk: shade, a step at a time, and whatever is printed there goes down with it.
+          const steps = Math.floor((k / 0.72) * 3 + bayerAt(x, y) * 0.999);
+          if (steps > 0) {
+            const i = y * COLS + x;
+            screen.bg[i] = shade(screen.bg[i], steps);
+            screen.fg[i] = shade(screen.fg[i], steps);
+          }
         } else if (bayerAt(x, y) < k) {
           const i = y * COLS + x;
           screen.g[i] = 0;
@@ -3637,6 +3674,7 @@ function drawBattle(): void {
       }
     }
   }
+  darkBg.set(screen.bg);
 
   // Lampwrights' Row: the houses he has read stand up out of the water at the back of the street, lit.
   if (battle.ward) drawRowHouses();
@@ -3679,10 +3717,15 @@ function drawBattle(): void {
       for (let yy = f.y - 1; yy < f.y + a.h + 1; yy++) {
         for (let xx = f.x - 1; xx < f.x + a.w + 1; xx++) {
           if (xx < 0 || xx >= COLS || yy < 4 || yy > 36) continue;
+          const i = yy * COLS + xx;
           if (bayerAt(xx, yy) < 0.5) {
-            const i = yy * COLS + xx;
+            // Half of it is the field behind it, as the dark left that: black at night, shade by day.
             screen.g[i] = 0;
-            screen.bg[i] = INK.ink;
+            screen.bg[i] = bright(darkBg[i]) ? shade(darkBg[i], 1) : INK.ink;
+          } else if (bright(darkBg[i])) {
+            // By day the rest of it is a dark shape against the shade, not a lit one.
+            screen.bg[i] = shade(screen.bg[i], 2);
+            screen.fg[i] = shade(screen.fg[i], 2);
           }
         }
       }
@@ -3958,20 +4001,22 @@ function drawResults(win: boolean): void {
       ...(battle.parries ? [['GUARDED IN TIME', String(battle.parries)] as [string, string]] : []),
       ['STANDING', ((up) => up.join(up.length > 5 ? ' ' : '  '))([...battle.party, ...battle.reserve].filter((p) => p.hp > 0).map((p) => p.def.short)) || 'none'],
     ];
-    screen.text(90, 25, 'MARKS', INK.slate);
-    screen.text(100, 25, `+${rehearsing ? 0 : REWARD[battle.encounter] ?? 0}`, INK.brass);
-    screen.text(90, 27, 'PURSE', INK.slate);
-    screen.text(100, 27, `${inv.marks}`, INK.ink);
+    // Everything under the rule sits a row higher than it used to, so that what the company learned
+    // never runs into CONTINUE.
+    screen.text(90, 24, 'MARKS', INK.slate);
+    screen.text(100, 24, `+${rehearsing ? 0 : REWARD[battle.encounter] ?? 0}`, INK.brass);
+    screen.text(90, 26, 'PURSE', INK.slate);
+    screen.text(100, 26, `${inv.marks}`, INK.ink);
     if (victoryLine) {
-      screen.text(90, 29, victoryLine.who, INK.brass);
-      screen.paragraph(90, 30, 40, `"${victoryLine.text}"`, INK.ink, 2);
+      screen.text(90, 28, victoryLine.who, INK.brass);
+      screen.paragraph(90, 29, 40, `"${victoryLine.text}"`, INK.ink, 2);
     }
     const rowStep = rows.length > 4 ? 1 : 2;
     rows.forEach(([k, v], i) => {
-      screen.text(30, 25 + i * rowStep, k, INK.slate);
-      screen.text(46, 25 + i * rowStep, v, INK.ink);
+      screen.text(30, 24 + i * rowStep, k, INK.slate);
+      screen.text(46, 24 + i * rowStep, v, INK.ink);
     });
-    screen.hline(30, 32, 100, '-', INK.slate);
+    screen.hline(30, 31, 100, '-', INK.slate);
     const line = court
       ? 'Vespera is gone downriver, unbeaten, only finished for tonight. The drowned court folds back into its page.'
       : battle.encounter === 'guild'
@@ -3996,8 +4041,8 @@ function drawResults(win: boolean): void {
               : 'Whatever it was, it was someone once. The road does not say who.'
             : (district?.saved ?? '').split('. ')[0].replace(/\.?$/, '.');
     // One line only: the rest of the street's page follows the fight, where there is one.
-    screen.paragraph(30, 33, 100, line, INK.slate, 1);
-    drawGrowth(30, 35);
+    screen.paragraph(30, 32, 100, line, INK.slate, 1);
+    drawGrowth(30, 34);
   } else {
     screen.tracked(30, 16, 'THE LANTERN GUTTERS', INK.ember, 1);
     screen.text(30, 19, 'The Choir keeps the page.', INK.ink);
@@ -5010,6 +5055,8 @@ function rehearse(id: string): void {
     return;
   }
   bossSetup.id = id; bossSetup.level = undefined; bossSetup.company = undefined; bossSetup.asking = false;
+  // A telling is of the fight as its chapter had it: nobody's count of who is aboard carries into it.
+  bossSetup.who = undefined;
   encounter = 'boss';
   newBattle();
   go('battle');

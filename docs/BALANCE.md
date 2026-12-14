@@ -33,13 +33,13 @@ Auto battle will get a company down most of a road. It will not carry them past 
 | Act I as written | 8 | 6 | 11% | 37% | 98% | 100% | 100% |
 | The chapters' own fights | 21 | 21 | 1% | 25% | 91% | 100% | 100% |
 | Creatures met at their own tier (Vell, below it, the far sea) | 19 | 18 | 2% | 27% | 92% | 100% | 100% |
-| Every pack a road can roll | 610 | 579 | 3% | 29% | 92% | 100% | 100% |
+| Every pack a road can roll | 610 | 594 | 3% | 29% | 92% | 100% | 100% |
 | Old Places, fight by fight | 6 | 6 | 98% | 100% | 100% | 100% | 100% |
 | Old Places, whole runs | 2 | 2 | 0% | 17% | 96% | 100% | 100% |
 | Act II's bosses in their chapters | 3 | 3 | 0% | 3% | 51% | 92% | 100% |
-| Act III, for every company that can be found | 61 | 54 | 1% | 3% | 74% | 96% | 100% |
+| Act III, for every company that can be found | 61 | 54 | 1% | 4% | 61% | 96% | 100% |
 | Every boss as the codex rehearses it | 13 | 11 | 0% | 0% | 33% | 93% | 100% |
-| **all** | **743** | **700** | | | | | |
+| **all** | **743** | **715** | | | | | |
 
 The win rates in that table are the middle fight of each kind. A fight counts as inside its bands with three points of leeway, which is about the bench's own noise at this many runs.
 
@@ -164,7 +164,7 @@ The islands can be sailed in any order, so each island's fights are played for e
 | reef: overgraft (sera, odalys, tollen) | 26 | 0% | 0% | 30% | 89% | 98% | 9.38 | 69% |  |
 | reef: overgraft (sera, linnet, ilm, tollen) | 26 | 0% | 0% | 16% | 92% | 96% | 7.98 | 82% | costs the smart player too little |
 | reef: overgraft (sera, linnet, odalys, ilm, tollen) | 28 | 0% | 0% | 17% | 90% | 99% | 15.87 | 82% | costs the smart player too little |
-| shards: sentrychoir (sera) | 22 | 1% | 2% | 79% | 75% | 99% | 16.69 | 49% | the plain player wins too often |
+| shards: sentrychoir (sera) | 22 | 13% | 4% | 32% | 58% | 92% | 12.65 | 48% | not won often enough by thought alone; pressing Attack wins too often |
 | shards: sentrychoir (sera, odalys) | 24 | 0% | 0% | 60% | 83% | 98% | 6.07 | 55% |  |
 | shards: sentrychoir (sera, linnet, ilm) | 24 | 0% | 0% | 38% | 75% | 97% | 13.49 | 77% |  |
 | shards: sentrychoir (sera, linnet, odalys, ilm) | 26 | 0% | 0% | 28% | 93% | 100% | 8.93 | 77% |  |
@@ -228,16 +228,16 @@ A road rolls one to three of what lives in its country. Creatures are balanced t
 | vell | two | 28 | 27 | 13% | 33% | 86% | 100% | 100% | 85% |
 | vell | three | 84 | 81 | 7% | 28% | 88% | 99% | 100% | 87% |
 | reedways | one alone | 6 | 5 | 4% | 33% | 81% | 100% | 100% | 89% |
-| reedways | two | 21 | 20 | 3% | 34% | 92% | 100% | 100% | 88% |
-| reedways | three | 56 | 51 | 2% | 26% | 93% | 100% | 100% | 90% |
+| reedways | two | 21 | 21 | 3% | 34% | 92% | 100% | 100% | 88% |
+| reedways | three | 56 | 54 | 2% | 28% | 93% | 100% | 100% | 90% |
 | wilds | one alone | 7 | 6 | 0% | 21% | 89% | 99% | 100% | 89% |
 | wilds | two | 28 | 28 | 0% | 24% | 91% | 100% | 100% | 88% |
-| wilds | three | 84 | 83 | 2% | 25% | 96% | 100% | 100% | 88% |
+| wilds | three | 84 | 84 | 2% | 25% | 96% | 100% | 100% | 88% |
 | downs | one alone | 6 | 6 | 3% | 32% | 86% | 100% | 100% | 86% |
-| downs | two | 21 | 16 | 10% | 31% | 88% | 98% | 100% | 85% |
+| downs | two | 21 | 20 | 10% | 27% | 88% | 99% | 100% | 85% |
 | downs | three | 56 | 55 | 11% | 34% | 96% | 100% | 100% | 88% |
 | saltmere | one alone | 5 | 5 | 1% | 29% | 99% | 100% | 100% | 89% |
-| saltmere | two | 15 | 14 | 1% | 40% | 96% | 100% | 100% | 91% |
+| saltmere | two | 15 | 15 | 1% | 40% | 96% | 100% | 100% | 92% |
 | saltmere | three | 35 | 35 | 1% | 34% | 93% | 100% | 100% | 88% |
 | orchard | one alone | 4 | 4 | 1% | 36% | 98% | 100% | 100% | 88% |
 | orchard | two | 10 | 10 | 4% | 29% | 96% | 100% | 100% | 87% |
@@ -246,8 +246,8 @@ A road rolls one to three of what lives in its country. Creatures are balanced t
 | quire | two | 15 | 14 | 4% | 34% | 96% | 100% | 100% | 85% |
 | quire | three | 35 | 33 | 1% | 28% | 96% | 100% | 100% | 91% |
 | bellwold | one alone | 5 | 4 | 0% | 29% | 90% | 100% | 100% | 87% |
-| bellwold | two | 15 | 14 | 2% | 26% | 89% | 100% | 100% | 87% |
-| bellwold | three | 35 | 30 | 0% | 24% | 87% | 100% | 100% | 89% |
+| bellwold | two | 15 | 15 | 2% | 26% | 89% | 100% | 100% | 87% |
+| bellwold | three | 35 | 34 | 1% | 24% | 86% | 100% | 100% | 89% |
 
 The errands' own fights:
 
@@ -263,29 +263,18 @@ The errands' own fights:
 
 ## What is still outside its band
 
-43 of 743 fights. 22 of them only cost the smart player less than they should. 2 are held where they are by decision (the Court and the Sentry Choir). The other 19:
+28 of 743 fights. 18 of them only cost the smart player less than they should. 2 are held where they are by decision (the Court and the Sentry Choir). The other 8:
 
 | fight | level | masher | careless | plain | thought alone | smart | rounds | health kept | |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | road: vell: smoothface + bellhound + shadecutter | 3 | 12% | 36% | 83% | 85% | 100% | 3.93 | 87% | not won often enough by thought alone |
 | road: vell: gutterlost + shadecutter | 3 | 48% | 43% | 87% | 99% | 100% | 2.29 | 82% | pressing Attack wins too often |
 | road: vell: bellhound + shadecutter + shadecutter | 3 | 47% | 39% | 88% | 99% | 100% | 4.48 | 82% | pressing Attack wins too often |
-| road: reedways: mudmourner + mudmourner | 7 | 0% | 22% | 66% | 100% | 100% | 5.44 | 95% | too hard for the plain player |
-| road: wilds: reedwraith + mudmourner + mudmourner | 9 | 0% | 54% | 90% | 100% | 100% | 4.16 | 99% | careless play wins too often; costs the smart player too little |
 | road: wilds: mudmourner | 9 | 10% | 68% | 100% | 100% | 100% | 5.62 | 98% | careless play wins too often |
-| road: downs: ashhound + kilngolem | 10 | 35% | 54% | 99% | 97% | 100% | 3.29 | 86% | careless play wins too often |
-| road: downs: ashhound + smokewife | 10 | 46% | 36% | 76% | 95% | 100% | 4.35 | 83% | pressing Attack wins too often |
-| road: downs: ashhound + hedgeecho | 10 | 52% | 49% | 98% | 96% | 100% | 4.8 | 84% | pressing Attack wins too often |
-| road: downs: smokewife + smokewife | 10 | 31% | 34% | 66% | 99% | 100% | 5.62 | 82% | too hard for the plain player |
-| road: saltmere: saltwight + tollbandit | 13 | 1% | 54% | 100% | 100% | 100% | 3.17 | 91% | careless play wins too often |
-| road: bellwold: bellhound + clapperhound + weightgolem | 19 | 0% | 12% | 68% | 83% | 99% | 4.73 | 91% | not won often enough by thought alone |
-| road: bellwold: clapperhound + clapperhound + weightgolem | 19 | 0% | 19% | 61% | 96% | 100% | 4.54 | 93% | too hard for the plain player |
-| road: bellwold: clapperhound + weightgolem + weightgolem | 19 | 0% | 30% | 62% | 99% | 100% | 2.95 | 97% | too hard for the plain player |
-| road: bellwold: belfrybat + weightgolem | 19 | 0% | 56% | 99% | 92% | 100% | 8.39 | 78% | careless play wins too often |
 | sea: kiln: smokewife + embercrow (sera) | 22 | 35% | 21% | 76% | 97% | 100% | 9.96 | 44% | costs the smart player too much |
 | sea: registry: register (sera) | 22 | 3% | 3% | 88% | 73% | 95% | 7.57 | 38% | the plain player wins too often |
 | sea: reef: overgraft (sera) | 22 | 10% | 21% | 43% | 9% | 96% | 14.13 | 49% | not won often enough by thought alone; careless play wins too often; pressing Attack wins too often |
-| sea: shards: sentrychoir (sera) | 22 | 1% | 2% | 79% | 75% | 99% | 16.69 | 49% | the plain player wins too often |
+| sea: shards: sentrychoir (sera) | 22 | 13% | 4% | 32% | 58% | 92% | 12.65 | 48% | not won often enough by thought alone; pressing Attack wins too often |
 
 ## Every move, made
 
@@ -293,23 +282,23 @@ Counted across every player: 92 different skills and spells were used, the least
 
 | move | times |
 | --- | --- |
-| attack | 8,125,165 |
-| switch | 4,004,162 |
-| guard in time | 3,296,287 |
-| item: tonic | 2,741,137 |
-| together: break | 2,533,539 |
-| name: said | 1,963,008 |
-| lantern: up | 1,500,414 |
-| together: mend | 734,734 |
-| defend | 345,121 |
-| item: ether | 338,922 |
-| together: unravel | 306,699 |
-| lantern: down | 302,535 |
-| item: draught | 294,722 |
-| item: salt | 292,664 |
-| item: oil | 279,199 |
-| lantern: feed | 253,382 |
-| together: light | 207,665 |
-| together: shield | 207,289 |
-| name: burned | 45,657 |
+| attack | 8,132,714 |
+| switch | 4,008,910 |
+| guard in time | 3,299,743 |
+| item: tonic | 2,746,674 |
+| together: break | 2,543,768 |
+| name: said | 1,964,302 |
+| lantern: up | 1,503,691 |
+| together: mend | 730,838 |
+| defend | 346,264 |
+| item: ether | 339,553 |
+| lantern: down | 303,515 |
+| together: unravel | 302,618 |
+| item: draught | 295,500 |
+| item: salt | 293,571 |
+| item: oil | 279,519 |
+| lantern: feed | 253,614 |
+| together: light | 208,259 |
+| together: shield | 207,810 |
+| name: burned | 45,581 |
 | flee | 747 |

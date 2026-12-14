@@ -122,9 +122,12 @@ Build each when the first chapter that needs it is built, not before.
 - [ ] Switch, the party window and the bench with seven: three in the light, four waiting. Check every screen that lists heroes fits seven.
 - [ ] Skills: the level table has 39 skills for five heroes; add Wren's and Tollen's, and the story-beat skills (Last Rite in Ch 16).
 - [x] **The arena** (built): every fight in the game, about 740 of them, played 300 times by each of thirteen players (a masher, a careless one, the plain one Auto plays, the smart one in its tempers with and without quick hands, and one who makes every move), and fitted so that careless play loses and smart play wins. `docs/BALANCE.md` is the table; `src/players.ts`, `src/sim.ts fights()` and `src/fitted.ts` are the code; `test_balance` guards it.
+- [x] **Road packs with a fit of their own** (built, the polish pass after Chapter 20): a pack whose members pull against each other carries one dial (`STORY_FIT`, keys `road:<ids, sorted>@<level>`; `tune.py roadpack --flagged --runs 200`). Sixteen packs have one. 715 of 743 judged fights are inside their bands; of the 28 outside, 18 only cost the smart player too little, 2 are held by decision, and 8 are real misses (three early Vell packs a masher wins about half the time, a lone mudmourner, and four lone-Sera sea fights).
+- [x] **Cutscenes timed, sound measured** (the polish pass after Chapter 20; tools in the ship-loop skill). `film_audit.py` watches the twelve standalone scenes and every chapter's opening the way a reader would: no pause over 2.4 s, no hard cut, nothing held still beyond weather for more than 1.4 s. The longer pauses inside chapters (2.6 to 6 s) each sit on an animation (the Flood spreading, the sink, the pour, the Unmaking). One thing was out: the Choir's rise ran ahead of the lines telling it, and now waits for them. `sound_audit.py` measured all 178 recordings: 47 were rewritten (silence before the sound cut, most of all a page turn that started half a second late; ends that clicked faded; takes more than 3 dB from their group brought in). `music_audit.py` measured every piece in the mix: Quire sat 6.5 dB under the other countries and is up by 3.
 - [ ] Play the arena again once each new hero lands, add their chapters' fights to `fights()`, then refit.
 
 ### 2.4 Light and time
+- [x] **The lantern's dark by day** (built, the polish pass after Chapter 20): past the lantern's reach a bright field goes to shade a step at a time (`SHADE` in main.ts), not to black squares; an unlit foe is a dark shape against it. Night is as it was.
 - [ ] Act I stays one long night (true now). Daylight held back until Chapter 8; Chapter 7's dawn is the first.
 - [ ] After Chapter 8, outdoor places follow a day and night cycle that changes **only on rests, travel and story beats**, never on a clock. The road currently turns the day as you walk; make it change on travel legs and rests instead.
 - [ ] Each place is built first in its key light (the table in The Story), then a lighting layer for the others when the story sends the player back.
@@ -287,10 +290,11 @@ Wren and Tollen join. The road already crosses this country; each chapter turns 
 ### Chapter 19: The Bell Shards (open, about 1:15) · grey day, low water
 - [x] The Ever-Bell in pieces about a rock, each shard humming a street; Tollen drifting, ringing at random, his name forgotten (built: `Walk.shards`, `bellStage` 60, street `shards`, which is the Shoal's rock and stump with the bronze lying on it; landed on at a Bell Shards island cell).
 - [x] **The dive**: two pieces of Tollen's town are on the rock; the crown is down the deep side, a dive made from the walk and back to it (`walk.request = 'dive'`, `diveBack`, `Walk.diveDone`).
-- [x] **Boss: the Sentry Choir**, at the sea's level and sized to exactly who is aboard (`SEA_FIT.sentrychoir`, `SEA_BY`; a lone Sera meets two bells, not three).
+- [x] **Boss: the Sentry Choir**, at the sea's level and sized to exactly who is aboard (`SEA_FIT.sentrychoir`, `SEA_BY`). Decided by sleeves: a lone Sera meets all three bells like anyone else, and the canon rings for her.
 - [x] **Taking a turn at the rope**: each of the company rings TOL. LEN., with a line of their own. "Thank you. It's very loud in here when it's quiet." Tollen rejoins (`found:tollen`).
-- [x] The Sentry Choir is in the arena, for every company that can reach it. Alone, Sera meets two bells and 99 in 100 smart plays win; the plain player still wins more often than a boss should allow (a known miss, listed in `test_balance`).
-- Still to do: the shards afterwards; a sound for the patched bell (it uses the storm's for now).
+- [x] The Sentry Choir is in the arena, for every company that can reach it. Alone, Sera meets all three: quick hands win 92 in 100, thought alone 58, Auto 32, careless play 4. Pressing Attack still wins 13 in 100, because alone the right thing to do is nearly the only thing to do (a known miss, listed in `test_balance`); the fight turns on how many blows the first bell takes, and no size of it puts every player in band.
+- [x] The patched bell has its own voice (`audio.toll('patched')`: the recorded bell struck low, twice, on every pull of the rope); Sera's knuckles on Tollen are the same bell small and dry (`'knuckles'`).
+- Still to do: the shards afterwards.
 
 ### Chapter 20: The Clear Children (about 1:15, after any three reunions)
 - [x] Saltmere's island; babies born clear; names sliding off (built: `Walk.clear`, `bellStage` 70, streets `pans` and `cellars`; landed on at a Saltmere Island cell once three islands are done). The pans are drawn under an evening sea, to the Brine-House rise.
@@ -300,6 +304,7 @@ Wren and Tollen join. The road already crosses this country; each chapter turns 
 - [x] **The Drowned Choir rises** at the river's mouth, rose window lilac against a darkening sky (`Walk.rise`). The tide leaving the doors is what frees Bryn to go.
 - [x] **The third offer** (2.2): to Tollen, that night ("You could stop ringing"). A said name does nothing for a bell: he has to be rung, inside sixteen seconds (`thirdOffer`, `offer3`, `offer_tollen`). If Tollen has not been found, the offer is owed (`offer3:owed`) and is made on the water the night Chapter 19 ends. END OF ACT III (`act3End`).
 - [x] The tide is in the arena for every company that can reach it (five), fitted by who is aboard (`SEA_BY`).
+- [x] Polish: the Choir rises whole, spire first; the salt-boxes are cradles, with the child's head an outline on the pillow when clear and a face when named.
 - Still to do: Saltmere afterwards (the island can't be walked again once the chapter is done); Tollen in the Still if he took the offer (2.2).
 
 ---
