@@ -17,7 +17,7 @@ How to read it:
 
 Built and playable: the prologue in full (Vell at dusk on foot, the Reading, Backwards, the run); Act I's Ferry Steps, Lampwrights' Row (the ward fight), the Oil Market (the Wick-mother) and the Drowned Court (the Warden, Vespera the Veil, the glimpse); Under-Vell (The Long Feed) with the ledger; the first halls of Old Lethe (the Letting Gallery, the Sounding Hall explored, the Kept, the round door); the road across the whole 64×36 world with fights, banter, rumours and first sightings; all sixty-three foes and all sixteen bosses (the late ones only from the codex or the road); levels to 99 with 39 skills; Nan Tolly's and Tamsin Quill's shops with spells; mana on the road and Waystones; the guide (sixteen lessons); weight on every blow; recorded sound; phone play and install.
 
-Built since: Chapter 16, the Kiln Island (Odalys rejoins, or doesn't), the island afterwards with the side stories Cinder's Name and Tamsin's Ledger, Chapter 17, the Drowned Registry (Ilm and Linnet), Chapter 18, the Glass Reef (Wren), with Glass Seedlings, Chapter 19, the Bell Shards (Tollen), and Chapter 20, the Clear Children (Bryn; the Choir rises; the third offer), which ends Act III. Not built: Act IV (its places, foes and bosses exist; its people, scenes and choices don't); Vespera as a guest in the party; the last offer (Sera's own); the endings; six of the seven side stories.
+Built since: Chapter 16, the Kiln Island (Odalys rejoins, or doesn't), the island afterwards with the side stories Cinder's Name and Tamsin's Ledger, Chapter 17, the Drowned Registry (Ilm and Linnet), Chapter 18, the Glass Reef (Wren), with Glass Seedlings, Chapter 19, the Bell Shards (Tollen), and Chapter 20, the Clear Children (Bryn; the Choir rises; the third offer), which ends Act III. Act IV has begun: Chapter 21, the Still, with the last offer and the Release ending. Not built: Chapters 22 to 24 (their places, foes and bosses exist; their people, scenes and choices don't); Vespera as a guest in the party; the Hold and Bloom endings; six of the seven side stories.
 
 ---
 
@@ -111,8 +111,8 @@ Build each when the first chapter that needs it is built, not before.
 
 ### 2.2 The offers (Acts I to IV)
 - [ ] One night scene shape for all four: the party asleep, Vespera's voice to one of them, the choice to wake them before they answer. Night is required.
-- [x] Ch 7 Odalys (built). - [x] Ch 14 Ilm (built). - [x] Ch 20 Tollen (built: he is rung, not called). - [ ] Ch 21 Sera (Sera's own: accepting goes straight to the Release ending).
-- [ ] Whoever goes leaves the roster and is found in the Still, whole, kind and a stranger.
+- [x] Ch 7 Odalys (built). - [x] Ch 14 Ilm (built). - [x] Ch 20 Tollen (built: he is rung, not called). - [x] Ch 21 Sera (built: she says her own name, or does not answer, which is the Release ending).
+- [x] Whoever goes leaves the roster and is found in the Still, whole, kind and a stranger (built in Chapter 21: Odalys at the market, Ilm at the school, Tollen as the school bell).
 - [ ] Every consequence listed under the chapters and endings wired to the flag.
 
 ### 2.3 The party grows to seven
@@ -312,17 +312,18 @@ Wren and Tollen join. The road already crosses this country; each chapter turns 
 ## 5. Act IV: The Bloom (22:05 to 26:35)
 
 ### Chapter 21: The Still (22:05 to 22:50)
-- [ ] The island explored in full (the bible's "The Still, explored"): white houses, swept paths, a market where nobody haggles, a school that teaches nothing about before.
-- [ ] The baker from the prologue, smiling, apron clean, his six names forgotten.
-- [ ] Anyone who left the party lives here and doesn't know them; they can be spoken to.
-- [ ] **Quest lines**:
-  - [ ] **The Letters**: a post office of unopened letters; each delivery a choice (read it aloud and give the grief back, or leave them in peace).
-  - [ ] **The Two Gardeners**: husband and wife as polite strangers; one beginning to remember.
-  - [ ] **The Children's Map**: children born after the offer drawing maps of Old Lethe.
-  - [ ] **The Keeper of the Still**: the one who refused and stays to look after the rest.
-  - [ ] **Linnet's ledger**: names in it belong to people here; does she tell them?
-- [ ] **Vespera says the word**: "The Aetherbloom is coming…"
-- [ ] **The last offer**, to Sera (2.2): accept → the Release ending at once (skip Ch 22 to 24).
+- [x] The island explored in full (the bible's "The Still, explored"): white houses, swept paths, a market where nobody haggles, a school that teaches nothing about before (built: `Walk.still`, `bellStage` 80, street `still`, one street 568 wide; landed on at the Still once `ch20` is done and all four islands are; nothing is fought).
+- [x] The baker from the prologue, smiling, apron clean, his six names forgotten. His letter is from Rue, the youngest of the six.
+- [x] Anyone who left the party lives here and doesn't know them; they can be spoken to (`gone:odalys`, `gone:ilm`, `gone:tollen`).
+- [x] **Quest lines**:
+  - [x] **The Letters**: three of this morning's are for this street (the baker, Mr Corwin Hale, the schoolmistress). Each is read aloud or left on the sill (`letter:<who>:read|left`), and what was done is kept if the company goes back to the boat.
+  - [x] **The Two Gardeners**: Corwin and Anselma Hale. Decided in the building: their story is the second letter, which she wrote to him the night before they took the offer.
+  - [x] **The Children's Map**: Old Lethe in chalk on a roof slate (`st:map`). Still to do: what the map opens.
+  - [x] **The Keeper of the Still**: Annis Kell, one of forty-one, nine years. Her husband is the man at the stall.
+  - [x] **Linnet's ledger**: four of them are in it; tell them, or close the book (`ledger:told`, `ledger:kept`). Only if Linnet is aboard.
+- [x] **Vespera says the word**: "The Aetherbloom is coming..." The company answers with the third thing from Chapter 20.
+- [x] **The last offer**, to Sera (2.2): she is alone on the step; sixteen seconds to say her own name. Not answering is the Release ending at once (`release`, plates `release` and `credits`, then the title; nothing is written but `seen:release`).
+- Still to do: music of its own for the Still (it borrows the Letting's) and a lullaby after the Release credits (they end in silence); what the letters and the ledger change in the endings; the Still afterwards.
 
 ### Chapter 22: The Drowned Choir (22:50 to 24:20) · final dungeon, part one
 - [ ] The risen cathedral as a dungeon (halls and tunnels), the bible's lower floors first:

@@ -7,7 +7,7 @@ import { Fine, fine } from './fine';
  * expression with the scene. Inserts are close-ups of things: a shade being cut, a lamp in two hands.
  */
 
-export type PortraitKey = 'sera' | 'aubel' | 'dace' | 'bryn' | 'linnet' | 'maud' | 'vespera' | 'baker' | 'odalys' | 'pell' | 'ilm' | 'tamsin' | 'hesk' | 'ashgrey' | 'cinder' | 'effie' | 'isk' | 'amos' | 'wren' | 'sallow' | 'ottilie' | 'tollen';
+export type PortraitKey = 'sera' | 'aubel' | 'dace' | 'bryn' | 'linnet' | 'maud' | 'vespera' | 'baker' | 'odalys' | 'pell' | 'ilm' | 'tamsin' | 'hesk' | 'ashgrey' | 'cinder' | 'effie' | 'keeper' | 'isk' | 'amos' | 'wren' | 'sallow' | 'ottilie' | 'tollen';
 export type Expr = 'calm' | 'smile' | 'sad' | 'shock' | 'sing' | 'blank';
 
 interface Look {
@@ -46,6 +46,8 @@ const LOOKS: Record<PortraitKey, Look> = {
   pell: { skin: INK.ink, shade: INK.ink, coat: INK.panel, coatLit: INK.slate, coatDark: INK.ink, hair: INK.panel, hairDark: INK.ink, eye: INK.gold, head: 'hood', age: 2 },
   // Bryn's younger sister: the Harrow cap and sea-green hair, a softer coat; expecting in spring.
   effie: { skin: INK.bone, shade: INK.rose, coat: INK.sage, coatLit: INK.frost, coatDark: INK.teal, hair: INK.sage, hairDark: INK.teal, eye: INK.frost, head: 'cap', freckles: true, collar: INK.bone },
+  // Annis Kell, the Keeper of the Still: the one who said no. Old, a grey shawl, a brass pin, tired eyes that still look at things.
+  keeper: { skin: INK.bone, shade: INK.dust, coat: INK.dust, coatLit: INK.lilac, coatDark: INK.slate, hair: INK.bone, hairDark: INK.dust, eye: INK.brass, head: 'shawl', age: 2, collar: INK.brass },
   // Isk Marrow, the salt-midwife: old, a salt-white shawl, eyes the grey-green of brine.
   isk: { skin: INK.bone, shade: INK.dust, coat: INK.bone, coatLit: INK.paper, coatDark: INK.dust, hair: INK.paper, hairDark: INK.bone, eye: INK.teal, head: 'shawl', age: 2, collar: INK.frost },
   // Grandfather Salt: kept in brine for decades, his skin and hair gone white with it, crystal on his lashes.
@@ -77,6 +79,7 @@ const NAMES: Record<PortraitKey, string> = {
   ashgrey: 'A WOMAN IN ASH-GREY',
   cinder: 'CINDER',
   effie: 'EFFIE HARROW',
+  keeper: 'ANNIS KELL',
   isk: 'ISK MARROW',
   amos: 'GRANDFATHER SALT',
   wren: 'WREN ASHGRAFT',

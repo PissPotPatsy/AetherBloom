@@ -229,7 +229,7 @@ const MARK: Partial<Record<Terrain, [string, number, number]>> = {
   shallows: ['~', INK.dust, INK.panel], island: ['o', INK.bone, INK.slate], reef: ['*', INK.frost, INK.plum], inksea: ['~', INK.rose, INK.ink], edge: ['*', INK.paper, INK.lilac],
 };
 
-export type JourneyOut = { kind: 'fight'; foes: string[]; lead: string; place: string; names?: string[]; level?: number } | { kind: 'boss'; id: string } | { kind: 'shop'; keeper: 'tamsin' } | { kind: 'dive' } | { kind: 'land'; isle: 'kiln' | 'tollhouse' | 'reef' | 'shoal' | 'shards' | 'saltmere' } | { kind: 'leave' } | null;
+export type JourneyOut = { kind: 'fight'; foes: string[]; lead: string; place: string; names?: string[]; level?: number } | { kind: 'boss'; id: string } | { kind: 'shop'; keeper: 'tamsin' } | { kind: 'dive' } | { kind: 'land'; isle: 'kiln' | 'tollhouse' | 'reef' | 'shoal' | 'shards' | 'saltmere' | 'still' } | { kind: 'leave' } | null;
 
 /** Who waits at a place on the road, the first time the party comes to it. */
 export const ROAD_BOSSES: Record<string, { id: string; intro: Line[] }> = {
@@ -374,6 +374,12 @@ export class Journey {
     if (to.name === 'Saltmere Island' && this.isles.saltmere) {
       if (this.isles.saltmere === 'open') return { kind: 'land', isle: 'saltmere' };
       this.note = 'Saltmere, with the doors standing open. Isk Marrow lifts a boat-hook to them from the steps.';
+      return null;
+    }
+    // The Still, once everyone has been found and the Choir has stood up. Before that Pell will not go near it.
+    if (to.region === 'still' && to.terrain === 'island') {
+      if (this.isles.still === 'open') return { kind: 'land', isle: 'still' };
+      this.note = this.isles.still === 'done' ? 'The Still. A candle is burning in the last house, in daylight.' : 'The Still. Pell takes the Quiet wide of it. "Everyone who ties up there stays."';
       return null;
     }
     // The Shoal's own cell is inland of its island: any shore of that island will do to land on.

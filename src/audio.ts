@@ -49,7 +49,7 @@ interface Track {
   loop: boolean;
 }
 
-export type TrackId = 'title' | 'dusk' | 'reading' | 'backwards' | 'run' | 'map' | 'battle' | 'boss' | 'victory' | 'defeat' | 'given' | 'hymn' | 'vespera' | 'sera' | 'ilm' | 'reedways' | 'downs' | 'theft' | 'hesk' | 'wilds' | 'saltmere' | 'orchard' | 'quire' | 'bellwold' | 'oldplace' | 'letting' | 'scattering';
+export type TrackId = 'still' | 'lullaby' | 'title' | 'dusk' | 'reading' | 'backwards' | 'run' | 'map' | 'battle' | 'boss' | 'victory' | 'defeat' | 'given' | 'hymn' | 'vespera' | 'sera' | 'ilm' | 'reedways' | 'downs' | 'theft' | 'hesk' | 'wilds' | 'saltmere' | 'orchard' | 'quire' | 'bellwold' | 'oldplace' | 'letting' | 'scattering';
 
 /**
  * The hymn of the Reading: the game's one melody (docs/CRAFT.md). Three lines, one bar a beat:
@@ -406,6 +406,29 @@ const TRACKS: Record<TrackId, Track> = {
       { inst: 'pad', gain: 0.09, pattern: 'D2+A2+Eb3 - - - | - - - - | C#2+G#2+D3 - - - | - - - - |' },
       { inst: 'voice', gain: 0.05, pattern: '. . . . | . . . . | ' + octave(backwardsOf(HYMN[0]), -1) + ' . . . . | . . . . |' },
       { inst: 'pluck', gain: 0.05, pattern: 'D3 . . . | . . . . | . . . . | . . . . | . . . . | . . . . | Eb3 . . . | . . . . |' },
+    ],
+  },
+  // The Still: the hymn's first line turned into a major key, on a music box, every note the same length, over one
+  // chord that never moves. It never goes on to the second line. Nothing is wrong with it, which is what is wrong.
+  still: {
+    bpm: 66,
+    steps: 1,
+    loop: true,
+    parts: [
+      { inst: 'pluck', gain: 0.09, pattern: 'A4 . D5 . | D5 . C#5 B4 | A4 . . . | G4 . E4 . | . . . . | . . . . | . . . . | . . . . |' },
+      { inst: 'pad', gain: 0.076, pattern: 'D3+F#3+A3 - - - | - - - - | - - - - | - - - - |' },
+      { inst: 'bell', gain: 0.038, pattern: '. . . . | . . . . | . . . . | . . . . | . . . . | . . . . | . . . . | F#5 . . . |' },
+    ],
+  },
+  // After the Release's credits: the hymn's first two lines hummed, slowly, by one voice, the way you would to a child.
+  // The second line ends on the leading note and is not answered. Then nothing.
+  lullaby: {
+    bpm: 46,
+    steps: 1,
+    loop: false,
+    parts: [
+      { inst: 'voice', gain: 0.1, pattern: HYMN[0] + ' ' + HYMN[1] + ' . . . . | . . . . |' },
+      { inst: 'pad', gain: 0.045, pattern: 'D3+A3 - - - | - - - - | - - - - | - - - - | Bb2+F3 - - - | - - - - | A2+E3 - - - | - - - - | . . . . | . . . . |' },
     ],
   },
   // The Letting, a thousand years ago: the releasing song sung the right way, which is the hymn backwards, over

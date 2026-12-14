@@ -293,7 +293,7 @@ let tr: { to: Scene; t: number; swapped: boolean } | null = null;
 const saved = new Set<EncounterId>();
 let mapSel = 0;
 let encounter: EncounterId = 'ferry';
-type PlateKind = 'district' | 'court' | 'actEnd' | 'act2End' | 'act3End' | 'rowEnd' | 'oilEnd';
+type PlateKind = 'district' | 'court' | 'actEnd' | 'act2End' | 'act3End' | 'release' | 'credits' | 'rowEnd' | 'oilEnd';
 let plate: PlateKind = 'district';
 let plateId: EncounterId = 'oil';
 let nextPlate: { kind: PlateKind; id: EncounterId } | null = null;
@@ -986,7 +986,7 @@ function applyScene(to: Scene): void {
       pendingStage = null;
     }
   }
-  else if (to === 'plate' && (nextPlate?.kind === 'actEnd' || nextPlate?.kind === 'act2End' || nextPlate?.kind === 'act3End')) weather.climate(PRESETS.mist, true);
+  else if (to === 'plate' && (nextPlate?.kind === 'actEnd' || nextPlate?.kind === 'act2End' || nextPlate?.kind === 'act3End' || nextPlate?.kind === 'release' || nextPlate?.kind === 'credits')) weather.climate(PRESETS.mist, true);
   else if (to === 'plate' && nextPlate) {
     const place = PLACES[ENCOUNTER_PLACE[nextPlate.id] ?? 'steps'];
     weather.climate(climateOf(cellAt(place.x, place.y, world.act), world.story), true);
@@ -1234,7 +1234,7 @@ function syncWorld(): void {
   // Glass Seedlings: three places with nothing growing.
   const tin = sea && storyFlags.has('seed:have') && !storyFlags.has('seed:done');
   const seedAt = (f: string): boolean => tin && !storyFlags.has(f);
-  journey.isles = sea ? { kiln: 'open', tollhouse: jar || page || seedAt('seed:toll') ? 'open' : 'done', reef: 'open', shoal: seedAt('seed:shoal') ? 'open' : 'done', shards: storyFlags.has('ch19') ? 'done' : 'open', saltmere: storyFlags.has('ch20') ? 'done' : been >= 3 ? 'open' : undefined } : {};
+  journey.isles = sea ? { kiln: 'open', tollhouse: jar || page || seedAt('seed:toll') ? 'open' : 'done', reef: 'open', shoal: seedAt('seed:shoal') ? 'open' : 'done', shards: storyFlags.has('ch19') ? 'done' : 'open', saltmere: storyFlags.has('ch20') ? 'done' : been >= 3 ? 'open' : undefined, still: storyFlags.has('ch21') ? 'done' : storyFlags.has('ch20') && been >= ISLES.length ? 'open' : undefined } : {};
   // Where a side story is pointing, marked on the sea.
   const wants: Array<[number, number]> = [];
   if (sea && storyFlags.has('tamsin:ledger') && !storyFlags.has('tamsin:done')) {
@@ -1245,6 +1245,8 @@ function syncWorld(): void {
   if (sea && storyFlags.has('cinder:round') && !storyFlags.has('cinder:held')) wants.push([PLACES.kilnhold.x, PLACES.kilnhold.y]);
   // Three found: Saltmere, where Bryn is.
   if (sea && been >= 3 && !storyFlags.has('ch20')) wants.push([PLACES.saltmere.x, PLACES.saltmere.y]);
+  // Act IV: once the Choir has stood up and everyone is found, the Still is where the story goes.
+  if (sea && storyFlags.has('ch20') && been >= ISLES.length && !storyFlags.has('ch21')) wants.push([PLACES.still.x, PLACES.still.y]);
   if (page) wants.push([PLACES.tollhouse.x, PLACES.tollhouse.y]);
   else if (sea && storyFlags.has('reg:benedek') && !storyFlags.has('ch17')) wants.push([PLACES.quire.x, PLACES.quire.y]);
   if (seedAt('seed:kiln')) wants.push([PLACES.kilnhold.x, PLACES.kilnhold.y]);
@@ -1331,6 +1333,36 @@ function startClear(): void {
     inv.light = 100;
     journey.note = 'The Drowned Choir stands at the river\u2019s mouth, with its window lit. Bryn is in the bow with her coat on.';
     openPlate('act3End', 'court');
+  };
+  nextWalk = w;
+  go('walk');
+}
+
+/**
+ * Chapter 21: the Still. Nothing is fought. What was done with the letters and the ledger is kept if the company
+ * goes back to the boat and lands again. Refusing the last offer ends the chapter; not answering it is the Release
+ * ending, which plays its plates and goes back to the title with the story as it stood before the island.
+ */
+function startStill(): void {
+  const kept = [...storyFlags].filter((f) => /^(letter:|ledger:|st:)/.test(f));
+  const w = Walk.still(rosterNow().filter((k) => k !== 'sera'), { odalys: storyFlags.has('offer_odalys'), ilm: storyFlags.has('offer_ilm'), tollen: storyFlags.has('offer_tollen') }, storyFlags.has('ch20'), kept);
+  w.onDone = () => {
+    isleSync();
+    journey.mode = 'map';
+    if (w.flags.has('release')) {
+      // An ending, not a chapter: nothing of it is written into the story, so Continue finds the sea as it was.
+      storyFlags.add('seen:release');
+      return openPlate('release', 'court');
+    }
+    for (const f of w.flags) if (/^(letter:|ledger:|st:)/.test(f)) storyFlags.add(f);
+    if (!w.flags.has('still:done')) {
+      journey.note = 'Back aboard. Pell has not sat down. The street behind them is being swept.';
+      return go('journey');
+    }
+    storyFlags.add('ch21');
+    syncWorld();
+    journey.note = 'The Still is behind them, with one candle lit. Out at the river\u2019s mouth the Choir\u2019s doors are standing open.';
+    go('journey');
   };
   nextWalk = w;
   go('walk');
@@ -1629,7 +1661,24 @@ function mapNodes(): MapNode[] {
   return DISTRICTS.map((d, i) => ({ name: d.name, x: d.x, y: d.y, state: districtState(d.id), selected: i === mapSel }));
 }
 
+/** When the Release's credits began: the lullaby comes in after a silence (-1: not waiting for it). */
+let creditsT = -1;
+
 function plateText(): { kicker: string; title: string; body: string } {
+  if (plate === 'release') {
+    return {
+      kicker: 'RELEASE',
+      title: 'Nothing hurts.',
+      body: 'Sera did not answer, and that was an answer. The song went through the world gently, beginning with the people she loved, who stopped knowing one another in the middle of a sentence and went on being kind. The sea is calm and there is nobody on it to say so. Nothing hurts. Nothing is loved. On the Still a woman called Annis Kell sweeps round a lamp on the sea wall every morning, and is the last person alive who could tell you whose it was.',
+    };
+  }
+  if (plate === 'credits') {
+    return {
+      kicker: 'AETHERBLOOM',
+      title: 'A chronicle in small print.',
+      body: 'Made by sleeves, with Claude. Fifteen inks, one page, no antialiasing. The music is played live by the page. The recorded sounds are by Kenney, Voltiment555 and TinyWorlds, given to everyone, and used with thanks. This was one ending of three. The lamp was hers to put down, and she was very tired. There is a night on the Still where she says her own name instead.',
+    };
+  }
   if (plate === 'act3End') {
     return {
       kicker: 'END OF ACT III',
@@ -1982,6 +2031,7 @@ function handleKey(k: string): void {
       else if (out?.kind === 'land' && out.isle === 'reef') startReef();
       else if (out?.kind === 'land' && out.isle === 'shards') startShards();
       else if (out?.kind === 'land' && out.isle === 'saltmere') startClear();
+      else if (out?.kind === 'land' && out.isle === 'still') startStill();
       else if (out?.kind === 'land' && out.isle === 'shoal') plantSeedling('seed:shoal');
       else if (out?.kind === 'land' && out.isle === 'tollhouse' && !(storyFlags.has('tamsin:jar') && !storyFlags.has('tamsin:name')) && !(storyFlags.has('reg:linnet') && !storyFlags.has('reg:benedek'))) plantSeedling('seed:toll');
       else if (out?.kind === 'land' && out.isle === 'tollhouse' && !(storyFlags.has('tamsin:jar') && !storyFlags.has('tamsin:name'))) {
@@ -2112,6 +2162,13 @@ function handleKey(k: string): void {
           go('map');
         } else if (plate === 'act3End') {
           go('journey');
+        } else if (plate === 'release') {
+          // Credits in silence, then a lullaby.
+          audio.music(null);
+          creditsT = t;
+          openPlate('credits', 'court');
+        } else if (plate === 'credits') {
+          go('title');
         } else if (plate === 'act2End') {
           startShoal();
         } else {
@@ -4586,6 +4643,7 @@ function plateVista(): Vista {
   if (plate === 'actEnd') return { cell: cellAt(PLACES.steps.x, PLACES.steps.y, 1), light: 'dawn', outside: PRESETS.mist, act: 1 };
   if (plate === 'act2End') return { cell: cellAt(PLACES.everbell.x, PLACES.everbell.y, 3), light: 'night', outside: PRESETS.mist, act: 3 };
   if (plate === 'act3End') return { cell: cellAt(PLACES.saltmere.x, PLACES.saltmere.y, 3), light: 'night', outside: PRESETS.mist, act: 3 };
+  if (plate === 'release' || plate === 'credits') return { cell: cellAt(PLACES.still.x, PLACES.still.y, 3), light: 'dawn', outside: PRESETS.mist, act: 3 };
   const place = PLACES[ENCOUNTER_PLACE[plateId] ?? 'steps'];
   return { cell: cellAt(place.x, place.y, world.act), light: world.light, outside: PRESETS[world.story], act: world.act };
 }
@@ -4622,7 +4680,7 @@ function drawPlate(): void {
       }
     }
   };
-  const label = plate === 'act3End' ? 'ACT III' : plate === 'act2End' ? 'ACT II' : 'ACT I';
+  const label = plate === 'release' ? 'AN ENDING' : plate === 'credits' ? 'THE END' : plate === 'act3End' ? 'ACT III' : plate === 'act2End' ? 'ACT II' : 'ACT I';
   screen.text(18, 12, label, INK.brass);
   screen.tracked(18, 14, card.kicker, INK.brass, 1);
   const { title, body, total } = plateLines();
@@ -4666,7 +4724,23 @@ function drawPlate(): void {
     drawFoe(screen, 'vespera1', 112, 15, t * 0.6, 'idle');
     caption = 'VESPERA';
   } else {
-    if (plate === 'act3End') {
+    if (plate === 'release') {
+      // A girl on a swept street, with nothing in her hand.
+      drawHero(screen, 'sera', 115, 19, t * 0.4, 'idle', 1);
+      caption = 'A STRANGER';
+    } else if (plate === 'credits') {
+      if (creditsT >= 0 && t - creditsT > 7) {
+        creditsT = -1;
+        audio.music('lullaby');
+      }
+      // The lamp, not lit, on the whitewashed wall, with the flat sea behind it.
+      const art = ['   _A_   ', '  |   |  ', '  | . |  ', '  |   |  ', '  |___|  ', '   / \\   '];
+      art.forEach((row, i) => {
+        for (let c = 0; c < row.length; c++) if (row[c] !== ' ') screen.set(118 + c, 26 + i, row[c], row[c] === '.' ? INK.dust : INK.brass);
+      });
+      for (let x = 108; x < 138; x++) screen.set(x, 32, '_', INK.bone);
+      caption = 'A LAMP, ON THE SEA WALL';
+    } else if (plate === 'act3End') {
       // The end of Act III: Sera with the lamp burning as it has not since the Reading, and Bryn beside her.
       drawHero(screen, 'sera', 106, 19, t * 0.5, 'idle', 1, { lantern: true });
       drawHero(screen, 'bryn', 124, 20, t * 0.5, 'idle');
@@ -4693,6 +4767,10 @@ function drawPlate(): void {
     screen.text(18, 42, 'Z  FACE THE BELLS     X  MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   } else if (plate === 'district') {
     screen.text(18, 42, 'Z  ENTER THE STREET     X  MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
+  } else if (plate === 'release') {
+    screen.text(18, 42, 'Z  THE END', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
+  } else if (plate === 'credits') {
+    screen.text(18, 42, 'Z  BACK TO THE TITLE', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   } else if (plate === 'act2End' || plate === 'act3End') {
     screen.text(18, 42, 'Z  GO ON', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   } else if (plate === 'rowEnd' || plate === 'oilEnd') {
@@ -5434,7 +5512,7 @@ if (debugHook) {
       cinderRoundAt = -Infinity;
     },
     startDive: () => startDive(),
-    chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : n === 8 ? startReedways() : n === 9 ? startDowns() : n === 10 ? startSaltmere() : n === 11 ? startGlassOrchard() : n === 12 ? startQuire() : n === 19 ? startShards() : n === 20 ? startClear() : n === 18 ? startReef() : n === 17 ? startRegistry() : n === 16 ? startKilnIsland() : n === 15 ? startShoal() : n === 14 ? startBreaking() : n === 13 ? startBellwold() : startChapterOne()),
+    chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : n === 8 ? startReedways() : n === 9 ? startDowns() : n === 10 ? startSaltmere() : n === 11 ? startGlassOrchard() : n === 12 ? startQuire() : n === 19 ? startShards() : n === 21 ? startStill() : n === 20 ? startClear() : n === 18 ? startReef() : n === 17 ? startRegistry() : n === 16 ? startKilnIsland() : n === 15 ? startShoal() : n === 14 ? startBreaking() : n === 13 ? startBellwold() : startChapterOne()),
     screen,
     state: () => ({ scene, phase: battle.phase, outcome: battle.outcome, awaiting: battle.awaiting, mapSel }),
   };
