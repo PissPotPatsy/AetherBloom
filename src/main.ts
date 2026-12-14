@@ -786,7 +786,7 @@ let rehearseAll = false;
 function rosterNow(): Hero[] {
   // After the Flood the company is whoever Sera has found again.
   // (Tollen, found and then let listen to the third offer, is gone again.)
-  if (storyFlags.has('ch15')) return COMPANY.filter((k) => k === 'sera' || (storyFlags.has(`found:${k}`) && !(k === 'tollen' && storyFlags.has('offer_tollen'))));
+  if (storyFlags.has('ch15')) return COMPANY.filter((k) => k === 'sera' || (storyFlags.has(`found:${k}`) && !(k === 'tollen' && storyFlags.has('offer_tollen')) && !(k === 'ilm' && storyFlags.has('ilm:last'))));
   if (rehearsing) return rehearseAll ? COMPANY_ROSTER : ACT_ONE_ROSTER;
   const roster: Hero[] = storyFlags.has('ilm') ? [...COMPANY_ROSTER] : [...ACT_ONE_ROSTER];
   // Wren, from the Glass Orchard on (Chapter 11).
@@ -1234,7 +1234,7 @@ function syncWorld(): void {
   // Glass Seedlings: three places with nothing growing.
   const tin = sea && storyFlags.has('seed:have') && !storyFlags.has('seed:done');
   const seedAt = (f: string): boolean => tin && !storyFlags.has(f);
-  journey.isles = sea ? { kiln: 'open', tollhouse: jar || page || seedAt('seed:toll') ? 'open' : 'done', reef: 'open', shoal: seedAt('seed:shoal') ? 'open' : 'done', shards: storyFlags.has('ch19') ? 'done' : 'open', saltmere: storyFlags.has('ch20') ? 'done' : been >= 3 ? 'open' : undefined, still: storyFlags.has('ch21') ? 'done' : storyFlags.has('ch20') && been >= ISLES.length ? 'open' : undefined } : {};
+  journey.isles = sea ? { kiln: 'open', tollhouse: jar || page || seedAt('seed:toll') ? 'open' : 'done', reef: 'open', shoal: seedAt('seed:shoal') ? 'open' : 'done', shards: storyFlags.has('ch19') ? 'done' : 'open', saltmere: storyFlags.has('ch20') ? 'done' : been >= 3 ? 'open' : undefined, still: storyFlags.has('ch21') ? 'done' : storyFlags.has('ch20') && been >= ISLES.length ? 'open' : undefined, choir: storyFlags.has('ch22') ? 'done' : storyFlags.has('ch21') ? 'open' : undefined } : {};
   // Where a side story is pointing, marked on the sea.
   const wants: Array<[number, number]> = [];
   if (sea && storyFlags.has('tamsin:ledger') && !storyFlags.has('tamsin:done')) {
@@ -1247,6 +1247,7 @@ function syncWorld(): void {
   if (sea && been >= 3 && !storyFlags.has('ch20')) wants.push([PLACES.saltmere.x, PLACES.saltmere.y]);
   // Act IV: once the Choir has stood up and everyone is found, the Still is where the story goes.
   if (sea && storyFlags.has('ch20') && been >= ISLES.length && !storyFlags.has('ch21')) wants.push([PLACES.still.x, PLACES.still.y]);
+  if (sea && storyFlags.has('ch21') && !storyFlags.has('ch22')) wants.push([PLACES.choir.x, PLACES.choir.y]);
   if (page) wants.push([PLACES.tollhouse.x, PLACES.tollhouse.y]);
   else if (sea && storyFlags.has('reg:benedek') && !storyFlags.has('ch17')) wants.push([PLACES.quire.x, PLACES.quire.y]);
   if (seedAt('seed:kiln')) wants.push([PLACES.kilnhold.x, PLACES.kilnhold.y]);
@@ -1368,6 +1369,30 @@ function startStill(): void {
   go('walk');
 }
 
+/**
+ * Chapter 22: the Drowned Choir. Ilm, if he is aboard, does not come out of it; Vespera does, as a guest who fights
+ * on her own. Leaving by the doors before the end keeps nothing but what was learned.
+ */
+function startChoir(): void {
+  const w = Walk.choir(rosterNow().filter((k) => k !== 'sera'), seaLevel(islesDone()), storyFlags.has('cinder:held'));
+  w.onDone = () => {
+    isleSync();
+    journey.mode = 'map';
+    for (const f of ['ch2:score', 'ch2:releasing']) if (w.flags.has(f)) storyFlags.add(f);
+    if (!w.flags.has('choir:done')) {
+      journey.note = 'Back aboard. The Choir sings on behind them.';
+      return go('journey');
+    }
+    for (const f of ['ilm:last', 'unmade:all', 'vespera:guest']) if (w.flags.has(f)) storyFlags.add(f);
+    storyFlags.add('ch22');
+    syncWorld();
+    journey.note = 'Vespera sits in the bow of the Quiet with her veil up, looking east. Nobody is singing anywhere.';
+    go('journey');
+  };
+  nextWalk = w;
+  go('walk');
+}
+
 /** Where an island's own fights are fought: its cell on the sea (for the ground and the weather), and its name in the header. */
 function islePlace(): { at: { x: number; y: number }; name: string } | null {
   if (!walkFightOn || !walk.island) return null;
@@ -1377,6 +1402,7 @@ function islePlace(): { at: { x: number; y: number }; name: string } | null {
   if (s === 'registry' || s === 'stacks') return { at: PLACES.quire, name: 'THE DROWNED REGISTRY' };
   if (s === 'shards') return { at: PLACES.everbell, name: 'THE BELL SHARDS' };
   if (s === 'pans' || s === 'cellars') return { at: PLACES.saltmere, name: 'SALTMERE ISLAND' };
+  if (s === 'nave' || s === 'undercroft' || s === 'loft') return { at: PLACES.choir, name: 'THE DROWNED CHOIR' };
   return null;
 }
 
@@ -1810,6 +1836,11 @@ function update(dt: number): void {
     if (req === 'shop') {
       keepWalk = true;
       openShop('tamsin', 'walk');
+    } else if (req === 'rest') {
+      // A Waystone in the Choir: mana back, and the lamp as full as it can be.
+      inv.mana = {};
+      inv.light = Math.max(inv.light, gaps.cap);
+      audio.sfx('heal');
     } else if (req === 'dive') {
       // Chapter 19: down the deep side of the rock for the crown of the bell, and back to the rock.
       diveBack = walk;
@@ -1832,6 +1863,7 @@ function update(dt: number): void {
     belowSetup.lead = walk.fight.lead;
     belowSetup.level = walk.fight.level;
     belowSetup.ally = walk.fight.ally;
+    belowSetup.names = walk.fight.names;
     // Who is aboard, each for what they count (and less whatever the walk says someone only half brings).
     const aboard = seaCompany(rosterNow()) - (walk.fight.company !== undefined ? rosterNow().length - walk.fight.company : 0);
     belowSetup.company = walk.fight.sea ? aboard : undefined;
@@ -1866,6 +1898,7 @@ function update(dt: number): void {
     if (explore.battle) {
       belowSetup.foes = explore.battle.foes;
       belowSetup.ally = undefined;
+      belowSetup.names = undefined;
       belowSetup.company = undefined;
       belowSetup.level = undefined;
       belowSetup.place = undefined;
@@ -1900,6 +1933,7 @@ function update(dt: number): void {
       gallery.fight = null;
       belowSetup.foes = f.foes;
       belowSetup.ally = undefined;
+      belowSetup.names = undefined;
       belowSetup.company = undefined;
       belowSetup.level = undefined;
       belowSetup.place = undefined;
@@ -2032,6 +2066,7 @@ function handleKey(k: string): void {
       else if (out?.kind === 'land' && out.isle === 'shards') startShards();
       else if (out?.kind === 'land' && out.isle === 'saltmere') startClear();
       else if (out?.kind === 'land' && out.isle === 'still') startStill();
+      else if (out?.kind === 'land' && out.isle === 'choir') startChoir();
       else if (out?.kind === 'land' && out.isle === 'shoal') plantSeedling('seed:shoal');
       else if (out?.kind === 'land' && out.isle === 'tollhouse' && !(storyFlags.has('tamsin:jar') && !storyFlags.has('tamsin:name')) && !(storyFlags.has('reg:linnet') && !storyFlags.has('reg:benedek'))) plantSeedling('seed:toll');
       else if (out?.kind === 'land' && out.isle === 'tollhouse' && !(storyFlags.has('tamsin:jar') && !storyFlags.has('tamsin:name'))) {
@@ -3770,7 +3805,7 @@ function drawBattle(): void {
     }
     const a = spriteFor(f);
     // A foe past the lantern's reach is a shape in the dark; a boss always stands in its own light.
-    if (battle.revealed <= 0 && !battle.lit(f) && !BOSSES[f.def.id]) {
+    if (battle.revealed <= 0 && !battle.lit(f) && !BOSSES[f.def.id] && f.def.id !== 'vespera2') {
       for (let yy = f.y - 1; yy < f.y + a.h + 1; yy++) {
         for (let xx = f.x - 1; xx < f.x + a.w + 1; xx++) {
           if (xx < 0 || xx >= COLS || yy < 4 || yy > 36) continue;
@@ -5410,6 +5445,7 @@ if (debugHook) {
           }, level, runs, roster);
       belowSetup.company = undefined;
       belowSetup.ally = undefined;
+      belowSetup.names = undefined;
       Object.assign(gaps, was);
       inv.light = light;
       bossSetup.level = undefined;
@@ -5512,7 +5548,7 @@ if (debugHook) {
       cinderRoundAt = -Infinity;
     },
     startDive: () => startDive(),
-    chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : n === 8 ? startReedways() : n === 9 ? startDowns() : n === 10 ? startSaltmere() : n === 11 ? startGlassOrchard() : n === 12 ? startQuire() : n === 19 ? startShards() : n === 21 ? startStill() : n === 20 ? startClear() : n === 18 ? startReef() : n === 17 ? startRegistry() : n === 16 ? startKilnIsland() : n === 15 ? startShoal() : n === 14 ? startBreaking() : n === 13 ? startBellwold() : startChapterOne()),
+    chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : n === 8 ? startReedways() : n === 9 ? startDowns() : n === 10 ? startSaltmere() : n === 11 ? startGlassOrchard() : n === 12 ? startQuire() : n === 19 ? startShards() : n === 22 ? startChoir() : n === 21 ? startStill() : n === 20 ? startClear() : n === 18 ? startReef() : n === 17 ? startRegistry() : n === 16 ? startKilnIsland() : n === 15 ? startShoal() : n === 14 ? startBreaking() : n === 13 ? startBellwold() : startChapterOne()),
     screen,
     state: () => ({ scene, phase: battle.phase, outcome: battle.outcome, awaiting: battle.awaiting, mapSel }),
   };

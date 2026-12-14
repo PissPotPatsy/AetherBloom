@@ -945,7 +945,7 @@ export const BOSSES: Record<string, BossDef> = {
         f.nameId = ['ione', 'mabyn', 'cassia'][i];
         i++;
       }
-      api.log('Ilm is listening to them. He has heard these voices before, in the Choir’s roll.', 'dust');
+      api.log(api.b.party.concat(api.b.reserve).some((u) => u.def.id === 'ilm') ? 'Ilm is listening to them. He has heard these voices before, in the Choir’s roll.' : 'Linnet is listening to them, pen up. She has the Choir’s roll in the ledger, from Quire.', 'dust');
     },
     act(api) {
       const r = api.rng();
@@ -961,7 +961,7 @@ export const BOSSES: Record<string, BossDef> = {
           st(v).heard = 1;
           if (v.nameId) api.learn(v.nameId);
         }
-        api.log('Ilm knows them now, from the Choir’s roll: Ione, Mabyn and Cassia. (NAMES)', 'gold');
+        api.log(`${api.b.party.concat(api.b.reserve).some((u) => u.def.id === 'ilm') ? 'Ilm knows them now, from the Choir’s roll' : 'Linnet has found them in the roll'}: Ione, Mabyn and Cassia. (NAMES)`, 'gold');
       }
       const standing = voices.filter((v) => v.hp > 0);
       for (const v of voices) {

@@ -98,6 +98,17 @@ export const STORY_FIT: Record<string, Fit> = {
 
 /** A sea boss for exactly one company: `<boss>@<who is aboard, in order, joined with +>`, on top of the sea's other dials. */
 export const SEA_BY: Record<string, Fit> = {
+  "drowned+drowned+drowned@sera+bryn+linnet+ilm+wren": { hp: 0.8, atk: 1 },
+  "drowned+drowned+drowned@sera+bryn+linnet+ilm+wren+tollen": { hp: 0.48, atk: 1 },
+  "drowned+drowned+drowned@sera+bryn+linnet+odalys+ilm+wren": { hp: 0.48, atk: 1 },
+  "drowned+drowned+drowned@sera+bryn+linnet+odalys+ilm+wren+tollen": { hp: 0.48, atk: 1 },
+  "drowned+drowned+drowned@sera+bryn+linnet+odalys+wren": { hp: 0.6, atk: 1 },
+  "drowned+drowned+drowned@sera+bryn+linnet+odalys+wren+tollen": { hp: 0.48, atk: 1 },
+  "drowned+drowned+drowned@sera+bryn+linnet+wren": { hp: 0.6, atk: 1 },
+  "drowned+drowned+drowned@sera+bryn+linnet+wren+tollen": { hp: 0.6, atk: 1 },
+  "echo+drowned+drowned@sera+bryn+linnet+ilm+wren": { hp: 1, atk: 0.85 },
+  "echo+drowned+drowned@sera+bryn+linnet+ilm+wren+tollen": { hp: 1, atk: 0.85 },
+  "echo+drowned+drowned@sera+bryn+linnet+wren": { hp: 0.8, atk: 1 },
   "nameburnt+nameburnt@sera+linnet+odalys+ilm": { hp: 1, atk: 0.85 },
   "nameburnt+nameburnt@sera+linnet+odalys+ilm+tollen": { hp: 1, atk: 0.85 },
   "nameburnt+nameburnt@sera+linnet+odalys+ilm+wren": { hp: 1, atk: 0.85 },
@@ -141,6 +152,22 @@ export const SEA_BY: Record<string, Fit> = {
   "smokewife+embercrow@sera+tollen": { hp: 2.928, atk: 0.85 },
   "smokewife+embercrow@sera+wren": { hp: 2.4, atk: 0.85 },
   "smokewife+embercrow@sera+wren+tollen": { hp: 1.9, atk: 1 },
+  "vespera2@sera+bryn+linnet+ilm+wren": { hp: 2.4, atk: 1.5 },
+  "vespera2@sera+bryn+linnet+ilm+wren+tollen": { hp: 1.52, atk: 1.95 },
+  "vespera2@sera+bryn+linnet+odalys+ilm+wren": { hp: 3, atk: 1.5 },
+  "vespera2@sera+bryn+linnet+odalys+ilm+wren+tollen": { hp: 2.4, atk: 1.725 },
+  "vespera2@sera+bryn+linnet+odalys+wren": { hp: 3.75, atk: 1.084 },
+  "vespera2@sera+bryn+linnet+odalys+wren+tollen": { hp: 2.4, atk: 1.725 },
+  "vespera2@sera+bryn+linnet+wren": { hp: 2.4, atk: 1.3 },
+  "vespera2@sera+bryn+linnet+wren+tollen": { hp: 1.9, atk: 1.5 },
+  "voices@sera+bryn+linnet+ilm+wren": { hp: 2.4, atk: 1.95 },
+  "voices@sera+bryn+linnet+ilm+wren+tollen": { hp: 1, atk: 1.725 },
+  "voices@sera+bryn+linnet+odalys+ilm+wren": { hp: 1.9, atk: 1.95 },
+  "voices@sera+bryn+linnet+odalys+ilm+wren+tollen": { hp: 1.9, atk: 1.95 },
+  "voices@sera+bryn+linnet+odalys+wren": { hp: 3.72, atk: 1.657 },
+  "voices@sera+bryn+linnet+odalys+wren+tollen": { hp: 1.52, atk: 1.95 },
+  "voices@sera+bryn+linnet+wren": { hp: 3.72, atk: 1.5 },
+  "voices@sera+bryn+linnet+wren+tollen": { hp: 1.9, atk: 1.725 },
 };
 
 /**

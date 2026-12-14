@@ -163,7 +163,7 @@ export function keepRun(b: Battle): void {
 }
 
 /** Who a fight below the streets is against, set by the exploring scene before the fight starts. */
-export const belowSetup: { foes: string[]; lead: string; level?: number; place?: string; ally?: 'vespera' | 'wren'; /** Act III: how many are aboard, for creatures met by a company of one or two. */ who?: string; company?: number } = { foes: ['echo', 'wickman'], lead: 'Something comes along the pipes toward the light.' };
+export const belowSetup: { foes: string[]; lead: string; level?: number; place?: string; ally?: 'vespera' | 'wren'; /** Names the foes carry: an Echo wearing someone's voice. */ names?: string[]; /** Act III: how many are aboard, for creatures met by a company of one or two. */ who?: string; company?: number } = { foes: ['echo', 'wickman'], lead: 'Something comes along the pipes toward the light.' };
 
 /** Who a fight on the road is against, and where: set by the journey before the fight starts. */
 /** Which boss a boss fight is against, where it came from, and the party's strength for a rehearsal. */
@@ -649,6 +649,13 @@ export class Battle {
       const aboard = (def: UnitDef): UnitDef => (by ? { ...def, stats: { ...def.stats, hp: Math.round(def.stats.hp * by.hp), atk: Math.round(def.stats.atk * by.atk), mag: Math.round(def.stats.mag * by.atk) } } : def);
       const sized = (def: UnitDef): UnitDef => forStory(belowSetup.company ? aboard(forFew(def, belowSetup.company)) : forPack(loose(def), belowSetup.foes.length), encounter, belowSetup.foes);
       this.foes = belowSetup.foes.map((id, i) => makeUnit(sized(foeAt(id, this.foeLevel)), 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
+      // An Echo wearing someone's voice can be given it back: a held name said to it releases it.
+      (belowSetup.names ?? []).forEach((id, i) => {
+        const f = this.foes[i];
+        if (!id || !f) return;
+        f.nameId = id;
+        if (f.def.id === 'echo') f.isEcho = true;
+      });
       this.pushLog(belowSetup.lead, 'lilac');
     } else if (encounter === 'row') {
       // Lampwrights' Row: Smoothfaces come down the street toward the sound of an old man reading.

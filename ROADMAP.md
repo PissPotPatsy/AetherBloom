@@ -17,7 +17,7 @@ How to read it:
 
 Built and playable: the prologue in full (Vell at dusk on foot, the Reading, Backwards, the run); Act I's Ferry Steps, Lampwrights' Row (the ward fight), the Oil Market (the Wick-mother) and the Drowned Court (the Warden, Vespera the Veil, the glimpse); Under-Vell (The Long Feed) with the ledger; the first halls of Old Lethe (the Letting Gallery, the Sounding Hall explored, the Kept, the round door); the road across the whole 64×36 world with fights, banter, rumours and first sightings; all sixty-three foes and all sixteen bosses (the late ones only from the codex or the road); levels to 99 with 39 skills; Nan Tolly's and Tamsin Quill's shops with spells; mana on the road and Waystones; the guide (sixteen lessons); weight on every blow; recorded sound; phone play and install.
 
-Built since: Chapter 16, the Kiln Island (Odalys rejoins, or doesn't), the island afterwards with the side stories Cinder's Name and Tamsin's Ledger, Chapter 17, the Drowned Registry (Ilm and Linnet), Chapter 18, the Glass Reef (Wren), with Glass Seedlings, Chapter 19, the Bell Shards (Tollen), and Chapter 20, the Clear Children (Bryn; the Choir rises; the third offer), which ends Act III. Act IV has begun: Chapter 21, the Still, with the last offer and the Release ending. Not built: Chapters 22 to 24 (their places, foes and bosses exist; their people, scenes and choices don't); Vespera as a guest in the party; the Hold and Bloom endings; six of the seven side stories.
+Built since: Chapter 16, the Kiln Island (Odalys rejoins, or doesn't), the island afterwards with the side stories Cinder's Name and Tamsin's Ledger, Chapter 17, the Drowned Registry (Ilm and Linnet), Chapter 18, the Glass Reef (Wren), with Glass Seedlings, Chapter 19, the Bell Shards (Tollen), and Chapter 20, the Clear Children (Bryn; the Choir rises; the third offer), which ends Act III. Act IV: Chapter 21, the Still, with the last offer and the Release ending, and Chapter 22, the Drowned Choir, where Ilm goes and Vespera comes with them. Not built: Chapters 23 and 24 (their places, foes and bosses exist; their people, scenes and choices don't); Vespera as a guest in the party; the Hold and Bloom endings; six of the seven side stories.
 
 ---
 
@@ -118,7 +118,7 @@ Build each when the first chapter that needs it is built, not before.
 ### 2.3 The party grows to seven
 - [x] **Wren Ashgraft** (joins Ch 11, built): hero def, fine-print sprite with glass to the elbows following the grove's choice, the pruning hook (swing `shears`), eleven skills by level, growth between the fighters and the casters, voice and barks, death in glass, Together gifts, the Mother-Pane Shears. Still: a lesson if any of her moves needs one; glass hands carry the lantern without burning (Act IV).
 - [x] **Tollen** (joins Ch 13, built): a Hollow Sentry who remembers being a man; the bell is his body, the voice from the clapper; rings his own name at dawn. Hero def, fine-print figure (the Sentry with a warm eye and a ringer's scarf) and a bell for a portrait, His Own Clapper, eleven skills by level (Rings His Name draws every blow to him), growth slow and heavy, voice and barks, Together gifts (he guards, as Bryn does). Still: a death that is not a death until Ch 14's crack; a tome and a second weapon of his own; walk chatter.
-- [ ] **Vespera, guest** (Ch 22 to 24): fights beside them, not commanded (or commanded with a reduced menu). Decide which, then build.
+- [~] **Vespera, guest** (Ch 22 to 24): decided by sleeves, she fights beside them on her own and is not commanded. She joins at the end of Chapter 22 (`vespera:guest`); her fighting beside them comes with Chapter 23.
 - [ ] Switch, the party window and the bench with seven: three in the light, four waiting. Check every screen that lists heroes fits seven.
 - [ ] Skills: the level table has 39 skills for five heroes; add Wren's and Tollen's, and the story-beat skills (Last Rite in Ch 16).
 - [x] **The arena** (built): every fight in the game, about 740 of them, played 300 times by each of thirteen players (a masher, a careless one, the plain one Auto plays, the smart one in its tempers with and without quick hands, and one who makes every move), and fitted so that careless play loses and smart play wins. `docs/BALANCE.md` is the table; `src/players.ts`, `src/sim.ts fights()` and `src/fitted.ts` are the code; `test_balance` guards it.
@@ -326,17 +326,19 @@ Wren and Tollen join. The road already crosses this country; each chapter turns 
 - Still to do: music of its own for the Still (it borrows the Letting's) and a lullaby after the Release credits (they end in silence); what the letters and the ledger change in the endings; the Still afterwards.
 
 ### Chapter 22: The Drowned Choir (22:50 to 24:20) · final dungeon, part one
-- [ ] The risen cathedral as a dungeon (halls and tunnels), the bible's lower floors first:
-  - [ ] **The Undercroft** (Lethe's shapes, the releasing song as first sung).
-  - [ ] **The Turning** (the cantors' reasons for the Holding, tender and not wrong to grieve).
-  - [ ] **The Organ of Names** (its pipes down into Old Lethe; where the weight goes).
-  - [ ] **Ilm's cell** (his first book, explaining the one he carries).
-  - [ ] **The First Score** (points to the First Name).
-- [ ] **Every chapter comes back** on the climb: wick-men from the Row guarding Waystones; Dace's Echo on a stair; Cinder's Nameburnt fighting near the lantern (in full if Cinder's Name was done); Tamsin in the narthex: "End of the world. Prices are firm."
-- [ ] **The three voices** (built), as linked mini-bosses at the organ loft.
-- [ ] **Boss: Vespera, the Choir** (built), at the rose window.
-- [ ] **Ilm's last words**: the song unsings them all; names grey out in every menu; Ilm reads each forward, one name a page; the book empties; Ilm is frost, then not even that. (If Ilm took the offer: nobody holds them, and they climb the rest already Unmade.)
-- [ ] **Vespera's name, sung forward**: cut into a lamp on Lampwrights' Row; one syllable each with no gap; Tollen rings the last (if Tollen took the offer: Sera sings the last, no bell). Vespera, singing nothing, is a woman again, mostly; she joins as a guest.
+- [x] The risen cathedral (built: `Walk.choir`, `bellStage` 90, streets `nave`, `undercroft`, `loft`; landed on once `ch21` is done), the bible's lower floors as things to find:
+  - [x] **The Undercroft** (Lethe's shapes; the frieze of the releasing song, with seed coming up: `ch2:releasing`).
+  - [x] **The Turning** (the cantors' reasons for the Holding, in their own hands).
+  - [x] **The Organ of Names** (its pipes go down through every floor into Old Lethe).
+  - [x] **Ilm's cell** (the primer, every name written both ways; his book is it with the backward lines cut out).
+  - [x] **The First Score** (points east over the Ink Sea: `ch2:score`).
+- [x] **Every chapter comes back** on the climb: wick-men from the Row keeping a Waystone (a rest: `walk.request = 'rest'`); Dace's Echo on the great stair (a fight; it carries his name: `walk.fight.names`); the Nameburnt holding the stair (Ama with them, naming each other, if `cinder:held`); Tamsin in the narthex: "End of the world. Prices are firm." Decided in the building: the wick-men and the Nameburnt are on the company's side; the Sunken are what is fought.
+- [x] **The three voices** at the organ loft; named, they stop. Without Ilm, Linnet finds their names in the roll.
+- [x] **Boss: Vespera, the Choir** at the rose window (the drawn foe `vespera2`, fitted by who is aboard: `SEA_BY`).
+- [x] **Ilm's last words** (`ilm:last`; he leaves the company for good). Decided in the building: "every menu" is the walk going grey, Sera's own name in the header with it. (If Ilm took the offer: `unmade:all`, nobody holds them.)
+- [x] **Vespera's name, sung forward**: VES, PER, A, Sera, then Bryn, then Tollen's bell (`wake` steps with a short window; a gap starts it again). Without Tollen, Sera sings the last. She joins as a guest who fights on her own (decided by sleeves: `vespera:guest`).
+- [x] The Choir's fights are in the arena for all eight companies that can reach it, and fitted.
+- Still to do: Vespera fighting beside the company in Chapters 23 and 24 (the battle ally exists from Chapter 14: she holds one voice back a round); what `unmade:all` changes in the Ink Sea.
 
 ### Chapter 23: The Ink Sea (24:20 to 25:35) · red eclipse
 - [ ] A black ocean under a red eclipse (its own light, neither day nor night): islands of loose letters, Letterkin.

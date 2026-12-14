@@ -4,7 +4,7 @@
 
 The rule the game is balanced to: **if the player sucks they will die and lose; if they are smart they will win.** A fight is well made when it tells players apart, so every fight in the game is played by several different players, hundreds of times each, and its numbers are fitted until each player gets what they have earned.
 
-This page is the game as it stands: 743 fights, each played 300 times by each of thirteen players, 2,897,700 fights in all, with no crash in any of them.
+This page is the game as it stands: 775 fights, each played 300 times by each of thirteen players, 3,022,500 fights in all, with no crash in any of them.
 
 ## The players
 
@@ -37,9 +37,9 @@ Auto battle will get a company down most of a road. It will not carry them past 
 | Old Places, fight by fight | 6 | 6 | 98% | 100% | 100% | 100% | 100% |
 | Old Places, whole runs | 2 | 2 | 0% | 17% | 96% | 100% | 100% |
 | Act II's bosses in their chapters | 3 | 3 | 0% | 3% | 51% | 92% | 100% |
-| Act III, for every company that can be found | 61 | 54 | 1% | 4% | 61% | 96% | 100% |
+| Act III, for every company that can be found | 93 | 84 | 0% | 1% | 68% | 98% | 100% |
 | Every boss as the codex rehearses it | 13 | 11 | 0% | 0% | 33% | 93% | 100% |
-| **all** | **743** | **715** | | | | | |
+| **all** | **775** | **745** | | | | | |
 
 The win rates in that table are the middle fight of each kind. A fight counts as inside its bands with three points of leeway, which is about the bench's own noise at this many runs.
 
@@ -177,6 +177,38 @@ The islands can be sailed in any order, so each island's fights are played for e
 | saltmere: saltwight + saltwight + saltcrab (sera, bryn, odalys, wren, tollen) | 28 | 1% | 10% | 100% | 100% | 100% | 3.55 | 80% |  |
 | saltmere: saltwight + saltwight + saltcrab (sera, bryn, linnet, ilm, wren, tollen) | 28 | 0% | 0% | 74% | 100% | 100% | 5.72 | 93% |  |
 | saltmere: saltwight + saltwight + saltcrab (sera, bryn, linnet, odalys, ilm, wren, tollen) | 30 | 0% | 0% | 83% | 100% | 100% | 5.73 | 93% |  |
+| choir: drowned + drowned + drowned (sera, bryn, linnet, odalys, ilm, wren, tollen) | 30 | 0% | 11% | 100% | 100% | 100% | 3.17 | 90% |  |
+| choir: echo + drowned + drowned (sera, bryn, linnet, odalys, ilm, wren, tollen) | 30 | 0% | 2% | 89% | 92% | 100% | 5.87 | 84% |  |
+| choir: vespera2 (sera, bryn, linnet, odalys, ilm, wren, tollen) | 30 | 0% | 0% | 38% | 93% | 100% | 13.98 | 73% |  |
+| choir: voices (sera, bryn, linnet, odalys, ilm, wren, tollen) | 30 | 0% | 0% | 48% | 82% | 97% | 3.98 | 47% |  |
+| choir: drowned + drowned + drowned (sera, bryn, linnet, ilm, wren, tollen) | 30 | 0% | 9% | 99% | 100% | 100% | 3.17 | 90% |  |
+| choir: echo + drowned + drowned (sera, bryn, linnet, ilm, wren, tollen) | 30 | 0% | 1% | 85% | 94% | 100% | 5.54 | 85% |  |
+| choir: vespera2 (sera, bryn, linnet, ilm, wren, tollen) | 30 | 0% | 0% | 24% | 92% | 99% | 9.95 | 75% |  |
+| choir: voices (sera, bryn, linnet, ilm, wren, tollen) | 30 | 0% | 0% | 68% | 78% | 96% | 3.9 | 43% |  |
+| choir: drowned + drowned + drowned (sera, bryn, linnet, odalys, wren, tollen) | 30 | 0% | 7% | 99% | 100% | 100% | 3.99 | 80% |  |
+| choir: echo + drowned + drowned (sera, bryn, linnet, odalys, wren, tollen) | 30 | 0% | 1% | 74% | 100% | 100% | 6.12 | 91% |  |
+| choir: vespera2 (sera, bryn, linnet, odalys, wren, tollen) | 30 | 0% | 0% | 19% | 90% | 100% | 11.92 | 79% |  |
+| choir: voices (sera, bryn, linnet, odalys, wren, tollen) | 30 | 0% | 0% | 44% | 83% | 95% | 3.77 | 54% |  |
+| choir: drowned + drowned + drowned (sera, bryn, linnet, wren, tollen) | 30 | 0% | 2% | 97% | 100% | 100% | 4.36 | 77% |  |
+| choir: echo + drowned + drowned (sera, bryn, linnet, wren, tollen) | 30 | 0% | 1% | 75% | 100% | 100% | 5.41 | 90% |  |
+| choir: vespera2 (sera, bryn, linnet, wren, tollen) | 30 | 0% | 1% | 15% | 100% | 100% | 6.85 | 81% |  |
+| choir: voices (sera, bryn, linnet, wren, tollen) | 30 | 0% | 0% | 39% | 99% | 100% | 3.8 | 72% |  |
+| choir: drowned + drowned + drowned (sera, bryn, linnet, odalys, ilm, wren) | 30 | 0% | 8% | 99% | 100% | 100% | 3.17 | 90% |  |
+| choir: echo + drowned + drowned (sera, bryn, linnet, odalys, ilm, wren) | 30 | 0% | 2% | 85% | 94% | 100% | 5.54 | 84% |  |
+| choir: vespera2 (sera, bryn, linnet, odalys, ilm, wren) | 30 | 0% | 0% | 29% | 100% | 100% | 12.84 | 80% |  |
+| choir: voices (sera, bryn, linnet, odalys, ilm, wren) | 30 | 0% | 0% | 41% | 99% | 99% | 3.58 | 65% |  |
+| choir: drowned + drowned + drowned (sera, bryn, linnet, ilm, wren) | 30 | 0% | 1% | 82% | 100% | 100% | 4.09 | 93% |  |
+| choir: echo + drowned + drowned (sera, bryn, linnet, ilm, wren) | 30 | 0% | 2% | 85% | 92% | 100% | 4.81 | 84% |  |
+| choir: vespera2 (sera, bryn, linnet, ilm, wren) | 30 | 0% | 0% | 13% | 100% | 100% | 7.33 | 83% | costs the smart player too little |
+| choir: voices (sera, bryn, linnet, ilm, wren) | 30 | 0% | 0% | 24% | 98% | 99% | 3.55 | 68% |  |
+| choir: drowned + drowned + drowned (sera, bryn, linnet, odalys, wren) | 30 | 0% | 2% | 96% | 100% | 100% | 4.08 | 81% |  |
+| choir: echo + drowned + drowned (sera, bryn, linnet, odalys, wren) | 30 | 0% | 2% | 78% | 100% | 100% | 5.41 | 90% |  |
+| choir: vespera2 (sera, bryn, linnet, odalys, wren) | 30 | 0% | 0% | 49% | 100% | 100% | 9.03 | 82% | costs the smart player too little |
+| choir: voices (sera, bryn, linnet, odalys, wren) | 30 | 0% | 0% | 49% | 100% | 100% | 3.79 | 77% |  |
+| choir: drowned + drowned + drowned (sera, bryn, linnet, wren) | 30 | 0% | 3% | 95% | 100% | 100% | 3.35 | 85% |  |
+| choir: echo + drowned + drowned (sera, bryn, linnet, wren) | 30 | 0% | 5% | 98% | 99% | 100% | 3.86 | 85% |  |
+| choir: vespera2 (sera, bryn, linnet, wren) | 30 | 0% | 0% | 26% | 100% | 100% | 6.82 | 81% |  |
+| choir: voices (sera, bryn, linnet, wren) | 30 | 0% | 0% | 39% | 95% | 100% | 3.08 | 64% |  |
 
 ## The Old Places
 
@@ -263,7 +295,7 @@ The errands' own fights:
 
 ## What is still outside its band
 
-28 of 743 fights. 18 of them only cost the smart player less than they should. 2 are held where they are by decision (the Court and the Sentry Choir). The other 8:
+30 of 775 fights. 20 of them only cost the smart player less than they should. 2 are held where they are by decision (the Court and the Sentry Choir). The other 8:
 
 | fight | level | masher | careless | plain | thought alone | smart | rounds | health kept | |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -282,23 +314,23 @@ Counted across every player: 92 different skills and spells were used, the least
 
 | move | times |
 | --- | --- |
-| attack | 8,132,714 |
-| switch | 4,008,910 |
-| guard in time | 3,299,743 |
-| item: tonic | 2,746,674 |
-| together: break | 2,543,768 |
-| name: said | 1,964,302 |
-| lantern: up | 1,503,691 |
-| together: mend | 730,838 |
-| defend | 346,264 |
-| item: ether | 339,553 |
-| lantern: down | 303,515 |
-| together: unravel | 302,618 |
-| item: draught | 295,500 |
-| item: salt | 293,571 |
-| item: oil | 279,519 |
-| lantern: feed | 253,614 |
-| together: light | 208,259 |
-| together: shield | 207,810 |
-| name: burned | 45,581 |
+| attack | 8,385,702 |
+| switch | 4,268,310 |
+| guard in time | 3,435,265 |
+| item: tonic | 2,841,820 |
+| together: break | 2,575,362 |
+| name: said | 2,114,428 |
+| lantern: up | 1,576,408 |
+| together: mend | 755,806 |
+| defend | 456,977 |
+| item: ether | 352,323 |
+| together: unravel | 327,654 |
+| lantern: down | 313,949 |
+| item: draught | 306,089 |
+| item: salt | 304,371 |
+| item: oil | 289,165 |
+| lantern: feed | 261,823 |
+| together: shield | 215,979 |
+| together: light | 215,610 |
+| name: burned | 46,566 |
 | flee | 747 |

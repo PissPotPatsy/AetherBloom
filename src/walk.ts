@@ -38,6 +38,11 @@ const GRAFTER: FolkStyle = { coat: INK.plum, trim: INK.lilac, head: 'bun', hair:
 const HOB: FolkStyle = { coat: INK.sage, trim: INK.frost, head: 'cap', hair: INK.bone, apron: INK.teal, prop: 'none', glass: 1 };
 const PAN_STANDER: FolkStyle = { coat: INK.paper, trim: INK.bone, head: 'bare', hair: INK.bone, prop: 'none', skin: INK.bone };
 /** Saltmere's people. */
+// Chapter 22: Tamsin in the narthex; Ilm, as frost.
+const TAMSIN_C: FolkStyle = { coat: INK.plum, trim: INK.gold, head: 'shawl', hair: INK.ember, apron: INK.lilac, prop: 'none' };
+const FROST_ILM: FolkStyle = { coat: INK.frost, trim: INK.paper, head: 'hood', apron: INK.frost, prop: 'none' };
+/** The company by their whole names, as Ilm reads them. */
+const NAME_OF: Partial<Record<HeroKey, string>> = { sera: 'Sera Vell', bryn: 'Bryn Harrow', linnet: 'Linnet Crane', odalys: 'Odalys Fenn', wren: 'Wren Ashgraft', tollen: 'Tollen', ilm: 'Ilm' };
 // Chapter 21: the people of the Still. Clean coats, pale aprons, nothing mended in a hurry.
 const SWEEPER: FolkStyle = { coat: INK.frost, trim: INK.bone, head: 'shawl', apron: INK.paper, prop: 'pole' };
 const POSTMISTRESS: FolkStyle = { coat: INK.lilac, trim: INK.bone, head: 'bun', hair: INK.bone, apron: INK.paper, prop: 'none' };
@@ -80,6 +85,10 @@ const CLIMATE: Record<string, WeatherSet> = {
   ring: { wind: 0.45, rain: 0, fog: 0.08, carry: 'ash' },
   pans: { wind: 0.55, rain: 0, fog: 0.05 },
   cellars: { wind: 0, rain: 0, fog: 0.14 },
+  // The Choir: still air, and the sea's damp in it.
+  nave: { wind: 0, rain: 0, fog: 0.08 },
+  undercroft: { wind: 0, rain: 0, fog: 0.16 },
+  loft: { wind: 0, rain: 0, fog: 0.05 },
   // The Still: no wind, no rain, nothing in the air at all.
   still: { wind: 0, rain: 0, fog: 0 },
   orchard: { wind: 0.25, rain: 0, fog: 0.04 },
@@ -158,6 +167,7 @@ const PORTRAIT_OF: Record<string, PortraitKey> = {
   'EFFIE HARROW': 'effie',
   'ISK MARROW': 'isk',
   'ANNIS KELL': 'keeper',
+  'AN ECHO': 'dace',
   'GRANDFATHER SALT': 'amos',
 };
 
@@ -166,7 +176,7 @@ const PORTRAIT_OF: Record<string, PortraitKey> = {
  * the houses. The prologue is the first use: the city at dusk, the Reading in the Court, and the run.
  */
 
-export type StreetId = 'still' | 'kilnisle' | 'shards' | 'shoal' | 'row' | 'market' | 'steps' | 'court' | 'tower' | 'reedways' | 'tollhouse' | 'kilnhold' | 'moor' | 'parish' | 'ring' | 'pans' | 'cellars' | 'orchard' | 'motherpane' | 'canal' | 'registry' | 'stacks' | 'lanternroom' | 'belltown' | 'evertower';
+export type StreetId = 'nave' | 'undercroft' | 'loft' | 'still' | 'kilnisle' | 'shards' | 'shoal' | 'row' | 'market' | 'steps' | 'court' | 'tower' | 'reedways' | 'tollhouse' | 'kilnhold' | 'moor' | 'parish' | 'ring' | 'pans' | 'cellars' | 'orchard' | 'motherpane' | 'canal' | 'registry' | 'stacks' | 'lanternroom' | 'belltown' | 'evertower';
 
 interface House {
   x: number;
@@ -220,6 +230,47 @@ const PEW_B: FolkStyle = { coat: INK.rose, trim: INK.ember, head: 'bun', hair: I
 const FERRY: FolkStyle = { coat: INK.panel, trim: INK.slate, head: 'hood', prop: 'pole' };
 
 const STREETS: Record<StreetId, Street> = {
+  // Chapter 22: the Drowned Choir, risen. The nave (the narthex at its foot), the Undercroft under it, the organ loft.
+  nave: {
+    name: 'THE NAVE',
+    width: 380,
+    houses: [],
+    lamps: [],
+    npcs: [],
+    spots: [
+      { id: 'd:boat', x: 8, label: 'Pell, on the steps' },
+      { id: 'd:tamsin', x: 54, label: 'Tamsin Quill' },
+      { id: 'd:waystone', x: 104, label: 'the Waystone' },
+      { id: 'd:down', x: 132, label: 'the stair down' },
+      { id: 'd:wardens', x: 214, label: 'the Wardens, singing' },
+      { id: 'd:up', x: 344, label: 'the great stair' },
+    ],
+  },
+  undercroft: {
+    name: 'THE UNDERCROFT',
+    width: 220,
+    houses: [],
+    lamps: [],
+    npcs: [],
+    spots: [
+      { id: 'd:back', x: 12, label: 'the stair up' },
+      { id: 'd:shapes', x: 70, label: 'the carved walls' },
+      { id: 'd:song', x: 146, label: 'the frieze' },
+    ],
+  },
+  loft: {
+    name: 'THE ORGAN LOFT',
+    width: 400,
+    houses: [],
+    lamps: [],
+    npcs: [],
+    spots: [
+      { id: 'd:turning', x: 38, label: 'a broken seal' },
+      { id: 'd:cell', x: 106, label: 'a small cell' },
+      { id: 'd:organ', x: 214, label: 'the Organ of Names' },
+      { id: 'd:score', x: 248, label: 'the music desk' },
+    ],
+  },
   // Chapter 21: the Still. One street, swept, on an island of people who took the offer.
   still: {
     name: 'THE STILL',
@@ -762,7 +813,7 @@ export class Walk {
   /** Chapter 2: where Pell's ferry is, coming in out of the dark (-30 before it is seen). */
   private pellX = -30;
   /** Chapter 8: what the walk asks main for (Tamsin's stall, the Tollhouse), and how far the chapter has got. */
-  request: 'shop' | 'tollhouse' | 'dive' | null = null;
+  request: 'shop' | 'tollhouse' | 'dive' | 'rest' | null = null;
   private reedStage = 0;
   /** A cutscene's people, and its header. */
   private figures: Figure[] = [];
@@ -771,7 +822,7 @@ export class Walk {
   /** Odalys answered the voice and left. */
   private odalysGone = false;
   /** A fight the walk is asking for (the Smoothfaces in the dark past the light); main takes it from here. A boss fight names its boss. */
-  fight: { foes: string[]; lead: string; boss?: string; level?: number; ally?: 'vespera' | 'wren'; /** Act III: met at the sea's level by whoever is aboard. */ sea?: boolean; /** How many that is, if not a plain count (someone whose strength is no use here is half). */ company?: number; /** Hesk, with the brand down. */ asking?: boolean } | null = null;
+  fight: { foes: string[]; lead: string; boss?: string; level?: number; /** Names the foes carry (an Echo wearing someone's voice). */ names?: string[]; ally?: 'vespera' | 'wren'; /** Act III: met at the sea's level by whoever is aboard. */ sea?: boolean; /** How many that is, if not a plain count (someone whose strength is no use here is half). */ company?: number; /** Hesk, with the brand down. */ asking?: boolean } | null = null;
   /** Chapter 5's beats: 0 climbing, 1 the gearworks fought, 2 the escapement fought, 3 at the bell, 4 the Hour-Keeper beaten, 5 the view. */
   private towerStage = 0;
   /** Seconds since the view from the top opened (0 while it is shut). */
@@ -3058,6 +3109,9 @@ export class Walk {
     if (this.breakT >= 0) this.breakT += dt;
     if (this.flood >= 0) this.flood = Math.min(this.floodTo, this.flood + dt * 0.14);
     if (this.rise < this.riseTo) this.rise = Math.min(this.riseTo, this.rise + dt / 9);
+    // The song turned on the company comes on slowly and goes off at once, when the name is sung.
+    if (this.unsung < this.unsungTo) this.unsung = Math.min(this.unsungTo, this.unsung + dt / 4);
+    else if (this.unsung > this.unsungTo) this.unsung = Math.max(this.unsungTo, this.unsung - dt / (this.unsungTo === 0 ? 0.6 : 3));
     if (this.releaseT >= 0) {
       // The Release: each of them walks the one street on business of their own, and turns at its ends.
       this.releaseT += dt;
@@ -5046,6 +5100,509 @@ export class Walk {
     });
   }
 
+  // ------------------------------------------------------------------ Chapter 22: The Drowned Choir
+
+  /** Chapter 22: which syllable of her name is being sung (-1: not yet), and whether the song is still running. */
+  private sung = -1;
+  /** The song turned on the company: how far their names have greyed (0 to 1), and where it stands. */
+  private unsung = 0;
+  private unsungTo = 0;
+
+  /**
+   * Chapter 22: the Drowned Choir, risen at the river's mouth. The climb, every chapter coming back on it, the three
+   * voices at the organ, Vespera at the rose window, Ilm's last words, and her name sung forward.
+   */
+  static choir(company: HeroKey[], level: number, cinder: boolean): Walk {
+    const w = new Walk('bell');
+    w.street = 'nave';
+    w.light = 'night';
+    w.x = 10;
+    w.facing = 1;
+    w.named = true;
+    w.lantern = true;
+    for (const f of ['aubel', 'dace', 'cake']) w.flags.add(f);
+    if (cinder) w.flags.add('cinder:held');
+    w.bellStage = 90;
+    w.peal = 0;
+    w.vesperaX = -99;
+    w.isleLevel = level;
+    for (const k of company) w.join(k);
+    w.placeCompany(w.x, 1);
+    // Tamsin and the Waystone's keepers belong to the nave, and are drawn with it.
+    w.figures = [];
+    audio.music('vespera');
+    w.quiet = true;
+    w.say(undefined, `The doors of the Drowned Choir stand open, as Annis said they would. Inside, the sea is still running off the walls, and the nave goes up into the dark further than the lantern reaches.`);
+    w.say(undefined, `Somewhere above, voices are singing the names of the world, steadily, the way a tide goes out. There is nobody singing them.`);
+    w.say('PELL', `I’ll be on the steps. However long.`, { left: 'sera', right: 'pell' });
+    w.act(() => {
+      w.quiet = false;
+    });
+    return w;
+  }
+
+  private choirTalk(id: string): void {
+    const again = this.flags.has(`ch2:${id}`);
+    this.flags.add(`ch2:${id}`);
+    const has = (k: HeroKey): boolean => this.followers.some((f) => f.key === k);
+    if (id === 'd:boat') {
+      this.say(undefined, `Pell, on the Choir’s steps, with the pole across his knees and the Quiet tied to a gargoyle.`);
+      this.act(() => {
+        this.done = true;
+        this.fadeDir = 1;
+        this.pending = () => this.onDone?.();
+      });
+    } else if (id === 'd:tamsin') {
+      if (!again) {
+        this.say('TAMSIN QUILL', `Sera Vell. I had a feeling. Mind the puddles, the whole floor’s been under the sea.`, { left: 'tamsin', right: 'sera' });
+        this.say('TAMSIN QUILL', `End of the world. Prices are firm.`, { left: 'tamsin', right: 'sera', exprL: 'smile' });
+      } else this.say('TAMSIN QUILL', `Still firm.`, { left: 'tamsin', right: 'sera' });
+      this.act(() => (this.request = 'shop'));
+    } else if (id === 'd:waystone') {
+      this.say(undefined, again ? `The Waystone, and its three keepers, burning steadily.` : `A Waystone, set in the floor of the nave, older than the Choir. Three wick-men stand round it with their wicks lit, facing outward, the way the Lamplighters stood watch on the Row.`);
+      if (!again) {
+        this.say(undefined, `They were lit from the Row’s lamps. Somebody in Vell has been keeping them trimmed.`);
+        if (this.flags.has('aubel')) this.say('SERA', `Maud.`, { left: 'sera' });
+      }
+      this.say(undefined, `The company sits a while inside the ring of them, and gets its breath, and its strength.`);
+      this.act(() => (this.request = 'rest'));
+    } else if (id === 'd:wardens') {
+      this.say(undefined, again ? `The Wardens go on singing. One of them is singing Pell’s name, among a great many others.` : `High in the nave, veils hang in the air with nothing in them, and sing. Mouths and veils, the old roll of the Choir, keeping on out of habit.`);
+      if (!again && has('linnet')) this.say('LINNET', `(They are on the Ts. They have been on the Ts since the Flood. There are a great many Ts.)`, { left: 'linnet', right: 'sera' });
+    } else if (id === 'd:down') {
+      this.say(undefined, `A stair goes down under the nave, carved, and not by the Choir.`);
+      this.go('undercroft', 14, 1);
+    } else if (id === 'd:up') {
+      if (!this.flags.has('ch2:echo')) return this.say(undefined, `The great stair goes up into the dark. Something is standing on it, a long way up, saying the same thing over and over.`);
+      this.say(undefined, `The great stair, up to the organ loft.`);
+      this.go('loft', 14, 1);
+    } else if (id === 'd:back') {
+      this.go('nave', 120, 1);
+    } else if (id === 'd:shapes') {
+      this.say(undefined, `The Undercroft is the Choir’s first hall, and it is not carved in letters. It is carved in Lethe’s shapes, the ones the children on the Still draw without knowing what they are.`);
+      if (!again && has('ilm')) this.say('ILM', `The Choir was built on top of this. We were told it was a crypt. It is older than writing.`, { left: 'ilm', right: 'sera' });
+    } else if (id === 'd:song') {
+      this.say(undefined, `Along one wall, a frieze: the releasing song, as it was first sung. People stand in a line and pass something from hand to hand, and the last of them opens their hands over water.`);
+      this.say(undefined, `It is the hymn backwards, the way Vespera sang it at the Reading. But the people in the frieze are not empty afterwards. Something comes up where they stood.`);
+      if (!again) this.say(has('wren') ? 'WREN' : 'BRYN', has('wren') ? `Seed. They’ve carved seed coming up.` : `There’s something growing out of the water. Look.`, { left: has('wren') ? 'wren' : 'bryn', right: 'sera' });
+      this.act(() => this.flags.add('ch2:releasing'));
+    } else if (id === 'd:turning') {
+      if (again) return this.say(undefined, `The Turning. The ink on the walls is a thousand years old and has not run.`);
+      this.say(undefined, `The Turning: a sealed choir loft, the seal broken by the sea. Here the cantors who voted to Hold, a thousand years ago, wrote down why, on the walls, all of them, in their own hands.`);
+      this.say(undefined, `I had a daughter. I will not be the one who lets her go.`);
+      this.say(undefined, `If we let them go, who will know they were ever loved? Not us. We will have let them.`);
+      this.say(undefined, `We are tired. We are going to hold on anyway. Forgive us whoever comes after.`);
+      this.say(has('linnet') ? 'LINNET' : 'SERA', has('linnet') ? `(They were not wrong to grieve. They were only wrong to stop.)` : `They weren’t wrong to grieve.`, { left: has('linnet') ? 'linnet' : 'sera', right: 'sera' });
+    } else if (id === 'd:cell') {
+      if (again) return this.say(undefined, `Ilm’s cell. A cot, a stool, and a book with a broken spine.`);
+      this.say(undefined, `A cell, very small. A cot, a stool, a window that was below the sea for a thousand years. A book on the stool with a broken spine.`);
+      this.say(undefined, `It is a primer, the first book a cantor sings from. Every name in it is written twice: once forward, and once, smaller, backward underneath, the way you would practise a scale up and down.`);
+      if (has('ilm')) {
+        this.say('ILM', `Mine. I taught her from it. Up and down, so the voice knows both ways and chooses.`, { left: 'ilm', right: 'sera', exprL: 'sad' });
+        this.say('ILM', `She chose. I wouldn’t let her put them down, after the fever. I made her sing them every year. I thought I was keeping them for her.`, { left: 'ilm', right: 'sera', exprL: 'sad' });
+        this.say('ILM', `The book I carry is this one with the backward lines cut out. I did it myself, the night she left. You can see the stubs.`, { left: 'ilm', right: 'sera' });
+      } else this.say(undefined, `Inside the cover, in a careful young hand: VESPERA, HER BOOK. And under it, in an old one: ILM, WHO TAUGHT HER BOTH WAYS.`);
+    } else if (id === 'd:organ') {
+      if (again) return this.say(undefined, `The Organ of Names breathes in and out. The floor shakes with it.`);
+      this.say(undefined, `The Organ of Names: the machine that sings the world’s names to keep them held. Its pipes do not go up. They go down, through the floor of the loft, through the nave, through the Undercroft, and on down.`);
+      this.say(undefined, `Into Old Lethe. That is where the weight goes. Every name the world will not put down is pressed into the dark under the river, a little deeper every year.`);
+      if (!again && has('odalys')) this.say('ODALYS', `It’s a kiln. It’s a kiln the wrong way up.`, { left: 'odalys', right: 'sera' });
+    } else if (id === 'd:score') {
+      this.say(undefined, again ? `The fragment of the First Score, pinned under a candlestick.` : `On the organ’s music desk, under a candlestick, a fragment of very old paper: the First Score. Most of it has gone. What is left is not music. It is a direction.`);
+      if (!again) this.say(undefined, `It points east, past the river’s mouth, out over the Ink Sea, to the place where the first name was said. Under it someone has written: the name is still there. It was never held. It was only said.`);
+      this.act(() => this.flags.add('ch2:score'));
+    }
+  }
+
+  private choirBeats(): void {
+    if (this.quiet || this.queue.length || this.fight) return;
+    const has = (k: HeroKey): boolean => this.followers.some((f) => f.key === k);
+    // The nave: the drowned come up out of the floor where the sea left them.
+    if (this.street === 'nave' && this.x > 196 && !this.flags.has('ch2:sunken')) {
+      this.flags.add('ch2:sunken');
+      this.quiet = true;
+      this.say(undefined, `The floor of the nave is still a foot under water. Something stands up out of it, and then two more: the Sunken, Smoothfaces and Brined the sea took in, come in with it.`);
+      this.act(() => {
+        this.fight = { foes: ['drowned', 'drowned', 'drowned'], lead: 'The Sunken stand up out of the flooded nave.', sea: true, level: this.isleLevel };
+      });
+      return;
+    }
+    // The great stair: Dace's Echo, the first voice the company ever met in the dark.
+    if (this.street === 'nave' && this.x > 300 && this.flags.has('ch2:sunkenDone') && !this.flags.has('ch2:echoMet')) {
+      this.flags.add('ch2:echoMet');
+      this.quiet = true;
+      this.say(undefined, `Halfway up the great stair a veil is standing with a lamp-pole, saying the same thing in a boy’s voice.`);
+      this.say('AN ECHO', `Sera, run. Sera, run. Sera, run.`);
+      this.wait(1.2);
+      this.say(undefined, `It is the last thing Dace Rook said, on the night of the Reading. It has come all this way to say it.`);
+      if (has('bryn')) this.say('BRYN', `That’s the lamp-boy. That’s his voice. Oh, Sera.`, { left: 'bryn', right: 'sera', exprL: 'sad' });
+      this.act(() => {
+        this.fight = { foes: ['echo', 'drowned', 'drowned'], names: ['dace'], lead: 'Dace’s Echo comes down the stair, and the Sunken with it. Say his name to it, and it can give his voice back.', sea: true, level: this.isleLevel };
+      });
+      return;
+    }
+    // The loft: what followed them up the stair, and who came up behind it.
+    if (this.street === 'loft' && this.x > 60 && !this.flags.has('ch2:burnt')) {
+      this.flags.add('ch2:burnt');
+      this.quiet = true;
+      this.say(undefined, `Something is coming up the stair behind them, a great many somethings, out of the flooded nave.`);
+      this.say(undefined, `And something else is coming up behind those: grey people with their names burned off them, carrying brands. The Nameburnt.`);
+      if (this.flags.has('cinder:held')) {
+        this.say('AMA', `Go on up. We’ll have the stair.`, { left: 'cinder', right: 'sera' });
+        this.say(undefined, `They stand on the top step, in the edge of the lantern’s light, with their backs to the company. In the light they can see each other’s faces, and they say each other’s names, all of them, the ones Ama gave back.`);
+        this.say('AMA', `Tor. Wenna. Hale. Sef. Go on, Sera.`, { left: 'cinder', right: 'sera' });
+      } else {
+        this.say(undefined, `They stand on the top step, in the edge of the lantern’s light, with their backs to the company, and hold it. They have no names to say to each other. In the light they look at each other’s faces anyway.`);
+        this.say('A NAMEBURNT', `Go on up.`);
+      }
+      this.act(() => {
+        this.quiet = false;
+      });
+      return;
+    }
+    // The organ loft: the three voices.
+    if (this.street === 'loft' && this.x > 256 && !this.flags.has('ch2:voices')) {
+      this.flags.add('ch2:voices');
+      this.quiet = true;
+      this.say(undefined, `In the organ loft three veils rise out of the choir stalls on long throats, with masks for faces, and take up the parts they sang at the Reading.`);
+      this.say(undefined, `Vespera’s choir-sisters. They sang beside her the night the city went out.`);
+      this.act(() => {
+        this.fight = { foes: ['voices'], boss: 'voices', lead: 'The three voices take up their parts.', sea: true, level: this.isleLevel };
+      });
+      return;
+    }
+    // The rose window: Vespera, the Choir.
+    if (this.street === 'loft' && this.x > 322 && this.flags.has('ch2:voicesDone') && !this.flags.has('ch2:choir')) {
+      this.flags.add('ch2:choir');
+      this.quiet = true;
+      this.act(() => audio.music(null));
+      this.say(undefined, `At the rose window, with the lilac light coming through her, Vespera is singing.`);
+      this.say(undefined, `The veil is down. Three masks on long throats are fanned round the place where her head should be: the faces the company saw for a breath at the Court, the night it began.`);
+      this.say('VESPERA', `You came. I asked to be shown the third thing. Show me it, then, while I sing.`, { left: 'vespera', right: 'sera' });
+      this.act(() => {
+        this.fight = { foes: ['vespera2'], lead: 'Vespera, the Choir, at the rose window.', sea: true, level: this.isleLevel };
+      });
+    }
+  }
+
+  private choirAfterFight(): void {
+    const has = (k: HeroKey): boolean => this.followers.some((f) => f.key === k);
+    if (this.flags.has('ch2:choir')) {
+      this.flags.add('ch2:after');
+      return this.unsingThem();
+    }
+    if (this.flags.has('ch2:voices')) {
+      this.flags.add('ch2:voicesDone');
+      this.say(undefined, `The masks go down into their veils. The organ goes on breathing.`);
+      this.act(() => (this.quiet = false));
+      return;
+    }
+    if (this.flags.has('ch2:echoMet')) {
+      this.flags.add('ch2:echo');
+      this.say(undefined, `The stair is quiet. On the step where the Echo stood there is a lamp-pole, and nothing else.`);
+      if (has('bryn')) this.say('BRYN', `He’d have hated that he said it so many times. He only had to say it once. You ran.`, { left: 'bryn', right: 'sera' });
+      this.act(() => (this.quiet = false));
+      return;
+    }
+    this.flags.add('ch2:sunkenDone');
+    this.say(undefined, `They go back down into the water, and lie still. The sea runs off the walls and over them.`);
+    this.act(() => (this.quiet = false));
+  }
+
+  /** The song turned on the company; Ilm holds them while it runs, if Ilm is there to. */
+  private unsingThem(): void {
+    const has = (k: HeroKey): boolean => this.followers.some((f) => f.key === k);
+    this.quiet = true;
+    this.say(undefined, `Vespera is not beaten. She stops fighting, and turns her song on them, all of them, at once.`);
+    this.act(() => {
+      this.unsungTo = 1;
+      audio.music('backwards');
+    });
+    this.wait(2.2);
+    this.say(undefined, `Sera reaches for Bryn’s name and finds the space where it goes. She cannot read her own on her own coat.`);
+    if (has('ilm')) {
+      this.say(undefined, `Ilm opens his book.`);
+      this.say('ILM', `I wouldn’t let her put them down, and I was wrong.`, { left: 'ilm', right: 'vespera', exprL: 'sad' });
+      this.say('ILM', `I won’t make you hold on either. I’ll only hold you long enough to choose.`, { left: 'ilm', right: 'sera' });
+      this.act(() => {
+        this.unsungTo = 0.35;
+        audio.music('reading');
+      });
+      for (const k of ['sera', ...this.followers.map((f) => f.key).filter((k) => k !== 'ilm')] as HeroKey[]) {
+        this.say('ILM', `${NAME_OF[k] ?? k.toUpperCase()}.`, { left: 'ilm' });
+      }
+      this.say(undefined, `One name to a page, forward, and each page goes blank as he turns it. He reads until the book is empty, and holds the last of them in his mouth while the song runs.`);
+      this.wait(1.6);
+      this.act(() => {
+        this.flags.add('ilm:last');
+        const i = this.followers.findIndex((f) => f.key === 'ilm');
+        // Where he stood: the frost is the shape of him, in his place in the line.
+        const at = i >= 0 ? Math.round(this.followers[i].w.x) : this.x - 20;
+        if (i >= 0) this.followers.splice(i, 1);
+        this.figures.push({ kind: 'folk', id: 'frost', x: at, style: FROST_ILM, name: '', thin: 0.15 });
+      });
+      this.say(undefined, `Then the book is empty. Ilm is frost on the floor of the loft, in the shape of a man reading.`);
+      this.wait(2);
+      this.act(() => {
+        const f = this.figures.find((g) => g.id === 'frost');
+        if (f) f.thin = 0.75;
+      });
+      this.say(undefined, `And then not even that.`);
+      this.act(() => {
+        this.figures = this.figures.filter((g) => g.id !== 'frost');
+      });
+    } else {
+      this.say(undefined, `Nobody holds them. There is nobody left who could.`);
+      this.say(undefined, `The song goes through them like water through a net. Afterwards they know where they are and what they came for, and not much else. Bryn calls Sera "Lantern". Sera calls her nothing at all.`);
+      this.act(() => {
+        this.flags.add('unmade:all');
+        this.unsungTo = 0.7;
+      });
+    }
+    this.wait(1.2);
+    this.say(undefined, `The reversed song is still running through the world. It stops only if a whole name is sung forward, with no gap.`);
+    this.say(undefined, `There is one name everyone in Vell knows the shape of: cut into a lamp on Lampwrights’ Row, the street that remembered its name, burning ever since. Hers.`);
+    this.say('SERA', `Ves. Per. A. One each. No gap.`, { left: 'sera' });
+    this.act(() => this.singHer(0));
+  }
+
+  /** Her name, sung forward, a syllable each: Sera, then Bryn, then Tollen's bell (or Sera, if there is no bell). */
+  private singHer(at: number): void {
+    const has = (k: HeroKey): boolean => this.followers.some((f) => f.key === k);
+    const bell = has('tollen');
+    const who = at === 0 ? 'SERA' : at === 1 ? (has('bryn') ? 'BRYN' : 'SERA') : bell ? 'TOLLEN' : 'SERA';
+    const syl = ['VES', 'PER', 'A'][at];
+    this.sung = at;
+    this.queue.push({
+      kind: 'wake',
+      who: `${who}, ${at === 2 && bell ? 'RINGING' : 'SINGING'}`,
+      text: at === 0 ? `The first syllable. Then the next has to come before this one stops.` : at === 1 ? `Pass it on. Before it stops.` : bell ? `The last of it. He has been waiting all his life to be rung for something.` : `The last of it, and no bell to carry it. Sera sings it herself.`,
+      secs: at === 0 ? 8 : 3.2,
+      prompt: `${at === 2 && bell ? 'ring' : 'sing'} ${syl}`,
+      on: (done) => {
+        if (!done) {
+          this.sung = -1;
+          this.say(undefined, `There is a gap, no wider than a breath, and the song runs on through it.`);
+          this.say('SERA', `Again. From the start.`, { left: 'sera' });
+          this.act(() => this.singHer(0));
+          return;
+        }
+        if (at === 2 && bell) this.act(() => audio.toll('patched'));
+        this.say(undefined, `${syl}.`);
+        if (at < 2) {
+          this.act(() => this.singHer(at + 1));
+          return;
+        }
+        this.act(() => {
+          this.sung = 3;
+          this.unsungTo = 0;
+          // The masks go down the moment the name is whole.
+          this.flags.add('ch2:free');
+          audio.music(null);
+        });
+        this.wait(1.8);
+        this.freeHer();
+      },
+    });
+  }
+
+  private freeHer(): void {
+    const has = (k: HeroKey): boolean => this.followers.some((f) => f.key === k);
+    this.say(undefined, `Vespera. Forward, whole, no gap. The song stops, everywhere, all at once, the way a held breath stops.`);
+    this.wait(1.6);
+    this.say(undefined, `The three masks go down into the veil like candles into water. What is left at the rose window is a veil, and the shape of someone inside it, weeping, without knowing why.`);
+    this.say('VESPERA', `I don’t know what I’m crying for. Isn’t that strange. It feels like something I put down.`, { left: 'vespera', exprL: 'sad', right: 'sera' });
+    if (this.flags.has('ilm:last')) this.say('VESPERA', `There was someone. He taught me both ways.`, { left: 'vespera', exprL: 'sad', right: 'sera' });
+    this.say('SERA', `Come with us. East. The Score says the first name is still there.`, { left: 'sera', right: 'vespera' });
+    this.say('VESPERA', `I won’t take orders. I never could. But I’ll walk beside you, and I’ll hold back what sings at you.`, { left: 'vespera', right: 'sera' });
+    if (has('linnet')) this.say('LINNET', `(Ticked. One. Forward.)`, { left: 'linnet', right: 'sera' });
+    this.act(() => {
+      this.flags.add('vespera:guest');
+      this.flags.add('choir:done');
+      audio.music('sera');
+    });
+    this.wait(1.2);
+    this.say(undefined, `Vespera is with Sera. She does not look back at the window.`);
+    this.isleEnd();
+  }
+
+  private choirHint(): string {
+    if (this.flags.has('choir:done')) return '';
+    if (this.street === 'undercroft') return this.flags.has('ch2:releasing') ? 'The stair goes back up to the nave.' : 'The Undercroft: carved walls, and a frieze along one of them.';
+    if (this.street === 'nave') return !this.flags.has('ch2:sunkenDone') ? 'Tamsin, the Waystone, and the flooded nave. A stair goes down under it.' : !this.flags.has('ch2:echo') ? 'Something is on the great stair, at the far end of the nave.' : 'The great stair goes up to the organ loft.';
+    return !this.flags.has('ch2:voicesDone') ? 'The Turning, a small cell, and the organ loft at the end.' : 'The rose window, at the far end of the loft.';
+  }
+
+  /** The nave, the Undercroft and the loft. */
+  private drawChoir(s: Screen, t: number, cam: number): void {
+    const st = this.street;
+    const stone = INK.panel;
+    const deep = INK.ink;
+    for (let y = 3; y < 48; y++) for (let x = 0; x < COLS; x++) s.set(x, y, ' ', INK.ink, y < FEET ? deep : INK.slate);
+    if (st === 'undercroft') {
+      // Low arches, carved all over in shapes that are not letters.
+      for (let x = 0; x < COLS; x++) {
+        const wx = x + cam;
+        for (let y = 10; y < FEET; y++) {
+          const bay = ((wx % 40) + 40) % 40;
+          const arch = y < 18 && Math.abs(bay - 20) > 14 - (18 - y) * 0.2 * 6;
+          const pier = bay < 4 || bay > 36;
+          if (pier || arch) s.set(x, y, (wx * 7 + y * 3) % 11 === 0 ? ':' : ' ', INK.slate, stone);
+          else if (y > 20 && y < 36 && hash(Math.floor(wx / 3), Math.floor(y / 2)) > 0.62) {
+            const shapes = ['o', 'v', '^', '<', '>', ')', '(', '=', 'u'];
+            s.set(x, y, shapes[Math.floor(hash(wx, y) * shapes.length)], hash(wx + 1, y) > 0.5 ? INK.dust : INK.slate, deep);
+          }
+        }
+        for (let y = 3; y < 10; y++) s.set(x, y, ' ', INK.ink, stone);
+      }
+      // The frieze: people in a line passing something hand to hand; the last opens their hands over water, and seed comes up.
+      const fx = 120 - cam;
+      for (let i = 0; i < 9; i++) {
+        const px = fx + i * 6;
+        if (px < 0 || px >= COLS - 3) continue;
+        const lit = this.flags.has('ch2:releasing');
+        s.set(px, 13, 'o', lit ? INK.bone : INK.dust, stone);
+        s.set(px, 14, i === 8 ? 'Y' : '|', lit ? INK.bone : INK.dust, stone);
+        s.set(px + 2, 14, i < 8 ? '-' : ' ', lit ? INK.gold : INK.dust, stone);
+        if (i === 8) {
+          s.set(px + 2, 16, '~', INK.frost, stone);
+          s.set(px + 3, 15, lit ? '*' : '.', lit ? INK.sage : INK.dust, stone);
+          s.set(px + 3, 16, '|', lit ? INK.sage : INK.dust, stone);
+        }
+      }
+      // The stair back up.
+      const sx = 6 - cam;
+      for (let k = 0; k < 10; k++) for (let d = 0; d < 8; d++) if (sx + d + k >= 0 && sx + d + k < COLS) s.set(sx + d + k, FEET - 1 - k, d === 0 ? '/' : '_', INK.dust, INK.slate);
+    } else {
+      // The nave or the loft: piers going up out of sight, lancets of lilac glass between them, the sea running off the stone.
+      for (let x = 0; x < COLS; x++) {
+        const wx = x + Math.floor(cam * (st === 'loft' ? 0.9 : 1));
+        const bay = ((wx % 46) + 46) % 46;
+        for (let y = 3; y < FEET; y++) {
+          if (bay < 6) {
+            s.set(x, y, bay === 0 || bay === 5 ? '|' : (y % 6 === 0 ? '=' : ' '), INK.slate, stone);
+          } else if (bay > 16 && bay < 30 && y > 6 && y < 26) {
+            // A lancet: a tall pointed window of lilac glass, leaded, lit from outside by the window at the end.
+            const mid = 23;
+            const top = 6 + Math.abs(bay - mid) * 1.2;
+            if (y > top) {
+              const lead = (bay - 17) % 4 === 0 || y % 5 === 0;
+              s.set(x, y, lead ? '+' : ' ', INK.slate, lead ? INK.ink : (hash(wx, y) > 0.8 ? INK.lilac : INK.plum));
+            }
+          }
+          // Water running down the stone.
+          if (bay < 6 && hash(wx, 41) > 0.5 && (y + Math.floor(t * 8) + wx) % 9 === 0) s.set(x, y, "'", INK.frost, stone);
+        }
+      }
+      if (st === 'nave') {
+        // The floor: still under a foot of sea, with the lantern in it.
+        for (let x = 0; x < COLS; x++) for (let y = FEET; y < 48; y++) s.set(x, y, (x + cam + Math.floor(t * 3)) % 7 === 0 && y === FEET ? '~' : ' ', INK.frost, y === FEET ? INK.slate : INK.panel);
+        // The Wardens, high in the nave, singing on with no singers.
+        for (const wx0 of [170, 250]) {
+          const wx = wx0 - cam;
+          if (wx > -16 && wx < COLS) drawFoe(s, 'warden', wx, 8 + Math.round(Math.sin(t * 0.7 + wx0) * 1.5), t, 'idle');
+        }
+        // Tamsin's stall: a trestle, a lamp, a ledger, and Tamsin behind it.
+        const tx = 44 - cam;
+        if (tx > -20 && tx < COLS) drawFolk(s, tx + 2, FEET - FOLK_H, t, TAMSIN_C, true, '');
+        if (tx > -16 && tx < COLS) for (let d = 0; d < 14; d++) if (tx + d >= 0 && tx + d < COLS) {
+          s.set(tx + d, FEET - 6, d % 2 ? '=' : '-', INK.brass, INK.plum);
+          if (d === 1 || d === 12) for (let y = FEET - 5; y < FEET; y++) s.set(tx + d, y, '|', INK.dust);
+          if (d > 2 && d < 11) s.set(tx + d, FEET - 7, hash(d, 3) > 0.5 ? 'o' : 'u', hash(d, 5) > 0.5 ? INK.gold : INK.sage);
+        }
+        // The Waystone, and the three wick-men round it, burning.
+        const ws = 100 - cam;
+        for (let d = 0; d < 8; d++) for (let y = FEET - 4; y < FEET; y++) if (ws + d >= 0 && ws + d < COLS) s.set(ws + d, y, y === FEET - 4 ? '^' : '#', INK.dust, INK.slate);
+        for (const d of [-10, 14, 26]) {
+          const wx = ws + d;
+          if (wx > -12 && wx < COLS) {
+            drawFoe(s, 'wickman', wx, FEET - 15, t, 'idle');
+            light.add(wx + 4, FEET - 14, 10, 0.7, 0.05 * Math.sin(t * 9 + d));
+          }
+        }
+        // The great stair at the end of the nave, going up into the dark; and the stair down, under the floor.
+        const gx = 330 - cam;
+        for (let k = 0; k < 30; k++) for (let d = 0; d < 10; d++) {
+          const x = gx + k + d;
+          const y = FEET - 1 - k;
+          if (x >= 0 && x < COLS && y > 3) s.set(x, y, d === 0 ? '/' : '_', INK.dust, INK.slate);
+        }
+        const dx = 128 - cam;
+        for (let d = 0; d < 12; d++) if (dx + d >= 0 && dx + d < COLS) s.set(dx + d, FEET, d % 3 === 0 ? 'v' : '_', INK.dust, INK.ink);
+        if (this.flags.has('ch2:echo')) {
+          const px = gx + 14;
+          if (px >= 0 && px < COLS) for (let y = FEET - 26; y < FEET - 14; y++) s.set(px, y, '|', INK.brass);
+        }
+      } else {
+        // The loft: boards, the Turning's broken seal, Ilm's cell, the organ's pipes going down through the floor,
+        // and at the end the rose window, lit.
+        for (let x = 0; x < COLS; x++) for (let y = FEET; y < 48; y++) s.set(x, y, (x + cam) % 6 === 0 ? '|' : '_', INK.dust, INK.slate);
+        const door = (x0: number, w: number, open: boolean): void => {
+          const dx = x0 - cam;
+          for (let y = FEET - 14; y < FEET; y++) for (let d = 0; d < w; d++) {
+            const x = dx + d;
+            if (x < 0 || x >= COLS) continue;
+            const edge = d === 0 || d === w - 1 || y === FEET - 14;
+            s.set(x, y, edge ? '#' : ' ', INK.dust, edge ? INK.slate : open ? INK.ink : INK.brass);
+          }
+        };
+        door(30, 14, true);
+        door(100, 10, true);
+        // The Organ of Names: pipes of every height, going down through the floor; they breathe.
+        const ox = 180 - cam;
+        // The case: dark wood, the full width of the pipes, open at the floor where they go down.
+        for (let y = 9; y < FEET; y++) for (let d = -2; d < 70; d++) {
+          const x = ox + d;
+          if (x >= 0 && x < COLS && (d < 0 || d > 66 || y < 11)) s.set(x, y, y === 9 ? '_' : ' ', INK.brass, INK.plum);
+        }
+        for (let i = 0; i < 22; i++) {
+          const px = ox + 1 + i * 3;
+          // Tallest in the middle, falling away to both sides, the way organ pipes stand.
+          const h = 12 + Math.round(20 * Math.cos(((i - 10.5) / 11) * 1.3));
+          const breathe = Math.sin(t * 1.1 - i * 0.35) > 0.55;
+          for (let y = FEET - h; y < 48; y++) for (const d of [0, 1]) {
+            if (px + d < 0 || px + d >= COLS) continue;
+            const mouth = y === FEET - h + 3;
+            s.set(px + d, y, y === FEET - h ? (d ? '\\' : '/') : mouth ? (d ? '>' : '<') : ' ', INK.ink, y >= FEET ? INK.slate : mouth ? INK.ink : d ? (breathe ? INK.gold : INK.brass) : breathe ? INK.bone : INK.gold);
+          }
+        }
+        if (ox > -70 && ox < COLS) light.add(ox + 33, FEET - 20, 26, 0.5, 0.05 * Math.sin(t * 1.1));
+        // The rose window: big, lit, at the end of the loft.
+        const rx = 372 - cam;
+        const cy = 20;
+        for (let y = 5; y < 36; y++) for (let x = rx - 22; x <= rx + 22; x++) {
+          if (x < 0 || x >= COLS) continue;
+          const dx = (x - rx) / 2;
+          const dy = y - cy;
+          const r = Math.hypot(dx, dy);
+          if (r > 11) continue;
+          const ang = Math.atan2(dy, dx);
+          const spoke = Math.abs(Math.sin(ang * 6)) < 0.18;
+          const ring = Math.abs(r - 6) < 0.6 || r > 10.3;
+          const glass = this.unsung > 0.2 ? INK.slate : r < 2.2 ? INK.paper : (Math.floor(r) + Math.floor((ang + 4) * 3)) % 2 ? INK.lilac : INK.plum;
+          s.set(x, y, spoke || ring ? '+' : ' ', INK.ink, spoke || ring ? INK.ink : glass);
+        }
+        if (rx > -30 && rx < COLS + 30) light.add(rx, cy, 34, this.unsung > 0.2 ? 0.3 : 1.1, 0);
+        // Vespera at the window: the Choir while she sings, a veil once her name is sung.
+        // Not while she is being fought: then she is in the fight, not the window.
+        if (this.flags.has('ch2:voicesDone') && (!this.flags.has('ch2:choir') || this.flags.has('ch2:after'))) {
+          const vx = rx - 10;
+          if (vx > -30 && vx < COLS) drawFoe(s, this.flags.has('ch2:free') ? 'vespera1' : 'vespera2', vx, FEET - 28, t, 'idle');
+        }
+      }
+    }
+    // The song turned on the company: everything goes toward the colour of nothing.
+    if (this.unsung > 0.02) {
+      for (let y = 3; y < FEET; y++) for (let x = 0; x < COLS; x++) {
+        if (bayerAt(x, y) < this.unsung * 0.55) {
+          const i = y * COLS + x;
+          s.bg[i] = s.bg[i] === INK.ink ? INK.ink : INK.slate;
+          s.fg[i] = INK.dust;
+        }
+      }
+    }
+  }
+
   // ------------------------------------------------------------------ Chapter 21: The Still
 
   /** Chapter 21's letters, by where each is delivered: 0 not yet, 1 read aloud, 2 left on the sill. */
@@ -6573,6 +7130,7 @@ export class Walk {
 
   private bellTalk(id: string): void {
     const o = !this.odalysAway;
+    if (this.bellStage >= 90) return this.choirTalk(id);
     if (this.bellStage >= 80) return this.stillTalk(id);
     if (this.bellStage >= 70) return this.clearTalk(id);
     if (this.bellStage >= 60) return this.shardsTalk(id);
@@ -6760,6 +7318,7 @@ export class Walk {
 
   private bellAfterFight(): void {
     this.fight = null;
+    if (this.bellStage >= 90) return this.choirAfterFight();
     if (this.bellStage >= 80) return;
     if (this.bellStage >= 70) return this.clearAfterFight();
     if (this.bellStage >= 60) return this.shardsAfterFight();
@@ -6803,6 +7362,7 @@ export class Walk {
 
   private bellBeats(): void {
     if (this.busy || this.fadeDir !== 0 || this.fight || this.request) return;
+    if (this.bellStage >= 90) return this.choirBeats();
     if (this.bellStage >= 80) return this.stillBeats();
     if (this.bellStage >= 70) return this.clearBeats();
     if (this.bellStage >= 60) return;
@@ -6862,6 +7422,7 @@ export class Walk {
   }
 
   private bellHint(): string {
+    if (this.bellStage >= 90) return this.choirHint();
     if (this.bellStage >= 80) return this.stillHint();
     if (this.bellStage >= 70) return this.flags.has('clear:done') ? '' : this.street === 'cellars' ? (this.flags.has('cl:niece') ? '' : this.flags.has('cl:named') ? 'Bryn has gone on down the cellar, to the last salt-box.' : 'Isk Marrow, among the salt-boxes.') : this.flags.has('cl:tide') ? 'The Brine-House doors.' : 'The Brine-House, on its rise at the far end of the pans.';
     if (this.bellStage >= 60) return !this.flags.has('tollen:met') ? 'A small bell, drifting, out at the far end of the rock.' : this.flags.has('fitted') ? '' : 'Three pieces held his town: two on the rock, one down the deep side.';
@@ -9039,6 +9600,7 @@ export class Walk {
     else if (this.street === 'ring') this.drawRing(s, t, cam);
     else if (this.street === 'pans') this.drawPans(s, t, cam);
     else if (this.street === 'still') this.drawStill(s, t, cam);
+    else if (this.street === 'nave' || this.street === 'undercroft' || this.street === 'loft') this.drawChoir(s, t, cam);
     else if (this.street === 'cellars') this.drawCellars(s, t, cam);
     else if (this.street === 'orchard') this.drawOrchard(s, t, cam);
     else if (this.street === 'motherpane') this.drawMotherPane(s, t, cam);
@@ -9097,6 +9659,7 @@ export class Walk {
     else if (this.street === 'ring') this.drawRing(s, t, cam);
     else if (this.street === 'pans') this.drawPans(s, t, cam);
     else if (this.street === 'still') this.drawStill(s, t, cam);
+    else if (this.street === 'nave' || this.street === 'undercroft' || this.street === 'loft') this.drawChoir(s, t, cam);
     else if (this.street === 'cellars') this.drawCellars(s, t, cam);
     else if (this.street === 'orchard') this.drawOrchard(s, t, cam);
     else if (this.street === 'motherpane') this.drawMotherPane(s, t, cam);
@@ -10121,10 +10684,10 @@ export class Walk {
   private drawHeader(s: Screen, st: Street): void {
     s.fill(0, 0, COLS, 3, INK.panel);
     s.text(2, 1, 'NAME', INK.dust);
-    s.text(8, 1, this.named ? 'SERA VELL' : '\u2014', this.named ? INK.gold : INK.bone);
+    s.text(8, 1, this.named ? 'SERA VELL' : '\u2014', this.named && this.unsung < 0.3 ? INK.gold : this.named ? INK.dust : INK.bone);
     const title = this.nightT > 0 ? 'THE LETHE-VELL' : this.street === 'tower' ? TOWER_FLOORS[towerFloor(this.x)].name.replace('THE CLOCK TOWER \u00b7 ', '') : st.name;
     s.text(Math.floor((COLS - title.length) / 2), 1, title, INK.bone);
-    const right = this.quiet ? '' : this.mode === 'old' && this.old ? `AN OLD PLACE \u00b7 DANGER ${this.old.level}` : this.mode === 'downs' ? 'CHAPTER 9 \u00b7 THE EMBER DOWNS' : this.mode === 'salt' ? 'CHAPTER 10 \u00b7 SALTMERE' : this.mode === 'glass' ? 'CHAPTER 11 \u00b7 THE GLASS ORCHARD' : this.mode === 'quire' ? 'CHAPTER 12 \u00b7 QUIRE' : this.mode === 'bell' ? (this.bellStage >= 80 ? 'CHAPTER 21 \u00b7 THE STILL' : this.bellStage >= 70 ? 'CHAPTER 20 \u00b7 THE CLEAR CHILDREN' : this.bellStage >= 60 ? 'CHAPTER 19 \u00b7 THE BELL SHARDS' : this.bellStage === 51 ? 'THE GLASS REEF, AFTERWARDS' : this.bellStage >= 50 ? 'CHAPTER 18 \u00b7 THE GLASS REEF' : this.bellStage >= 40 ? 'CHAPTER 17 \u00b7 THE DROWNED REGISTRY' : this.bellStage === 31 ? 'THE KILN ISLAND, AFTERWARDS' : this.bellStage >= 30 ? 'CHAPTER 16 \u00b7 THE KILN ISLAND' : this.bellStage >= 20 ? 'CHAPTER 15 \u00b7 THE SHOAL' : this.bellStage >= 10 ? 'CHAPTER 14 \u00b7 THE BREAKING OF THE BELL' : 'CHAPTER 13 \u00b7 THE BELLWOLD') : this.mode === 'reed' ? 'CHAPTER 8 \u00b7 THE REEDWAYS' : this.mode === 'scene' ? this.sceneTitle : this.mode === 'fare' ? 'CHAPTER 2 \u00b7 THE FERRY STEPS' : this.mode === 'leave' ? 'CHAPTER 7 \u00b7 LEAVING VELL' : this.mode === 'tower' ? 'CHAPTER 5 \u00b7 THE CLOCK TOWER' : this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
+    const right = this.quiet ? '' : this.mode === 'old' && this.old ? `AN OLD PLACE \u00b7 DANGER ${this.old.level}` : this.mode === 'downs' ? 'CHAPTER 9 \u00b7 THE EMBER DOWNS' : this.mode === 'salt' ? 'CHAPTER 10 \u00b7 SALTMERE' : this.mode === 'glass' ? 'CHAPTER 11 \u00b7 THE GLASS ORCHARD' : this.mode === 'quire' ? 'CHAPTER 12 \u00b7 QUIRE' : this.mode === 'bell' ? (this.bellStage >= 90 ? 'CHAPTER 22 \u00b7 THE DROWNED CHOIR' : this.bellStage >= 80 ? 'CHAPTER 21 \u00b7 THE STILL' : this.bellStage >= 70 ? 'CHAPTER 20 \u00b7 THE CLEAR CHILDREN' : this.bellStage >= 60 ? 'CHAPTER 19 \u00b7 THE BELL SHARDS' : this.bellStage === 51 ? 'THE GLASS REEF, AFTERWARDS' : this.bellStage >= 50 ? 'CHAPTER 18 \u00b7 THE GLASS REEF' : this.bellStage >= 40 ? 'CHAPTER 17 \u00b7 THE DROWNED REGISTRY' : this.bellStage === 31 ? 'THE KILN ISLAND, AFTERWARDS' : this.bellStage >= 30 ? 'CHAPTER 16 \u00b7 THE KILN ISLAND' : this.bellStage >= 20 ? 'CHAPTER 15 \u00b7 THE SHOAL' : this.bellStage >= 10 ? 'CHAPTER 14 \u00b7 THE BREAKING OF THE BELL' : 'CHAPTER 13 \u00b7 THE BELLWOLD') : this.mode === 'reed' ? 'CHAPTER 8 \u00b7 THE REEDWAYS' : this.mode === 'scene' ? this.sceneTitle : this.mode === 'fare' ? 'CHAPTER 2 \u00b7 THE FERRY STEPS' : this.mode === 'leave' ? 'CHAPTER 7 \u00b7 LEAVING VELL' : this.mode === 'tower' ? 'CHAPTER 5 \u00b7 THE CLOCK TOWER' : this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
     s.text(157 - right.length, 1, right, this.running ? INK.ember : INK.dust);
     s.hline(0, 2, COLS, '-', INK.slate);
   }

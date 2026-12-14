@@ -318,6 +318,7 @@ const inStreet = (foes: string[], level?: number, company?: () => number, ally?:
   belowSetup.company = company?.();
   belowSetup.who = who?.join('+');
   belowSetup.ally = ally;
+  belowSetup.names = undefined;
 };
 
 const atBoss = (id: string, o: { level?: number; company?: () => number; who?: HeroKey[]; asking?: boolean; ally?: 'wren' } = {}): (() => void) => () => {
@@ -516,6 +517,19 @@ export function fights(): Fight[] {
     const level = seaLevel(before.length);
     const foes = ['saltwight', 'saltwight', 'saltcrab'];
     add(`sea:saltmere:${foes.join('+')}@${before.length}:${co.join('+')}`, 'sea', level, foes, 'bell', inStreet(foes, level, () => seaCompany(co), undefined, co), co, groundAt('saltmere', 3), {}, before.length);
+  }
+
+  // Chapter 22, the Drowned Choir: everyone found, less whoever took an offer (Odalys, Ilm, Tollen), at the sea's
+  // full level. Ilm is still with them until the rose window.
+  for (let mask = 0; mask < 8; mask++) {
+    const gone = (['odalys', 'ilm', 'tollen'] as HeroKey[]).filter((_, i) => mask & (1 << i));
+    const co = SEA_ORDER.filter((k) => !gone.includes(k));
+    const level = seaLevel(ISLANDS.length);
+    const tag = `${ISLANDS.length}:${co.join('+')}`;
+    for (const foes of [['drowned', 'drowned', 'drowned'], ['echo', 'drowned', 'drowned'], ['vespera2']]) {
+      add(`sea:choir:${foes.join('+')}@${tag}`, 'sea', level, foes, 'bell', inStreet(foes, level, () => seaCompany(co), undefined, co), co, groundAt('choir', 4), foes[0] === 'vespera2' ? { boss: true } : {}, ISLANDS.length);
+    }
+    add(`sea:choir:voices@${tag}`, 'sea', level, ['voices'], 'boss', atBoss('voices', { level, company: () => seaCompany(co), who: co }), co, groundAt('choir', 4), { boss: true, named: true }, ISLANDS.length);
   }
 
   // Every boss as the codex rehearses it: the company its chapter had (the four of Act I, or the five), at the level
