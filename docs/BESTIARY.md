@@ -1615,7 +1615,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 62 | 3970 | 34 | 34 | 18 | NO FIXED WEAKNESS |
+| 62 | 3570 | 34 | 34 | 18 | NO FIXED WEAKNESS |
 
 **What it is.** The weight itself, at the Sea’s Edge: every lamp, ash-stone, glass tree, bell, register page and salted body the world would not put down, fused into one shape that wants nothing ever to end.
 
@@ -1626,11 +1626,11 @@ In story order. Several can be ended with a name instead of a blow.
 - **Every Page ... Every Lamp** (`14-24 · ALL`): One per phase (ink, bells, glass, salt, ash, lamps), harder each time.
 - **The Weight** (`PHYS 22 · ONE`): Slows the one it falls on for two turns.
 
-**Armour.** Takes 60% from anyone but the right one: each phase is weak (x2.5) to Linnet, storm, storm, Bryn, Odalys, then Sera. Silence takes about one time in four, less each time; while it holds, it has only its body.
+**Armour.** Takes 60% from anyone but the right one: each phase is weak (x2.5) to Linnet, Tollen, Wren, Bryn, Odalys, then Sera (bells and glass to storm too). Every round it takes a little from everyone, never the last of it. Silence takes about one time in four, less each time; while it holds, it has only its body.
 
 **Tell.** The layer that is speaking lights up before it acts.
 
-**How the fight goes.** Its phases are the regions in reverse: ink, bells, glass, salt, ash, lamps. Each is weak to whoever learned that place’s lesson: ink to Linnet, salt to Bryn, ash to Odalys, lamps to Sera, and bells and glass to storm, since Tollen and Wren are not here. In its last phase it speaks in every loving voice.
+**How the fight goes.** Its phases are the regions in reverse: ink, bells, glass, salt, ash, lamps. Each is weak to whoever learned that place’s lesson: ink to Linnet, salt to Bryn, ash to Odalys, lamps to Sera, bells to Tollen, glass to Wren (and both to storm). Whoever is not there, that layer gives to nobody. Every round everything the company carries gets heavier: a little health off everyone, never the last of it. In its last phase it speaks in every loving voice.
 
 ### The First Name
 

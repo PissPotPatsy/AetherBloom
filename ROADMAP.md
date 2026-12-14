@@ -348,9 +348,9 @@ Wren and Tollen join. The road already crosses this country; each chapter turns 
 - [x] The Ink Sea's fights are in the arena for the four companies that can reach it, Vespera beside each, and fitted. The first fight was three unmakers with an all-silence; the fitter pinned at its clamp, so it is two Letterkin.
 
 ### Chapter 24: The Aetherbloom (25:35 to 26:35)
-- [ ] The sea's edge (31,9), the aether rising everywhere.
-- [ ] **Final boss: the Everkept** (built), Vespera fighting beside them.
-- [ ] **The choice** at the lantern: Hold, Release or Bloom.
+- [x] The Sea's Edge, landed on once the Ink Sea is done (`Walk.edge`, `bellStage` 120, street `edge`): the aether rising past the end of the shingle with blooms of light opening in it, Pell at the boat, a last fire with whoever is left of the company, Vespera.
+- [x] **Final boss: the Everkept**, Vespera fighting beside them. Its layers now give to Linnet, Tollen, Wren, Bryn, Odalys and Sera (bells and glass to storm too); a companion who took an offer leaves that layer giving to nobody. Every round it takes a little health from everyone, never the last of it. Fitted for the four companies to a harder band of its own (`bands.py FINAL`).
+- [x] **The choice** at the lantern: Vespera's offer as a voice to refuse (not refused, it is Release); refused, Hold or Bloom.
 
 ---
 
@@ -358,13 +358,13 @@ Wren and Tollen join. The road already crosses this country; each chapter turns 
 
 Each is a full ending with its own credits; Bloom is the intended one; none is a punishment.
 
-- [ ] **Hold**: every held name back at once; the Everkept settles; Vell on its delta as it was the evening of the prologue, lit, Aubel in her workshop, the baker's six names. Vespera sings her family's names every year, every year the first. Last image: Sera on the Ferry Steps at dusk; behind her Isk holds a clear child whose name won't stay. Silent credits.
-- [ ] **Release**: from Ch 21 or the lantern. The party stops knowing one another mid-sentence; a calm empty sea. Last image: Pell poling the Quiet alone; the party walking past each other on the Still's street. Credits in silence, then a lullaby.
-- [ ] **Bloom**: Tollen's last forward reading (Wren says the names if Tollen left); Odalys burns her wrappings (her arm stays kept if she left at Ch 7); Linnet closes her ledger into the lantern; Wren holds the lantern when Sera's hands go clear; Sera lets it go out: "Hold the light steady. Everything else is arithmetic." / "I did the arithmetic."
-- [ ] **Bloom epilogue, one year later**: the aetherblooms on the delta; Isk names Bryn's niece Sera, and it holds; Odalys gives Pell back his own name; the Bellwold tree says Ilm's whole name (if read into the lantern) or the wind says Ilm; Vespera sings once and lets the year close; a single new lamp at dusk with a name the player never sees.
-- [ ] **Choices that colour every ending**: the grove (seedlings in every last shot, or the reef singing under the credits); Grandfather Salt (a flower in the Bloom crowd, or still talking in Hold); Maud's wick (at the Hold window and the first Reading); Under-Vell's lines; held and let-go counts.
-- [ ] **Credits**: a credits scene (names in Vellish sweeping to English), the music per ending, and the sound and art credits already in `public/sfx/CREDITS`.
-- [ ] After the credits: return to the title with the ending marked on the save slot.
+- [x] **Hold** (built; Vell shown in words, with its last image on the plate at the Ferry Steps): every held name back at once; the Everkept settles; Vell on its delta as it was the evening of the prologue, lit, Aubel in her workshop, the baker's six names. Vespera sings her family's names every year, every year the first. Last image: Sera on the Ferry Steps at dusk; behind her Isk holds a clear child whose name won't stay. Silent credits.
+- [x] **Release** (built, from Ch 21 or the lantern): from Ch 21 or the lantern. The party stops knowing one another mid-sentence; a calm empty sea. Last image: Pell poling the Quiet alone; the party walking past each other on the Still's street. Credits in silence, then a lullaby.
+- [x] **Bloom** (built; the player trims Sera's own wick, a prompt that waits as long as it takes): Tollen's last forward reading (Wren says the names if Tollen left); Odalys burns her wrappings (her arm stays kept if she left at Ch 7); Linnet closes her ledger into the lantern; Wren holds the lantern when Sera's hands go clear; Sera lets it go out: "Hold the light steady. Everything else is arithmetic." / "I did the arithmetic."
+- [x] **Bloom epilogue, one year later** (built, on the delta street, with lettered flowers and the new lamp): the aetherblooms on the delta; Isk names Bryn's niece Sera, and it holds; Odalys gives Pell back his own name; the Bellwold tree says Ilm's whole name (if read into the lantern) or the wind says Ilm; Vespera sings once and lets the year close; a single new lamp at dusk with a name the player never sees.
+- [~] **Choices that colour every ending** (built in Hold and Bloom: the grove, Grandfather Salt, Maud's wick, Ilm's name, Vespera's grief, the First Name; still: Under-Vell's lines, held and let-go counts): the grove (seedlings in every last shot, or the reef singing under the credits); Grandfather Salt (a flower in the Bloom crowd, or still talking in Hold); Maud's wick (at the Hold window and the first Reading); Under-Vell's lines; held and let-go counts.
+- [~] **Credits** (built: a credits page per ending, silent after Hold, the lullaby after Release and Bloom; still: names sweeping from Vellish): a credits scene (names in Vellish sweeping to English), the music per ending, and the sound and art credits already in `public/sfx/CREDITS`.
+- [~] After the credits: return to the title. Built: `seen:<ending>` is kept and nothing else, so Continue finds the sea before the Edge. Still: the ending marked on the save slot.
 
 ---
 

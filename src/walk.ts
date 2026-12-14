@@ -85,6 +85,9 @@ const CLIMATE: Record<string, WeatherSet> = {
   ring: { wind: 0.45, rain: 0, fog: 0.08, carry: 'ash' },
   pans: { wind: 0.55, rain: 0, fog: 0.05 },
   cellars: { wind: 0, rain: 0, fog: 0.14 },
+  // The Sea's Edge: the aether coming up, a little wind off it; the delta, a year on, a light breeze.
+  edge: { wind: 0.25, rain: 0, fog: 0.08 },
+  delta: { wind: 0.2, rain: 0, fog: 0 },
   // Under the Ink Sea: still water, clear.
   deep: { wind: 0, rain: 0, fog: 0.05 },
   // The Ink Sea: no wind; the eclipse's light is thick with it.
@@ -180,7 +183,7 @@ const PORTRAIT_OF: Record<string, PortraitKey> = {
  * the houses. The prologue is the first use: the city at dusk, the Reading in the Court, and the run.
  */
 
-export type StreetId = 'deep' | 'inksea' | 'nave' | 'undercroft' | 'loft' | 'still' | 'kilnisle' | 'shards' | 'shoal' | 'row' | 'market' | 'steps' | 'court' | 'tower' | 'reedways' | 'tollhouse' | 'kilnhold' | 'moor' | 'parish' | 'ring' | 'pans' | 'cellars' | 'orchard' | 'motherpane' | 'canal' | 'registry' | 'stacks' | 'lanternroom' | 'belltown' | 'evertower';
+export type StreetId = 'edge' | 'delta' | 'deep' | 'inksea' | 'nave' | 'undercroft' | 'loft' | 'still' | 'kilnisle' | 'shards' | 'shoal' | 'row' | 'market' | 'steps' | 'court' | 'tower' | 'reedways' | 'tollhouse' | 'kilnhold' | 'moor' | 'parish' | 'ring' | 'pans' | 'cellars' | 'orchard' | 'motherpane' | 'canal' | 'registry' | 'stacks' | 'lanternroom' | 'belltown' | 'evertower';
 
 interface House {
   x: number;
@@ -234,6 +237,28 @@ const PEW_B: FolkStyle = { coat: INK.rose, trim: INK.ember, head: 'bun', hair: I
 const FERRY: FolkStyle = { coat: INK.panel, trim: INK.slate, head: 'hood', prop: 'pole' };
 
 const STREETS: Record<StreetId, Street> = {
+  // Chapter 24: the Sea's Edge, and (after Bloom) the delta a year later.
+  edge: {
+    name: 'THE SEA\u2019S EDGE',
+    width: 330,
+    houses: [],
+    lamps: [],
+    npcs: [],
+    spots: [
+      { id: 'd:boat', x: 10, label: 'Pell, and the Quiet' },
+      { id: 'd:vespera', x: 40, label: 'Vespera' },
+      { id: 'd:fire', x: 104, label: 'the fire' },
+      { id: 'd:edge', x: 200, label: 'the aether, rising' },
+    ],
+  },
+  delta: {
+    name: 'THE DELTA',
+    width: 240,
+    houses: [],
+    lamps: [],
+    npcs: [],
+    spots: [],
+  },
   // The First Name (side story): the floor of the aether under the Ink Sea.
   deep: {
     name: 'UNDER THE INK SEA',
@@ -5132,6 +5157,397 @@ export class Walk {
     });
   }
 
+  // ------------------------------------------------------------------ Chapter 24: The Aetherbloom
+
+  /**
+   * Chapter 24: the Sea's Edge, where the first names were sung. The aether is coming up everywhere at once. A last
+   * fire with the company; the Everkept rises; then the lantern, and the choice: Vespera's offer (Release, if it is
+   * not refused), Hold, or Bloom. `story` carries the flags the endings are coloured by.
+   */
+  static edge(company: HeroKey[], level: number, story: string[]): Walk {
+    const w = new Walk('bell');
+    w.street = 'edge';
+    w.light = 'dusk';
+    w.x = 14;
+    w.facing = 1;
+    w.named = true;
+    w.lantern = true;
+    w.bellStage = 120;
+    w.peal = 0;
+    w.vesperaX = -99;
+    w.isleLevel = level;
+    for (const f of story) w.flags.add(f);
+    for (const k of company) w.join(k);
+    w.placeCompany(w.x, 1);
+    w.figures = [];
+    audio.music('still');
+    w.quiet = true;
+    w.say(undefined, `East of the Ink Sea the black water thins, and goes clear, and then there is no water at all: only the aether, coming up out of the edge of the world like a tide that has forgotten how to stop.`);
+    w.say('PELL', `This is where they sang them. The first ones. I said I’d bring you to it.`, { left: 'pell', right: 'sera' });
+    w.say('PELL', `I won’t take you over. Nobody takes anyone over. You walk.`, { left: 'pell', right: 'sera' });
+    w.say(undefined, `In the air above the edge, things are opening: flowers, or the shapes of flowers, made of light. The next bloom has begun.`);
+    w.act(() => {
+      w.quiet = false;
+    });
+    return w;
+  }
+
+  private edgeTalk(id: string): void {
+    const again = this.flags.has(`eg:${id}`);
+    this.flags.add(`eg:${id}`);
+    const has = (k: HeroKey): boolean => this.followers.some((f) => f.key === k);
+    if (id === 'd:boat') {
+      if (this.flags.has('eg:lev')) return this.say('PELL', `I’ll be here. Whichever way it goes, somebody should be at the boat.`, { left: 'pell', right: 'sera' });
+      this.say('PELL', again ? `Go on. I’ve waited ten thousand years; I can wait an afternoon.` : `I’ll be here. Whichever way it goes, somebody should be at the boat.`, { left: 'pell', right: 'sera' });
+    } else if (id === 'd:fire') {
+      if (again) return this.say(undefined, `The little fire, banked. Nobody wants to be the one to put it out.`);
+      this.say(undefined, `Bryn has made a fire on the last of the shingle, out of driftwood that was once somebody’s door. They sit round it because it is what you do at the end of a road.`);
+      if (has('bryn')) this.say('BRYN', `Salt and smoke. That’s all a fire’s for, at home. You keep the dead in salt and the living in smoke.`, { left: 'bryn', right: 'sera' });
+      if (has('linnet')) this.say('LINNET', `I’ve been counting. Four hundred and twelve names in this book that I copied, and every one of them is a person I never met. I don’t know what to do with that.`, { left: 'linnet', right: 'sera' });
+      if (has('odalys')) this.say('ODALYS', `Somebody has to stand downwind of you. It may as well still be me.`, { left: 'odalys', right: 'sera', exprL: 'smile' });
+      if (has('wren')) this.say('WREN', `My hands are glass to the wrist now. Look: the fire goes straight through them. It doesn’t hurt. It’s very pretty, actually.`, { left: 'wren', right: 'sera' });
+      if (has('tollen')) this.say('TOLLEN', `I’m going to ring very quietly tonight, so nobody wakes. Then very loudly tomorrow.`, { left: 'tollen', right: 'sera' });
+      if (this.flags.has('ilm_name')) this.say(undefined, `In the lantern, three words burn steadily among the others: Ossian Vael Ilm. Sera finds she has been looking at them.`);
+      else this.say(undefined, `There is a space at the fire where somebody would have sat with a book open. Nobody sits in it.`);
+      this.say('SERA', `Thank you. All of you. I didn’t have a name when this started. I’ve had all of yours.`, { left: 'sera' });
+    } else if (id === 'd:edge') {
+      this.say(undefined, again ? `The aether, rising. The blooms, opening in it.` : `Where the shingle stops, the world stops. Past it the aether is coming up, slow and bright, and everything it touches goes soft at the edges, the way a word does when you have said it too many times.`);
+      if (!again) this.say(undefined, `It is not cruel. It is a tide. It came the last time, and the time before, and every time there were people at the edge who did not want it to.`);
+    } else if (id === 'd:vespera') {
+      if (this.flags.has('vesp:grief')) this.say('VESPERA', again ? `Orla. Teague. Little Wil. It still hurts. Good.` : `I used to think the kindest thing was for nothing to hurt. I’ve got three names back that hurt all the time. I wouldn’t give one of them up.`, { left: 'vespera', right: 'sera' });
+      else this.say('VESPERA', again ? `I keep feeling I’ve put something down.` : `I don’t know what I lost. I only know I’d have it back if I could.`, { left: 'vespera', exprL: 'sad', right: 'sera' });
+    }
+  }
+
+  private edgeBeats(): void {
+    if (this.quiet || this.queue.length || this.fight) return;
+    if (this.x > 262 && !this.flags.has('eg:lev')) {
+      this.flags.add('eg:lev');
+      this.quiet = true;
+      this.act(() => audio.music(null));
+      this.say(undefined, `The aether heaves, and something comes up out of it that is not aether at all.`);
+      this.say(undefined, `Every lamp anyone ever lit for anyone. Ash-stones by the hundred. Glass trees. Bells. Register pages, fluttering. Salted bodies standing close with their hands on each other’s shoulders. All of it fused into one shape.`);
+      this.say(undefined, `It does not want to hurt anyone. It wants nothing, ever, to end.`);
+      this.say('VESPERA', `That is everything nobody would put down. I helped. I sang half of that into it.`, { left: 'vespera', right: 'sera' });
+      this.act(() => {
+        this.fight = { foes: ['everkept'], boss: 'everkept', lead: 'Out of the aether rises the weight itself.', sea: true, level: this.isleLevel, ally: 'vespera' };
+      });
+    }
+  }
+
+  private edgeAfterFight(): void {
+    this.say(undefined, `The Everkept comes apart: not broken, set down, layer after layer, ink and bells and glass and salt and ash and lamps, sliding back into the aether as weight.`);
+    this.say(undefined, `The aether is still rising. It comes up round Sera’s boots, bright and cold, and the lantern in her hand is the only thing on the shore that is not going soft.`);
+    this.say(undefined, `This is the choice. The bible of every Lamplighter has it on the last page, and none of them ever had to make it.`);
+    this.wait(1.2);
+    this.act(() => audio.music('vespera'));
+    this.queue.push({
+      kind: 'wake',
+      who: 'VESPERA',
+      text: 'I could do it for you. Gently. Unsing all of it, starting with them, so nobody has to watch. Nothing would hurt. You only have to not answer.',
+      secs: 14,
+      prompt: 'refuse her',
+      on: (refused) => {
+        audio.music(null);
+        if (!refused) return this.releaseAtEdge();
+        this.say('SERA', `No. Thank you. No.`, { left: 'sera', right: 'vespera' });
+        this.say('VESPERA', `I know. I only had to ask. Somebody always has to ask.`, { left: 'vespera', right: 'sera' });
+        this.queue.push({
+          kind: 'choice',
+          text: 'The lantern.',
+          options: ['Hold: relight every name', 'Bloom: let it go out'],
+          on: (i) => (i === 0 ? this.hold() : this.bloom()),
+        });
+      },
+    });
+  }
+
+  /** Release, at the lantern: Vespera's offer, not answered. */
+  private releaseAtEdge(): void {
+    const has = (k: HeroKey): boolean => this.followers.some((f) => f.key === k);
+    this.wait(1.6);
+    this.say(undefined, `Sera does not answer. It is a very gentle voice, and the aether is very bright, and it is true that nothing hurts.`);
+    this.wait(2);
+    this.say(undefined, `The song goes out over the shore, softly, beginning with the people round the fire.`);
+    if (has('bryn')) this.say('BRYN', `Sera, the fire’s`, { left: 'bryn', right: 'sera' });
+    this.wait(1.4);
+    this.say(undefined, `They stop knowing one another in the middle of a sentence, and go on being kind to strangers.`);
+    this.wait(2.2);
+    this.say(undefined, `The aether comes up over a calm, empty sea. Nothing hurts. Nothing is loved.`);
+    this.act(() => this.flags.add('release'));
+    this.isleEnd();
+  }
+
+  /** Hold: refuse the bloom, and relight every name the party carries. */
+  private hold(): void {
+    const has = (k: HeroKey): boolean => this.followers.some((f) => f.key === k);
+    this.say(undefined, `Sera lifts the lantern over her head, and every name the company has carried comes back at once.`);
+    this.act(() => {
+      audio.toll('patched');
+      this.flags.add('eg:held');
+    });
+    this.wait(1.4);
+    this.say(undefined, `The Everkept settles back into the world as weight. The aether falls, sighing, the whole sea at once. The tide goes out and does not come back.`);
+    this.wait(2);
+    this.act(() => {
+      this.fadeDir = 1;
+      this.pending = () => {
+        this.light = 'night';
+      };
+    });
+    this.wait(1.6);
+    this.say(undefined, `And Vell stands on its delta exactly as it was on the evening of the Reading: lit, every window, every bracket. Aubel is in her workshop with the door open. The baker’s lamp has six names on it.`);
+    if (this.flags.has('wick')) this.say(undefined, `Maud Ferrow is at her window. Her husband’s lamp burns straight and steady, as it has for forty years.`);
+    if (this.flags.has('amos:kept')) this.say(undefined, `In the brine-house at Saltmere, Grandfather Salt is still talking. He will be talking for a long time.`);
+    if (this.flags.has('grove:kept')) this.say(undefined, `Under the sea, the reef goes on singing in the voices it kept.`);
+    if (this.flags.has('vesp:grief')) this.say(undefined, `Vespera takes the Reading back up. She sings her family’s names every year, and every year it is the first year.`);
+    else this.say(undefined, `Vespera takes the Reading back up. She sings the names in the right order, every year, and does not know why her voice catches.`);
+    if (has('linnet')) this.say(undefined, `Linnet keeps her ledger. It never gets any shorter.`);
+    this.say(undefined, `Nothing is lost. Nothing closes.`);
+    this.wait(2.4);
+    this.say(undefined, `At dusk Sera sits on the Ferry Steps with the lantern beside her, and the city behind her is a page of light.`);
+    this.say(undefined, `Behind her, in the doorway of the Lamplighters’ hall, Isk Marrow is holding a child born this spring. The child is clear to the wrists. Its name will not stay.`);
+    this.act(() => this.flags.add('hold'));
+    this.isleEnd();
+  }
+
+  /** Bloom: let the lantern go out, willingly. Sera fades with Vell's names; then the epilogue, a year later. */
+  private bloom(): void {
+    const has = (k: HeroKey): boolean => this.followers.some((f) => f.key === k);
+    const loved = ['AUBEL', 'ELLIS FERROW', 'DACE ROOK'];
+    if (this.flags.has('vesp:grief')) loved.push('ORLA VEY', 'TEAGUE VEY', 'LITTLE WIL');
+    if (this.flags.has('amos:let')) loved.push('AMOS HARROW');
+    if (this.flags.has('grove:let')) loved.push('YSOLDE ASHGRAFT');
+    loved.push(this.flags.has('ilm_name') ? 'OSSIAN VAEL ILM' : 'ILM');
+    this.say(undefined, `Sera holds the lantern out over the edge, and does not lift it.`);
+    if (has('tollen')) {
+      this.say('TOLLEN', `I’ll ring them. Forward, this once. So they hear it going the right way.`, { left: 'tollen', right: 'sera' });
+      for (const n of loved) {
+        this.act(() => audio.toll('patched'));
+        this.say('TOLLEN', `${n}.`, { left: 'tollen' });
+      }
+    } else {
+      this.say(undefined, `There is no bell to ring them. Wren says them instead, quietly, every one, the way you would read a list to someone falling asleep.`);
+      this.say('WREN', loved.map((n) => n.charAt(0) + n.slice(1).toLowerCase()).join('. ') + '.', { left: 'wren', right: 'sera' });
+    }
+    if (has('odalys')) {
+      this.say(undefined, `Odalys unwinds her wrappings and drops them in the fire. What is left of the strangers’ names on her arm goes up as sparks, let go instead of kept, and the skin underneath is her own.`);
+      this.say('ODALYS', `There. Nobody downwind of anybody.`, { left: 'odalys', right: 'sera', exprL: 'smile' });
+    } else this.say(undefined, `On the Still, a woman with a wrapped arm stops on the one street and looks east for a moment, and does not know why. The names on her arm stay kept.`);
+    if (has('linnet')) {
+      this.say(undefined, `Linnet closes her ledger. She tears the pages out one at a time and gives them to the lantern, and the names she copied on the night of the Reading go home with Vell’s.`);
+      this.say('LINNET', `I left a space for you. On the first page. I never filled it in.`, { left: 'linnet', right: 'sera' });
+    }
+    this.say(undefined, `Sera’s hands are going clear. The lantern is getting heavy in them.`);
+    this.say('WREN', `Give it here. Glass hands don’t burn.`, { left: 'wren', right: 'sera' });
+    this.say(undefined, `Wren holds the lantern while Sera says Vell’s names one last time: the Row, the Steps, the Oil Market, the Court, every lamp on every bracket, in order, the way she was taught.`);
+    this.wait(1.4);
+    this.say(undefined, `There is one thing left. It is the first thing she ever did in the story, at Maud Ferrow’s window. This time the wick is her own.`);
+    this.trimTheWick();
+  }
+
+  /** The last prompt in the game: the player trims Sera's own wick. It waits as long as it takes. */
+  private trimTheWick(): void {
+    this.queue.push({
+      kind: 'wake',
+      who: 'THE LANTERN',
+      text: 'Trim the wick.',
+      secs: 30,
+      prompt: 'trim the wick',
+      on: (trimmed) => {
+        if (!trimmed) {
+          this.say(undefined, `The flame stands there, waiting. Nobody else can do it.`);
+          this.trimTheWick();
+          return;
+        }
+        this.act(() => {
+          this.lantern = false;
+          this.flags.add('eg:trimmed');
+          audio.music('lullaby');
+        });
+        this.say(undefined, `The flame goes small, and smaller, and is a point, and is not.`);
+        this.say(undefined, `As the light goes, everyone still on the shore sings the hymn’s last line, for the first time in the whole of it: say the name and it stays lit.`);
+        this.say(undefined, `Vell’s names go up into the aether as seeds. Sera goes with them. That was always the price.`);
+        this.say('SERA', `Hold the light steady. Everything else is arithmetic.`, { left: 'sera', right: 'wren' });
+        this.wait(1.6);
+        this.say('SERA', `I did the arithmetic.`, { left: 'sera', right: 'wren', exprL: 'smile' });
+        this.wait(2.4);
+        this.say(undefined, `The aether falls back. Where the river was, it leaves new land.`);
+        this.act(() => {
+          this.fadeDir = 1;
+          this.pending = () => {
+            this.street = 'delta';
+            this.light = 'day';
+            this.x = 20;
+            this.alone = true;
+            // Sera went with the names: nobody of the company walks here; the delta is only looked at.
+            this.past = true;
+            this.followers.splice(0, this.followers.length);
+            this.figures = [];
+            this.quiet = true;
+          };
+        });
+        this.wait(1.6);
+        this.epilogue();
+      },
+    });
+  }
+
+  /** One year later, on the delta where Vell stood. */
+  private epilogue(): void {
+    this.say(undefined, `One year later.`);
+    this.say(undefined, `Flowers grow on the delta where Vell stood. Each petal is faintly lettered, in a hand nobody can read. People have started calling them aetherblooms.`);
+    this.say(undefined, `Isk Marrow names the first child born since the Flood: Bryn’s niece, red-faced and loud. The name holds. Bryn chose it.`);
+    this.say('ISK MARROW', `Sera.`, { left: 'isk' });
+    if (this.flags.has('found:odalys') && !this.flags.has('offer_odalys')) {
+      this.say(undefined, `Pell asks Odalys for a name. She thinks about it a long time, and gives him back his own.`);
+      this.say('ODALYS', `You’ve been Pell for a thousand years. Keep it on purpose.`, { left: 'odalys', right: 'pell' });
+    } else this.say(undefined, `Pell ties the Quiet up at the new landing and sits a long time on the gunwale, as if waiting for somebody to ask him something.`);
+    if (this.flags.has('ilm_name')) this.say(undefined, `Where the Bellwold stood, a tree has grown, and the wind through it says a whole name: Ossian Vael Ilm.`);
+    else this.say(undefined, `Where the Bellwold stood, a tree has grown, and the wind through it says Ilm. That is also enough.`);
+    if (this.flags.has('vesp:grief')) this.say(undefined, `At the first new Reading, Vespera sings her family’s names once, Orla, Teague, Little Wil, and then lets the year close.`);
+    if (this.flags.has('wick')) this.say(undefined, `Maud Ferrow is at the first Reading too, in her good coat, holding nobody’s hand and not minding.`);
+    if (this.flags.has('amos:let')) this.say(undefined, `In the crowd of flowers on the delta there is one taller than the rest, the colour of salt. Bryn stops by it every morning.`);
+    if (this.flags.has('grove:let')) this.say(undefined, `Glass seedlings have come up along the new shore, clear as water, humming four notes in the evenings.`);
+    else if (this.flags.has('grove:kept')) this.say(undefined, `Out past the new shore the reef is still singing, under everything.`);
+    if (this.flags.has('first:let')) this.say(undefined, `Out at sea the water is lighter than it has ever been. Pell says it is because nobody is holding it.`);
+    this.wait(2.4);
+    this.act(() => {
+      this.light = 'dusk';
+      this.flags.add('eg:lamp');
+    });
+    this.say(undefined, `At dusk there is a single new lamp on the delta, cut with a name you never see. A page of light, laid open, with room on it.`);
+    this.act(() => this.flags.add('bloom'));
+    this.isleEnd();
+  }
+
+  private edgeHint(): string {
+    if (this.street === 'delta' || this.flags.has('eg:lev')) return '';
+    if (!this.flags.has('eg:d:fire')) return 'A last fire, on the last of the shingle.';
+    return 'The aether is rising past the end of the shore.';
+  }
+
+  /** The Sea's Edge: lilac sky going to plum, the aether coming up past the end of the shingle, blooms of light in it. */
+  private drawEdge(s: Screen, t: number, cam: number): void {
+    // Lilac overhead going to plum at the shingle; along the horizon, the aether's own light, brighter toward the edge.
+    const ex = 330 - cam;
+    for (let y = 3; y < FEET - 1; y++) for (let x = 0; x < COLS; x++) {
+      const v = (y - 3) / (FEET - 4);
+      let bg: number = bayerAt(x, y) < v * 1.25 ? INK.plum : y < 9 && bayerAt(x + 1, y) < (9 - y) / 7 ? INK.slate : INK.lilac;
+      const glow = Math.max(0, 1 - Math.abs(y - 24) / 9) * Math.max(0, 1 - (ex - x) / 260);
+      if (glow > 0 && bayerAt(x + 5, y + 2) < glow * 1.3) bg = bayerAt(x, y + 7) < glow * 0.8 ? INK.paper : INK.bone;
+      s.set(x, y, ' ', INK.ink, bg);
+    }
+    // The aether rising: motes going up, thicker toward the edge.
+    for (let i = 0; i < 90; i++) {
+      const wx = Math.floor(hash(i, 41) * 420);
+      const x = wx - Math.round(cam * 0.6);
+      if (x < 0 || x >= COLS) continue;
+      const y = FEET - 2 - Math.floor((t * (1.2 + hash(i, 43) * 2) + hash(i, 47) * 40) % 40);
+      if (y > 3 && hash(i, 53) < 0.4 + wx / 500) s.set(x, y, hash(i, 59) > 0.7 ? '*' : "'", hash(i, 61) > 0.6 ? INK.paper : INK.bone);
+    }
+    // Blooms of light opening in the air.
+    for (let i = 0; i < 26; i++) {
+      const wx = 40 + Math.floor(hash(i, 67) * 380);
+      const x = wx - Math.round(cam * 0.5);
+      const y = 6 + Math.floor(hash(i, 71) * 20 + Math.sin(t * 0.4 + i) * 1.5);
+      if (x < 2 || x >= COLS - 2) continue;
+      // Each bloom opens and closes slowly: a bud, then petals, then a full flower of light.
+      const open = (Math.sin(t * 0.5 + i * 1.7) + 1) / 2;
+      s.set(x, y, '*', open > 0.5 ? INK.paper : INK.gold, open > 0.75 ? INK.gold : undefined);
+      if (open > 0.25) {
+        s.set(x - 1, y, '(', INK.paper);
+        s.set(x + 1, y, ')', INK.paper);
+      }
+      if (open > 0.5) {
+        s.set(x, y - 1, 'o', INK.bone);
+        s.set(x, y + 1, 'o', INK.bone);
+      }
+      if (open > 0.75) {
+        s.set(x - 2, y, '-', INK.bone);
+        s.set(x + 2, y, '-', INK.bone);
+      }
+      light.add(x, y, 4 + open * 4, 0.25 * open, 0);
+    }
+    // The shingle, and where it stops: past 330 the world is the aether, bright, coming up.
+    for (let x = 0; x < COLS; x++) {
+      const wx = x + cam;
+      if (wx > 330) {
+        const bright = Math.min(1, (wx - 330) / 40);
+        for (let y = 10; y < 48; y++) if (bayerAt(x, y) < bright * (0.4 + (y - 10) / 60)) s.set(x, y, hash(wx, y + Math.floor(t * 3)) > 0.85 ? "'" : ' ', INK.paper, bayerAt(x + 2, y) < bright * 0.5 ? INK.paper : INK.bone);
+        continue;
+      }
+      for (let y = FEET - 1; y < 48; y++) s.set(x, y, hash(wx, y) > 0.75 ? '.' : hash(wx, y) > 0.55 ? ',' : ' ', INK.slate, y === FEET - 1 ? INK.dust : INK.panel);
+    }
+    // The Quiet at the landing, and Pell.
+    for (let d = 0; d < 18; d++) {
+      const x = 0 + d - cam;
+      if (x < 0 || x >= COLS) continue;
+      s.set(x, FEET - 2, d === 0 || d === 17 ? (d ? '/' : '\\') : '_', INK.brass, INK.panel);
+      s.set(x, FEET - 1, ' ', INK.ink, INK.brass);
+    }
+    if (6 - cam > -12 && 6 - cam < COLS) drawFolk(s, 6 - cam, FEET - FOLK_H, t, { coat: INK.panel, trim: INK.slate, head: 'hood', prop: 'pole' }, false, 'PELL');
+    // The last fire, on the shingle.
+    const fx = 104 - cam;
+    if (fx > -4 && fx < COLS + 4) {
+      for (let d = -3; d <= 3; d++) if (fx + d >= 0 && fx + d < COLS) s.set(fx + d, FEET - 2, d % 2 ? '=' : '-', INK.brass);
+      for (let k = 0; k < 4; k++) {
+        const x = fx + Math.round(Math.sin(t * 5 + k) * 1.2);
+        const y = FEET - 3 - k;
+        if (x >= 0 && x < COLS) s.set(x, y, k < 2 ? '^' : "'", k < 1 ? INK.gold : k < 3 ? INK.ember : INK.rose);
+      }
+      light.add(fx, FEET - 3, 16, 0.7, 0.12 * Math.sin(t * 7));
+    }
+    if (!this.fight && !this.flags.has('eg:held') && this.lantern) {
+      const rear = this.followers.reduce((m, f) => (this.facing > 0 ? Math.min(m, f.w.x) : Math.max(m, f.w.x)), this.x);
+      const vx = Math.round(rear - this.facing * 16) - cam;
+      if (vx > -30 && vx < COLS) drawFoe(s, 'vespera1', vx, FEET - 28, t, 'idle');
+    }
+  }
+
+  /** One year later: the delta where Vell stood, new land, lettered flowers; at dusk, one new lamp. */
+  private drawDelta(s: Screen, t: number, cam: number): void {
+    const dusk = this.light === 'dusk';
+    for (let y = 3; y < 30; y++) for (let x = 0; x < COLS; x++) {
+      const v = (y - 3) / 27;
+      s.set(x, y, ' ', INK.ink, dusk ? (bayerAt(x, y) < v ? INK.rose : INK.plum) : bayerAt(x, y) < v ? INK.bone : INK.frost);
+    }
+    // The river, gone; a low line of new hills where it was.
+    for (let x = 0; x < COLS; x++) {
+      const top = 26 + Math.round(Math.sin((x + cam * 0.3) * 0.05) * 2);
+      for (let y = top; y < 30; y++) s.set(x, y, ' ', INK.ink, dusk ? INK.slate : INK.sage);
+    }
+    for (let y = 30; y < 48; y++) for (let x = 0; x < COLS; x++) s.set(x, y, hash(x, y) > 0.8 ? ',' : ' ', dusk ? INK.slate : INK.teal, dusk ? INK.panel : INK.sage);
+    // The aetherblooms: a flower head with a letter on each petal, everywhere, nodding; bigger nearer.
+    for (let y = 31; y < 47; y += 3) for (let x = (y * 7) % 9; x < COLS - 2; x += 7 + (y % 3)) {
+      const wx = x + Math.round(cam * (0.4 + (y - 30) / 30));
+      if (hash(wx, y) < 0.3) continue;
+      const sway = Math.round(Math.sin(t * 1.2 + wx * 0.3) * 0.6);
+      const bg = [INK.gold, INK.rose, INK.lilac, INK.paper][Math.floor(hash(wx, y + 3) * 4)];
+      const p1 = 'aeilmnorstuv'[Math.floor(hash(wx, y + 1) * 12)];
+      const p2 = 'aeilmnorstuv'[Math.floor(hash(wx + 1, y + 1) * 12)];
+      const hx = x + sway;
+      // Petals are cells of colour with a letter on each; the heart is a darker eye.
+      s.set(hx - 1, y, p1, dusk ? INK.lilac : INK.plum, dusk ? undefined : bg);
+      s.set(hx, y, '*', dusk ? INK.rose : INK.ember, dusk ? undefined : INK.bone);
+      s.set(hx + 1, y, p2, dusk ? INK.lilac : INK.plum, dusk ? undefined : bg);
+      if (y + 1 < 48) s.set(x, y + 1, '|', dusk ? INK.slate : INK.teal);
+      if (y + 2 < 48 && y > 38) s.set(x, y + 2, '|', dusk ? INK.slate : INK.teal);
+    }
+    // At dusk, one new lamp, lit, with a name cut in it that is never shown.
+    if (this.flags.has('eg:lamp')) {
+      const lx = 120 - cam;
+      if (lx > 0 && lx < COLS - 3) {
+        for (let y = FEET - 12; y < FEET; y++) s.set(lx, y, '|', INK.brass);
+        s.set(lx - 1, FEET - 14, '[', INK.brass);
+        s.set(lx, FEET - 14, '*', INK.gold);
+        s.set(lx + 1, FEET - 14, ']', INK.brass);
+        s.set(lx, FEET - 15, '^', INK.brass);
+        light.add(lx, FEET - 14, 22, 0.9, 0.06 * Math.sin(t * 3));
+      }
+    }
+  }
+
   // ------------------------------------------------------------------ The First Name (side story, after Chapter 23)
 
   /**
@@ -7647,6 +8063,7 @@ export class Walk {
 
   private bellTalk(id: string): void {
     const o = !this.odalysAway;
+    if (this.bellStage >= 120) return this.edgeTalk(id);
     if (this.bellStage >= 110) return this.firstTalk(id);
     if (this.bellStage >= 100) return this.inkTalk(id);
     if (this.bellStage >= 90) return this.choirTalk(id);
@@ -7837,6 +8254,7 @@ export class Walk {
 
   private bellAfterFight(): void {
     this.fight = null;
+    if (this.bellStage >= 120) return this.edgeAfterFight();
     if (this.bellStage >= 110) return this.firstAfterFight();
     if (this.bellStage >= 100) return this.inkAfterFight();
     if (this.bellStage >= 90) return this.choirAfterFight();
@@ -7883,6 +8301,7 @@ export class Walk {
 
   private bellBeats(): void {
     if (this.busy || this.fadeDir !== 0 || this.fight || this.request) return;
+    if (this.bellStage >= 120) return this.edgeBeats();
     if (this.bellStage >= 110) return this.firstBeats();
     if (this.bellStage >= 100) return this.inkBeats();
     if (this.bellStage >= 90) return this.choirBeats();
@@ -7945,6 +8364,7 @@ export class Walk {
   }
 
   private bellHint(): string {
+    if (this.bellStage >= 120) return this.edgeHint();
     if (this.bellStage >= 110) return this.firstHint();
     if (this.bellStage >= 100) return this.inkHint();
     if (this.bellStage >= 90) return this.choirHint();
@@ -10128,6 +10548,8 @@ export class Walk {
     else if (this.street === 'nave' || this.street === 'undercroft' || this.street === 'loft') this.drawChoir(s, t, cam);
     else if (this.street === 'inksea') this.drawInkSea(s, t, cam);
     else if (this.street === 'deep') this.drawDeep(s, t, cam);
+    else if (this.street === 'edge') this.drawEdge(s, t, cam);
+    else if (this.street === 'delta') this.drawDelta(s, t, cam);
     else if (this.street === 'cellars') this.drawCellars(s, t, cam);
     else if (this.street === 'orchard') this.drawOrchard(s, t, cam);
     else if (this.street === 'motherpane') this.drawMotherPane(s, t, cam);
@@ -10189,6 +10611,8 @@ export class Walk {
     else if (this.street === 'nave' || this.street === 'undercroft' || this.street === 'loft') this.drawChoir(s, t, cam);
     else if (this.street === 'inksea') this.drawInkSea(s, t, cam);
     else if (this.street === 'deep') this.drawDeep(s, t, cam);
+    else if (this.street === 'edge') this.drawEdge(s, t, cam);
+    else if (this.street === 'delta') this.drawDelta(s, t, cam);
     else if (this.street === 'cellars') this.drawCellars(s, t, cam);
     else if (this.street === 'orchard') this.drawOrchard(s, t, cam);
     else if (this.street === 'motherpane') this.drawMotherPane(s, t, cam);
@@ -11216,7 +11640,7 @@ export class Walk {
     s.text(8, 1, this.named ? 'SERA VELL' : '\u2014', this.named && this.unsung < 0.3 ? INK.gold : this.named ? INK.dust : INK.bone);
     const title = this.nightT > 0 ? 'THE LETHE-VELL' : this.street === 'tower' ? TOWER_FLOORS[towerFloor(this.x)].name.replace('THE CLOCK TOWER \u00b7 ', '') : st.name;
     s.text(Math.floor((COLS - title.length) / 2), 1, title, INK.bone);
-    const right = this.quiet ? '' : this.mode === 'old' && this.old ? `AN OLD PLACE \u00b7 DANGER ${this.old.level}` : this.mode === 'downs' ? 'CHAPTER 9 \u00b7 THE EMBER DOWNS' : this.mode === 'salt' ? 'CHAPTER 10 \u00b7 SALTMERE' : this.mode === 'glass' ? 'CHAPTER 11 \u00b7 THE GLASS ORCHARD' : this.mode === 'quire' ? 'CHAPTER 12 \u00b7 QUIRE' : this.mode === 'bell' ? (this.bellStage >= 110 ? 'THE FIRST NAME \u00b7 A SIDE STORY' : this.bellStage >= 100 ? 'CHAPTER 23 \u00b7 THE INK SEA' : this.bellStage >= 90 ? 'CHAPTER 22 \u00b7 THE DROWNED CHOIR' : this.bellStage >= 80 ? 'CHAPTER 21 \u00b7 THE STILL' : this.bellStage >= 70 ? 'CHAPTER 20 \u00b7 THE CLEAR CHILDREN' : this.bellStage >= 60 ? 'CHAPTER 19 \u00b7 THE BELL SHARDS' : this.bellStage === 51 ? 'THE GLASS REEF, AFTERWARDS' : this.bellStage >= 50 ? 'CHAPTER 18 \u00b7 THE GLASS REEF' : this.bellStage >= 40 ? 'CHAPTER 17 \u00b7 THE DROWNED REGISTRY' : this.bellStage === 31 ? 'THE KILN ISLAND, AFTERWARDS' : this.bellStage >= 30 ? 'CHAPTER 16 \u00b7 THE KILN ISLAND' : this.bellStage >= 20 ? 'CHAPTER 15 \u00b7 THE SHOAL' : this.bellStage >= 10 ? 'CHAPTER 14 \u00b7 THE BREAKING OF THE BELL' : 'CHAPTER 13 \u00b7 THE BELLWOLD') : this.mode === 'reed' ? 'CHAPTER 8 \u00b7 THE REEDWAYS' : this.mode === 'scene' ? this.sceneTitle : this.mode === 'fare' ? 'CHAPTER 2 \u00b7 THE FERRY STEPS' : this.mode === 'leave' ? 'CHAPTER 7 \u00b7 LEAVING VELL' : this.mode === 'tower' ? 'CHAPTER 5 \u00b7 THE CLOCK TOWER' : this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
+    const right = this.quiet ? '' : this.mode === 'old' && this.old ? `AN OLD PLACE \u00b7 DANGER ${this.old.level}` : this.mode === 'downs' ? 'CHAPTER 9 \u00b7 THE EMBER DOWNS' : this.mode === 'salt' ? 'CHAPTER 10 \u00b7 SALTMERE' : this.mode === 'glass' ? 'CHAPTER 11 \u00b7 THE GLASS ORCHARD' : this.mode === 'quire' ? 'CHAPTER 12 \u00b7 QUIRE' : this.mode === 'bell' ? (this.street === 'delta' ? 'ONE YEAR LATER' : this.bellStage >= 120 ? 'CHAPTER 24 \u00b7 THE AETHERBLOOM' : this.bellStage >= 110 ? 'THE FIRST NAME \u00b7 A SIDE STORY' : this.bellStage >= 100 ? 'CHAPTER 23 \u00b7 THE INK SEA' : this.bellStage >= 90 ? 'CHAPTER 22 \u00b7 THE DROWNED CHOIR' : this.bellStage >= 80 ? 'CHAPTER 21 \u00b7 THE STILL' : this.bellStage >= 70 ? 'CHAPTER 20 \u00b7 THE CLEAR CHILDREN' : this.bellStage >= 60 ? 'CHAPTER 19 \u00b7 THE BELL SHARDS' : this.bellStage === 51 ? 'THE GLASS REEF, AFTERWARDS' : this.bellStage >= 50 ? 'CHAPTER 18 \u00b7 THE GLASS REEF' : this.bellStage >= 40 ? 'CHAPTER 17 \u00b7 THE DROWNED REGISTRY' : this.bellStage === 31 ? 'THE KILN ISLAND, AFTERWARDS' : this.bellStage >= 30 ? 'CHAPTER 16 \u00b7 THE KILN ISLAND' : this.bellStage >= 20 ? 'CHAPTER 15 \u00b7 THE SHOAL' : this.bellStage >= 10 ? 'CHAPTER 14 \u00b7 THE BREAKING OF THE BELL' : 'CHAPTER 13 \u00b7 THE BELLWOLD') : this.mode === 'reed' ? 'CHAPTER 8 \u00b7 THE REEDWAYS' : this.mode === 'scene' ? this.sceneTitle : this.mode === 'fare' ? 'CHAPTER 2 \u00b7 THE FERRY STEPS' : this.mode === 'leave' ? 'CHAPTER 7 \u00b7 LEAVING VELL' : this.mode === 'tower' ? 'CHAPTER 5 \u00b7 THE CLOCK TOWER' : this.mode === 'wake' ? 'CHAPTER 1 \u00b7 THE LAST LAMP' : this.running ? 'THE READING, BACKWARDS' : 'PROLOGUE \u00b7 VELL AT DUSK';
     s.text(157 - right.length, 1, right, this.running ? INK.ember : INK.dust);
     s.hline(0, 2, COLS, '-', INK.slate);
   }

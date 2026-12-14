@@ -460,7 +460,7 @@ export const LORE: Record<string, Lore> = {
       a('Every Page ... Every Lamp', '14-24 · ALL', 'One per phase (ink, bells, glass, salt, ash, lamps), harder each time.'),
       a('The Weight', 'PHYS 22 · ONE', 'Slows the one it falls on for two turns.'),
     ],
-    armour: 'Takes 60% from anyone but the right one: each phase is weak (x2.5) to Linnet, storm, storm, Bryn, Odalys, then Sera.',
+    armour: 'Takes 60% from anyone but the right one: each phase is weak (x2.5) to Linnet, Tollen, Wren, Bryn, Odalys, then Sera (bells and glass to storm too). Every round it takes a little from everyone, never the last of it.',
   },
 };
 

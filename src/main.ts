@@ -293,7 +293,7 @@ let tr: { to: Scene; t: number; swapped: boolean } | null = null;
 const saved = new Set<EncounterId>();
 let mapSel = 0;
 let encounter: EncounterId = 'ferry';
-type PlateKind = 'district' | 'court' | 'actEnd' | 'act2End' | 'act3End' | 'release' | 'credits' | 'rowEnd' | 'oilEnd';
+type PlateKind = 'district' | 'court' | 'actEnd' | 'act2End' | 'act3End' | 'release' | 'hold' | 'bloom' | 'credits' | 'rowEnd' | 'oilEnd';
 let plate: PlateKind = 'district';
 let plateId: EncounterId = 'oil';
 let nextPlate: { kind: PlateKind; id: EncounterId } | null = null;
@@ -986,7 +986,7 @@ function applyScene(to: Scene): void {
       pendingStage = null;
     }
   }
-  else if (to === 'plate' && (nextPlate?.kind === 'actEnd' || nextPlate?.kind === 'act2End' || nextPlate?.kind === 'act3End' || nextPlate?.kind === 'release' || nextPlate?.kind === 'credits')) weather.climate(PRESETS.mist, true);
+  else if (to === 'plate' && (nextPlate?.kind === 'actEnd' || nextPlate?.kind === 'act2End' || nextPlate?.kind === 'act3End' || nextPlate?.kind === 'release' || nextPlate?.kind === 'hold' || nextPlate?.kind === 'bloom' || nextPlate?.kind === 'credits')) weather.climate(PRESETS.mist, true);
   else if (to === 'plate' && nextPlate) {
     const place = PLACES[ENCOUNTER_PLACE[nextPlate.id] ?? 'steps'];
     weather.climate(climateOf(cellAt(place.x, place.y, world.act), world.story), true);
@@ -1234,7 +1234,7 @@ function syncWorld(): void {
   // Glass Seedlings: three places with nothing growing.
   const tin = sea && storyFlags.has('seed:have') && !storyFlags.has('seed:done');
   const seedAt = (f: string): boolean => tin && !storyFlags.has(f);
-  journey.isles = sea ? { kiln: 'open', tollhouse: jar || page || seedAt('seed:toll') ? 'open' : 'done', reef: 'open', shoal: seedAt('seed:shoal') ? 'open' : 'done', shards: storyFlags.has('ch19') ? 'done' : 'open', saltmere: storyFlags.has('ch20') ? 'done' : been >= 3 ? 'open' : undefined, still: storyFlags.has('ch21') ? 'done' : storyFlags.has('ch20') && been >= ISLES.length ? 'open' : undefined, choir: storyFlags.has('ch22') ? 'done' : storyFlags.has('ch21') ? 'open' : undefined, inksea: storyFlags.has('ch23') ? 'done' : storyFlags.has('ch22') ? 'open' : undefined, first: storyFlags.has('first:open') && !storyFlags.has('first:done') ? 'open' : undefined } : {};
+  journey.isles = sea ? { kiln: 'open', tollhouse: jar || page || seedAt('seed:toll') ? 'open' : 'done', reef: 'open', shoal: seedAt('seed:shoal') ? 'open' : 'done', shards: storyFlags.has('ch19') ? 'done' : 'open', saltmere: storyFlags.has('ch20') ? 'done' : been >= 3 ? 'open' : undefined, still: storyFlags.has('ch21') ? 'done' : storyFlags.has('ch20') && been >= ISLES.length ? 'open' : undefined, choir: storyFlags.has('ch22') ? 'done' : storyFlags.has('ch21') ? 'open' : undefined, inksea: storyFlags.has('ch23') ? 'done' : storyFlags.has('ch22') ? 'open' : undefined, first: storyFlags.has('first:open') && !storyFlags.has('first:done') ? 'open' : undefined, edge: storyFlags.has('ch23') ? 'open' : undefined } : {};
   // The First Name let the sea open: the Quiet can go down anywhere.
   journey.deep = storyFlags.has('first:done');
   // Where a side story is pointing, marked on the sea.
@@ -1252,6 +1252,7 @@ function syncWorld(): void {
   if (sea && storyFlags.has('ch21') && !storyFlags.has('ch22')) wants.push([PLACES.choir.x, PLACES.choir.y]);
   if (sea && storyFlags.has('ch22') && !storyFlags.has('ch23')) wants.push([PLACES.inksea.x, PLACES.inksea.y]);
   if (sea && storyFlags.has('first:open') && !storyFlags.has('first:done')) wants.push([PLACES.inksea.x, PLACES.inksea.y]);
+  if (sea && storyFlags.has('ch23')) wants.push([PLACES.edge.x, PLACES.edge.y]);
   if (page) wants.push([PLACES.tollhouse.x, PLACES.tollhouse.y]);
   else if (sea && storyFlags.has('reg:benedek') && !storyFlags.has('ch17')) wants.push([PLACES.quire.x, PLACES.quire.y]);
   if (seedAt('seed:kiln')) wants.push([PLACES.kilnhold.x, PLACES.kilnhold.y]);
@@ -1424,6 +1425,29 @@ function startInkSea(): void {
 }
 
 /**
+ * Chapter 24: the Sea's Edge, the Everkept, and the lantern. Every ending is an ending, not a chapter: nothing of it
+ * is written into the story but that it was seen, so Continue finds the sea before the Edge, and the choice can be
+ * made again.
+ */
+function startEdge(): void {
+  const colours = [...storyFlags].filter((f) => /^(ilm_name|vesp:grief|wick|amos:|grove:|first:|found:odalys|offer_)/.test(f));
+  const w = Walk.edge(rosterNow().filter((k) => k !== 'sera'), seaLevel(islesDone()) + 4, colours);
+  w.onDone = () => {
+    isleSync();
+    journey.mode = 'map';
+    for (const end of ['release', 'hold', 'bloom'] as const) {
+      if (!w.flags.has(end)) continue;
+      storyFlags.add(`seen:${end}`);
+      return openPlate(end, 'court');
+    }
+    journey.note = 'Back aboard. Behind them, the aether goes on rising at the edge of the world.';
+    go('journey');
+  };
+  nextWalk = w;
+  go('walk');
+}
+
+/**
  * The First Name (side story, after Chapter 23): down through the clear water with Pell. Waking it is a fight met at
  * level 90; leaving it is always allowed, and the side story stays open. Held or let go, the sea opens after.
  */
@@ -1457,6 +1481,7 @@ function islePlace(): { at: { x: number; y: number }; name: string } | null {
   if (s === 'nave' || s === 'undercroft' || s === 'loft') return { at: PLACES.choir, name: 'THE DROWNED CHOIR' };
   if (s === 'inksea') return { at: PLACES.inksea, name: 'THE INK SEA' };
   if (s === 'deep') return { at: PLACES.inksea, name: 'UNDER THE INK SEA' };
+  if (s === 'edge' || s === 'delta') return { at: PLACES.edge, name: 'THE SEA\u2019S EDGE' };
   return null;
 }
 
@@ -1743,6 +1768,8 @@ function mapNodes(): MapNode[] {
 
 /** When the Release's credits began: the lullaby comes in after a silence (-1: not waiting for it). */
 let creditsT = -1;
+/** Which ending the credits follow: what their picture is (the lamp out, the lamp lit, a new lamp among flowers). */
+let creditsOf: 'release' | 'hold' | 'bloom' = 'release';
 
 function plateText(): { kicker: string; title: string; body: string } {
   if (plate === 'release') {
@@ -1750,6 +1777,20 @@ function plateText(): { kicker: string; title: string; body: string } {
       kicker: 'RELEASE',
       title: 'Nothing hurts.',
       body: 'Sera did not answer, and that was an answer. The song went through the world gently, beginning with the people she loved, who stopped knowing one another in the middle of a sentence and went on being kind. The sea is calm and there is nobody on it to say so. Nothing hurts. Nothing is loved. On the Still a woman called Annis Kell sweeps round a lamp on the sea wall every morning, and is the last person alive who could tell you whose it was.',
+    };
+  }
+  if (plate === 'hold') {
+    return {
+      kicker: 'HOLD',
+      title: 'Nothing is lost.',
+      body: 'Sera lifted the lantern, and every name came back at once. The aether fell. Vell stands on its delta exactly as it was on the evening of the Reading, lit at every window, and it will stand there like that for as long as somebody holds it. Nothing is lost, and nothing closes. Safe, and heavy, and quietly wrong; and she is home.',
+    };
+  }
+  if (plate === 'bloom') {
+    return {
+      kicker: 'BLOOM',
+      title: 'Say the name and it stays lit.',
+      body: 'Sera let the lantern go out, and trimmed her own wick to do it. Vell\u2019s names went back to the aether as seeds, and she went with them; that was the price. A year later there are flowers on the delta with letters on their petals, a child called Sera who keeps her name, and one new lamp, cut with a name nobody is shown. A page of light, laid open, with room on it.',
     };
   }
   if (plate === 'credits') {
@@ -2124,6 +2165,7 @@ function handleKey(k: string): void {
       else if (out?.kind === 'land' && out.isle === 'choir') startChoir();
       else if (out?.kind === 'land' && out.isle === 'inksea') startInkSea();
       else if (out?.kind === 'land' && out.isle === 'first') startFirstName();
+      else if (out?.kind === 'land' && out.isle === 'edge') startEdge();
       else if (out?.kind === 'land' && out.isle === 'shoal') plantSeedling('seed:shoal');
       else if (out?.kind === 'land' && out.isle === 'tollhouse' && !(storyFlags.has('tamsin:jar') && !storyFlags.has('tamsin:name')) && !(storyFlags.has('reg:linnet') && !storyFlags.has('reg:benedek'))) plantSeedling('seed:toll');
       else if (out?.kind === 'land' && out.isle === 'tollhouse' && !(storyFlags.has('tamsin:jar') && !storyFlags.has('tamsin:name'))) {
@@ -2254,10 +2296,12 @@ function handleKey(k: string): void {
           go('map');
         } else if (plate === 'act3End') {
           go('journey');
-        } else if (plate === 'release') {
-          // Credits in silence, then a lullaby.
-          audio.music(null);
-          creditsT = t;
+        } else if (plate === 'release' || plate === 'hold' || plate === 'bloom') {
+          // Credits: after Release, silence and then a lullaby; after Hold, silence all the way; after Bloom, the
+          // lullaby is already playing, from the trimmed wick on.
+          creditsOf = plate;
+          if (plate !== 'bloom') audio.music(null);
+          creditsT = plate === 'release' ? t : -1;
           openPlate('credits', 'court');
         } else if (plate === 'credits') {
           go('title');
@@ -4737,6 +4781,8 @@ function plateVista(): Vista {
   if (plate === 'actEnd') return { cell: cellAt(PLACES.steps.x, PLACES.steps.y, 1), light: 'dawn', outside: PRESETS.mist, act: 1 };
   if (plate === 'act2End') return { cell: cellAt(PLACES.everbell.x, PLACES.everbell.y, 3), light: 'night', outside: PRESETS.mist, act: 3 };
   if (plate === 'act3End') return { cell: cellAt(PLACES.saltmere.x, PLACES.saltmere.y, 3), light: 'night', outside: PRESETS.mist, act: 3 };
+  if (plate === 'hold' || (plate === 'credits' && creditsOf === 'hold')) return { cell: cellAt(PLACES.steps.x, PLACES.steps.y, 1), light: 'dusk', outside: PRESETS.mist, act: 1 };
+  if (plate === 'bloom' || (plate === 'credits' && creditsOf === 'bloom')) return { cell: cellAt(PLACES.steps.x, PLACES.steps.y, 1), light: 'dawn', outside: PRESETS.mist, act: 1 };
   if (plate === 'release' || plate === 'credits') return { cell: cellAt(PLACES.still.x, PLACES.still.y, 3), light: 'dawn', outside: PRESETS.mist, act: 3 };
   const place = PLACES[ENCOUNTER_PLACE[plateId] ?? 'steps'];
   return { cell: cellAt(place.x, place.y, world.act), light: world.light, outside: PRESETS[world.story], act: world.act };
@@ -4774,7 +4820,7 @@ function drawPlate(): void {
       }
     }
   };
-  const label = plate === 'release' ? 'AN ENDING' : plate === 'credits' ? 'THE END' : plate === 'act3End' ? 'ACT III' : plate === 'act2End' ? 'ACT II' : 'ACT I';
+  const label = plate === 'release' || plate === 'hold' || plate === 'bloom' ? 'AN ENDING' : plate === 'credits' ? 'THE END' : plate === 'act3End' ? 'ACT III' : plate === 'act2End' ? 'ACT II' : 'ACT I';
   screen.text(18, 12, label, INK.brass);
   screen.tracked(18, 14, card.kicker, INK.brass, 1);
   const { title, body, total } = plateLines();
@@ -4822,6 +4868,28 @@ function drawPlate(): void {
       // A girl on a swept street, with nothing in her hand.
       drawHero(screen, 'sera', 115, 19, t * 0.4, 'idle', 1);
       caption = 'A STRANGER';
+    } else if (plate === 'hold') {
+      // Sera on the Ferry Steps at dusk, the lantern lit beside her.
+      drawHero(screen, 'sera', 115, 19, t * 0.4, 'idle', 1, { lantern: true });
+      caption = 'THE FERRY STEPS';
+    } else if (plate === 'bloom') {
+      // Flowers with letters on their petals, nodding.
+      for (let i = 0; i < 30; i++) {
+        const x = 106 + ((i * 7) % 34);
+        const y = 22 + ((i * 5) % 12);
+        screen.set(x + Math.round(Math.sin(t + i) * 0.6), y, 'aeilmnorstuv'[i % 12], i % 3 ? INK.paper : INK.gold);
+        screen.set(x, y + 1, '|', INK.sage);
+      }
+      caption = 'THE DELTA, A YEAR ON';
+    } else if (plate === 'credits' && creditsOf !== 'release') {
+      // The lamp, lit: Vell's, held (Hold); or one new lamp on the delta (Bloom).
+      const art = ['   _A_   ', '  |   |  ', '  | * |  ', '  |   |  ', '  |___|  ', '   / \\   '];
+      art.forEach((row, i) => {
+        for (let c = 0; c < row.length; c++) if (row[c] !== ' ') screen.set(118 + c, 26 + i, row[c], row[c] === '*' ? INK.gold : INK.brass);
+      });
+      light.add(122, 28, 18, 0.8, 0.05 * Math.sin(t * 3));
+      for (let x = 108; x < 138; x++) screen.set(x, 32, '_', INK.bone);
+      caption = creditsOf === 'hold' ? 'VELL, KEPT' : 'A NEW LAMP';
     } else if (plate === 'credits') {
       if (creditsT >= 0 && t - creditsT > 7) {
         creditsT = -1;
@@ -4861,7 +4929,7 @@ function drawPlate(): void {
     screen.text(18, 42, 'Z  FACE THE BELLS     X  MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   } else if (plate === 'district') {
     screen.text(18, 42, 'Z  ENTER THE STREET     X  MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
-  } else if (plate === 'release') {
+  } else if (plate === 'release' || plate === 'hold' || plate === 'bloom') {
     screen.text(18, 42, 'Z  THE END', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   } else if (plate === 'credits') {
     screen.text(18, 42, 'Z  BACK TO THE TITLE', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
@@ -5609,7 +5677,7 @@ if (debugHook) {
     startDive: () => startDive(),
     /** The First Name side story, straight down the clear water. */
     firstName: () => startFirstName(),
-    chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : n === 8 ? startReedways() : n === 9 ? startDowns() : n === 10 ? startSaltmere() : n === 11 ? startGlassOrchard() : n === 12 ? startQuire() : n === 19 ? startShards() : n === 23 ? startInkSea() : n === 22 ? startChoir() : n === 21 ? startStill() : n === 20 ? startClear() : n === 18 ? startReef() : n === 17 ? startRegistry() : n === 16 ? startKilnIsland() : n === 15 ? startShoal() : n === 14 ? startBreaking() : n === 13 ? startBellwold() : startChapterOne()),
+    chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : n === 8 ? startReedways() : n === 9 ? startDowns() : n === 10 ? startSaltmere() : n === 11 ? startGlassOrchard() : n === 12 ? startQuire() : n === 19 ? startShards() : n === 24 ? startEdge() : n === 23 ? startInkSea() : n === 22 ? startChoir() : n === 21 ? startStill() : n === 20 ? startClear() : n === 18 ? startReef() : n === 17 ? startRegistry() : n === 16 ? startKilnIsland() : n === 15 ? startShoal() : n === 14 ? startBreaking() : n === 13 ? startBellwold() : startChapterOne()),
     screen,
     state: () => ({ scene, phase: battle.phase, outcome: battle.outcome, awaiting: battle.awaiting, mapSel }),
   };

@@ -229,7 +229,7 @@ const MARK: Partial<Record<Terrain, [string, number, number]>> = {
   shallows: ['~', INK.dust, INK.panel], island: ['o', INK.bone, INK.slate], reef: ['*', INK.frost, INK.plum], inksea: ['~', INK.rose, INK.ink], edge: ['*', INK.paper, INK.lilac],
 };
 
-export type JourneyOut = { kind: 'fight'; foes: string[]; lead: string; place: string; names?: string[]; level?: number } | { kind: 'boss'; id: string } | { kind: 'shop'; keeper: 'tamsin' } | { kind: 'dive' } | { kind: 'land'; isle: 'kiln' | 'tollhouse' | 'reef' | 'shoal' | 'shards' | 'saltmere' | 'still' | 'choir' | 'inksea' | 'first' } | { kind: 'leave' } | null;
+export type JourneyOut = { kind: 'fight'; foes: string[]; lead: string; place: string; names?: string[]; level?: number } | { kind: 'boss'; id: string } | { kind: 'shop'; keeper: 'tamsin' } | { kind: 'dive' } | { kind: 'land'; isle: 'kiln' | 'tollhouse' | 'reef' | 'shoal' | 'shards' | 'saltmere' | 'still' | 'choir' | 'inksea' | 'first' | 'edge' } | { kind: 'leave' } | null;
 
 /** Who waits at a place on the road, the first time the party comes to it. */
 export const ROAD_BOSSES: Record<string, { id: string; intro: Line[] }> = {
@@ -378,6 +378,12 @@ export class Journey {
       this.note = 'Saltmere, with the doors standing open. Isk Marrow lifts a boat-hook to them from the steps.';
       return null;
     }
+    // The Sea's Edge, once the Leviathan is read: where the first names were sung. The last landing.
+    if (to.terrain === 'edge') {
+      if (this.isles.edge === 'open') return { kind: 'land', isle: 'edge' };
+      this.note = "The Sea's Edge. Past here the world has not been sung yet. Pell will not go nearer.";
+      return null;
+    }
     // The Ink Sea, once Vespera is with them: Pell will go out over it as far as the islands of letters.
     if (to.terrain === 'inksea') {
       if (this.isles.inksea === 'open') return { kind: 'land', isle: 'inksea' };
@@ -407,9 +413,7 @@ export class Journey {
     }
     if (to.terrain !== 'sea' && to.terrain !== 'shallows') {
       this.note =
-        to.terrain === 'edge'
-          ? 'Past here the world is not sung yet.'
-          : to.terrain === 'reef'
+        to.terrain === 'reef'
             ? 'The reef. Pell will not take the Quiet over it.'
             : `${to.name}. Pell holds the Quiet off it with the pole. “Not that one. Not yet.”`;
       // A named place is still seen, the first time, from the water.

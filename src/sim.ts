@@ -546,6 +546,14 @@ export function fights(): Fight[] {
     add(`sea:inksea:leviathan@${tag}`, 'sea', level, ['leviathan'], 'boss', atBoss('leviathan', { level, company: () => seaCompany(co), who: co, ally: 'vespera', told: ['ilm:last'] }), co, groundAt('inksea', 4), { boss: true }, ISLANDS.length);
   }
 
+  // Chapter 24, the Sea's Edge: the Everkept, for every company that can reach it, Vespera beside them.
+  for (let mask = 0; mask < 4; mask++) {
+    const gone = (['odalys', 'tollen'] as HeroKey[]).filter((_, i) => mask & (1 << i));
+    const co = SEA_ORDER.filter((k) => k !== 'ilm' && !gone.includes(k));
+    const level = seaLevel(ISLANDS.length) + 4;
+    add(`sea:edge:everkept@${ISLANDS.length}:${co.join('+')}`, 'sea', level, ['everkept'], 'boss', atBoss('everkept', { level, company: () => seaCompany(co), who: co, ally: 'vespera' }), co, groundAt('edge', 4), { boss: true }, ISLANDS.length);
+  }
+
   // The First Name (side story after Chapter 23): a superboss, met at level 90 and judged there (bands.py SUPER);
   // the same fight at 80 and 99 is played too, to see the climb to it, and judged only for crashes.
   for (let mask = 0; mask < 4; mask++) {

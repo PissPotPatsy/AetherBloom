@@ -4,7 +4,7 @@
 
 The rule the game is balanced to: **if the player sucks they will die and lose; if they are smart they will win.** A fight is well made when it tells players apart, so every fight in the game is played by several different players, hundreds of times each, and its numbers are fitted until each player gets what they have earned.
 
-This page is the game as it stands: 800 fights, each played 300 times by each of thirteen players, 3,120,000 fights in all, with no crash in any of them.
+This page is the game as it stands: 804 fights, each played 300 times by each of thirteen players, 3,135,600 fights in all, with no crash in any of them.
 
 ## The players
 
@@ -37,9 +37,9 @@ Auto battle will get a company down most of a road. It will not carry them past 
 | Old Places, fight by fight | 6 | 6 | 98% | 100% | 100% | 100% | 100% |
 | Old Places, whole runs | 2 | 2 | 0% | 17% | 96% | 100% | 100% |
 | Act II's bosses in their chapters | 3 | 3 | 0% | 3% | 51% | 92% | 100% |
-| Act III, for every company that can be found | 117 | 108 | 0% | 1% | 56% | 97% | 100% |
+| Act III, for every company that can be found | 121 | 111 | 0% | 1% | 53% | 96% | 100% |
 | Every boss as the codex rehearses it | 14 | 12 | 0% | 0% | 33% | 93% | 100% |
-| **all** | **800** | **770** | | | | | |
+| **all** | **804** | **773** | | | | | |
 
 The win rates in that table are the middle fight of each kind. A fight counts as inside its bands with three points of leeway, which is about the bench's own noise at this many runs.
 
@@ -100,7 +100,7 @@ As the codex rehearses them: the company each chapter had, at the level the boss
 | hesk2 | 40 | 0% | 0% | 22% | 99% | 100% | 11.06 | 65% |  |
 | voices | 60 | 0% | 15% | 100% | 100% | 100% | 2.5 | 83% |  |
 | leviathan | 60 | 0% | 0% | 49% | 77% | 98% | 9.71 | 72% |  |
-| everkept | 60 | 0% | 1% | 16% | 70% | 94% | 6.74 | 67% |  |
+| everkept | 60 | 0% | 0% | 32% | 83% | 97% | 6.03 | 69% |  |
 | firstname | 90 | 0% | 0% | 32% | 62% | 90% | 22.87 | 52% |  |
 
 Act II's bosses in their chapters, with who the story has there:
@@ -222,18 +222,22 @@ The islands can be sailed in any order, so each island's fights are played for e
 | inksea: letterkin + letterkin (sera, bryn, linnet, wren) | 32 | 6% | 39% | 88% | 99% | 100% | 2.47 | 84% |  |
 | inksea: brood + brood + letterkin (sera, bryn, linnet, wren) | 32 | 0% | 12% | 76% | 98% | 100% | 2.54 | 82% |  |
 | inksea: leviathan (sera, bryn, linnet, wren) | 32 | 0% | 0% | 50% | 100% | 100% | 9.83 | 78% |  |
-| first: firstname (sera, bryn, linnet, odalys, wren, tollen) | 80 | 0% | 0% | 1% | 76% | 100% | 26.4 | 53% |  |
-| first: firstname (sera, bryn, linnet, odalys, wren, tollen) | 90 | 0% | 0% | 23% | 76% | 100% | 27.57 | 61% |  |
-| first: firstname (sera, bryn, linnet, odalys, wren, tollen) | 99 | 0% | 0% | 35% | 95% | 100% | 23.23 | 66% |  |
-| first: firstname (sera, bryn, linnet, wren, tollen) | 80 | 0% | 0% | 0% | 46% | 100% | 11.15 | 87% |  |
-| first: firstname (sera, bryn, linnet, wren, tollen) | 90 | 0% | 0% | 16% | 81% | 100% | 19.28 | 70% |  |
-| first: firstname (sera, bryn, linnet, wren, tollen) | 99 | 0% | 0% | 18% | 95% | 100% | 14.36 | 85% |  |
-| first: firstname (sera, bryn, linnet, odalys, wren) | 80 | 0% | 0% | 5% | 87% | 100% | 14.07 | 69% |  |
-| first: firstname (sera, bryn, linnet, odalys, wren) | 90 | 0% | 0% | 17% | 95% | 100% | 14.6 | 75% |  |
-| first: firstname (sera, bryn, linnet, odalys, wren) | 99 | 0% | 0% | 28% | 99% | 100% | 13.5 | 80% |  |
-| first: firstname (sera, bryn, linnet, wren) | 80 | 0% | 0% | 1% | 81% | 100% | 12.68 | 80% |  |
-| first: firstname (sera, bryn, linnet, wren) | 90 | 0% | 0% | 8% | 89% | 100% | 12.67 | 76% |  |
-| first: firstname (sera, bryn, linnet, wren) | 99 | 0% | 0% | 9% | 96% | 100% | 11.98 | 79% |  |
+| edge: everkept (sera, bryn, linnet, odalys, wren, tollen) | 34 | 0% | 0% | 1% | 94% | 100% | 15.69 | 64% |  |
+| edge: everkept (sera, bryn, linnet, wren, tollen) | 34 | 0% | 0% | 0% | 70% | 97% | 14.7 | 68% |  |
+| edge: everkept (sera, bryn, linnet, odalys, wren) | 34 | 0% | 0% | 6% | 77% | 100% | 18.17 | 56% |  |
+| edge: everkept (sera, bryn, linnet, wren) | 34 | 0% | 0% | 0% | 63% | 94% | 12.96 | 67% |  |
+| first: firstname (sera, bryn, linnet, odalys, wren, tollen) | 80 | 0% | 0% | 0% | 12% | 97% | 30.78 | 48% |  |
+| first: firstname (sera, bryn, linnet, odalys, wren, tollen) | 90 | 0% | 0% | 1% | 99% | 99% | 25.92 | 52% |  |
+| first: firstname (sera, bryn, linnet, odalys, wren, tollen) | 99 | 0% | 0% | 2% | 93% | 100% | 24.74 | 58% |  |
+| first: firstname (sera, bryn, linnet, wren, tollen) | 80 | 0% | 0% | 1% | 91% | 100% | 14.45 | 88% |  |
+| first: firstname (sera, bryn, linnet, wren, tollen) | 90 | 0% | 0% | 11% | 41% | 100% | 19.3 | 67% |  |
+| first: firstname (sera, bryn, linnet, wren, tollen) | 99 | 0% | 0% | 13% | 51% | 100% | 19.7 | 70% |  |
+| first: firstname (sera, bryn, linnet, odalys, wren) | 80 | 0% | 0% | 0% | 38% | 98% | 20.35 | 58% |  |
+| first: firstname (sera, bryn, linnet, odalys, wren) | 90 | 0% | 0% | 2% | 65% | 99% | 20.34 | 65% |  |
+| first: firstname (sera, bryn, linnet, odalys, wren) | 99 | 0% | 0% | 5% | 88% | 100% | 18.29 | 71% |  |
+| first: firstname (sera, bryn, linnet, wren) | 80 | 0% | 0% | 0% | 62% | 99% | 15.51 | 71% |  |
+| first: firstname (sera, bryn, linnet, wren) | 90 | 0% | 0% | 1% | 36% | 99% | 15.01 | 70% | not won often enough by thought alone |
+| first: firstname (sera, bryn, linnet, wren) | 99 | 0% | 0% | 3% | 89% | 100% | 14.09 | 75% |  |
 
 ## The Old Places
 
@@ -320,7 +324,7 @@ The errands' own fights:
 
 ## What is still outside its band
 
-30 of 800 fights. 20 of them only cost the smart player less than they should. 2 are held where they are by decision (the Court and the Sentry Choir). The other 8:
+31 of 804 fights. 20 of them only cost the smart player less than they should. 2 are held where they are by decision (the Court and the Sentry Choir). The other 9:
 
 | fight | level | masher | careless | plain | thought alone | smart | rounds | health kept | |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -332,30 +336,31 @@ The errands' own fights:
 | sea: registry: register (sera) | 22 | 3% | 3% | 88% | 73% | 95% | 7.57 | 38% | the plain player wins too often |
 | sea: reef: overgraft (sera) | 22 | 10% | 21% | 43% | 9% | 96% | 14.13 | 49% | not won often enough by thought alone; careless play wins too often; pressing Attack wins too often |
 | sea: shards: sentrychoir (sera) | 22 | 13% | 4% | 32% | 58% | 92% | 12.65 | 48% | not won often enough by thought alone; pressing Attack wins too often |
+| sea: first: firstname (sera, bryn, linnet, wren) | 90 | 0% | 0% | 1% | 36% | 99% | 15.01 | 70% | not won often enough by thought alone |
 
 ## Every move, made
 
-Counted across every player: 92 different skills and spells were used, the least used 1,781 times. Every thing in the pack was used, every way of standing Together, the lantern turned up, down and fed, names said and names burned, guards, switches, and blows turned aside in time.
+Counted across every player: 92 different skills and spells were used, the least used 1,713 times. Every thing in the pack was used, every way of standing Together, the lantern turned up, down and fed, names said and names burned, guards, switches, and blows turned aside in time.
 
 | move | times |
 | --- | --- |
-| attack | 9,646,458 |
-| switch | 4,798,603 |
-| guard in time | 3,585,548 |
-| item: tonic | 2,983,561 |
-| together: break | 2,632,511 |
+| attack | 9,975,121 |
+| switch | 4,905,326 |
+| guard in time | 3,630,278 |
+| item: tonic | 3,023,755 |
+| together: break | 2,672,392 |
 | name: said | 2,214,800 |
-| lantern: up | 1,595,525 |
-| together: mend | 797,096 |
-| defend | 505,052 |
-| item: ether | 399,733 |
-| lantern: down | 342,551 |
-| together: unravel | 338,907 |
-| item: draught | 326,862 |
-| item: salt | 325,405 |
-| item: oil | 303,962 |
-| lantern: feed | 275,922 |
-| together: shield | 242,987 |
-| together: light | 228,641 |
+| lantern: up | 1,598,518 |
+| together: mend | 807,167 |
+| defend | 522,039 |
+| item: ether | 420,540 |
+| lantern: down | 348,176 |
+| together: unravel | 341,321 |
+| item: draught | 331,226 |
+| item: salt | 330,054 |
+| item: oil | 307,153 |
+| lantern: feed | 278,774 |
+| together: shield | 246,962 |
+| together: light | 231,262 |
 | name: burned | 50,617 |
 | flee | 747 |

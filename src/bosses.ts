@@ -1149,10 +1149,23 @@ export const BOSSES: Record<string, BossDef> = {
   },
   everkept: {
     id: 'everkept', hush: 0.2, name: 'The Everkept', short: 'EVERKEPT', role: 'The weight itself', actNo: 4, place: 'edge', where: 'The Sea’s Edge',
-    lead: 'Out of the aether rises the weight itself: every lamp, ash-stone, glass tree, bell, register page and salted body the world would not put down, fused into one shape that wants nothing ever to end.', w: 42, h: 25, stats: [3970, 98, 34, 98, 34, 18], aff: {}, death: 'unravel',
+    lead: 'Out of the aether rises the weight itself: every lamp, ash-stone, glass tree, bell, register page and salted body the world would not put down, fused into one shape that wants nothing ever to end.', w: 42, h: 25, stats: [3570, 93, 34, 93, 34, 18], aff: {}, death: 'unravel',
     tell: 'The layer that is speaking lights up before it acts.',
-    note: 'Its phases are the regions in reverse: ink, bells, glass, salt, ash, lamps. Each is weak to whoever learned that place’s lesson: ink to Linnet, salt to Bryn, ash to Odalys, lamps to Sera, and bells and glass to storm, since Tollen and Wren are not here. In its last phase it speaks in every loving voice.',
+    note: 'Its phases are the regions in reverse: ink, bells, glass, salt, ash, lamps. Each is weak to whoever learned that place’s lesson: ink to Linnet, salt to Bryn, ash to Odalys, lamps to Sera, bells to Tollen, glass to Wren (and both to storm). Whoever is not there, that layer gives to nobody. Every round everything the company carries gets heavier: a little health off everyone, never the last of it. In its last phase it speaks in every loving voice.',
     paint: paintEverkept,
+    round(api, me) {
+      // The weight: every round, everything the company carries gets heavier. It never kills; it wears.
+      if (api.b.round < 2 || me.hp <= 0) return;
+      let any = false;
+      for (const u of api.b.party) {
+        if (u.hp <= 1) continue;
+        const dmg = Math.max(1, Math.round(u.def.stats.hp * 0.04));
+        u.hp = Math.max(1, u.hp - dmg);
+        api.emit({ kind: 'hit', unit: u, element: 'none', amount: dmg });
+        any = true;
+      }
+      if (any && api.b.round % 3 === 2) api.log('Everything they carry gets heavier.', 'dust');
+    },
     act(api, me) {
       const phase = st(me).phase ?? 0;
       const names = ['Every Page', 'Every Bell', 'Every Tree', 'Every Body Kept', 'Every Stone', 'Every Lamp'];
@@ -1164,8 +1177,9 @@ export const BOSSES: Record<string, BossDef> = {
     },
     struck(api, me, by, amount, element) {
       const phase = st(me).phase ?? 0;
-      const who = ['linnet', '', '', 'bryn', 'odalys', 'sera'][phase];
-      const weak = who ? by.def.id === who : element === 'storm';
+      // Each layer gives to whoever learned that country's lesson; bells and glass give to storm as well.
+      const who = ['linnet', 'tollen', 'wren', 'bryn', 'odalys', 'sera'][phase];
+      const weak = by.def.id === who || ((phase === 1 || phase === 2) && element === 'storm');
       const out = amount * (weak ? 2.5 : 0.6);
       const next = Math.min(5, Math.floor((1 - (me.hp - out) / me.def.stats.hp) * 6));
       if (next > phase) {
@@ -1175,7 +1189,7 @@ export const BOSSES: Record<string, BossDef> = {
       }
       return out;
     },
-    meter: (me) => ['INK · LINNET', 'BELLS · STORM', 'GLASS · STORM', 'SALT · BRYN', 'ASH · ODALYS', 'LAMPS · SERA'][st(me).phase ?? 0],
+    meter: (me) => ['INK · LINNET', 'BELLS · TOLLEN', 'GLASS · WREN', 'SALT · BRYN', 'ASH · ODALYS', 'LAMPS · SERA'][st(me).phase ?? 0],
   },
 };
 
