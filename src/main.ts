@@ -34,7 +34,8 @@ import { aubelGoesOut, tollhouseHall, tollhouseBenedek, tollhouseLedger, tollhou
 import type { SceneSpec } from './walk';
 import { Explore, UnderState, restoreUnderSeen, underSeen } from './explore';
 import { Dive, DiveKind, Relight } from './dive';
-import { BOOK_PAGES, NAMES, fateOf, learn, ledgerSnapshot, restoreLedger, returnedCount, setFate } from './ledger';
+import { BOOK_PAGES, NAMES, fateOf, learn, ledgerSnapshot, restoreLedger, returnedCount, setFate, setTraced } from './ledger';
+import { BOOK_ORDER, TRACES, countryOf, diveable, pageName, traceCells } from './returned';
 import { DARK_BORN as DARK_SET, GOALS, GOAL_COST, GOAL_LABEL, Goal, LANTERN_X, hazardFor, pairName, teamDesc } from './tactics';
 import { PRESETS, weather } from './weather';
 import { ENCOUNTER_PLACE, PLACES, WORLD_H, WORLD_W, cellAt, climateOf, world } from './world';
@@ -159,7 +160,9 @@ function startDive(): void {
     : diveQuest === 'shade'
       ? ['Lampwrights’ Row, and at the end of it a lamp over a door, lit. Nobody cut a name into this one. It came on by itself the night the forty-first street was lit.', 'Aubel’s workshop. The water has not touched the bench. On it, where she left it, a blade with a lamp-shade for a guard, the shade cut with every name on the Row.', 'Aubel’s Shade. Sera takes it up with her, if she gets up.']
       : [];
-  dive = new Dive(kind, c.name, marks, 0.7 + inv.light / 100, quest, relightAt(journey.x, journey.y));
+  const lost = traceAt(journey.x, journey.y);
+  const told = lost && !storyFlags.has(`trace:${lost}`) ? [`On the bottom, something someone lost: ${TRACES[lost].thing}`, `Sera reads it by the lantern. ${pageName(lost)} goes into the ledger; met in a fight, they will know their name sooner.`] : [];
+  dive = new Dive(kind, c.name, marks, 0.7 + inv.light / 100, quest, relightAt(journey.x, journey.y), told);
   go('dive');
 }
 
@@ -196,6 +199,33 @@ function startLastHour(): void {
       }),
     ),
   );
+}
+
+/**
+ * The Book of Returned Names: what each named foe lost, lying in its country (returned.ts). Open from the Oil
+ * Market on, when Sera has the knife and the Name. Found by looking around on the road, or by diving after the Flood.
+ */
+const bookOpen = (): boolean => storyFlags.has('knife');
+const traceMap = (): Record<string, [number, number]> => traceCells(new Set(vellStreets().map(([x, y]) => `${x},${y}`)));
+function traceAt(x: number, y: number): string | null {
+  if (!bookOpen() || (storyFlags.has('ch15') && !diveable(x, y))) return null;
+  const at = Object.entries(traceMap()).find(([, [tx, ty]]) => tx === x && ty === y);
+  return at ? at[0] : null;
+}
+function foundTrace(id: string): void {
+  if (storyFlags.has(`trace:${id}`)) return;
+  storyFlags.add(`trace:${id}`);
+  learn(id);
+  setTraced(BOOK_ORDER.filter((k) => storyFlags.has(`trace:${k}`)));
+}
+/** Z on the road: what looking around here turns up (journey.onLook). */
+function lookForTrace(x: number, y: number): string {
+  const id = traceAt(x, y);
+  if (!id || TRACES[id].region === 'sea') return '';
+  if (storyFlags.has(`trace:${id}`)) return `Where it was found: ${TRACES[id].thing}`;
+  foundTrace(id);
+  audio.sfx('save');
+  return `Something someone lost: ${TRACES[id].thing} Sera reads it. ${pageName(id)} goes into the ledger; met in a fight, they will know their name sooner.`;
 }
 
 /** Which side story's thing is down there this dive, if any. */
@@ -249,6 +279,9 @@ function finishDive(): void {
     go('walk');
     return;
   }
+  // The Book of Returned Names: what was read on the bottom is read, whether or not she got up.
+  const lostId = traceAt(journey.x, journey.y);
+  if (lostId && dive.seen) foundTrace(lostId);
   // Relighting Vell: what was lit on the bottom stays lit, whether or not she got up.
   const relit = relightDone(dive);
   if (dive.out === 'hauled') {
@@ -1314,6 +1347,11 @@ const BOOK_GIFTS: Array<[number, string, string]> = [
   [BOOK_PAGES, 't_firstlight', 'The Book of Returned Names is full. Sera has learned First Light.'],
 ];
 function bookSync(): void {
+  setTraced(BOOK_ORDER.filter((k) => storyFlags.has(`trace:${k}`)));
+  journey.onLook = lookForTrace;
+  // Marked on the map once the book is open: on the road, what lies on land; at sea, everything (it is all under water now).
+  const sea = storyFlags.has('ch15');
+  journey.traces = bookOpen() ? Object.entries(traceMap()).filter(([id, [x, y]]) => (sea ? diveable(x, y) : TRACES[id].region !== 'sea')).map(([id, [x, y]]) => [x, y, storyFlags.has(`trace:${id}`)] as [number, number, boolean]) : [];
   const n = returnedCount();
   for (const [at, id, line] of BOOK_GIFTS) {
     if (n < at || (inv.spells.sera ?? []).includes(id)) continue;
@@ -2767,7 +2805,7 @@ function drawOverlay(): void {
 }
 
 function tabLength(): number {
-  return codexTab === 0 ? CODEX_HEROES.length : codexTab === 1 ? CREATURE_IDS.length : codexTab === 3 ? BOSS_ORDER.length : codexTab === 4 ? SOUND_TEST.length : codexTab === GUIDE_TAB ? LESSONS.length : codexTab === TESTIMONY_TAB ? Object.keys(OLD_PLACES).length : 1;
+  return codexTab === 0 ? CODEX_HEROES.length : codexTab === 1 ? CREATURE_IDS.length : codexTab === 3 ? BOSS_ORDER.length : codexTab === 4 ? SOUND_TEST.length : codexTab === GUIDE_TAB ? LESSONS.length : codexTab === TESTIMONY_TAB ? Object.keys(OLD_PLACES).length : codexTab === BOOK_TAB ? BOOK_ORDER.length : 1;
 }
 
 function handleBattleKey(k: string): void {
@@ -5089,13 +5127,15 @@ function drawCodex(): void {
   else if (codexTab === 4) drawSoundTest();
   else if (codexTab === GUIDE_TAB) drawGuide();
   else if (codexTab === TESTIMONY_TAB) drawTestimonies();
+  else if (codexTab === BOOK_TAB) drawReturnedBook();
   else drawCodexPlates();
 
-  if (codexTab !== 2) screen.text(8, 52, codexTab === 3 ? 'ARROWS  select      Z  rehearse the fight      LEFT / RIGHT  tabs      X  close' : codexTab === 4 ? 'ARROWS  select      Z  play it      LEFT / RIGHT  tabs      X  close' : codexTab === GUIDE_TAB || codexTab === TESTIMONY_TAB ? 'ARROWS  select      LEFT / RIGHT  tabs      X  close' : 'ARROWS  select      LEFT / RIGHT  plates      X  close', INK.dust);
+  if (codexTab !== 2) screen.text(8, 52, codexTab === 3 ? 'ARROWS  select      Z  rehearse the fight      LEFT / RIGHT  tabs      X  close' : codexTab === 4 ? 'ARROWS  select      Z  play it      LEFT / RIGHT  tabs      X  close' : codexTab === GUIDE_TAB || codexTab === TESTIMONY_TAB || codexTab === BOOK_TAB ? 'ARROWS  select      LEFT / RIGHT  tabs      X  close' : 'ARROWS  select      LEFT / RIGHT  plates      X  close', INK.dust);
 }
 
-const CODEX_TABS = ['PARTY', 'BESTIARY', 'PLATES', 'BOSSES', 'SOUND', 'HOW TO PLAY', 'TESTIMONIES'];
+const CODEX_TABS = ['PARTY', 'BESTIARY', 'PLATES', 'BOSSES', 'SOUND', 'HOW TO PLAY', 'TESTIMONIES', 'THE BOOK'];
 const TESTIMONY_TAB = 6;
+const BOOK_TAB = 7;
 const GUIDE_TAB = 5;
 
 /** The testimonies found in the Old Places: each place's memory, from the side of someone who was there. */
@@ -5121,6 +5161,44 @@ function drawTestimonies(): void {
     if (y > 48) break;
     y += screen.paragraph(60, y, 90, who ? `${who}: ${text}` : text, who ? INK.ink : INK.slate);
   }
+}
+
+/**
+ * The Book of Returned Names: a page for each named foe. Unknown until met or found; what they lost, where it lay,
+ * once found; given back or not. Thirty given back fill the book.
+ */
+function drawReturnedBook(): void {
+  const SHOWN = 17;
+  const from = Math.max(0, Math.min(BOOK_ORDER.length - SHOWN, codexIdx - 8));
+  if (from > 0) screen.text(46, 13, '^', INK.dust);
+  if (from + SHOWN < BOOK_ORDER.length) screen.text(46, 48, 'v', INK.dust);
+  BOOK_ORDER.slice(from, from + SHOWN).forEach((id, k) => {
+    const i = from + k;
+    const y = 14 + k * 2;
+    const on = i === codexIdx;
+    const met = fateOf(id) !== undefined || storyFlags.has(`trace:${id}`);
+    const given = fateOf(id) === 'given';
+    if (on) screen.fill(8, y - 1, 46, 2, INK.ink);
+    screen.text(10, y, met ? pageName(id) : '. . .', on ? INK.paper : given ? INK.gold : met ? INK.slate : INK.dust);
+    if (storyFlags.has(`trace:${id}`)) screen.text(48, y, '§', INK.gold);
+    if (given) screen.text(50, y, '*', INK.gold);
+  });
+  const n = Math.min(returnedCount(), BOOK_PAGES);
+  screen.text(60, 14, `THE BOOK OF RETURNED NAMES   ${n} of ${BOOK_PAGES} pages`, n >= BOOK_PAGES ? INK.gold : INK.brass);
+  const id = BOOK_ORDER[Math.min(codexIdx, BOOK_ORDER.length - 1)];
+  const met = fateOf(id) !== undefined || storyFlags.has(`trace:${id}`);
+  const found = storyFlags.has(`trace:${id}`);
+  let y = 17;
+  screen.text(60, y, met ? pageName(id).toUpperCase() : 'NOT YET MET', met ? INK.ink : INK.dust);
+  y += 2;
+  if (met && NAMES[id]) y += screen.paragraph(60, y, 90, NAMES[id].note, INK.slate) + 1;
+  screen.text(60, y, 'WHAT THEY LOST', INK.brass);
+  y += 2;
+  const at = traceMap()[id];
+  const lostToSea = at && !diveable(at[0], at[1]);
+  y += screen.paragraph(60, y, 90, found ? TRACES[id].thing : TRACES[id].region === 'sea' ? `Not found. It lies somewhere under the sea: look for § on the map, and dive there.` : `Not found. It lies somewhere in ${countryOf(id)}: look for § on the map and look around there${lostToSea ? '. The sea took that country whole; after the Flood it is gone with it.' : ', or dive for it after the Flood.'}`, found ? INK.ink : INK.dust) + 1;
+  screen.paragraph(60, y, 90, fateOf(id) === 'given' ? 'Given back. They heard their own name, put down what they were, and walked out of the light.' : found ? 'Found. In a fight their name shows as soon as the light reaches them, and can be said sooner.' : 'Not yet given back.', fateOf(id) === 'given' ? INK.gold : INK.dust);
+  screen.paragraph(8, 50, 140, '§ what they lost has been found      * given back. Ten pages teach Given Back, twenty Remembered, and the whole book First Light.', INK.dust, 1);
 }
 
 /** The guide in the codex: every lesson, in the order a player meets them, to read again. */
@@ -5801,6 +5879,7 @@ if (debugHook) {
     },
     startDive: () => startDive(),
     streets: () => vellStreets(),
+    traces: () => traceMap(),
     /** The First Name side story, straight down the clear water. */
     firstName: () => startFirstName(),
     chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : n === 8 ? startReedways() : n === 9 ? startDowns() : n === 10 ? startSaltmere() : n === 11 ? startGlassOrchard() : n === 12 ? startQuire() : n === 19 ? startShards() : n === 24 ? startEdge() : n === 23 ? startInkSea() : n === 22 ? startChoir() : n === 21 ? startStill() : n === 20 ? startClear() : n === 18 ? startReef() : n === 17 ? startRegistry() : n === 16 ? startKilnIsland() : n === 15 ? startShoal() : n === 14 ? startBreaking() : n === 13 ? startBellwold() : startChapterOne()),

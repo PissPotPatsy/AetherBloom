@@ -78,8 +78,15 @@ export class Dive {
     private readonly quest: string[] = [],
     /** A street of Vell to relight (the side story Relighting Vell), if Sera has the names for it. */
     readonly relight: Relight | null = null,
+    /** Something only to be read on the bottom, not brought up (the Book of Returned Names). */
+    private readonly told: string[] = [],
   ) {
     this.cut = relight?.lit ?? 0;
+  }
+
+  /** Whether she got to the bottom and looked: what was only to be read there has been read. */
+  get seen(): boolean {
+    return this.looked;
   }
 
   /** Lamps of the street lit, counting those lit on earlier dives. */
@@ -148,6 +155,7 @@ export class Dive {
         this.lines.push(...this.quest);
         this.found = true;
       }
+      this.lines.push(...this.told);
       this.lineAt = 0;
     }
     // X at the keel, before going down, is a change of mind.

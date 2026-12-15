@@ -223,6 +223,14 @@ export function count(fate: Fate): number {
  */
 export const BOOK_PAGES = 30;
 const FOE_BOOK = new Set(['abel', 'osk', 'quill', 'brann', 'harrow', 'dunmore', 'ostrey']);
+/** Names whose lost thing Sera has found in the world (returned.ts): set from the story by main.ts. */
+const traced = new Set<string>();
+export function setTraced(ids: Iterable<string>): void {
+  traced.clear();
+  for (const id of ids) traced.add(id);
+}
+export const isTraced = (id: string): boolean => traced.has(id);
+
 export function returnedCount(): number {
   return ledger.order.filter((id) => ledger.fates[id] === 'given' && (id.startsWith('kin_') || FOE_BOOK.has(id))).length;
 }

@@ -348,6 +348,11 @@ export class Journey {
   deep = false;
   /** Cells a side story is pointing at, marked on the sea like an errand. Set by main.ts from the story. */
   wants: Array<[number, number]> = [];
+  /** The Book of Returned Names: where what each one lost lies, marked once the book is open, and whether it was found. Set by main.ts. */
+  traces: Array<[number, number, boolean]> = [];
+  /** What looking around here turns up, asked of main.ts as the company stops (a trace, found or remembered). */
+  onLook: ((x: number, y: number) => string) | null = null;
+  private lookNote = '';
   /** Relighting Vell: its forty-one streets on the sea, and how many of each street's three lamps are lit. Set by main.ts. */
   streets: Array<[number, number, number]> = [];
 
@@ -585,7 +590,10 @@ export class Journey {
     if (k === 'confirm' && this.atTamsin()) return { kind: 'shop', keeper: 'tamsin' };
     // Aboard the Quiet, over the shallows, Z goes down the rope.
     if (k === 'confirm' && this.quiet && (this.cell.terrain === 'shallows' || (this.deep && this.cell.terrain === 'sea'))) return { kind: 'dive' };
-    if (k === 'confirm') this.mode = 'look';
+    if (k === 'confirm') {
+      this.mode = 'look';
+      this.lookNote = this.onLook?.(this.x, this.y) ?? '';
+    }
     if (k === 'cancel') return { kind: 'leave' };
     return null;
   }
@@ -639,6 +647,8 @@ export class Journey {
       if (!this.heard.has(e.id) || this.done.has(e.id)) continue;
       if (Math.sin(t * 4) > -0.2) s.set(OX + e.at.x * 2, OY + e.at.y, '!', INK.ember, INK.ink);
     }
+    // The Book of Returned Names: something someone lost, still lying where it was left.
+    for (const [wx, wy, found] of this.traces) s.set(OX + wx * 2 + 1, OY + wy, '§', found ? INK.gold : INK.bone, found ? undefined : INK.plum);
     // Relighting Vell: a dead lamp for every street Linnet has names for, lit as its lamps are cut.
     for (const [wx, wy, lit] of this.streets) s.set(OX + wx * 2 + 1, OY + wy, 'i', lit >= 3 ? INK.gold : lit ? INK.brass : INK.dust, lit >= 3 ? INK.plum : undefined);
     for (const [wx, wy] of this.wants) if (Math.sin(t * 4) > -0.2) s.set(OX + wx * 2, OY + wy, '!', INK.ember, INK.ink);
@@ -703,7 +713,8 @@ export class Journey {
     const book = returnedCount();
     if (book) s.text(134, 38, `names returned ${Math.min(book, BOOK_PAGES)}/${BOOK_PAGES}`, book >= BOOK_PAGES ? INK.gold : INK.brass);
     if (this.note) s.paragraph(2, 41, 128, this.note, INK.dust, 1);
-    s.text(2, 43, this.quiet ? `@ the Quiet    ? a place not yet seen    @ seen    ~ shallows    o islands    * the reef${this.streets.length ? `    i a street of Vell (${this.streets.filter((v) => v[2] >= 3).length}/41 lit)` : ''}` : '@ the party    ? a place not yet seen    @ seen    ! an errand    O an old place    ~ water    " moor    & woods    m hamlets    : roads', INK.dust);
+    const lost = this.traces.length ? '    § something lost' : '';
+    s.text(2, 43, this.quiet ? `@ the Quiet    ? not yet seen    @ seen    ~ shallows    o islands    * the reef${this.streets.length ? `    i a street of Vell (${this.streets.filter((v) => v[2] >= 3).length}/41)` : ''}${lost}` : `@ the party    ? a place not yet seen    @ seen    ! an errand    O an old place    ~ water    " moor    & woods    m hamlets    : roads${lost}`, INK.dust);
     if (this.mode === 'map') {
       if (this.quiet) {
         const over = this.cell.terrain === 'shallows' || (this.deep && this.cell.terrain === 'sea');
@@ -753,7 +764,8 @@ export class Journey {
       s.paragraph(4, 45, 150, shown, INK.bone, 6);
       s.text(140, 56, Math.sin(t * 5) > 0 ? 'Z  ...' : '', INK.slate);
     } else {
-      s.paragraph(4, 42, 150, SIGHTS[c.landmark ?? ''] ?? `${c.name}. The party stops, and looks.`, INK.slate, 5);
+      const used = s.paragraph(4, 42, 150, SIGHTS[c.landmark ?? ''] ?? `${c.name}. The party stops, and looks.`, INK.slate, 5);
+      if (this.lookNote) s.paragraph(4, 43 + used, 150, this.lookNote, INK.gold, 54 - 43 - used);
       s.text(4, 56, 'Z  back to the road', INK.dust);
     }
   }

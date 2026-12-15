@@ -2,7 +2,7 @@ import { ADD_FIT, DRAWN_FIT, LEVEL_FIT, PACK, PACK_ID, SEA_BY, STORY_FIT } from 
 import { lookOf } from './looks';
 import { DISTRICTS, EncounterId, FOES, HeroKey, ITEMS, Item, Skill, StatusKind, UnitDef, Element } from './data';
 import { Traits, equippedDef, inv, lightBy, traitsOf } from './shop';
-import { NAMES, fateOf, held as heldNames, learn, setFate } from './ledger';
+import { NAMES, fateOf, held as heldNames, isTraced, learn, setFate } from './ledger';
 import { KIN, KinDef, Move, kinSize, kinUnit } from './kin';
 import { ACT_LEVEL, BOSS_AT, TIER_LEVEL, foeLevel, levelScale } from './levels';
 import { BOSSES, BossApi } from './bosses';
@@ -716,6 +716,8 @@ export class Battle {
     if (encounter === 'wake') this.pushLog('Watch for the tell: Z as a blow lands turns it.', 'dust');
     this.allyHolds();
     this.start();
+    // Anyone whose lost thing Sera has found is known as soon as the lantern reaches them.
+    for (const f of this.living('foes')) if (f.nameId && isTraced(f.nameId)) this.tryRead(f);
   }
 
   living(side: Side): Unit[] {
@@ -782,11 +784,14 @@ export class Battle {
   /** Read a foe's name off it: once it is weak enough and in the light (sooner with the lantern full). */
   private tryRead(f: Unit, force = false): void {
     if (!f.nameId || f.nameRead || f.hp <= 0) return;
-    const at = this.flame >= 3 || this.revealed > 0 ? 0.65 : 0.4;
+    // What they lost, found in the world first (the Book of Returned Names): Sera knows them as soon as the light does.
+    const known = isTraced(f.nameId);
+    const at = known ? 1 : this.flame >= 3 || this.revealed > 0 ? 0.65 : 0.4;
     if (!force && (f.hp / f.def.stats.hp > at || !this.lit(f))) return;
     f.nameRead = true;
     learn(f.nameId);
-    this.pushLog(`${READ_LINE[f.def.id] ?? 'A name shows on it'}: ${NAMES[f.nameId].name.toUpperCase()}. Say it, and it can go.`, 'gold');
+    if (known) this.pushLog(`Sera knows this one by what they lost: ${NAMES[f.nameId].name.toUpperCase()}. Say it, and it can go sooner.`, 'gold');
+    else this.pushLog(`${READ_LINE[f.def.id] ?? 'A name shows on it'}: ${NAMES[f.nameId].name.toUpperCase()}. Say it, and it can go.`, 'gold');
     this.emit({ kind: 'telegraph', unit: f, element: 'radiant' });
   }
 
@@ -1379,7 +1384,7 @@ export class Battle {
       this.release(target);
       return;
     }
-    if (target.nameId === id && target.hp > target.def.stats.hp * 0.4 && !target.isEcho) {
+    if (target.nameId === id && target.hp > target.def.stats.hp * (isTraced(id) ? 0.65 : 0.4) && !target.isEcho) {
       // Too soon to go, but the name still lands: it stops, struck by its own name, and almost remembers.
       target.charge -= 100;
       this.pushLog(`${nm}. It stops as if struck, almost remembering. Weaker, it could be given the name for good.`, 'gold');
