@@ -2,8 +2,7 @@ import type { Element, HeroKey, Skill } from './data';
 import type { Action, Battle, Unit } from './game';
 import { hasStatus, mulberry32 } from './game';
 import { BOSSES } from './bosses';
-import { GIFT, GOALS, GOAL_COST } from './tactics';
-import type { Goal } from './tactics';
+import { GIFT, GOALS } from './tactics';
 
 /**
  * The players of the balance bench. A fight is only well made if it tells them apart: someone who

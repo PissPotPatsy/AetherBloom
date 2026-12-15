@@ -59,6 +59,8 @@ export const GEAR: Gear[] = [
   { id: 'ilm0', name: 'Book of Storms', slot: 'weapon', who: 'ilm', price: 0, bonus: {}, traits: { words: 0.25 }, desc: 'His own book. Fewer pages than it had. He pays for blows out of it.' },
   // Weapons.
   { id: 'sera1', name: 'Wick-Steel Blade', slot: 'weapon', who: 'sera', price: 320, bonus: { atk: 5 }, traits: { strike: 'radiant', blend: 0.6 }, desc: 'Steel quenched in lamp oil. It cuts with light, which the Choir cannot bear.' },
+  // Found, never sold: on Aubel's bench, when every street of Vell is lit again (the side story Relighting Vell).
+  { id: 'sera_shade', name: 'Aubel’s Shade', slot: 'weapon', who: 'sera', price: 0, bonus: { atk: 20, mag: 12, lck: 6 }, traits: { strike: 'radiant', blend: 1, power: { radiant: 0.4 }, crit: 0.1, mpTurn: 2 }, desc: 'Aubel’s last blade, with a lamp-shade for a guard, the shade cut with every name on Lampwrights’ Row. It cuts the way a name is read.' },
   { id: 'sera2', name: 'Brass Lantern-Blade', slot: 'weapon', who: 'sera', price: 600, bonus: { atk: 8, mag: 4 }, traits: { strike: 'radiant', blend: 0.8, power: { radiant: 0.25 }, crit: 0.05 }, desc: 'A lamplighter-captain’s blade, a little lamp set in the guard.' },
   { id: 'bryn1', name: 'Salt-Iron Hook', slot: 'weapon', who: 'bryn', price: 200, bonus: { atk: 6, def: 2 }, traits: { onHit: { status: 'slow', chance: 0.3, turns: 2 } }, desc: 'Iron cured in brine. What it catches, it holds back.' },
   { id: 'linnet1', name: 'Registry Nib', slot: 'weapon', who: 'linnet', price: 220, bonus: { mag: 6, res: 2 }, traits: { onHit: { status: 'silence', chance: 0.2, turns: 2 }, mpTurn: 2 }, desc: 'A senior clerk’s nib. It writes before you finish thinking, and strikes out what it disagrees with.' },

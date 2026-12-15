@@ -5,7 +5,7 @@ import { Traits, equippedDef, inv, lightBy, traitsOf } from './shop';
 import { NAMES, fateOf, held as heldNames, learn, setFate } from './ledger';
 import { KIN, KinDef, Move, kinSize, kinUnit } from './kin';
 import { ACT_LEVEL, BOSS_AT, TIER_LEVEL, foeLevel, levelScale } from './levels';
-import { BOSSES, BossApi, bossState } from './bosses';
+import { BOSSES, BossApi } from './bosses';
 import { DARK_BORN, FOE_NAMES, GIFT, GOAL_COST, GOAL_LABEL, Goal, HAZARD_LABEL, HAZARD_LEAD, Hazard, LANTERN_X, READ_LINE, pairName } from './tactics';
 
 export type Pose = 'idle' | 'guard' | 'windup' | 'strike' | 'cast' | 'fallen';
@@ -872,11 +872,18 @@ export class Battle {
         this.emit({ kind: 'buff', target: held[0], element: 'frost' });
         return;
       }
-      const shard = this.living('foes').find((f) => f.def.id === 'shardling');
+      // The weakest first; one already cut back that far she prunes off altogether.
+      const shard = this.living('foes').filter((f) => f.def.id === 'shardling').sort((x, y) => x.hp - y.hp)[0];
       if (shard) {
-        shard.hp = Math.max(1, shard.hp - Math.round(shard.def.stats.hp * 0.4));
-        this.pushLog('Wren prunes a shardling back.', 'frost');
-        this.emit({ kind: 'impact', target: shard, element: 'frost' });
+        const cut = Math.round(shard.def.stats.hp * 0.4);
+        if (shard.hp <= cut) {
+          this.kill(shard);
+          this.pushLog('Wren prunes a shardling off at the root.', 'frost');
+        } else {
+          shard.hp -= cut;
+          this.pushLog('Wren prunes a shardling back.', 'frost');
+          this.emit({ kind: 'impact', target: shard, element: 'frost' });
+        }
       }
       return;
     }
@@ -2048,7 +2055,10 @@ export class Battle {
       this.pushLog(`${t.def.short} is grafted in. Storm, or two of you together, can break it.`, 'lilac');
     } else if (special === 'seed') {
       const x = 30 + Math.floor(this.rng() * 30);
-      this.api.spawn('shardling', x, 37 - kinSize(KIN.shardling).h);
+      const grown = this.api.spawn('shardling', x, 37 - kinSize(KIN.shardling).h);
+      // The Overgraft keeps its shardlings as many as the company, never more: against one or two, what it grows
+      // cannot call the grove for another.
+      if (grown && this.living('party').length <= 2) grown.called = true;
       this.pushLog('A shardling grows off it and walks.', 'lilac');
     }
   }

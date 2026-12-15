@@ -30,8 +30,6 @@ export interface Vista {
 
 /** The horizon row: sky above, ground below. */
 export const HZ = 30;
-const FOOT = 38;
-
 function h(seed: number, k: number): number {
   let x = (seed ^ Math.imul(k + 1, 2654435761)) | 0;
   x = Math.imul(x ^ (x >>> 15), 2246822519);
@@ -45,10 +43,6 @@ const W = (s: Screen, x: number, y: number, ch: string, fg: number, bg?: number)
 const F = (s: Screen, x: number, y: number, w: number, hh: number, ink: number): void => s.fill(x, Math.max(3, y), w, hh - Math.max(0, 3 - y), ink);
 
 /** A horizon profile: rolling ground, seeded. */
-function ridge(seed: number, x: number, base: number, amp: number, k = 0): number {
-  return Math.round(base - amp * (0.5 + 0.3 * Math.sin(x * (0.04 + h(seed, 40 + k) * 0.05) + h(seed, 41 + k) * 6) + 0.2 * Math.sin(x * 0.13 + h(seed, 42 + k) * 6)));
-}
-
 // ------------------------------------------------------------------ sky
 
 function drawSky(s: Screen, v: Vista, t: number, eye = HZ): void {

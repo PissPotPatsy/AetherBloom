@@ -217,6 +217,16 @@ export function count(fate: Fate): number {
   return ledger.order.filter((id) => ledger.fates[id] === fate).length;
 }
 
+/**
+ * The Book of Returned Names (side story): every Smoothface, wick-man, Sentry and creature in the game was someone.
+ * A page is a foe given its own name back in a fight, so it could go. Thirty pages fill the book.
+ */
+export const BOOK_PAGES = 30;
+const FOE_BOOK = new Set(['abel', 'osk', 'quill', 'brann', 'harrow', 'dunmore', 'ostrey']);
+export function returnedCount(): number {
+  return ledger.order.filter((id) => ledger.fates[id] === 'given' && (id.startsWith('kin_') || FOE_BOOK.has(id))).length;
+}
+
 export function ledgerSnapshot(): Record<string, Fate> {
   const out: Record<string, Fate> = {};
   for (const id of ledger.order) out[id] = ledger.fates[id];
@@ -235,6 +245,8 @@ export function drawLedger(s: Screen, sel: number): void {
   s.window(6, 5, COLS - 12, 50, 'THE LEDGER');
   const ids = ledger.order;
   s.text(9, 8, `${count('held')} HELD   ${count('kept')} KEPT IN A LAMP   ${count('given')} GIVEN BACK   ${count('let')} LET GO`, INK.dust);
+  const book = returnedCount();
+  if (book) s.text(COLS - 46, 8, `THE BOOK OF RETURNED NAMES  ${Math.min(book, BOOK_PAGES)}/${BOOK_PAGES}`, book >= BOOK_PAGES ? INK.gold : INK.brass);
   s.hline(8, 10, COLS - 16, '-', INK.slate);
   if (!ids.length) {
     s.paragraph(9, 12, 60, 'No names yet. They are on the walls, on the lines, on the lamps. Read them in the light.', INK.slate, 4);

@@ -1,7 +1,7 @@
-import { Battle, hasStatus, ItemStack, Unit, weightMult } from './game';
+import { Battle, hasStatus, Unit, weightMult } from './game';
 import { gaps, inv } from './shop';
 import { held } from './ledger';
-import { INK, Screen } from './render';
+import { COLS, INK, ROWS, Screen } from './render';
 import { STATUS_INK, STATUS_LABEL, UNMADE_INK } from './data';
 import { BOSSES } from './bosses';
 
@@ -324,7 +324,18 @@ export function drawTargetMarker(s: Screen, unit: Unit, t: number, artW: number,
   // The boss already has its name and HP bar above the body.
   if (!unit.def.id.startsWith('vespera')) {
     const label = `${unit.def.short}  ${unit.hp}/${unit.def.stats.hp}${unit.nameRead && unit.nameId ? '  · NAME READ' : ''}`;
+    backLabel(s, Math.max(1, unit.x - 2), Math.max(4, y - 2), label.length);
     s.text(Math.max(1, unit.x - 2), Math.max(4, y - 2), label, ink);
+  }
+}
+
+/** Inks too pale to read a label over: under a label they go dark, so it reads on the brightest field (the Sea's Edge). */
+const PALE = new Set<number>([INK.lilac, INK.frost, INK.sage, INK.rose, INK.gold, INK.bone, INK.paper, INK.teal]);
+function backLabel(s: Screen, x: number, y: number, w: number): void {
+  for (let c = x - 1; c <= x + w; c++) {
+    if (c < 0 || c >= COLS || y < 0 || y >= ROWS) continue;
+    const i = y * COLS + c;
+    if (PALE.has(s.bg[i])) s.bg[i] = INK.panel;
   }
 }
 
@@ -340,9 +351,12 @@ export function drawBossLabel(s: Screen, battle: Battle): void {
     const width = Math.max(28, name.length + 2 + hp.length);
     const x = Math.max(2, Math.min(150 - width, boss.x + 2));
     const y = Math.max(5, boss.y - 3);
+    const meter = d?.meter?.(boss);
+    backLabel(s, x, y, Math.max(width, `${name}  ${hp}`.length));
+    backLabel(s, x, y + 1, width);
+    if (meter) backLabel(s, x, y + 2, meter.length);
     s.text(x, y, `${name}  ${hp}`, INK.lilac);
     s.bar(x, y + 1, width, boss.hp / boss.def.stats.hp, INK.rose, INK.dust);
-    const meter = d?.meter?.(boss);
     if (meter) s.text(x, y + 2, meter, INK.gold);
   }
 }

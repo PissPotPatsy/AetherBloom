@@ -862,7 +862,7 @@ export const BOSSES: Record<string, BossDef> = {
     id: 'overgraft', hush: 0.3, name: 'The Overgraft', short: 'OVERGRAFT', role: 'Every root in the orchard, knotted into one animal', actNo: 3, place: 'motherpane', where: 'The Glass Reef',
     lead: 'The roots of the orchard have knotted into one animal. It reaches for you the way a gardener reaches for a cutting.', w: 40, h: 25, stats: [3924, 27, 30, 24, 26, 18], aff: { storm: 1.8, ember: 0.6 }, death: 'shatter',
     tell: 'Its head pulls back, and the roots tighten.',
-    note: 'It grafts one of the party in: they are held, and drained to feed it, until someone breaks the graft with storm or Together. Shardlings grow off it.',
+    note: 'It grafts one of the party in: they are held, and drained to feed it, until someone breaks the graft with storm or Together. Shardlings grow off it, and break when it falls.',
     paint: paintOvergraft,
     act(api, me) {
       const r = api.rng();
@@ -881,7 +881,7 @@ export const BOSSES: Record<string, BossDef> = {
         }
       }
     },
-    struck(api, _me, by, amount, element) {
+    struck(api, me, by, amount, element) {
       if (element === 'storm' || by.side !== 'party') {
         for (const u of api.b.party) {
           const g = u as Unit & { grafted?: number };
@@ -890,6 +890,12 @@ export const BOSSES: Record<string, BossDef> = {
             api.log(`The graft on ${u.def.short} shatters.`, 'frost');
           }
         }
+      }
+      // What it grew was grown off it: when the roots let go, the shardlings walking on them break where they stand.
+      if (amount >= me.hp) {
+        const grown = api.b.living('foes').filter((f) => f.def.id === 'shardling');
+        for (const f of grown) api.kill(f);
+        if (grown.length) api.log(grown.length > 1 ? 'Its shardlings break where they stand.' : 'Its shardling breaks where it stands.', 'frost');
       }
       return amount;
     },

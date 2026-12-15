@@ -41,6 +41,8 @@ export interface SaveData {
 }
 
 export const SLOTS = 3;
+/** The slot the game keeps for itself: written whenever the company is back on the road or the map, and when the page is put away. */
+export const AUTO = SLOTS;
 const key = (slot: number): string => `aetherbloom.save.${slot}`;
 
 export function readSlot(slot: number): SaveData | null {
@@ -67,7 +69,7 @@ export function writeSlot(slot: number, data: SaveData): boolean {
 export function latestSlot(): number {
   let best = -1;
   let when = -1;
-  for (let i = 0; i < SLOTS; i++) {
+  for (let i = 0; i <= AUTO; i++) {
     const d = readSlot(i);
     if (d && d.when > when) {
       when = d.when;
@@ -81,6 +83,12 @@ export function slotLabel(d: SaveData | null): string {
   if (!d) return '- empty -';
   const date = new Date(d.when);
   const stamp = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
-  const chapter = d.chapter === 'prologue' ? 'PROLOGUE' : `ACT I  ${d.saved.filter((s) => s !== 'court').length}/2 LIT`;
-  return `${chapter.padEnd(16, ' ')}${d.place.padEnd(22, ' ')}${stamp}`;
+  // How far the story has come: the last chapter finished, or Act I's lit streets before the first chapter.
+  let last = 0;
+  for (const f of d.story) {
+    const m = /^ch(\d+)$/.exec(f);
+    if (m) last = Math.max(last, Number(m[1]));
+  }
+  const chapter = d.chapter === 'prologue' && !last ? 'PROLOGUE' : last ? `AFTER CHAPTER ${last}` : `ACT I  ${d.saved.filter((s) => s !== 'court').length}/2 LIT`;
+  return `${chapter.padEnd(19, ' ')}${(d.place.length > 34 ? d.place.slice(0, 33) + '.' : d.place).padEnd(35, ' ')}${stamp}`;
 }

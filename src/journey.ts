@@ -1,3 +1,4 @@
+import { BOOK_PAGES, returnedCount } from './ledger';
 import { drawHero } from './art';
 import { DayLight, drawFooting, drawVista } from './backdrops';
 import type { HeroKey } from './data';
@@ -347,6 +348,8 @@ export class Journey {
   deep = false;
   /** Cells a side story is pointing at, marked on the sea like an errand. Set by main.ts from the story. */
   wants: Array<[number, number]> = [];
+  /** Relighting Vell: its forty-one streets on the sea, and how many of each street's three lamps are lit. Set by main.ts. */
+  streets: Array<[number, number, number]> = [];
 
   /** Put the Quiet on the water nearest a place (the shoal Sera woke on is inland of its own island). */
   launchNear(px: number, py: number): void {
@@ -636,6 +639,8 @@ export class Journey {
       if (!this.heard.has(e.id) || this.done.has(e.id)) continue;
       if (Math.sin(t * 4) > -0.2) s.set(OX + e.at.x * 2, OY + e.at.y, '!', INK.ember, INK.ink);
     }
+    // Relighting Vell: a dead lamp for every street Linnet has names for, lit as its lamps are cut.
+    for (const [wx, wy, lit] of this.streets) s.set(OX + wx * 2 + 1, OY + wy, 'i', lit >= 3 ? INK.gold : lit ? INK.brass : INK.dust, lit >= 3 ? INK.plum : undefined);
     for (const [wx, wy] of this.wants) if (Math.sin(t * 4) > -0.2) s.set(OX + wx * 2, OY + wy, '!', INK.ember, INK.ink);
     // The party: the lantern, and its light round them.
     const px = OX + this.x * 2;
@@ -694,8 +699,11 @@ export class Journey {
     }
     const doneN = ERRANDS.filter((e) => this.done.has(e.id)).length;
     if (doneN) s.text(134, 37, `${doneN} errand${doneN > 1 ? 's' : ''} done`, INK.sage);
+    // The Book of Returned Names: a page for every foe given its own name back.
+    const book = returnedCount();
+    if (book) s.text(134, 38, `names returned ${Math.min(book, BOOK_PAGES)}/${BOOK_PAGES}`, book >= BOOK_PAGES ? INK.gold : INK.brass);
     if (this.note) s.paragraph(2, 41, 128, this.note, INK.dust, 1);
-    s.text(2, 43, this.quiet ? '@ the Quiet    ? a place not yet seen    @ seen    ~ shallows    o islands    * the reef' : '@ the party    ? a place not yet seen    @ seen    ! an errand    O an old place    ~ water    " moor    & woods    m hamlets    : roads', INK.dust);
+    s.text(2, 43, this.quiet ? `@ the Quiet    ? a place not yet seen    @ seen    ~ shallows    o islands    * the reef${this.streets.length ? `    i a street of Vell (${this.streets.filter((v) => v[2] >= 3).length}/41 lit)` : ''}` : '@ the party    ? a place not yet seen    @ seen    ! an errand    O an old place    ~ water    " moor    & woods    m hamlets    : roads', INK.dust);
     if (this.mode === 'map') {
       if (this.quiet) {
         const over = this.cell.terrain === 'shallows' || (this.deep && this.cell.terrain === 'sea');

@@ -2,7 +2,7 @@ import { inv } from './shop';
 import { weather } from './weather';
 import { KIN, kinRows, kinSize, paintKin } from './kin';
 import { BOSSES, bossRows } from './bosses';
-import { darker, figureBegin, figureEnd, grain, hash3, inscribe, light, skySnap, written } from './written';
+import { darker, figureBegin, figureEnd, hash3, inscribe, light, skySnap, written } from './written';
 import { COLS, INK, ROWS, Screen, bayerAt, toScript } from './render';
 import type { HeroKey } from './data';
 import {

@@ -37,9 +37,9 @@ Auto battle will get a company down most of a road. It will not carry them past 
 | Old Places, fight by fight | 6 | 6 | 98% | 100% | 100% | 100% | 100% |
 | Old Places, whole runs | 2 | 2 | 0% | 17% | 96% | 100% | 100% |
 | Act II's bosses in their chapters | 3 | 3 | 0% | 3% | 51% | 92% | 100% |
-| Act III, for every company that can be found | 121 | 111 | 0% | 1% | 53% | 96% | 100% |
+| Act III, for every company that can be found | 121 | 112 | 0% | 1% | 55% | 97% | 100% |
 | Every boss as the codex rehearses it | 14 | 12 | 0% | 0% | 33% | 93% | 100% |
-| **all** | **804** | **773** | | | | | |
+| **all** | **804** | **774** | | | | | |
 
 The win rates in that table are the middle fight of each kind. A fight counts as inside its bands with three points of leeway, which is about the bench's own noise at this many runs.
 
@@ -95,7 +95,7 @@ As the codex rehearses them: the company each chapter had, at the level the boss
 | concordance | 21 | 0% | 0% | 21% | 77% | 100% | 15.49 | 67% |  |
 | overfedkiln | 40 | 0% | 2% | 45% | 93% | 100% | 12.36 | 73% |  |
 | register | 40 | 0% | 0% | 49% | 97% | 100% | 8.17 | 69% |  |
-| overgraft | 40 | 0% | 1% | 20% | 66% | 94% | 11.27 | 75% |  |
+| overgraft | 40 | 0% | 2% | 22% | 74% | 96% | 10.34 | 77% |  |
 | sentrychoir | 40 | 0% | 0% | 77% | 100% | 100% | 9.13 | 85% | The Sentry Choir stays as it is, by decision. |
 | hesk2 | 40 | 0% | 0% | 22% | 99% | 100% | 11.06 | 65% |  |
 | voices | 60 | 0% | 15% | 100% | 100% | 100% | 2.5 | 83% |  |
@@ -157,15 +157,15 @@ The islands can be sailed in any order, so each island's fights are played for e
 | registry: register (sera, odalys, tollen) | 26 | 0% | 0% | 47% | 83% | 98% | 8.64 | 64% |  |
 | registry: register (sera, wren, tollen) | 26 | 0% | 0% | 15% | 84% | 97% | 8.54 | 74% |  |
 | registry: register (sera, odalys, wren, tollen) | 28 | 0% | 0% | 56% | 70% | 90% | 10.07 | 62% |  |
-| reef: overgraft (sera) | 22 | 10% | 21% | 43% | 9% | 96% | 14.13 | 49% | not won often enough by thought alone; careless play wins too often; pressing Attack wins too often |
-| reef: overgraft (sera, odalys) | 24 | 0% | 9% | 50% | 75% | 95% | 6.44 | 69% |  |
-| reef: overgraft (sera, linnet, ilm) | 24 | 0% | 0% | 50% | 82% | 95% | 7.06 | 93% | costs the smart player too little |
-| reef: overgraft (sera, linnet, odalys, ilm) | 26 | 0% | 0% | 24% | 90% | 99% | 12.57 | 76% |  |
-| reef: overgraft (sera, tollen) | 24 | 0% | 4% | 33% | 82% | 91% | 6.75 | 75% |  |
-| reef: overgraft (sera, odalys, tollen) | 26 | 0% | 0% | 30% | 89% | 98% | 9.38 | 69% |  |
-| reef: overgraft (sera, linnet, ilm, tollen) | 26 | 0% | 0% | 16% | 92% | 96% | 7.98 | 82% | costs the smart player too little |
-| reef: overgraft (sera, linnet, odalys, ilm, tollen) | 28 | 0% | 0% | 17% | 90% | 99% | 15.87 | 82% | costs the smart player too little |
-| shards: sentrychoir (sera) | 22 | 13% | 4% | 32% | 58% | 92% | 12.65 | 48% | not won often enough by thought alone; pressing Attack wins too often |
+| reef: overgraft (sera) | 22 | 0% | 3% | 89% | 88% | 100% | 17.93 | 48% | the plain player wins too often |
+| reef: overgraft (sera, odalys) | 24 | 0% | 5% | 53% | 82% | 97% | 6.77 | 66% |  |
+| reef: overgraft (sera, linnet, ilm) | 24 | 0% | 0% | 55% | 94% | 99% | 6.69 | 93% | costs the smart player too little |
+| reef: overgraft (sera, linnet, odalys, ilm) | 26 | 0% | 1% | 41% | 95% | 100% | 12.18 | 77% |  |
+| reef: overgraft (sera, tollen) | 24 | 1% | 9% | 47% | 100% | 100% | 6.03 | 78% |  |
+| reef: overgraft (sera, odalys, tollen) | 26 | 0% | 0% | 36% | 95% | 99% | 9.79 | 75% |  |
+| reef: overgraft (sera, linnet, ilm, tollen) | 26 | 0% | 1% | 19% | 91% | 99% | 6.92 | 82% | costs the smart player too little |
+| reef: overgraft (sera, linnet, odalys, ilm, tollen) | 28 | 0% | 0% | 26% | 96% | 99% | 15 | 80% |  |
+| shards: sentrychoir (sera) | 22 | 23% | 7% | 42% | 68% | 92% | 11.49 | 48% | pressing Attack wins too often |
 | shards: sentrychoir (sera, odalys) | 24 | 0% | 0% | 60% | 83% | 98% | 6.07 | 55% |  |
 | shards: sentrychoir (sera, linnet, ilm) | 24 | 0% | 0% | 38% | 75% | 97% | 13.49 | 77% |  |
 | shards: sentrychoir (sera, linnet, odalys, ilm) | 26 | 0% | 0% | 28% | 93% | 100% | 8.93 | 77% |  |
@@ -200,7 +200,7 @@ The islands can be sailed in any order, so each island's fights are played for e
 | choir: voices (sera, bryn, linnet, odalys, ilm, wren) | 30 | 0% | 0% | 41% | 99% | 99% | 3.58 | 65% |  |
 | choir: drowned + drowned + drowned (sera, bryn, linnet, ilm, wren) | 30 | 0% | 1% | 82% | 100% | 100% | 4.09 | 93% |  |
 | choir: echo + drowned + drowned (sera, bryn, linnet, ilm, wren) | 30 | 0% | 2% | 85% | 92% | 100% | 4.81 | 84% |  |
-| choir: vespera2 (sera, bryn, linnet, ilm, wren) | 30 | 0% | 0% | 13% | 100% | 100% | 7.33 | 83% | costs the smart player too little |
+| choir: vespera2 (sera, bryn, linnet, ilm, wren) | 30 | 0% | 0% | 17% | 100% | 100% | 7.55 | 83% | costs the smart player too little |
 | choir: voices (sera, bryn, linnet, ilm, wren) | 30 | 0% | 0% | 24% | 98% | 99% | 3.55 | 68% |  |
 | choir: drowned + drowned + drowned (sera, bryn, linnet, odalys, wren) | 30 | 0% | 2% | 96% | 100% | 100% | 4.08 | 81% |  |
 | choir: echo + drowned + drowned (sera, bryn, linnet, odalys, wren) | 30 | 0% | 2% | 78% | 100% | 100% | 5.41 | 90% |  |
@@ -324,7 +324,7 @@ The errands' own fights:
 
 ## What is still outside its band
 
-31 of 804 fights. 20 of them only cost the smart player less than they should. 2 are held where they are by decision (the Court and the Sentry Choir). The other 9:
+30 of 804 fights. 19 of them only cost the smart player less than they should. 2 are held where they are by decision (the Court and the Sentry Choir). The other 9:
 
 | fight | level | masher | careless | plain | thought alone | smart | rounds | health kept | |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -334,33 +334,33 @@ The errands' own fights:
 | road: wilds: mudmourner | 9 | 10% | 68% | 100% | 100% | 100% | 5.62 | 98% | careless play wins too often |
 | sea: kiln: smokewife + embercrow (sera) | 22 | 35% | 21% | 76% | 97% | 100% | 9.96 | 44% | costs the smart player too much |
 | sea: registry: register (sera) | 22 | 3% | 3% | 88% | 73% | 95% | 7.57 | 38% | the plain player wins too often |
-| sea: reef: overgraft (sera) | 22 | 10% | 21% | 43% | 9% | 96% | 14.13 | 49% | not won often enough by thought alone; careless play wins too often; pressing Attack wins too often |
-| sea: shards: sentrychoir (sera) | 22 | 13% | 4% | 32% | 58% | 92% | 12.65 | 48% | not won often enough by thought alone; pressing Attack wins too often |
+| sea: reef: overgraft (sera) | 22 | 0% | 3% | 89% | 88% | 100% | 17.93 | 48% | the plain player wins too often |
+| sea: shards: sentrychoir (sera) | 22 | 23% | 7% | 42% | 68% | 92% | 11.49 | 48% | pressing Attack wins too often |
 | sea: first: firstname (sera, bryn, linnet, wren) | 90 | 0% | 0% | 1% | 36% | 99% | 15.01 | 70% | not won often enough by thought alone |
 
 ## Every move, made
 
-Counted across every player: 92 different skills and spells were used, the least used 1,713 times. Every thing in the pack was used, every way of standing Together, the lantern turned up, down and fed, names said and names burned, guards, switches, and blows turned aside in time.
+Counted across every player: 96 different skills and spells were used, the least used 1,694 times. Every thing in the pack was used, every way of standing Together, the lantern turned up, down and fed, names said and names burned, guards, switches, and blows turned aside in time.
 
 | move | times |
 | --- | --- |
-| attack | 9,975,121 |
-| switch | 4,905,326 |
-| guard in time | 3,630,278 |
-| item: tonic | 3,023,755 |
-| together: break | 2,672,392 |
-| name: said | 2,214,800 |
-| lantern: up | 1,598,518 |
-| together: mend | 807,167 |
-| defend | 522,039 |
-| item: ether | 420,540 |
-| lantern: down | 348,176 |
-| together: unravel | 341,321 |
-| item: draught | 331,226 |
-| item: salt | 330,054 |
-| item: oil | 307,153 |
-| lantern: feed | 278,774 |
-| together: shield | 246,962 |
-| together: light | 231,262 |
-| name: burned | 50,617 |
-| flee | 747 |
+| attack | 9,994,363 |
+| switch | 4,902,873 |
+| guard in time | 3,585,055 |
+| item: tonic | 3,022,040 |
+| together: break | 2,664,556 |
+| name: said | 2,216,786 |
+| lantern: up | 1,598,822 |
+| together: mend | 799,148 |
+| defend | 521,986 |
+| item: ether | 418,579 |
+| lantern: down | 348,782 |
+| together: unravel | 335,524 |
+| item: salt | 331,368 |
+| item: draught | 329,003 |
+| item: oil | 305,078 |
+| lantern: feed | 279,504 |
+| together: shield | 242,224 |
+| together: light | 226,377 |
+| name: burned | 51,747 |
+| flee | 797 |

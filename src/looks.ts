@@ -159,6 +159,11 @@ const PARTY: Record<string, Look> = {
   weirSong: L('song', teal, '~', frost, true),
   scattering: L('gust', ember, '.', dust, true),
   griefJar: L('spray', rose, 'o', plum, true),
+  // The Book of Returned Names, and the Hour-Keeper's chime (side stories).
+  givenBack: L('mend', gold, '*', bone, true),
+  remembered: L('flare', bone, '|', gold, true),
+  firstLight: L('flare', paper, '*', gold, true),
+  theHour: L('nova', brass, 'O', bone, true),
 };
 
 /** Creatures, by move name. */

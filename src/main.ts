@@ -19,7 +19,6 @@ import {
   EncounterId,
   ELEMENT_INK,
   FOES,
-  HEROES,
   HeroKey,
   PROLOGUE,
   Skill,
@@ -31,14 +30,14 @@ import { Walk } from './walk';
 import { Gallery } from './gallery';
 import { bookAt, drawReadingBook } from './book';
 import { drawInsert, namePlate } from './portraits';
-import { aubelGoesOut, tollhouseHall, tollhouseBenedek, tollhouseLedger, tollhouseSeedling, shoalSeedling, courtOffers, maudAtHerWindow, nightArm, nightGlass, nightKnot, nightStew, nightTallies, nightWithLinnet, nightBell } from './scenes';
+import { aubelGoesOut, tollhouseHall, tollhouseBenedek, tollhouseLedger, tollhouseSeedling, shoalSeedling, courtOffers, maudAtHerWindow, nightArm, nightGlass, nightKnot, nightStew, nightTallies, nightWithLinnet, nightBell, lastHourClimb, lastHourVision, lastHourChime } from './scenes';
 import type { SceneSpec } from './walk';
 import { Explore, UnderState, restoreUnderSeen, underSeen } from './explore';
-import { Dive, DiveKind } from './dive';
-import { NAMES, fateOf, learn, ledgerSnapshot, restoreLedger, setFate } from './ledger';
+import { Dive, DiveKind, Relight } from './dive';
+import { BOOK_PAGES, NAMES, fateOf, learn, ledgerSnapshot, restoreLedger, returnedCount, setFate } from './ledger';
 import { DARK_BORN as DARK_SET, GOALS, GOAL_COST, GOAL_LABEL, Goal, LANTERN_X, hazardFor, pairName, teamDesc } from './tactics';
 import { PRESETS, weather } from './weather';
-import { ENCOUNTER_PLACE, PLACES, cellAt, climateOf, world } from './world';
+import { ENCOUNTER_PLACE, PLACES, WORLD_H, WORLD_W, cellAt, climateOf, world } from './world';
 import { Vista, drawFooting, drawVista } from './backdrops';
 import { atlas, atlasKey, drawAtlas } from './atlas';
 import { BarkKind, MAP_TALK, NARRATOR, PERSONAS, bark } from './personality';
@@ -46,7 +45,7 @@ import { ACT_ONE_STOCK, TAMSIN_STOCK, GEAR, REWARD, canWear, diff, equipPiece, e
 import type { HeroKey as Hero } from './data';
 import { ITEMS as ALL_ITEMS } from './data';
 import { Material, Room, Surface, TrackId, Weapon, audio, trackShapes } from './audio';
-import { SLOTS, SaveData, WalkSnap, latestSlot, readSlot, slotLabel, writeSlot } from './save';
+import { AUTO, SLOTS, SaveData, WalkSnap, latestSlot, readSlot, slotLabel, writeSlot } from './save';
 import type { FolkStyle, PoseBlend } from './fine';
 import { env, wrenGlass } from './fine';
 import { COLS, INK, NO_BG, PALETTE_HEX, ROWS, Screen, bayerAt, toScript } from './render';
@@ -137,6 +136,11 @@ function startDive(): void {
     startUnder('drowned');
     return;
   }
+  // The Last Hour: the Clock Tower stands out of the sea; it is climbed, not dived.
+  if (c.landmark === 'clock' && storyFlags.has('ch15') && !storyFlags.has('lasthour')) {
+    startLastHour();
+    return;
+  }
   // Chapter 17 is a dive: down the rope into the air the Registry's glass roof still holds.
   if (c.name === 'The Drowned Registry' && !storyFlags.has('ch17')) {
     startRegistry();
@@ -147,11 +151,86 @@ function startDive(): void {
   // What is down there to bring up, once: more at a named place than under an empty road.
   const marks = storyFlags.has(key) ? 0 : (kind === 'road' || kind === 'deep' ? 12 : 30) + ((journey.x * 7 + journey.y * 13) % 5) * 6;
   // Tamsin's Ledger: the jar she sold on is on a shelf under Ashby Rood.
-  const quest = storyFlags.has('tamsin:ledger') && !storyFlags.has('tamsin:jar') && journey.x === ASHBY_ROOD[0] && journey.y === ASHBY_ROOD[1]
+  diveQuest = storyFlags.has('tamsin:ledger') && !storyFlags.has('tamsin:jar') && journey.x === ASHBY_ROOD[0] && journey.y === ASHBY_ROOD[1] ? 'jar' : null;
+  // Relighting Vell, all forty-one lit: Aubel's workshop, and what she left on the bench.
+  if (journey.x === PLACES.row.x && journey.y === PLACES.row.y && storyFlags.has('relit:all') && !storyFlags.has('shade')) diveQuest = 'shade';
+  const quest = diveQuest === 'jar'
     ? ['On a shelf that is still a shelf: one of Tamsin’s jars, with the stopper out. Nothing in it but the sea.', 'Under it, a ferry ticket. The fare is a name. The widow had one to spare that wasn’t hers.', 'Sera takes the jar and the ticket up with her, if she gets up.']
-    : [];
-  dive = new Dive(kind, c.name, marks, 0.7 + inv.light / 100, quest);
+    : diveQuest === 'shade'
+      ? ['Lampwrights’ Row, and at the end of it a lamp over a door, lit. Nobody cut a name into this one. It came on by itself the night the forty-first street was lit.', 'Aubel’s workshop. The water has not touched the bench. On it, where she left it, a blade with a lamp-shade for a guard, the shade cut with every name on the Row.', 'Aubel’s Shade. Sera takes it up with her, if she gets up.']
+      : [];
+  dive = new Dive(kind, c.name, marks, 0.7 + inv.light / 100, quest, relightAt(journey.x, journey.y));
   go('dive');
+}
+
+/** What a dive lit on a street of Vell, kept; and a line for the note if it was anything. */
+function relightDone(d: Dive): string {
+  if (!d.relight) return '';
+  const x = journey.x;
+  const y = journey.y;
+  const before = streetLit(x, y);
+  if (d.cut <= before) return '';
+  for (let n = 1; n <= d.cut; n++) storyFlags.add(`relit:${x},${y}:${n}`);
+  if (d.cut < 3) return `${d.relight.street} has ${d.cut} of its three lamps lit, under the water.`;
+  // A street lit again: the Lantern remembers it.
+  lightBy(4);
+  const n = streetsLit();
+  if (n >= 41) {
+    storyFlags.add('relit:all');
+    return `${d.relight.street} is lit. That is all forty-one, the way the city was from the top of the Clock Tower. Over Lampwrights’ Row, something else has come on.`;
+  }
+  return `${d.relight.street} is lit. ${n} of forty-one streets.`;
+}
+
+/** The Last Hour (side story): wind the drowned clock all the way round; the hour Vell fell; the Hour-Keeper's chime. */
+function startLastHour(): void {
+  const party = rosterNow().filter((k) => k !== 'sera') as HeroKey[];
+  playScene(lastHourClimb(party), () =>
+    playScene(lastHourVision(), () =>
+      playScene(lastHourChime(party), () => {
+        storyFlags.add('lasthour');
+        if (!(inv.spells.sera ?? []).includes('t_hour')) inv.spells.sera = [...(inv.spells.sera ?? []), 't_hour'];
+        journey.mode = 'map';
+        journey.note = 'Back aboard. Behind the Quiet the Clock Tower strikes the hour, the right one. (Sera has learned The Hour.)';
+        go('journey');
+      }),
+    ),
+  );
+}
+
+/** Which side story's thing is down there this dive, if any. */
+let diveQuest: 'jar' | 'shade' | null = null;
+
+/**
+ * Relighting Vell (side story): the forty-one streets that were still lit the night Vell fell (the Clock Tower,
+ * Chapter 5: "Forty-one streets lit"), as cells of Drowned Vell, and the names Linnet copied for their lamps.
+ * It opens once Linnet is found again with her ledger (Chapter 17); Aubel's knife has been Sera's since the Oil Market.
+ */
+let streetsCache: Array<[number, number]> | null = null;
+function vellStreets(): Array<[number, number]> {
+  if (streetsCache) return streetsCache;
+  const cells: Array<[number, number, number]> = [];
+  for (let y = 0; y < WORLD_H; y++) {
+    for (let x = 0; x < WORLD_W; x++) {
+      const c = cellAt(x, y, 3);
+      if (c.region !== 'vell' || c.name !== 'Drowned Vell' || c.landmark) continue;
+      cells.push([x, y, c.seed]);
+    }
+  }
+  cells.sort((a, b) => a[2] - b[2]);
+  streetsCache = cells.slice(0, 41).map(([x, y]) => [x, y]);
+  return streetsCache;
+}
+const relightOpen = (): boolean => storyFlags.has('ch15') && storyFlags.has('found:linnet') && storyFlags.has('knife');
+const streetLit = (x: number, y: number): number => [3, 2, 1].find((n) => storyFlags.has(`relit:${x},${y}:${n}`)) ?? 0;
+const streetsLit = (): number => vellStreets().filter(([x, y]) => streetLit(x, y) >= 3).length;
+const LAMP_FIRST = ['Ada', 'Bel', 'Cass', 'Edda', 'Fen', 'Garret', 'Hal', 'Isolde', 'Jory', 'Kit', 'Lark', 'Maren', 'Nell', 'Orrin', 'Perrin', 'Quin', 'Rosa', 'Saul', 'Tilda', 'Ulf', 'Vida', 'Wat', 'Yara', 'Zell'];
+const LAMP_LAST = ['Ashby', 'Brack', 'Coe', 'Dunmore', 'Ellery', 'Fisk', 'Greaves', 'Hollin', 'Ives', 'Lacey', 'Marsh', 'Nettle', 'Oddie', 'Penn', 'Rooke', 'Sallow', 'Thorne', 'Vane', 'Wick', 'Yeo'];
+function relightAt(x: number, y: number): Relight | null {
+  if (!relightOpen() || !vellStreets().some(([sx, sy]) => sx === x && sy === y)) return null;
+  const name = (k: number): string => `${LAMP_FIRST[(x * 7 + y * 13 + k * 5) % LAMP_FIRST.length]} ${LAMP_LAST[(x * 11 + y * 3 + k * 7) % LAMP_LAST.length]}`;
+  const was = cellAt(x, y, 1).name;
+  return { street: was.charAt(0).toUpperCase() + was.slice(1), names: [name(0), name(1), name(2)], lit: streetLit(x, y) };
 }
 
 /** The walk a dive was made from (Chapter 19), to go back to. */
@@ -170,10 +249,24 @@ function finishDive(): void {
     go('walk');
     return;
   }
+  // Relighting Vell: what was lit on the bottom stays lit, whether or not she got up.
+  const relit = relightDone(dive);
   if (dive.out === 'hauled') {
     lightBy(-8);
     journey.note = 'The light goes. Pell hauls her up by the rope, hand over hand, and says nothing about it.';
-  } else if (dive.questUp && !storyFlags.has('tamsin:jar')) {
+    if (relit) journey.note += ` Below the Quiet, ${relit}`;
+  } else if (relit) {
+    if (dive.found && dive.marks) {
+      inv.marks += dive.marks;
+      storyFlags.add(`dive:${journey.x},${journey.y}`);
+    }
+    journey.note = `Back aboard. ${relit}`;
+  } else if (dive.questUp && diveQuest === 'shade') {
+    storyFlags.add('shade');
+    inv.pack.push('sera_shade');
+    audio.sfx('save');
+    journey.note = 'Back aboard, with Aubel’s Shade across her knees. Linnet reads every name on the guard aloud, all forty-one streets of them. (In the pack: Aubel’s Shade.)';
+  } else if (dive.questUp && diveQuest === 'jar') {
     storyFlags.add('tamsin:jar');
     if (dive.marks) {
       inv.marks += dive.marks;
@@ -971,6 +1064,8 @@ function roomFor(to: Scene): Room {
 function applyScene(to: Scene): void {
   scene = to;
   syncWorld();
+  // Back on the road or the map: the game keeps a save of its own, so a closed tab loses nothing past the last chapter.
+  if (to === 'journey' || to === 'map') autosave();
   audio.setRoom(roomFor(to));
   audio.surface = to === 'explore' ? 'wet' : 'stone';
   // The company draws as the fight opens (a beat in, once the screen has turned).
@@ -1212,8 +1307,24 @@ function startGlassOrchard(): void {
 
 /** Chapter 13: the Bellwold, where every name is rung; Tollen joins; Ilm tells it all under the Ever-Bell. */
 /** What the story's flags mean for the world outside the story: the Flood on the map, the Quiet, and what Sera has lost. */
+/** The Book of Returned Names: Sera learns from it at ten pages, at twenty, and when it is full. */
+const BOOK_GIFTS: Array<[number, string, string]> = [
+  [10, 't_givenback', 'Ten pages in the Book of Returned Names. Sera has learned Given Back.'],
+  [20, 't_remembered', 'Twenty pages in the Book of Returned Names. Sera has learned Remembered.'],
+  [BOOK_PAGES, 't_firstlight', 'The Book of Returned Names is full. Sera has learned First Light.'],
+];
+function bookSync(): void {
+  const n = returnedCount();
+  for (const [at, id, line] of BOOK_GIFTS) {
+    if (n < at || (inv.spells.sera ?? []).includes(id)) continue;
+    inv.spells.sera = [...(inv.spells.sera ?? []), id];
+    toast(line);
+  }
+}
+
 let seaOn = false;
 function syncWorld(): void {
+  bookSync();
   const sea = storyFlags.has('ch15');
   if (sea) world.act = 3;
   else if (seaOn) world.act = 1;
@@ -1224,7 +1335,7 @@ function syncWorld(): void {
   const been = islesDone();
   gaps.skills = sea && !storyFlags.has('ch20') ? (been >= 3 ? 0 : been >= 1 ? 1 : 2) : 0;
   // The Lantern's cap comes back by the islands too, and all of it the night it flares over a salt-box (Chapter 20).
-  gaps.cap = sea && !storyFlags.has('ch20') ? Math.min(100, 50 + been * 10) : 100;
+  gaps.cap = sea && !storyFlags.has('ch20') ? Math.min(100, 50 + been * 10 + streetsLit()) : 100;
   gaps.ilm = sea && !storyFlags.has('found:ilm');
   if (inv.light > gaps.cap) inv.light = gaps.cap;
   // The Kiln Island can always be landed on; the Tollhouse only while Tamsin's jar has led there.
@@ -1255,6 +1366,9 @@ function syncWorld(): void {
   if (sea && storyFlags.has('ch23')) wants.push([PLACES.edge.x, PLACES.edge.y]);
   if (page) wants.push([PLACES.tollhouse.x, PLACES.tollhouse.y]);
   else if (sea && storyFlags.has('reg:benedek') && !storyFlags.has('ch17')) wants.push([PLACES.quire.x, PLACES.quire.y]);
+  if (storyFlags.has('relit:all') && !storyFlags.has('shade')) wants.push([PLACES.row.x, PLACES.row.y]);
+  if (sea && !storyFlags.has('lasthour')) wants.push([PLACES.clock.x, PLACES.clock.y]);
+  journey.streets = relightOpen() ? vellStreets().map(([x, y]) => [x, y, streetLit(x, y)] as [number, number, number]) : [];
   if (seedAt('seed:kiln')) wants.push([PLACES.kilnhold.x, PLACES.kilnhold.y]);
   if (seedAt('seed:toll')) wants.push([PLACES.tollhouse.x, PLACES.tollhouse.y]);
   if (seedAt('seed:shoal')) wants.push([PLACES.everbell.x, PLACES.everbell.y]);
@@ -1883,14 +1997,12 @@ function update(dt: number): void {
   }
 
   const input = keys.splice(0);
-  let anyKey = false;
   for (const k of input) {
     if (tr) break;
     if (k === 'still' && scene !== 'atlas') {
       still = !still;
       continue;
     }
-    anyKey = true;
     if (overlay) {
       overlayKey(k);
       continue;
@@ -2527,7 +2639,7 @@ function overlayKey(k: string): void {
       overlay = null;
       go('map');
     }
-    else if (pick.label === 'SAVE') overlay = { kind: 'slots', mode: 'save', sel: Math.max(0, latestSlot()), back: 'pause' };
+    else if (pick.label === 'SAVE') overlay = { kind: 'slots', mode: 'save', sel: latestSlot() >= 0 && latestSlot() < SLOTS ? latestSlot() : 0, back: 'pause' };
     else if (pick.label === 'LOAD') overlay = { kind: 'slots', mode: 'load', sel: Math.max(0, latestSlot()), back: 'pause' };
     else if (pick.label.startsWith('SOUND')) audio.toggleMute();
     else if (pick.label === 'HOW TO PLAY') {
@@ -2542,8 +2654,10 @@ function overlayKey(k: string): void {
     }
     return;
   }
-  if (k === 'up') overlay.sel = (overlay.sel + SLOTS - 1) % SLOTS;
-  if (k === 'down') overlay.sel = (overlay.sel + 1) % SLOTS;
+  // Loading can also take the game's own save; saving can't write over it.
+  const rows = overlay.mode === 'load' ? SLOTS + 1 : SLOTS;
+  if (k === 'up') overlay.sel = (overlay.sel + rows - 1) % rows;
+  if (k === 'down') overlay.sel = (overlay.sel + 1) % rows;
   if (k === 'up' || k === 'down') audio.sfx('move');
   if (k === 'cancel') {
     overlay = overlay.back === 'pause' ? { kind: 'pause', sel: 0 } : null;
@@ -2564,6 +2678,17 @@ function overlayKey(k: string): void {
     loadSlot(overlay.sel);
   }
 }
+
+/** The game's own save, written quietly; never over a player's slot. */
+function autosave(): void {
+  if (!storyFlags.size && !saved.size) return;
+  writeSlot(AUTO, currentSave());
+}
+
+// Put away mid-road (a phone locked, a tab closed): keep where the company stood.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && (scene === 'journey' || scene === 'map')) autosave();
+});
 
 function currentSave(): SaveData {
   const base = { v: 1 as const, when: Date.now(), saved: [...saved], story: [...storyFlags], inv: JSON.parse(JSON.stringify(inv)), ledger: ledgerSnapshot(), journey: journey.snapshot(), underSeen: underSeen() };
@@ -2626,7 +2751,8 @@ function drawOverlay(): void {
   const title = overlay.mode === 'save' ? 'SAVE' : 'LOAD';
   screen.window(18, 14, 124, 26, title);
   screen.text(22, 17, overlay.mode === 'save' ? 'Choose a slot to save into. Saves are kept in this browser.' : 'Choose a save to load.', INK.slate);
-  for (let i = 0; i < SLOTS; i++) {
+  const rows = overlay.mode === 'load' ? SLOTS + 1 : SLOTS;
+  for (let i = 0; i < rows; i++) {
     const y = 21 + i * 4;
     const on = i === overlay.sel;
     const d = readSlot(i);
@@ -2634,10 +2760,10 @@ function drawOverlay(): void {
       screen.fill(21, y - 1, 118, 3, INK.ink);
       screen.set(20, y, Math.sin(t * 7) > -0.4 ? '>' : ' ', INK.gold);
     }
-    screen.text(23, y, `SLOT ${i + 1}`, on ? INK.gold : INK.brass);
+    screen.text(23, y, i === AUTO ? 'AUTO' : `SLOT ${i + 1}`, on ? INK.gold : INK.brass);
     screen.text(33, y, slotLabel(d), d ? (on ? INK.paper : INK.ink) : INK.dust);
   }
-  screen.text(22, 36, 'Z  choose     X  back', INK.dust);
+  screen.text(22, 37, 'Z  choose     X  back', INK.dust);
 }
 
 function tabLength(): number {
@@ -5253,10 +5379,8 @@ function drawEntry(e: Entry, x: number, w: number): number {
   if (e.names?.length) {
     y += screen.paragraph(x, y, w, `IT WAS SOMEONE: ${e.names.join(', ')}. Read the name off it in the light.`, INK.sage);
   }
-  entryBottom = y;
   return y;
 }
-let entryBottom = 0;
 
 /** Fight any boss from the codex, at the strength the party would have by then. */
 function endRehearsal(): void {
@@ -5609,7 +5733,8 @@ if (debugHook) {
     menuState: () => ({ menu, sel }),
     journey: () => journey,
     /** What became of a name, as the ledger has it. */
-    fate: (id: string) => fateOf(id),
+    fate: (id: string, set?: 'held' | 'kept' | 'given' | 'let') => (set ? setFate(id, set) : fateOf(id)),
+    book: () => returnedCount(),
     rosterNow: () => rosterNow(),
     nightsSeen: () => nightsSeen(),
     rehearse: (id: string) => rehearse(id),
@@ -5675,6 +5800,7 @@ if (debugHook) {
       cinderRoundAt = -Infinity;
     },
     startDive: () => startDive(),
+    streets: () => vellStreets(),
     /** The First Name side story, straight down the clear water. */
     firstName: () => startFirstName(),
     chapter: (n: number) => (n === 2 ? startFare() : n === 5 ? startTower() : n === 7 ? startLeaving() : n === 8 ? startReedways() : n === 9 ? startDowns() : n === 10 ? startSaltmere() : n === 11 ? startGlassOrchard() : n === 12 ? startQuire() : n === 19 ? startShards() : n === 24 ? startEdge() : n === 23 ? startInkSea() : n === 22 ? startChoir() : n === 21 ? startStill() : n === 20 ? startClear() : n === 18 ? startReef() : n === 17 ? startRegistry() : n === 16 ? startKilnIsland() : n === 15 ? startShoal() : n === 14 ? startBreaking() : n === 13 ? startBellwold() : startChapterOne()),

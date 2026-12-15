@@ -234,8 +234,6 @@ const MAUD: FolkStyle = { coat: INK.slate, trim: INK.lilac, head: 'shawl', prop:
 const DACE: FolkStyle = { coat: INK.dust, trim: INK.lilac, head: 'cap', hair: INK.brass, prop: 'lamps' };
 const PEW_A: FolkStyle = { coat: INK.teal, trim: INK.sage, head: 'cap', hair: INK.slate, prop: 'none' };
 const PEW_B: FolkStyle = { coat: INK.rose, trim: INK.ember, head: 'bun', hair: INK.plum, prop: 'none' };
-const FERRY: FolkStyle = { coat: INK.panel, trim: INK.slate, head: 'hood', prop: 'pole' };
-
 const STREETS: Record<StreetId, Street> = {
   // Chapter 24: the Sea's Edge, and (after Bloom) the delta a year later.
   edge: {
@@ -2086,10 +2084,6 @@ export class Walk {
 
   /** The Tollhouse inside: every fare ever paid, pinned to the walls in no order. None of it is meant to be read. */
   private drawTollhouse(s: Screen, t: number, cam: number): void {
-    const h = (a: number, b: number): number => {
-      const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
-      return v - Math.floor(v);
-    };
     // Slips pinned in rows on dark plank, every one a fare. Lit by one lamp in the middle: near it they're bone,
     // further off dust, then slate; the far corners are dark.
     const lampX = 80 - cam;
@@ -2370,11 +2364,6 @@ export class Walk {
   /** A cutscene's people, among the company. */
   private drawFigures(s: Screen, cam: number, t: number): void {
     // Cells drawn over the street must clear its fine print, or the dots of the houses show through.
-    const cell = (x: number, y: number, ch: string, ink: number): void => {
-      if (x < 0 || x >= COLS) return;
-      s.g[y * COLS + x] = 0;
-      s.set(x, y, ch, ink, INK.ink);
-    };
     for (const f of this.figures) {
       const x = f.x - cam;
       if (x < -20 || x > COLS + 4) continue;
@@ -8062,7 +8051,6 @@ export class Walk {
   }
 
   private bellTalk(id: string): void {
-    const o = !this.odalysAway;
     if (this.bellStage >= 120) return this.edgeTalk(id);
     if (this.bellStage >= 110) return this.firstTalk(id);
     if (this.bellStage >= 100) return this.inkTalk(id);

@@ -53,7 +53,7 @@ Built since: Chapter 16, the Kiln Island (Odalys rejoins, or doesn't), the islan
 - [x] Wick-men; the Wick-mother healing them; radiant makes Sera's lamp gutter; Name after three rounds; "Aubel."
 - [x] "Oh. There it is. It suits you." is a scene with Aubel's portrait when she is given her name, before the Knife's page.
 - [x] **The Lampwright's Knife** as the fight's reward: its own page after the Oil Market ("Her knife, in the ash."), the close-up of the knife on the shade, the flag `knife`.
-- [ ] The Book of Returned Names opens here (see side stories).
+- [x] The Book of Returned Names opens here (see side stories).
 
 ### Chapter 5: The Clock Tower (3:25 to 3:55)
 - [x] **Why go up.** The Court stays dark until the clock runs (Sentries on the bridges move only on the hour). On the map the tower opens after the Oil Market and the Court after the tower: Ferry Steps, Row, Oil Market, Clock Tower, Court. The map's path runs Steps to tower to Court.
@@ -252,7 +252,7 @@ Wren and Tollen join. The road already crosses this country; each chapter turns 
 - [x] **Pell's secret**: the Ferrymen are the First People who wouldn't be named; the aether can't unmake what was never made. "It's very quiet, child. I wouldn't recommend it."
 - [x] **The Quiet** becomes the ship (2.5). The sea of islands opens.
 - [x] "I can't hold all of it. I can hold them."
-- [ ] Opens side stories: Relighting Vell, The Last Hour.
+- [x] Opens side stories: Relighting Vell (once Linnet is found), The Last Hour.
 
 ### Chapter 16: The Kiln Island (open, about 1:30) · an ash-pale day, no wind
 - [x] The Downs as an island of standing stones (built: `Walk.kilnIsle`, street `kilnisle`, the Bellwold's walk mode at `bellStage` 30; landed on by sailing the Quiet into it, `Journey.isles`); the Ashbinders burning everyone the sea brings in, the fading living too (the line, the Ashbinder with the slate, the man who is "not using it"; thin figures).
@@ -370,12 +370,12 @@ Each is a full ending with its own credits; Bloom is the intended one; none is a
 
 ## 7. Side stories (about 8 to 10 hours)
 
-- [ ] **Relighting Vell** (opens Ch 15, 2:00): dive drowned Vell's streets; cut names into dead lamps with Aubel's knife and Linnet's ledger, street by street; each street raises Sera's Lantern cap; all 41 restores Aubel's workshop. Reward: Aubel's Shade (Sera's ultimate weapon). Needs: the dive, drowned versions of the prologue streets, a 41-street tracker on the map.
-- [~] **The Book of Returned Names** (opens Ch 4, runs all game, 1:30): naming foes is built; the Book isn't. Build: a page per foe kind and person, where what they lost is found (lamps, stones, the Tollhouse wall), the count, a radiant skill for each 10 returned, First Light for the full book.
+- [x] **Relighting Vell** (built): the forty-one streets lit the night Vell fell (`vellStreets()`, cells of Drowned Vell), marked on the sea as lamps (`journey.streets`); a dive on one (`Dive.relight`) cuts Linnet's names into its three lamps with Aubel's knife, on the held breath, kept even if hauled (`relit:x,y:n`); each street fills the Lantern and, before Ch 20, raises its cap by one; the forty-first lights Aubel's door, and a dive on the Row brings up Aubel's Shade (`sera_shade`, `shade`). Changed in the building: it opens when Linnet is found with her ledger (Ch 17), and the 41 are streets of three lamps each.
+- [x] **The Book of Returned Names** (built): a page per foe given its own name back (`returnedCount()`, thirty pages of thirty-one names), the count on the road's and sea's panel and in the ledger; Given Back at ten, Remembered at twenty, First Light for the full book (`bookSync`). Not built: finding what each one lost on lamps, stones and the Tollhouse wall before the fight; the names are still read off the foes in the light.
 - [x] **Tamsin's Ledger** (Ch 16, built): the one line she can't read; the jar under Ashby Rood (a dive with something particular in it, `Dive.quest`); the fare on the Tollhouse wall (a landing, `tollhouseLedger`); "Posy"; she pours out the grief jar. Reward: the Jar of Grief leaves her shop, and the Empty Jar and A Lullaby Name are put out (`tamsin:done`). Changed in the building: three places (the island, the drowned hamlet, the Tollhouse) rather than three islands, because only one island is open.
 - [x] **Cinder's Name** (Ch 16, built): the Nameburnt's fire on the island afterwards; one fight; the name tied to the one thing each of four still does every day; a night away; the morning without the lantern. `cinder:held`; her name plate reads AMA. Reward: the raiders join the Ch 22 fight in full (the flag is kept for it).
 - [x] **Glass Seedlings** (Ch 18 if released, built): three seedlings in the bailing-tin (`seed:have`), planted on the Kiln Island on foot (`seed:kiln`), on the Shoal (`shoalSeedling`, any shore of its island) and at the Tollhouse (`tollhouseSeedling`); the sea marks the three; `seed:done`. Reward: the planted ones are drawn where they were put; `seed:done` is kept for the line in every ending. Changed in the building: three places, the ones that can be landed on so far, rather than every island.
-- [ ] **The Last Hour** (Ch 15, 0:30): climb the drowned Clock Tower (Chapter 5's tower under water) and restart it fully; it replays the hour Vell fell from outside the Court: Vespera's lips shape Mother. Reward: lore; the Hour-Keeper's chime as a summon.
+- [x] **The Last Hour** (built): the Clock Tower marked on the sea from Ch 15, climbed instead of dived (`startLastHour`); three scenes (`lastHourClimb`, `lastHourVision`, `lastHourChime`): the clock wound all the way round, the hour Vell fell seen from the Court's doors, Mother; the chime as the skill The Hour (`t_hour`, `lasthour`).
 - [x] **The First Name** (after Ch 23, built): sailing back onto the Ink Sea once `first:open` goes down through the clear water (`Walk.firstName`, `bellStage` 110, street `deep`); Pell's story; the threads; the first name curled and breathing; let it sleep, or wake it. Superboss `firstname`: blows alone do half and Together lands in full and more (`Battle.together`), it sleeps every third turn, wakes at half and sings after drawing breath, cannot be named, burn goes out after a turn. Benched at 80, 90 and 99 for the four companies, judged at 90 (`bands.py SUPER`), with a bestiary page. After: held in the lantern (`first:held`) or let go (`first:let`); `first:done`, and the Quiet dives over any open water (`Dive` kind `deep`).
 
 Hooks kept for later, nothing decided: **the Sea's Edge** and **the Unmade Sea**.

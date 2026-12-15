@@ -457,3 +457,84 @@ export function nightBell(company: HeroKey[]): SceneSpec {
     ],
   };
 }
+
+// ------------------------------------------------------------------ The Last Hour (side story)
+
+/**
+ * The Last Hour, I: the drowned Clock Tower, its top five floors standing out of the sea. The company winds the
+ * clock all the way round, and it runs back to the hour Vell fell. Feeling: patience, then held breath.
+ */
+export function lastHourClimb(party: HeroKey[]): SceneSpec {
+  const has = (k: HeroKey): boolean => party.includes(k);
+  return {
+    street: 'tower',
+    light: 'night',
+    x: 150,
+    party,
+    title: 'THE LAST HOUR · THE CLOCK TOWER',
+    music: null,
+    lines: [
+      { quiet: true },
+      { text: 'The Clock Tower stands up out of the sea to its fifth floor. Pell brings the Quiet in under the louvres, and the company climbs in over the sill.' },
+      { text: 'The great wheels are still. Nobody has wound them since the water. The hands stand where they stopped: at the hour Vell went under.' },
+      ...(has('linnet') ? [{ who: 'LINNET', text: 'Two hundred and eleven stairs, last time. (A hundred and forty are under water now.) (I’m not counting those.)', shot: { left: 'sera' as const, right: 'linnet' as const } }] : []),
+      { who: 'SERA', text: 'Last time we made it go. This time we wind it all the way round.', shot: { left: 'sera' } },
+      ...(has('bryn') ? [{ who: 'BRYN', text: 'All the way round to what?', shot: { left: 'sera' as const, right: 'bryn' as const } }] : []),
+      { wait: 1.2 },
+      { text: 'They wind it together. It takes the whole night, a turn of the great key each, and a rest, and another.' },
+      { text: 'At the last turn the escapement lets go. The hands move.' },
+      { wait: 1.6 },
+      { text: 'Not forward.' },
+      { quiet: false },
+    ],
+  };
+}
+
+/** The Last Hour, II: what the clock runs back to. The Court at dusk on the night of the Reading, from the doors. */
+export function lastHourVision(): SceneSpec {
+  return {
+    street: 'court',
+    light: 'dusk',
+    x: 46,
+    party: [],
+    title: 'THE HOUR VELL FELL',
+    music: 'reading',
+    lines: [
+      { quiet: true },
+      { text: 'The hour comes up out of the water the way it went down. The Court of Names at dusk, the evening of the Reading, with every family’s lamp lit on its walls.' },
+      { text: 'This time she is not in her pew. She is in the great doors, looking in, the way the clock saw it from across the square.' },
+      { text: 'There she is in the third row, a novice an hour named. Dace in his good collar. Aubel with her hands in her lap.' },
+      { wait: 1.8 },
+      { text: 'At the lectern a woman in a veil lifts the Reading to begin it.' },
+      { text: 'Before the first name, before she turns it backwards, her lips move once, with no sound.', shot: { right: 'vespera' } },
+      { wait: 2.2 },
+      { text: 'Mother.', shot: { right: 'vespera' } },
+      { wait: 1.6 },
+      { text: 'Then the first name goes out of the first lamp, and the hour is over.' },
+      { quiet: false },
+    ],
+  };
+}
+
+/** The Last Hour, III: back in the loft. The Hour-Keeper's chime comes away in Sera's hand. Feeling: something given. */
+export function lastHourChime(party: HeroKey[]): SceneSpec {
+  const has = (k: HeroKey): boolean => party.includes(k);
+  return {
+    street: 'tower',
+    light: 'dawn',
+    x: 250,
+    party,
+    title: 'THE LAST HOUR · THE BELL LOFT',
+    music: null,
+    lines: [
+      { quiet: true },
+      { text: 'The hands come back round to now, and stop where they should. The tower ticks. Under the sea, the wheels below go on turning in the water.' },
+      { who: 'SERA', text: 'She said goodbye to someone. Before she started.', shot: { left: 'sera', exprL: 'sad' } },
+      ...(has('odalys') ? [{ who: 'ODALYS', text: 'Everyone does, at a pyre. Even the ones who light it.', shot: { left: 'sera' as const, right: 'odalys' as const } }] : has('linnet') ? [{ who: 'LINNET', text: 'Nobody wrote that down. (I’m writing it down.)', shot: { left: 'sera' as const, right: 'linnet' as const } }] : []),
+      { wait: 1.4 },
+      { text: 'Where the Hour-Keeper was welded to the great bell, its chime still hangs by one rivet. It comes away in Sera’s hand, warm, and rings once, very quietly, at the right time.' },
+      { text: 'The Hour: strike it in a fight and the clock comes when it is called.' },
+      { quiet: false },
+    ],
+  };
+}

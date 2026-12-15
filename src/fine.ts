@@ -21,8 +21,6 @@ function hash(x: number, y: number): number {
 }
 
 /** A 4x4 ordered threshold at dot resolution, for gradients inside fine art. */
-const dither = (x: number, y: number, ratio: number): boolean => bayerAt(x, y) < ratio;
-
 /**
  * The air around whoever is being painted. `wind` is the wind across them in their own frame (positive
  * blows toward their back), `flare` is a power gust from their own casting, 0 to 1. Callers set it

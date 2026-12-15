@@ -32,6 +32,22 @@ function bottomLines(kind: DiveKind, name: string): string[] {
   }
 }
 
+/**
+ * Relighting Vell (side story): one of the forty-one streets that were lit the night Vell fell. Linnet copied their
+ * names into her ledger that night; with Aubel's knife Sera cuts them into the street's three lamps, under the sea.
+ */
+export interface Relight {
+  /** The street's name, as it was. */
+  street: string;
+  /** The names Linnet has for its three lamps. */
+  names: [string, string, string];
+  /** How many of the three are lit already. */
+  lit: number;
+}
+
+/** The three lamps of a relit street, by their place along the bottom: either side of her, never behind her. */
+const RELIGHT_LAMPS = [20, 22, 19];
+
 export class Dive {
   /** How far down: 0 at the keel, 1 on the bottom. */
   depth = 0;
@@ -60,7 +76,21 @@ export class Dive {
     private readonly breath = 1,
     /** Something in particular that is down here (a side story's), said after what the place itself shows. */
     private readonly quest: string[] = [],
-  ) {}
+    /** A street of Vell to relight (the side story Relighting Vell), if Sera has the names for it. */
+    readonly relight: Relight | null = null,
+  ) {
+    this.cut = relight?.lit ?? 0;
+  }
+
+  /** Lamps of the street lit, counting those lit on earlier dives. */
+  cut = 0;
+  /** When the last lamp took, for its flare. */
+  private cutAt = -9;
+
+  /** Whether there is a lamp left to cut, and she is on the bottom and has looked. */
+  get canCut(): boolean {
+    return !!this.relight && this.cut < 3 && this.depth > 0.9 && this.looked && !this.reading && !this.out;
+  }
 
   /** Whether the particular thing was found and brought up. */
   get questUp(): boolean {
@@ -71,7 +101,7 @@ export class Dive {
     return this.lineAt < this.lines.length;
   }
 
-  update(dt: number, held: { up: boolean; down: boolean }): void {
+  update(dt: number, held: { up: boolean; down: boolean; left?: boolean; right?: boolean }): void {
     this.t += dt;
     if (this.out || this.reading) return;
     if (held.down) this.depth = Math.min(1, this.depth + dt * 0.2);
@@ -91,9 +121,25 @@ export class Dive {
       if (k === 'confirm' || k === 'cancel') this.lineAt += 1;
       return;
     }
+    if (k === 'confirm' && this.canCut && this.relight) {
+      // A name cut into a dead lamp with Aubel's knife: it takes, and it costs a little of the breath.
+      const name = this.relight.names[this.cut];
+      this.cut += 1;
+      this.cutAt = this.t;
+      this.light = Math.max(0.02, this.light - 0.1);
+      this.lines = [this.cut < 3 ? `The knife goes in easily, as if the post was waiting. ${name}. The lamp takes.` : `${name}. The third lamp takes, and ${this.relight.street} is lit, forty feet down, the way it was the night it went under.`];
+      this.lineAt = 0;
+      return;
+    }
     if (k === 'confirm' && this.depth > 0.9 && !this.looked) {
       this.looked = true;
       this.lines = bottomLines(this.kind, this.name);
+      if (this.relight) {
+        const r = this.relight;
+        this.lines = r.lit >= 3
+          ? [`${r.street}, forty feet down, with its three lamps burning. The fish keep out of the light the way people used to keep out of the rain.`]
+          : [`${r.street}, under the sea: house fronts, and lamps on their brackets, out. She knows whose each one was.`, r.lit ? `${r.lit} of its lamps are lit already, where she cut them. Linnet’s ledger has the rest.` : `Linnet copied this street’s names the night of the Reading, lamp by lamp. Aubel’s knife is in Sera’s belt. There is breath enough, if she is quick.`];
+      }
       if (this.marks > 0) {
         this.lines.push(`Wedged under a stone, a purse the water has not opened: ${this.marks} marks. She takes it up with her, if she gets up.`);
         this.found = true;
@@ -139,7 +185,7 @@ export class Dive {
         return null;
       }
       case 'vell': {
-        // A street: house fronts, and lamps on their brackets, out.
+        // A street: house fronts, and lamps on their brackets, out (or lit again, the side story Relighting Vell).
         const k = ((x % 22) + 22) % 22;
         if (k === 20 && up < 11) return ['|', INK.slate];
         if (k >= 19 && k <= 21 && up >= 11 && up <= 12) return [up === 12 ? '^' : 'O', INK.dust];
@@ -159,6 +205,25 @@ export class Dive {
         return null;
       }
     }
+  }
+
+  /** Which of the street's lit lamps (1-based) a lamp head at this column and height is, or 0. */
+  private litLamp(wx: number, up: number): number {
+    if (this.kind !== 'vell' || !this.relight || up < 11 || up > 12) return 0;
+    const k = ((wx % 22) + 22) % 22;
+    if (k < 19 || k > 21) return 0;
+    const at = RELIGHT_LAMPS.indexOf(Math.floor(wx / 22));
+    return at >= 0 && at < this.cut ? at + 1 : 0;
+  }
+
+  /** Near a lit lamp: its light on the water. */
+  private lampGlow(wx: number, up: number): boolean {
+    if (this.kind !== 'vell' || !this.relight) return false;
+    for (let i = 0; i < this.cut; i++) {
+      const cx = RELIGHT_LAMPS[i] * 22 + 20;
+      if (Math.hypot((wx - cx) / 2, up - 11.5) < 4.2) return true;
+    }
+    return false;
   }
 
   draw(s: Screen, t: number): void {
@@ -190,6 +255,16 @@ export class Dive {
         let ch = ' ';
         let fg: number = INK.panel;
         const b = up <= 22 ? this.bottom(x + 400, up) : null;
+        const lamp = this.litLamp(x + 400, up);
+        if (lamp) {
+          const flare = this.t - this.cutAt < 0.6 && lamp === this.cut;
+          s.set(x, y, b ? b[0] : ' ', flare ? INK.paper : INK.ink, flare || Math.sin(t * 6 + x) > -0.6 ? INK.gold : INK.brass);
+          continue;
+        }
+        if (!b && this.lampGlow(x + 400, up)) {
+          s.set(x, y, hash(x, y + Math.floor(t * 2)) > 0.8 ? '.' : ' ', INK.brass, lit ? INK.slate : INK.panel);
+          continue;
+        }
         if (b) {
           // Solid things: in the light they have their own colour; out of it they are only a darker shape.
           ch = b[0];
@@ -228,8 +303,10 @@ export class Dive {
       s.text(140, 56, Math.sin(t * 5) > 0 ? 'Z  ...' : '', INK.slate);
     } else {
       const onBottom = this.depth > 0.9;
-      s.text(2, 50, `DOWN  go down     UP  climb the rope${onBottom && !this.looked ? '     Z  look' : ''}${this.gone ? '' : '     X  not this time'}`, onBottom && !this.looked ? INK.gold : INK.slate);
-      s.paragraph(2, 53, 128, this.found ? 'She has something in her hand. It only counts if she gets it up the rope.' : 'The light is the breath. Deeper water takes it faster. If it goes out, Pell hauls her up by the rope with nothing.', INK.dust, 2);
+      const cutting = this.canCut;
+      s.text(2, 50, `DOWN  go down     UP  climb the rope${onBottom && !this.looked ? '     Z  look' : cutting ? '     Z  cut a name into the lamp' : ''}${this.gone ? '' : '     X  not this time'}`, (onBottom && !this.looked) || cutting ? INK.gold : INK.slate);
+      const note = this.relight && this.looked ? `${this.relight.street}: ${this.cut} of 3 lamps lit. What is lit stays lit, whether or not she gets up.` : this.found ? 'She has something in her hand. It only counts if she gets it up the rope.' : 'The light is the breath. Deeper water takes it faster. If it goes out, Pell hauls her up by the rope with nothing.';
+      s.paragraph(2, 53, 128, note, INK.dust, 2);
     }
   }
 }
