@@ -36,7 +36,7 @@ import { Explore, UnderState, restoreUnderSeen, underSeen } from './explore';
 import { Dive, DiveKind, Relight } from './dive';
 import { BOOK_PAGES, NAMES, fateOf, learn, ledgerSnapshot, restoreLedger, returnedCount, setFate, setTraced } from './ledger';
 import { BOOK_ORDER, TRACES, countryOf, diveable, pageName, traceCells } from './returned';
-import { DARK_BORN as DARK_SET, GOALS, GOAL_COST, GOAL_LABEL, Goal, LANTERN_X, hazardFor, pairName, teamDesc } from './tactics';
+import { DARK_BORN as DARK_SET, GOALS, GOAL_COST, GOAL_LABEL, Goal, Hazard, LANTERN_X, hazardFor, pairName, teamDesc } from './tactics';
 import { PRESETS, weather } from './weather';
 import { ENCOUNTER_PLACE, PLACES, WORLD_H, WORLD_W, cellAt, climateOf, world } from './world';
 import { Vista, drawFooting, drawVista } from './backdrops';
@@ -586,7 +586,7 @@ function pageCell(e: PointerEvent): { x: number; y: number } {
  *  anywhere else to guard or go on. The header opens the codex. */
 function battleTap(c: { x: number; y: number }): void {
   if (overlay || tr) {
-    keys.push('confirm');
+    keys.push(overlay?.kind === 'lesson' && c.x >= autoHit.x0 && c.x <= autoHit.x1 && c.y >= autoHit.y0 ? 'auto' : 'confirm');
     return;
   }
   if (c.y <= 2) {
@@ -638,6 +638,12 @@ function battleTap(c: { x: number; y: number }): void {
 }
 
 canvas.addEventListener('pointerdown', (e) => {
+  // A card over the page: a click anywhere goes on (on AUTO it also switches Auto), with a mouse as with a finger.
+  if (!isTouch() && overlay?.kind === 'lesson') {
+    const c = pageCell(e);
+    keys.push(scene === 'battle' && c.x >= autoHit.x0 && c.x <= autoHit.x1 && c.y >= autoHit.y0 ? 'auto' : 'confirm');
+    return;
+  }
   // A mouse click on the AUTO switch works without a phone, too.
   if (!isTouch() && scene === 'battle') {
     const c = pageCell(e);
@@ -938,9 +944,17 @@ function standAgain(): void {
   go('battle');
 }
 
+/** Fights begun this session. Each one rolls its own dice: a fight lost and tried again is not the same fight again. */
+let fightsBegun = 0;
+/** A real player's session starts from its own dice too; a test's browser keeps the fixed ones, so tests stay repeatable. */
+const SESSION_DICE = navigator.webdriver ? 0 : Math.floor(Math.random() * 0x7fffff);
+
 function newBattle(): void {
   partyLevel.at = rehearsing ? rehearseLevel : 0;
-  battle = new Battle(0xa17e + saved.size * 7, encounter, rosterNow());
+  // In a test's browser the first fight keeps the old seed (the tests' fights are played as they were); after it,
+  // and always in real play, every fight is new, so a retry, or Auto's same choices, does not meet the same rolls
+  // and lose the same way for ever.
+  battle = new Battle(0xa17e + saved.size * 7 + fightsBegun++ * 7919 + SESSION_DICE, encounter, rosterNow());
   fx.clear();
   deathAt.clear();
   bubbles.clear();
@@ -2644,9 +2658,16 @@ function overlayKey(k: string): void {
   if (!overlay) return;
   if (overlay.kind === 'lesson') {
     // A moment's grace, so a key already on its way (a guard, a confirm) does not close it unread.
-    if ((k === 'confirm' || k === 'cancel') && t - overlay.at > 0.35) {
+    if ((k === 'confirm' || k === 'cancel' || k === 'auto') && t - overlay.at > 0.35) {
       tips.done(overlay.id);
       overlay = null;
+      cardClosedAt = t;
+      // Auto asked for over a card: the card goes, and Auto does what was asked.
+      if (k === 'auto' && scene === 'battle') {
+        const on = autoBattle.toggle();
+        audio.sfx(on ? 'confirm' : 'back');
+        autoT = 0;
+      }
     }
     return;
   }
@@ -5241,6 +5262,11 @@ function lessonLines(id: string): string[] {
 
 /** Lessons waiting to show (one at a time, over whatever is happening, which waits). */
 const lessonQueue: Array<{ id: string; extra?: string }> = [];
+/** With Auto on, a card over a fight goes on by itself after this many seconds: Auto never waits under one for ever. */
+const LESSON_AUTO = 6;
+/** When the last card over a fight closed: the next waits a few seconds, so cards never stack back to back. */
+let cardClosedAt = -99;
+const CARD_GAP = 3;
 function teach(id: string, extra?: string): void {
   if (!tips.due(id) || lessonQueue.some((q) => q.id === id) || (overlay?.kind === 'lesson' && overlay.id === id)) return;
   lessonQueue.push({ id, extra });
@@ -5275,7 +5301,14 @@ function lessonsDue(): void {
   if (scene === 'journey') teach('road');
   if (scene === 'explore') teach('under');
   if (scene === 'gallery') teach('gallery');
-  if (!overlay && lessonQueue.length) {
+  if (overlay?.kind === 'lesson' && scene === 'battle' && autoBattle.on && t - overlay.at > LESSON_AUTO) {
+    tips.done(overlay.id);
+    overlay = null;
+    cardClosedAt = t;
+  }
+  // In a fight, a few seconds of the fight between cards; the card on how to end a boss by its name never waits.
+  const spaced = scene !== 'battle' || t - cardClosedAt > CARD_GAP || lessonQueue[0]?.id === 'bossname';
+  if (!overlay && lessonQueue.length && spaced) {
     const next = lessonQueue.shift()!;
     if (tips.due(next.id)) overlay = { kind: 'lesson', id: next.id, extra: next.extra, at: t };
   }
@@ -5299,7 +5332,8 @@ function drawLesson(o: { id: string; extra?: string }): void {
   const y = Math.max(2, Math.floor((ROWS - h) / 2) - 6);
   screen.window(x, y, w, h, lesson(o.id)?.title ?? '');
   rows.forEach((r, i) => screen.text(x + 3, y + 3 + i, r.text, r.ink));
-  screen.text(x + 3, y + h - 2, isTouch() ? 'TOUCH  go on' : 'Z  go on', INK.brass);
+  const left = scene === 'battle' && autoBattle.on ? Math.max(0, Math.ceil(LESSON_AUTO - (t - (overlay?.kind === 'lesson' ? overlay.at : t)))) : -1;
+  screen.text(x + 3, y + h - 2, `${isTouch() ? 'TOUCH  go on' : 'Z or a click  go on'}${left >= 0 ? `      AUTO goes on in ${left}` : ''}`, INK.brass);
   screen.text(x + w - 44, y + h - 2, 'tips can be turned off in the pause menu', INK.dust);
 }
 
@@ -5723,11 +5757,11 @@ if (debugHook) {
       return { kin: KIN_TUNE, boss: BOSS_TUNE };
     },
     /** One chapter fight benched as it is fought: its encounter, its foes at a level, and who is in the company (front three first). */
-    benchFight: (enc: EncounterId, foes: string[], level: number, runs = 24, roster?: Hero[]) =>
+    benchFight: (enc: EncounterId, foes: string[], level: number, runs = 24, roster?: Hero[], ground?: Hazard | null, who?: string) =>
       bench(`${enc}:${foes.join('+')}`, enc, () => {
         belowSetup.foes = foes;
         belowSetup.level = level;
-      }, level, runs, roster),
+      }, level, runs, roster, ground, who ? PLAYERS[who] : undefined),
     /** The sea's dials, to try settings on the bench before writing them down. */
     seaDials: () => ({ few: SEA_FEW, fit: SEA_FIT }),
     /** Every dial of the balance that is not a creature's or a boss's own, to try settings on the bench before writing them down. */
