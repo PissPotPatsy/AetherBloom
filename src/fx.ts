@@ -1,5 +1,5 @@
 import { COLS, INK, ROWS, Screen, toScript } from './render';
-import type { Look } from './looks';
+import type { Look, Motif } from './looks';
 import { darker } from './written';
 
 /** How a spell crosses the field from whoever cast it to whoever it is for. */
@@ -35,6 +35,8 @@ interface Particle {
   gravity: number;
   /** Seconds before it appears: a stroke drawn along its length, a fall that starts late. */
   delay: number;
+  /** The move it was laid down for, if any. */
+  tag: Motif | '';
 }
 
 interface Beam {
@@ -46,6 +48,22 @@ interface Beam {
   max: number;
   ink: number;
   ch: string;
+  tag: Motif | '';
+}
+
+/** A move on its way (`go`, landing at 0.6) or arriving (`land`): whose, on whom, and how long since. */
+export interface MoveAct {
+  phase: 'go' | 'land';
+  lk: Look;
+  /** Whoever it is for, their feet, and whoever it came from. */
+  x: number;
+  y: number;
+  feet: number;
+  fx: number;
+  fy: number;
+  dir: number;
+  age: number;
+  seed: number;
 }
 
 interface Floater {
@@ -106,13 +124,60 @@ export class Fx {
     }
   }
 
+  /** Where something bright is on the field this moment, for the lit look to light its surroundings by: cells and ink. */
+  glows(): Array<{ x: number; y: number; ink: number; k: number }> {
+    const out: Array<{ x: number; y: number; ink: number; k: number }> = [];
+    for (const p of this.projectiles) {
+      if (p.delay > 0 || p.style === 'none') continue;
+      const k = Math.min(1, p.age / Math.max(0.01, p.dur));
+      out.push({ x: p.x1 + (p.x2 - p.x1) * k, y: p.y1 + (p.y2 - p.y1) * k, ink: p.ink, k: 1 });
+    }
+    // The sparks of what has landed, gathered by where along the field they are.
+    const bins = new Map<number, { n: number; x: number; y: number; inks: Map<number, number> }>();
+    const put = (x: number, y: number, ink: number, w: number): void => {
+      const k = Math.round(x / 24);
+      const q = bins.get(k) ?? { n: 0, x: 0, y: 0, inks: new Map<number, number>() };
+      q.n += w;
+      q.x += x * w;
+      q.y += y * w;
+      q.inks.set(ink, (q.inks.get(ink) ?? 0) + w);
+      bins.set(k, q);
+    };
+    for (const p of this.particles) if (p.delay <= 0) put(p.x, p.y, p.ink, p.life / p.max);
+    for (const m of this.beams) put((m.x1 + m.x2) / 2, Math.max(m.y1, m.y2) - 3, m.ink, 14 * (m.life / m.max));
+    for (const q of bins.values()) if (q.n > 3) out.push({ x: q.x / q.n, y: q.y / q.n, ink: [...q.inks].sort((a, b) => b[1] - a[1])[0][0], k: Math.min(1.5, q.n / 14) });
+    out.sort((a, b) => b.k - a.k);
+    return out;
+  }
+
   /** Do this `sec` seconds from now. */
   later(sec: number, fn: () => void): void {
-    this.timers.push({ in: sec, fn });
+    // Whatever it was part of when it was put off, it is still part of when it comes.
+    const tag = this.tag;
+    this.timers.push({
+      in: sec,
+      fn: () => {
+        const was = this.tag;
+        this.tag = tag;
+        fn();
+        this.tag = was;
+      },
+    });
+  }
+
+  /** The move being drawn just now: marks laid for it carry its name, so the lit look can draw it in its own way. */
+  private tag: Motif | '' = '';
+  /** Every move crossing or landing this moment, for the lit look. */
+  acts: MoveAct[] = [];
+  private act(phase: 'go' | 'land', lk: Look, x: number, y: number, feet: number, from: { x: number; y: number }): void {
+    if (this.acts.length > 24) this.acts.shift();
+    this.acts.push({ phase, lk, x, y, feet, fx: from.x, fy: from.y, dir: Math.sign(x - from.x) || 1, age: 0, seed: (x * 7.3 + y * 3.1 + this.clock * 13) % 97 });
   }
 
   clear(): void {
     this.timers = [];
+    this.acts = [];
+    this.tag = '';
     this.focuses = [];
     this.from = null;
     this.leap = null;
@@ -199,7 +264,7 @@ export class Fx {
     gravity = 0,
     delay = 0,
   ): void {
-    this.particles.push({ x, y, vx, vy, life, max: life, ch, ink, gravity, delay });
+    this.particles.push({ x, y, vx, vy, life, max: life, ch, ink, gravity, delay, tag: this.tag });
   }
 
   burst(x: number, y: number, ink: number, count = 14, speed = 12, gravity = 6): void {
@@ -235,7 +300,7 @@ export class Fx {
   }
 
   beam(x1: number, y1: number, x2: number, y2: number, ink: number, ch = '*', life = 0.18): void {
-    this.beams.push({ x1, y1, x2, y2, life, max: life, ink, ch });
+    this.beams.push({ x1, y1, x2, y2, life, max: life, ink, ch, tag: this.tag });
   }
 
   float(x: number, y: number, text: string, ink: number): void {
@@ -438,6 +503,8 @@ export class Fx {
       this.later(lead, () => this.go(lk, x1, y1, x2, y2, word));
       return;
     }
+    this.act('go', lk, x2, y2, y2 + 7, this.from);
+    this.tag = lk.m;
     const dir = Math.sign(x2 - x1) || 1;
     const ink2 = lk.ink2 ?? INK.paper;
     const ch = lk.ch ?? '*';
@@ -530,6 +597,7 @@ export class Fx {
         // Power gathering on them in its own glyph and ink.
         this.channel(x1, y1 - 2, lk.ink, ch);
     }
+    this.tag = '';
   }
 
   /** A move arriving on whoever it is for, at (x, y); `feet` is where they stand. */
@@ -550,6 +618,9 @@ export class Fx {
     if (!primed && (lk.m === 'jaws' || lk.m === 'slam' || lk.m === 'hail')) {
       // Another of many: it comes for them too, quickly, and lands a breath after the first.
       const w = lk.m === 'slam' ? (big ? 9 : 6) : big ? 8 : 6;
+      this.act('go', lk, x, y, feet, from);
+      this.acts[this.acts.length - 1].age = 0.6 - (lk.m === 'hail' ? 0.2 : 0.08);
+      this.tag = lk.m;
       if (lk.m === 'slam') for (let r = 0; r < 2; r++) for (let k = -w; k <= w; k++) this.spawn(x + k, y - 9 + r, 0, 110, 0.08, r ? '=' : ch, r ? ink2 : lk.ink, 0);
       if (lk.m === 'jaws') for (let k = -w; k <= w; k++) {
         this.spawn(x + k, y - 5, 0, 55, 0.08, ch === 'v' ? 'v' : ch, ink2, 0);
@@ -557,8 +628,11 @@ export class Fx {
       }
       if (lk.m === 'hail') for (let i = 0; i < 14 * n; i++) this.spawn(x + rnd(14), y - 16, 0, 80, 0.2, ch, i % 3 ? lk.ink : ink2, 0, Math.random() * 0.15);
       this.later(lk.m === 'hail' ? 0.2 : 0.08, () => this.land(lk, x, y, feet, word, true));
+      this.tag = '';
       return;
     }
+    this.act('land', lk, x, y, feet, from);
+    this.tag = lk.m;
     switch (lk.m) {
       case 'jaws': {
         // Teeth above and below, closing; then they meet, and what they bit spatters.
@@ -854,6 +928,7 @@ export class Fx {
         for (let r = 0; r < 9; r++) for (let k = -5; k <= 5; k++) this.spawn(x + k + (r % 2), y - 8 + r * 1.6, 0, 0, 0.42 - r * 0.02, r === 8 ? '~' : ch, r === 8 ? ink2 : lk.ink, 0, r * 0.03);
         break;
     }
+    this.tag = '';
   }
 
   /** A single drifting mark: auras, weather on the field, anything small and continuous. */
@@ -951,6 +1026,8 @@ export class Fx {
 
   update(dt: number): void {
     this.clock += dt;
+    for (const a of this.acts) a.age += dt;
+    if (this.acts.length) this.acts = this.acts.filter((a) => a.age < 1.5);
     for (const f of this.focuses) f.life -= dt;
     this.focuses = this.focuses.filter((f) => f.life > 0);
     if (this.timers.length) {

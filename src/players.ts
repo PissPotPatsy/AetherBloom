@@ -46,6 +46,12 @@ export const simPlayer = { names: true };
 function nameToSay(b: Battle, foes: Unit[]): Action | null {
   if (!simPlayer.names || !can(b, 'name')) return null;
   const held = new Set(b.namesToSay());
+  // Hesk has asked one person for her name: whoever else has the turn waits for her.
+  if (b.asking && held.has('hesk') && foes.length) {
+    const asked = b.party.some((u) => u.def.id === 'odalys' && u.hp > 0);
+    if (asked && b.active?.def.id !== 'odalys') return { kind: 'defend' };
+    return { kind: 'name', id: 'hesk', target: foes.find((f) => f.def.id === 'hesk2') ?? foes[0] };
+  }
   const said = tried.get(b) ?? new Set<string>();
   tried.set(b, said);
   for (const f of foes) {
@@ -239,7 +245,7 @@ function everyMove(b: Battle, actor: Unit): Action[] {
   if (can(b, 'name')) {
     for (const id of b.namesToSay().slice(0, 6)) {
       for (const f of foes) out.push({ kind: 'name', id, target: f });
-      if (!b.burned.has(id)) out.push({ kind: 'name', id, target: null });
+      if (b.canBurn(id)) out.push({ kind: 'name', id, target: null });
     }
   }
   if (can(b, 'together')) {
@@ -546,7 +552,7 @@ function smartTurn(o: Temper, b: Battle, whose: Unit, rng: () => number): Action
 
   // Burning a spare name: the one who strikes hardest, at a boss with a long way to go.
   if (o.burn && boss && left > 4 && can(b, 'name') && actor.kindled <= 0 && foes.length < 3) {
-    const spare = b.namesToSay().find((id) => !b.burned.has(id) && !foes.some((f) => f.nameId === id));
+    const spare = b.namesToSay().find((id) => b.canBurn(id) && !foes.some((f) => f.nameId === id));
     const hardest = b.living('party').every((u) => bestStrike(b, u, o.focus).dealt <= strike.dealt);
     if (spare && hardest) return { kind: 'name', id: spare, target: null };
   }

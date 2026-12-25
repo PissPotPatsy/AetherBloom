@@ -1,14 +1,15 @@
 import { lookOf } from './looks';
 import { MarkStyle, bleed, chip, drawFlyers, drawMarks, light, reveal as revealPage, sceneSnap, shed, spell, tickMarks, written } from './written';
-import { MapNode, drawBackdrop, drawFoe, drawVesperaTurn, drawFolk, drawHero, drawQuay, drawTitlePlate, drawVellMap, foeArt, heroArt, Sprite } from './art';
+import { MapNode, deathOf, drawBackdrop, drawFoe, drawVesperaTurn, drawFolk, drawHero, drawQuay, drawTitlePlate, drawVellMap, foeArt, heroArt, Sprite } from './art';
+import { OUTER_PAY, UNDER_LEVEL, WATERS, WaterId } from './waters';
 import { KIN, KIN_TUNE, KIN_TUNE_ID, kinSize, registerKin } from './kin';
 import { BOSSES, BOSS_ORDER, BOSS_TUNE, BOSS_TUNE_ID, bossState, registerBosses } from './bosses';
-import { Journey, JourneySnap, companyLevel, setRoadCompany } from './journey';
+import { Journey, JourneySnap, companyLevel, setRoadCompany, setRoadMorning } from './journey';
 import { OLD_PLACES, OldPlace, oldPlaceAt } from './oldplaces';
 import { BOSS_IDS, CREATURE_IDS, Entry, bestiaryEntry } from './lore';
 import { arena, bench, benchBosses, benchCountries, benchCreatures, benchStory, fights, plainTurn } from './sim';
 import { PLAYERS, TRACE, USES } from './players';
-import { ADD_FIT, DRAWN_FIT, LEVEL_FIT, PACK, PACK_ID, SEA_BY, STORY_FIT } from './fitted';
+import { ADD_FIT, DRAWN_FIT, LEVEL_FIT, PACK, PACK_ID, SEA_BY, STORY_FIT, WATER_BY, WATER_CO, WATER_FIT, WATER_PACK } from './fitted';
 import { ACT_LEVEL, Growth, LEARN, LEVEL_CAP, TOMES, award, seaLevel, xpToNext, BOSS_AT } from './levels';
 import { GLYPHS } from './font';
 import { LESSONS, lesson, tips } from './lessons';
@@ -33,13 +34,16 @@ import { drawInsert, namePlate } from './portraits';
 import { aubelGoesOut, tollhouseHall, tollhouseBenedek, tollhouseLedger, tollhouseSeedling, shoalSeedling, courtOffers, maudAtHerWindow, nightArm, nightGlass, nightKnot, nightStew, nightTallies, nightWithLinnet, nightBell, lastHourClimb, lastHourVision, lastHourChime } from './scenes';
 import type { SceneSpec } from './walk';
 import { Explore, UnderState, restoreUnderSeen, underSeen } from './explore';
-import { Dive, DiveKind, Relight } from './dive';
+import { Dive, DiveKind, Relight, THE_ROW } from './dive';
 import { BOOK_PAGES, NAMES, fateOf, learn, ledgerSnapshot, restoreLedger, returnedCount, setFate, setTraced } from './ledger';
 import { BOOK_ORDER, TRACES, countryOf, diveable, pageName, traceCells } from './returned';
 import { DARK_BORN as DARK_SET, GOALS, GOAL_COST, GOAL_LABEL, Goal, Hazard, LANTERN_X, hazardFor, pairName, teamDesc } from './tactics';
 import { PRESETS, weather } from './weather';
 import { ENCOUNTER_PLACE, PLACES, WORLD_H, WORLD_W, cellAt, climateOf, world } from './world';
 import { Vista, drawFooting, drawVista } from './backdrops';
+import { INDOORS } from './world';
+import { LitFrame, Stand, lit } from './lit';
+import { litStage, openSky } from './lit/stage';
 import { atlas, atlasKey, drawAtlas } from './atlas';
 import { BarkKind, MAP_TALK, NARRATOR, PERSONAS, bark } from './personality';
 import { ACT_ONE_STOCK, TAMSIN_STOCK, GEAR, REWARD, canWear, diff, equipPiece, equippedDef, gaps, gear, inv, lightBy, owns, setInventory, traitText, unwear } from './shop';
@@ -93,6 +97,10 @@ let storyFlags = new Set<string>();
 let journey = new Journey();
 /** A rehearsal of one of Vespera's forms, staged once the fight is on screen. */
 let pendingStage: string | null = null;
+/** The form of Vespera being rehearsed, to stage again on a retry. */
+let rehearsedStage: string | null = null;
+/** The page the codex was open over when a rehearsal began, to go back to after it. */
+let rehearsedFrom: Scene = 'title';
 /** A fight started from the codex, which goes back there when it ends. */
 let rehearsing = false;
 /** The fight the field was last set out for, so coming back to it from the codex does not set it out again. */
@@ -120,10 +128,13 @@ const below = (): boolean => battle.encounter === 'under' || battle.encounter ==
 /** A fight started from a chapter's street, which goes back to the street when it ends. */
 const fromWalk = (): boolean => !rehearsing && (battle.encounter === 'wake' || battle.encounter === 'clock' || battle.encounter === 'downs' || battle.encounter === 'salt' || battle.encounter === 'glass' || battle.encounter === 'quire' || battle.encounter === 'bell' || battle.encounter === 'old' || (battle.encounter === 'boss' && bossSetup.back === 'walk'));
 
+/** Who is with Sera now, as the dialogue has their names: nobody else speaks or is seen under Vell. */
+const companyNames = (): string[] => rosterNow().map((k) => k.toUpperCase());
+
 /** Go down into Under-Vell: dry in Act I, drowned in Act III. */
 function startUnder(state: UnderState): void {
   // After the Flood Sera goes down alone, or with whoever she has found: nobody else speaks down there.
-  explore = new Explore(state, storyFlags, true, storyFlags.has('ch15') ? rosterNow().map((k) => k.toUpperCase()) : null);
+  explore = new Explore(state, storyFlags, true, companyNames());
   go('explore');
 }
 
@@ -162,7 +173,9 @@ function startDive(): void {
       : [];
   const lost = traceAt(journey.x, journey.y);
   const told = lost && !storyFlags.has(`trace:${lost}`) ? [`On the bottom, something someone lost: ${TRACES[lost].thing}`, `Sera reads it by the lantern. ${pageName(lost)} goes into the ledger; met in a fight, they will know their name sooner.`] : [];
-  dive = new Dive(kind, c.name, marks, 0.7 + inv.light / 100, quest, relightAt(journey.x, journey.y), told);
+  // The Row stands by itself (Chapter 7): it is the one street of Drowned Vell with its lamps still lit.
+  const onRow = journey.x === PLACES.row.x && journey.y === PLACES.row.y;
+  dive = new Dive(kind, onRow ? THE_ROW : c.name, marks, 0.7 + inv.light / 100, quest, relightAt(journey.x, journey.y), told);
   go('dive');
 }
 
@@ -226,6 +239,28 @@ function lookForTrace(x: number, y: number): string {
   foundTrace(id);
   audio.sfx('save');
   return `Something someone lost: ${TRACES[id].thing} Sera reads it. ${pageName(id)} goes into the ledger; met in a fight, they will know their name sooner.`;
+}
+
+/** An outer water has shown what it was keeping (waters.ts): somebody's side of it is in the codex now, and the thing itself aboard. */
+function foundInWater(id: WaterId): void {
+  const find = WATERS[id].find;
+  if (!find || storyFlags.has(`find:${id}`)) return;
+  storyFlags.add(`find:${id}`);
+  if (find.loot.startsWith('tome:')) {
+    // Learned on the spot, by the first aboard who can.
+    const tome = TOMES.find((x) => x.id === find.loot.slice(5));
+    const who = tome?.who.find((h) => rosterNow().includes(h));
+    if (tome && who) {
+      inv.spells[who] = [...(inv.spells[who] ?? []), tome.id];
+      journey.note = `${who.charAt(0).toUpperCase()}${who.slice(1)} has learned ${tome.skill.name}.`;
+    }
+  } else {
+    inv.pack.push(find.loot);
+    journey.note = `In the pack: ${gear(find.loot)?.name ?? 'something of somebody’s'}.`;
+  }
+  audio.sfx('save');
+  syncWorld();
+  autosave();
 }
 
 /** Which side story's thing is down there this dive, if any. */
@@ -297,8 +332,12 @@ function finishDive(): void {
   } else if (dive.questUp && diveQuest === 'shade') {
     storyFlags.add('shade');
     inv.pack.push('sera_shade');
+    if (dive.marks) {
+      inv.marks += dive.marks;
+      storyFlags.add(`dive:${journey.x},${journey.y}`);
+    }
     audio.sfx('save');
-    journey.note = 'Back aboard, with Aubel’s Shade across her knees. Linnet reads every name on the guard aloud, all forty-one streets of them. (In the pack: Aubel’s Shade.)';
+    journey.note = 'Back aboard, with Aubel’s Shade across her knees. Linnet reads every name on the guard aloud, the whole Row. (In the pack: Aubel’s Shade.)';
   } else if (dive.questUp && diveQuest === 'jar') {
     storyFlags.add('tamsin:jar');
     if (dive.marks) {
@@ -326,7 +365,7 @@ let walkFightOn = false;
 let autoT = 0;
 let titleSel = 0;
 /** The pause menu and the save slots, drawn over whatever scene is up. */
-type Overlay = { kind: 'pause'; sel: number } | { kind: 'slots'; mode: 'save' | 'load'; sel: number; back: 'pause' | 'title' } | { kind: 'lesson'; id: string; extra?: string; at: number } | null;
+type Overlay = { kind: 'pause'; sel: number } | { kind: 'slots'; mode: 'save' | 'load'; sel: number; back: 'pause' | 'title' } | { kind: 'lesson'; id: string; extra?: string; at: number } | { kind: 'begin'; sel: number } | null;
 let overlay: Overlay = null;
 /** Movement keys held down, for walking. */
 const held = { left: false, right: false, up: false, down: false };
@@ -843,6 +882,7 @@ function setFine(on: boolean, announce: boolean): void {
   try {
     const url = new URL(location.href);
     if (on) url.searchParams.set('fine', '1');
+    else if (announce) url.searchParams.set('fine', '0');
     else url.searchParams.delete('fine');
     history.replaceState(null, '', url);
   } catch {
@@ -854,7 +894,9 @@ fineBtn.addEventListener('click', () => {
   setFine(!screen.fineOn, true);
   canvas.focus();
 });
-setFine(new URLSearchParams(location.search).get('fine') === '1', false);
+// The look is both together, on unless turned off: the lit scene, and the fine print it is hung with.
+lit.init();
+setFine((new URLSearchParams(location.search).get('fine') ?? (lit.on ? '1' : '0')) === '1', false);
 const writtenBtn = document.getElementById('written') as HTMLButtonElement | null;
 function setWritten(on: boolean, announce: boolean): void {
   written.on = on;
@@ -870,6 +912,28 @@ function setWritten(on: boolean, announce: boolean): void {
   }
   if (announce) toast(on ? 'The written world: everything drawn in words, and light shows the writing. N to compare.' : 'The written world off.');
 }
+const litBtn = document.getElementById('litlook') as HTMLButtonElement | null;
+function syncLit(): void {
+  litBtn?.setAttribute('aria-pressed', String(lit.on));
+  if (litBtn) litBtn.textContent = lit.on ? 'LIT ON' : 'LIT';
+}
+syncLit();
+// Building the lit page's machinery takes a fifth of a second on a phone: done while the title is up and nobody is
+// waiting for anything, not at the first step into the street.
+if (lit.on) window.setTimeout(() => {
+  const warm = (): void => void lit.ready(canvas);
+  if ('requestIdleCallback' in window) window.requestIdleCallback(warm, { timeout: 2500 });
+  else warm();
+}, 900);
+lit.gaveUp = () => {
+  syncLit();
+  toast('The lit look is too heavy for this device, so the page is back to print. The LIT button brings it back.');
+};
+litBtn?.addEventListener('click', () => {
+  lit.toggle();
+  syncLit();
+  canvas.focus();
+});
 writtenBtn?.addEventListener('click', () => {
   setWritten(!written.on, true);
   canvas.focus();
@@ -915,12 +979,19 @@ let rehearseLevel = 0;
 let rehearseAll = false;
 
 /** Who fights: the four of Act I, and Ilm once he has joined them at the water (or in a rehearsal of a later act). */
-function rosterNow(): Hero[] {
+/** Odalys is met at the Ferry Steps: until that street is lit she isn't with them, and they don't leave the city. */
+const metOdalys = (): boolean => saved.has('ferry') || storyFlags.has('ch8') || storyFlags.has('ch15');
+const roadOpen = metOdalys;
+/** When J was last pressed too early (map talk time), or -1. */
+let roadNo = -1;
+
+function rosterNow(fight?: EncounterId): Hero[] {
+  // A rehearsal is the fight as its chapter had it, whoever has been lost or found since.
+  if (rehearsing) return rehearseAll ? COMPANY_ROSTER : ACT_ONE_ROSTER;
   // After the Flood the company is whoever Sera has found again.
   // (Tollen, found and then let listen to the third offer, is gone again.)
   if (storyFlags.has('ch15')) return COMPANY.filter((k) => k === 'sera' || (storyFlags.has(`found:${k}`) && !(k === 'tollen' && storyFlags.has('offer_tollen')) && !(k === 'ilm' && storyFlags.has('ilm:last'))));
-  if (rehearsing) return rehearseAll ? COMPANY_ROSTER : ACT_ONE_ROSTER;
-  const roster: Hero[] = storyFlags.has('ilm') ? [...COMPANY_ROSTER] : [...ACT_ONE_ROSTER];
+  const roster: Hero[] = (storyFlags.has('ilm') ? [...COMPANY_ROSTER] : [...ACT_ONE_ROSTER]).filter((k) => k !== 'odalys' || metOdalys() || fight === 'ferry');
   // Wren, from the Glass Orchard on (Chapter 11).
   if (storyFlags.has('wren')) roster.push('wren');
   // Tollen, from the Bellwold on (Chapter 13).
@@ -944,17 +1015,29 @@ function standAgain(): void {
   go('battle');
 }
 
+/** The same fight from its start: a street's, the road's, or a rehearsal (with Vespera staged as she was). */
+function tryAgain(): void {
+  newBattle();
+  if (rehearsing) pendingStage = rehearsedStage;
+  go('battle');
+}
+
+/** The Lantern as each fight began: a lost fight gives back the light it spent (and keeps none it earned). */
+let lightBefore = 0;
 /** Fights begun this session. Each one rolls its own dice: a fight lost and tried again is not the same fight again. */
 let fightsBegun = 0;
 /** A real player's session starts from its own dice too; a test's browser keeps the fixed ones, so tests stay repeatable. */
 const SESSION_DICE = navigator.webdriver ? 0 : Math.floor(Math.random() * 0x7fffff);
 
 function newBattle(): void {
+  lightBefore = inv.light;
   partyLevel.at = rehearsing ? rehearseLevel : 0;
   // In a test's browser the first fight keeps the old seed (the tests' fights are played as they were); after it,
   // and always in real play, every fight is new, so a retry, or Auto's same choices, does not meet the same rolls
   // and lose the same way for ever.
-  battle = new Battle(0xa17e + saved.size * 7 + fightsBegun++ * 7919 + SESSION_DICE, encounter, rosterNow());
+  battle = new Battle(0xa17e + saved.size * 7 + fightsBegun++ * 7919 + SESSION_DICE, encounter, encounter === 'row' ? rosterNow().filter((k) => k !== 'ilm') : rosterNow(encounter));
+  // (On the Row Ilm is the one reading, not one of the three.)
+  if (battleHall && gallery) battle.place = `OLD LETHE · ${gallery.hall.name}`;
   fx.clear();
   deathAt.clear();
   bubbles.clear();
@@ -977,7 +1060,7 @@ function newBattle(): void {
 /** The music for each scene; the walking scenes and the Court choose their own as they play. */
 /** Each country's own music on the road: the hymn in that country's voice, with the same dread under it. */
 const REGION_TRACK: Partial<Record<string, TrackId>> = { reedways: 'reedways', wilds: 'wilds', downs: 'downs', saltmere: 'saltmere', orchard: 'orchard', quire: 'quire', bellwold: 'bellwold' };
-const roadMusic = (): TrackId => REGION_TRACK[journey.cell.region] ?? 'map';
+const roadMusic = (): TrackId => journey.mode === 'memory' ? 'letting' : REGION_TRACK[journey.cell.region] ?? 'map';
 
 function sceneMusic(to: Scene): TrackId | null | undefined {
   if (to === 'title') return 'title';
@@ -1108,11 +1191,15 @@ function roomFor(to: Scene): Room {
   return 'street';
 }
 
+/** The pages that close an act. */
+const ACT_ENDS = new Set<PlateKind>(['actEnd', 'act2End', 'act3End']);
+
 function applyScene(to: Scene): void {
   scene = to;
   syncWorld();
   // Back on the road or the map: the game keeps a save of its own, so a closed tab loses nothing past the last chapter.
-  if (to === 'journey' || to === 'map') autosave();
+  // And at the end of an act, whose next chapter starts from its page.
+  if (to === 'journey' || to === 'map' || (to === 'plate' && nextPlate && ACT_ENDS.has(nextPlate.kind))) autosave();
   audio.setRoom(roomFor(to));
   audio.surface = to === 'explore' ? 'wet' : 'stone';
   // The company draws as the fight opens (a beat in, once the screen has turned).
@@ -1137,7 +1224,10 @@ function applyScene(to: Scene): void {
   keys.length = 0;
   const m = sceneMusic(to);
   if (m !== undefined) audio.music(m);
-  if (to === 'journey') setRoadCompany(rosterNow());
+  if (to === 'journey') {
+    setRoadCompany(rosterNow());
+    setRoadMorning(storyFlags.has('ch8'));
+  }
   if (to === 'walk' && (keepWalk || nextWalk)) {
     // Chapter 1, or coming back to it after its fight: the same walk goes on.
     if (nextWalk) walk = nextWalk;
@@ -1212,8 +1302,14 @@ function courtOpen(): boolean {
   return saved.has('oil') && saved.has('ferry') && saved.has('row') && saved.has('clock');
 }
 
-/** What follows a street's fight, by either key: the story's next beat, or the map. */
+/** What follows a street's fight, by either key: the story's next beat, or the map. A street fought again has had its beat. */
 function afterStreetWin(): void {
+  const again = saved.has(battle.encounter);
+  saved.add(battle.encounter);
+  if (again) {
+    go('map');
+    return;
+  }
   if (battle.encounter === 'court') {
     // Chapter 7: down the Steps at dawn, Ilm at the water, and the first offer on the river.
     startLeaving();
@@ -1278,6 +1374,7 @@ function startReedways(): void {
     journey.y = PLACES.reedways.y;
     journey.seen.add('reedways');
     // The chapter's Waystone night (docs/CRAFT.md rule 6), then the road.
+    journey.note = 'North, up the Cinder Path: the Kilnhold. Hesk will be there first.';
     restAtWaystone('knot', nightKnot(waking()));
   };
   nextWalk = w;
@@ -1300,6 +1397,7 @@ function startDowns(): void {
     journey.seen.add('greatkiln');
     journey.mode = 'map';
     // The chapter's Waystone night (docs/CRAFT.md rule 6), then the road.
+    journey.note = 'South, down the Salt Road: Saltmere. Bryn wants to see the pans for herself.';
     restAtWaystone((waking().includes('odalys') ? 'arm' : 'hands'), nightArm(waking()));
   };
   nextWalk = w;
@@ -1323,6 +1421,7 @@ function startSaltmere(): void {
     journey.seen.add('brinehouses');
     journey.mode = 'map';
     // The chapter's Waystone night (docs/CRAFT.md rule 6), then the road.
+    journey.note = 'North, up the Orchard Lane: the Glass Orchard. Someone has seen veils on the slope.';
     restAtWaystone('stew', nightStew(waking()));
   };
   nextWalk = w;
@@ -1346,6 +1445,7 @@ function startGlassOrchard(): void {
     journey.seen.add('motherpane');
     journey.mode = 'map';
     // The chapter's Waystone night (docs/CRAFT.md rule 6), then the road.
+    journey.note = 'East, along the river: Quire. Linnet says the Registrar will know what to do.';
     restAtWaystone('glass', nightGlass(waking(), storyFlags.has('grove:kept')));
   };
   nextWalk = w;
@@ -1354,10 +1454,10 @@ function startGlassOrchard(): void {
 
 /** Chapter 13: the Bellwold, where every name is rung; Tollen joins; Ilm tells it all under the Ever-Bell. */
 /** What the story's flags mean for the world outside the story: the Flood on the map, the Quiet, and what Sera has lost. */
-/** The Book of Returned Names: Sera learns from it at ten pages, at twenty, and when it is full. */
+/** The Book of Returned Names: Sera learns from it at ten pages, at eighteen, and when it is full. */
 const BOOK_GIFTS: Array<[number, string, string]> = [
   [10, 't_givenback', 'Ten pages in the Book of Returned Names. Sera has learned Given Back.'],
-  [20, 't_remembered', 'Twenty pages in the Book of Returned Names. Sera has learned Remembered.'],
+  [18, 't_remembered', 'Eighteen pages in the Book of Returned Names. Sera has learned Remembered.'],
   [BOOK_PAGES, 't_firstlight', 'The Book of Returned Names is full. Sera has learned First Light.'],
 ];
 function bookSync(): void {
@@ -1374,6 +1474,9 @@ function bookSync(): void {
   }
 }
 
+/** Act II's road: after each chapter, where the story goes next (the latest chapter done comes first). */
+const NEXT_PLACE: Array<[string, string]> = [['ch13', 'everbell'], ['ch12', 'bellwold'], ['ch11', 'quire'], ['ch10', 'orchard'], ['ch9', 'saltmere'], ['ch8', 'kilnhold']];
+
 let seaOn = false;
 function syncWorld(): void {
   bookSync();
@@ -1382,13 +1485,14 @@ function syncWorld(): void {
   else if (seaOn) world.act = 1;
   seaOn = sea;
   journey.quiet = sea;
+  journey.leftVell = storyFlags.has('ch8');
   // What Sera lost comes back by the islands she has been to, whether or not anyone was there to be found:
   // a company that answered the voice must still be able to finish.
   const been = islesDone();
-  gaps.skills = sea && !storyFlags.has('ch20') ? (been >= 3 ? 0 : been >= 1 ? 1 : 2) : 0;
+  gaps.skills = sea && !rehearsing && !storyFlags.has('ch20') ? (been >= 3 ? 0 : been >= 1 ? 1 : 2) : 0;
   // The Lantern's cap comes back by the islands too, and all of it the night it flares over a salt-box (Chapter 20).
-  gaps.cap = sea && !storyFlags.has('ch20') ? Math.min(100, 50 + been * 10 + streetsLit()) : 100;
-  gaps.ilm = sea && !storyFlags.has('found:ilm');
+  gaps.cap = sea && !rehearsing && !storyFlags.has('ch20') ? Math.min(100, 50 + been * 10 + streetsLit()) : 100;
+  gaps.ilm = sea && !rehearsing && !storyFlags.has('found:ilm');
   if (inv.light > gaps.cap) inv.light = gaps.cap;
   // The Kiln Island can always be landed on; the Tollhouse only while Tamsin's jar has led there.
   const jar = storyFlags.has('tamsin:jar') && !storyFlags.has('tamsin:name');
@@ -1398,6 +1502,9 @@ function syncWorld(): void {
   const tin = sea && storyFlags.has('seed:have') && !storyFlags.has('seed:done');
   const seedAt = (f: string): boolean => tin && !storyFlags.has(f);
   journey.isles = sea ? { kiln: 'open', tollhouse: jar || page || seedAt('seed:toll') ? 'open' : 'done', reef: 'open', shoal: seedAt('seed:shoal') ? 'open' : 'done', shards: storyFlags.has('ch19') ? 'done' : 'open', saltmere: storyFlags.has('ch20') ? 'done' : been >= 3 ? 'open' : undefined, still: storyFlags.has('ch21') ? 'done' : storyFlags.has('ch20') && been >= ISLES.length ? 'open' : undefined, choir: storyFlags.has('ch22') ? 'done' : storyFlags.has('ch21') ? 'open' : undefined, inksea: storyFlags.has('ch23') ? 'done' : storyFlags.has('ch22') ? 'open' : undefined, first: storyFlags.has('first:open') && !storyFlags.has('first:done') ? 'open' : undefined, edge: storyFlags.has('ch23') ? 'open' : undefined } : {};
+  // What the outer waters have already shown; and no trouble while Chapter 17 is between its two dives.
+  journey.finds = new Set(Object.keys(WATERS).filter((id) => storyFlags.has(`find:${id}`)));
+  journey.calm = sea && storyFlags.has('reg:linnet') && !storyFlags.has('ch17');
   // The First Name let the sea open: the Quiet can go down anywhere.
   journey.deep = storyFlags.has('first:done');
   // Where a side story is pointing, marked on the sea.
@@ -1424,6 +1531,9 @@ function syncWorld(): void {
   if (seedAt('seed:kiln')) wants.push([PLACES.kilnhold.x, PLACES.kilnhold.y]);
   if (seedAt('seed:toll')) wants.push([PLACES.tollhouse.x, PLACES.tollhouse.y]);
   if (seedAt('seed:shoal')) wants.push([PLACES.everbell.x, PLACES.everbell.y]);
+  // Act II: the next chapter's country, marked until the company has been there.
+  const next = sea || storyFlags.has('ch14') ? undefined : NEXT_PLACE.find(([after]) => storyFlags.has(after));
+  if (next) wants.push([PLACES[next[1]].x, PLACES[next[1]].y]);
   journey.wants = wants;
   namePlate('cinder', storyFlags.has('cinder:held') ? 'AMA' : 'CINDER');
 }
@@ -1545,7 +1655,7 @@ function startStill(): void {
  * on her own. Leaving by the doors before the end keeps nothing but what was learned.
  */
 function startChoir(): void {
-  const w = Walk.choir(rosterNow().filter((k) => k !== 'sera'), seaLevel(islesDone()), storyFlags.has('cinder:held'));
+  const w = Walk.choir(rosterNow().filter((k) => k !== 'sera'), seaLevel(islesDone()), storyFlags.has('cinder:held'), [...storyFlags].filter((f) => f === 'ch2:score' || f.startsWith('reg:gave:')));
   w.onDone = () => {
     isleSync();
     journey.mode = 'map';
@@ -1596,7 +1706,7 @@ function startInkSea(): void {
  * made again.
  */
 function startEdge(): void {
-  const colours = [...storyFlags].filter((f) => /^(ilm_name|vesp:grief|wick|amos:|grove:|first:|found:odalys|offer_)/.test(f));
+  const colours = [...storyFlags].filter((f) => /^(ilm_name|vesp:grief|wick|amos:|grove:|first:|found:odalys|offer_|odalys:said|lamps:|kiln:wrappings|letter:garden:read|ink:kept|seed:done)/.test(f));
   const w = Walk.edge(rosterNow().filter((k) => k !== 'sera'), seaLevel(islesDone()) + 4, colours);
   w.onDone = () => {
     isleSync();
@@ -1696,7 +1806,7 @@ const islesDone = (): number => ISLES.filter((f) => storyFlags.has(f)).length;
 
 /** Chapter 16: the Kiln Island. Odalys at the Great Kiln's mouth; the Overfed Kiln; Hesk asks. */
 function startKilnIsland(): void {
-  const w = Walk.kilnIsle(!storyFlags.has('offer_odalys'), seaLevel(islesDone()));
+  const w = Walk.kilnIsle(!storyFlags.has('offer_odalys'), seaLevel(islesDone()), rosterNow().filter((k) => k !== 'sera'), islesDone());
   w.onDone = () => {
     isleSync();
     storyFlags.add('ch16');
@@ -1775,6 +1885,7 @@ function startBellwold(): void {
     for (const p of ['bellwold', 'everbell']) journey.seen.add(p);
     journey.mode = 'map';
     // The chapter's Waystone night (docs/CRAFT.md rule 6), then the road.
+    journey.note = 'The Ever-Bell again, on the highest hill. Something has started hammering up there.';
     restAtWaystone('bell', nightBell(waking()));
   };
   nextWalk = w;
@@ -1805,6 +1916,7 @@ function startQuire(): void {
     for (const p of ['quire', 'stacks', 'lanternroom']) journey.seen.add(p);
     journey.mode = 'map';
     // The chapter's Waystone night (docs/CRAFT.md rule 6), then the road.
+    journey.note = 'North, up the Ringers’ Road: the Bellwold. The barges are still behind them.';
     restAtWaystone('tallies', nightTallies(waking()));
   };
   nextWalk = w;
@@ -1871,11 +1983,7 @@ let oldHere: OldPlace | null = null;
 
 /** An Old Place: its fights every visit; its testimony and what it holds the first time through. */
 function startOldPlace(op: OldPlace): void {
-  const company: Hero[] = ['bryn', 'linnet'];
-  if (storyFlags.has('ilm')) company.push('ilm');
-  if (!storyFlags.has('offer_odalys')) company.push('odalys');
-  if (storyFlags.has('wren')) company.push('wren');
-  if (storyFlags.has('tollen')) company.push('tollen');
+  const company = rosterNow().filter((k) => k !== 'sera');
   const w = Walk.oldPlace(op, { first: !storyFlags.has(`testimony:${op.id}`), partyLevel: companyLevel(), company });
   // Found: it stays on the map from now on. Its fights are fought on its own ground.
   journey.seen.add(op.place);
@@ -1942,7 +2050,7 @@ function plateText(): { kicker: string; title: string; body: string } {
     return {
       kicker: 'RELEASE',
       title: 'Nothing hurts.',
-      body: 'Sera did not answer, and that was an answer. The song went through the world gently, beginning with the people she loved, who stopped knowing one another in the middle of a sentence and went on being kind. The sea is calm and there is nobody on it to say so. Nothing hurts. Nothing is loved. On the Still a woman called Annis Kell sweeps round a lamp on the sea wall every morning, and is the last person alive who could tell you whose it was.',
+      body: 'Sera did not answer, and that was an answer. The song went through the world gently, beginning with the people she loved, who stopped knowing one another in the middle of a sentence and went on being kind. The sea is calm and there is nobody on it to say so. Nothing hurts. Nothing is loved. On the Still there is a lamp on the sea wall that came in one morning with the tide, and a woman called Annis Kell, who is the last person alive who could tell you whose it was.',
     };
   }
   if (plate === 'hold') {
@@ -1960,10 +2068,12 @@ function plateText(): { kicker: string; title: string; body: string } {
     };
   }
   if (plate === 'credits') {
+    // The page is the same after every ending but for its last words, which are that ending's.
+    const last = creditsOf === 'bloom' ? 'She did the arithmetic. Say the name and it stays lit.' : creditsOf === 'hold' ? 'Nothing was lost, and nothing was let finish. Somewhere there is an evening when she does not lift the lantern.' : 'The lamp was hers to put down, and she was very tired. Somewhere there is a night when she says no.';
     return {
       kicker: 'AETHERBLOOM',
       title: 'A chronicle in small print.',
-      body: 'Made by sleeves, with Claude. Fifteen inks, one page, no antialiasing. The music is played live by the page. The recorded sounds are by Kenney, Voltiment555 and TinyWorlds, given to everyone, and used with thanks. This was one ending of three. The lamp was hers to put down, and she was very tired. There is a night on the Still where she says her own name instead.',
+      body: 'Made by sleeves, with Claude. Fifteen inks, one page, no antialiasing. The music is played live by the page. The recorded sounds are by Kenney, Voltiment555 and TinyWorlds, given to everyone, and used with thanks. This was one ending of three. ' + last,
     };
   }
   if (plate === 'act3End') {
@@ -2073,7 +2183,13 @@ function update(dt: number): void {
       continue;
     }
     if (k === 'journey') {
-      if (scene === 'map' && !tr) go('journey');
+      if (scene === 'map' && !tr) {
+        if (roadOpen()) go('journey');
+        else {
+          roadNo = mapTalkT;
+          audio.sfx('back');
+        }
+      }
       continue;
     }
     if (k === 'atlas') {
@@ -2161,6 +2277,13 @@ function update(dt: number): void {
       belowSetup.names = undefined;
       belowSetup.company = undefined;
       belowSetup.level = undefined;
+      belowSetup.who = undefined;
+      // Drowned, what is down there is the sea's, and is sized to who came down the rope.
+      if (explore.state === 'drowned') {
+        belowSetup.level = UNDER_LEVEL;
+        belowSetup.company = rosterNow().length;
+        belowSetup.who = rosterNow().join('+');
+      }
       belowSetup.place = undefined;
       belowSetup.lead = explore.battle.lead;
       encounter = explore.battle.kind;
@@ -2174,7 +2297,7 @@ function update(dt: number): void {
       go(storyFlags.has('ch15') ? 'journey' : 'map');
     } else if (explore.descend) {
       explore.descend = false;
-      gallery = new Gallery('letting', explore.flags, false, storyFlags.has('ilm'));
+      gallery = new Gallery('letting', explore.flags, false, storyFlags.has('ilm'), rosterNow());
       go('gallery');
     }
   }
@@ -2209,7 +2332,7 @@ function update(dt: number): void {
       gallery.next = null;
       const flags = explore.flags;
       tr = { to: 'gallery', t: 0, swapped: false };
-      nextHall = () => (gallery = new Gallery(n.id, flags, n.atEnd, storyFlags.has('ilm')));
+      nextHall = () => (gallery = new Gallery(n.id, flags, n.atEnd, storyFlags.has('ilm'), rosterNow()));
     }
   }
 
@@ -2234,6 +2357,7 @@ function update(dt: number): void {
       outcomeT += dt;
       if (outcomeT > 1.5) {
         if (battle.outcome === 'win') commitWin();
+        else inv.light = lightBefore;
         go(battle.outcome === 'win' ? 'results' : 'defeat');
       }
     }
@@ -2280,7 +2404,8 @@ function handleKey(k: string): void {
       // Crossing into another country changes the music.
       audio.music(roadMusic());
       // Stepping onto an Old Place goes in (it asks first, if the company is far below it).
-      const op = !out && (journey.x !== was[0] || journey.y !== was[1]) ? oldPlaceAt(journey.x, journey.y, PLACES) : undefined;
+      // (Before the Flood: under the sea there is no walking into one.)
+      const op = !storyFlags.has('ch15') && !out && (journey.x !== was[0] || journey.y !== was[1]) ? oldPlaceAt(journey.x, journey.y, PLACES) : undefined;
       if (op) {
         startOldPlace(op);
         break;
@@ -2356,14 +2481,20 @@ function handleKey(k: string): void {
         newBattle();
         go('battle');
       }
+      else if (out?.kind === 'find') foundInWater(out.water);
       else if (out?.kind === 'fight') {
         roadSetup.foes = out.foes;
         roadSetup.lead = out.lead;
         roadSetup.place = out.place;
         roadSetup.names = out.names;
         roadSetup.level = out.level;
-        // What a fight on the road is worth: more, further from home.
-        REWARD.road = out.foes.reduce((a, id) => a + 14 * (KIN[id]?.tier ?? 1), 0);
+        // At sea, what comes up is sized to who is aboard, and the outer waters teach twice as much.
+        const water = out.water ? WATERS[out.water] : undefined;
+        roadSetup.company = water ? rosterNow().length : undefined;
+        roadSetup.who = water ? rosterNow().join('+') : undefined;
+        roadSetup.pay = water?.outer ? OUTER_PAY : undefined;
+        // What a fight on the road is worth: more, further from home; and at sea, the deeper the more.
+        REWARD.road = out.foes.reduce((a, id) => a + (water ? 12 + Math.round(water.level * 0.7) : 14 * (KIN[id]?.tier ?? 1)), 0);
         encounter = 'road';
         newBattle();
         go('battle');
@@ -2503,7 +2634,7 @@ function handleKey(k: string): void {
         go('codex');
         break;
       }
-      if (fromWalk() && (k === 'cancel' || k === 'confirm')) {
+      if (fromWalk() && (k === 'cancel' || (k === 'confirm' && optSel === 0))) {
         walkFightOn = false;
         if (battle.encounter === 'old') keepRun(battle);
         // What was read off a foe that wears names, for the walk to answer.
@@ -2513,7 +2644,7 @@ function handleKey(k: string): void {
         go('walk');
         break;
       }
-      if (battle.encounter === 'boss' && (k === 'cancel' || k === 'confirm')) {
+      if (battle.encounter === 'boss' && !fromWalk() && (k === 'cancel' || (k === 'confirm' && optSel === 0))) {
         storyFlags.add(`boss:${bossSetup.id}`);
         journey.afterBoss(bossSetup.id, true);
         go('journey');
@@ -2532,7 +2663,6 @@ function handleKey(k: string): void {
           go('explore');
           break;
         }
-        saved.add(battle.encounter);
         afterStreetWin();
         break;
       }
@@ -2548,7 +2678,6 @@ function handleKey(k: string): void {
           go('explore');
           break;
         }
-        saved.add(battle.encounter);
         afterStreetWin();
       }
       break;
@@ -2596,10 +2725,8 @@ function handleKey(k: string): void {
         break;
       }
       if (k === 'confirm') {
-        if (optSel === 0) {
-          newBattle();
-          go('battle');
-        } else if (backToHall(false)) {
+        if (optSel === 0) tryAgain();
+        else if (backToHall(false)) {
           // Back up the hall, rested.
         } else if (below() && explore) {
           explore.retreat();
@@ -2608,10 +2735,7 @@ function handleKey(k: string): void {
       }
       if (k === 'retry') {
         if (fromWalk()) standAgain();
-        else {
-          newBattle();
-          go('battle');
-        }
+        else tryAgain();
       }
       break;
     case 'battle':
@@ -2632,10 +2756,28 @@ function titleConfirm(): void {
   audio.sfx('confirm');
   if (pick === 'CONTINUE') loadSlot(latestSlot());
   else if (pick === 'LOAD') overlay = { kind: 'slots', mode: 'load', sel: Math.max(0, latestSlot()), back: 'title' };
-  else {
-    restoreWalk = null;
-    go('walk');
-  }
+  else if (lastRoadKept()) beginAnew();
+  else overlay = { kind: 'begin', sel: 0 };
+}
+
+function beginAnew(): void {
+  restoreWalk = null;
+  go('walk');
+}
+
+/**
+ * A new game writes over the game's own save. Whoever has only that one keeps it: it is copied into an empty slot.
+ * False if there is none, and beginning would lose it.
+ */
+function lastRoadKept(): boolean {
+  const auto = readSlot(AUTO);
+  if (!auto) return true;
+  const slots = Array.from({ length: SLOTS }, (_, i) => readSlot(i));
+  if (slots.some((d) => d && d.when >= auto.when && auto.story.every((f) => d.story.includes(f)))) return true;
+  const empty = slots.findIndex((d) => !d);
+  if (empty < 0 || !writeSlot(empty, auto)) return false;
+  toast(`The road you were on is kept in slot ${empty + 1}.`);
+  return true;
 }
 
 function pauseOptions(): Array<{ label: string; ok: boolean }> {
@@ -2713,6 +2855,18 @@ function overlayKey(k: string): void {
     }
     return;
   }
+  if (overlay.kind === 'begin') {
+    if (k === 'up' || k === 'down') {
+      overlay.sel = 1 - overlay.sel;
+      audio.sfx('move');
+    }
+    if (k !== 'confirm' && k !== 'cancel') return;
+    const anew = k === 'confirm' && overlay.sel === 1;
+    overlay = null;
+    audio.sfx(anew ? 'confirm' : 'back');
+    if (anew) beginAnew();
+    return;
+  }
   // Loading can also take the game's own save; saving can't write over it.
   const rows = overlay.mode === 'load' ? SLOTS + 1 : SLOTS;
   if (k === 'up') overlay.sel = (overlay.sel + rows - 1) % rows;
@@ -2751,7 +2905,10 @@ document.addEventListener('visibilitychange', () => {
 
 function currentSave(): SaveData {
   const base = { v: 1 as const, when: Date.now(), saved: [...saved], story: [...storyFlags], inv: JSON.parse(JSON.stringify(inv)), ledger: ledgerSnapshot(), journey: journey.snapshot(), underSeen: underSeen() };
-  if (scene === 'journey') return { ...base, chapter: 'act1', place: `ON THE ROAD · ${journey.cell.name.toUpperCase()}`, onRoad: true };
+  // Between the acts: Act I's end is loaded back onto its page (loadSlot), the others onto the road.
+  const end = scene === 'plate' ? nextPlate?.kind ?? plate : null;
+  if (end === 'actEnd') return { ...base, chapter: 'act1', place: 'ON THE RIVER, LEAVING VELL' };
+  if (scene === 'journey' || end === 'act2End' || end === 'act3End') return { ...base, chapter: 'act1', place: `ON THE ROAD · ${journey.cell.name.toUpperCase()}`, onRoad: true };
   if (scene === 'explore' && explore) return { ...base, chapter: 'act1', place: explore.placeName, explore: explore.snapshot() };
   if (scene === 'walk') return { ...base, chapter: 'prologue', place: walk.placeName, walk: walk.snapshot() };
   return { ...base, chapter: 'act1', place: 'THE MAP OF VELL' };
@@ -2776,8 +2933,11 @@ function loadSlot(slot: number): void {
     go('walk');
   } else if (d.explore) {
     explore = Explore.restore(d.explore, storyFlags);
+    explore.company = companyNames();
     go('explore');
   } else if (d.onRoad) go('journey');
+  // Act I is over and Act II not begun: its last page, which leads on.
+  else if (saved.has('court') && storyFlags.has('ilm') && !storyFlags.has('ch8')) openPlate('actEnd', 'court');
   else go('map');
 }
 
@@ -2807,6 +2967,23 @@ function drawOverlay(): void {
     screen.text(61, 40, 'Z  choose     X  back', INK.dust);
     return;
   }
+  if (overlay.kind === 'begin') {
+    screen.window(38, 16, 84, 21, 'THE LAST ROAD');
+    screen.paragraph(42, 19, 76, 'The road you were on is in the lantern, and every slot is full. Begin again, and the first lamp you light burns over it.', INK.slate, 3);
+    const auto = readSlot(AUTO);
+    if (auto) screen.paragraph(42, 23, 76, slotLabel(auto).replace(/ {2,}/g, '   '), INK.brass, 2);
+    const beginSel = overlay.sel;
+    ['Not yet', 'Begin again, and let it go'].forEach((label, i) => {
+      const y = 27 + i * 3;
+      if (i === beginSel) {
+        screen.fill(41, y - 1, 40, 2, INK.ink);
+        screen.set(40, y, Math.sin(t * 7) > -0.4 ? '>' : ' ', INK.gold);
+      }
+      screen.text(43, y, label, i === beginSel ? INK.paper : INK.slate);
+    });
+    screen.text(42, 34, 'Z  choose     X  back', INK.dust);
+    return;
+  }
   const title = overlay.mode === 'save' ? 'SAVE' : 'LOAD';
   screen.window(18, 14, 124, 26, title);
   screen.text(22, 17, overlay.mode === 'save' ? 'Choose a slot to save into. Saves are kept in this browser.' : 'Choose a save to load.', INK.slate);
@@ -2826,7 +3003,7 @@ function drawOverlay(): void {
 }
 
 function tabLength(): number {
-  return codexTab === 0 ? CODEX_HEROES.length : codexTab === 1 ? CREATURE_IDS.length : codexTab === 3 ? BOSS_ORDER.length : codexTab === 4 ? SOUND_TEST.length : codexTab === GUIDE_TAB ? LESSONS.length : codexTab === TESTIMONY_TAB ? Object.keys(OLD_PLACES).length : codexTab === BOOK_TAB ? BOOK_ORDER.length : 1;
+  return codexTab === 0 ? CODEX_HEROES.length : codexTab === 1 ? CREATURE_IDS.length : codexTab === 3 ? BOSS_ORDER.length : codexTab === 4 ? SOUND_TEST.length : codexTab === GUIDE_TAB ? LESSONS.length : codexTab === TESTIMONY_TAB ? TELLINGS.length : codexTab === BOOK_TAB ? BOOK_ORDER.length : 1;
 }
 
 function handleBattleKey(k: string): void {
@@ -2936,7 +3113,7 @@ function handleBattleKey(k: string): void {
         targetSide = 'foes';
         targetIdx = 0;
         menu = 'target';
-      } else if (!battle.burned.has(pendingName)) submit({ kind: 'name', id: pendingName, target: null });
+      } else if (battle.canBurn(pendingName)) submit({ kind: 'name', id: pendingName, target: null });
     }
     return;
   }
@@ -3159,6 +3336,7 @@ const MATERIAL: Record<string, Material> = {
   bellhound: 'bell', clapperhound: 'bell', bellshard: 'bell', belfrybat: 'bell', sentrychoir: 'bell',
   shelfgolem: 'wood', indexcrawler: 'wood',
   tagswarm: 'tin',
+  casement: 'glass', mooringwife: 'wood', pageray: 'soft', sitter: 'wood', lowing: 'flesh', steepleback: 'stone', lull: 'soft', notyet: 'soft',
   inkscribe: 'soft', censorling: 'soft', censor: 'soft', register: 'soft', unwritten: 'soft', letterkin: 'soft', marginghost: 'soft',
   lineleech: 'soft', reedwraith: 'soft', mudmourner: 'soft', drowned: 'soft', brined: 'soft', saltwight: 'soft', weireel: 'soft',
   brineeel: 'soft', hedgeecho: 'soft', ferryghost: 'soft', heronthing: 'soft', nameburnt: 'soft', gutterlost: 'soft',
@@ -3397,7 +3575,8 @@ function drawWard(u: Unit, ox: number, oy: number): void {
   const falling = u.hp <= 0 && died !== undefined && t - died < 0.8;
   if (u.hp <= 0 && !falling) return;
   const kx = kickOf(u);
-  drawStruck(u, u.x + ox + kx, u.y + oy, a.w, a.h, () =>
+  if (litField) litStand(u, 'party', u.x, u.y, { palms: -1, dying: falling ? (t - died!) / 0.8 : 0 });
+  else drawStruck(u, u.x + ox + kx, u.y + oy, a.w, a.h, () =>
     drawHero(screen, 'ilm', u.x + ox + kx, u.y + oy, t, falling ? 'idle' : 'idle', 0, {
       blend: blendFor(u),
       dying: falling ? (t - died!) / 0.8 : 0,
@@ -3412,7 +3591,7 @@ function drawWard(u: Unit, ox: number, oy: number): void {
   const st = bookAt(e, 2.0, 2, INK.gold, toScript('aeilnorstuvhm'[battle.houses % 13]));
   const bx = u.x + ox + kx - 7;
   const by = u.y + oy + 3 + (Math.sin(t * 3) > 0.6 ? 1 : 0);
-  drawReadingBook(screen, bx, by, st, 1);
+  if (!litField) drawReadingBook(screen, bx, by, st, 1);
   if (Math.random() < 0.15) fx.mote(bx + 4, by - 1, (Math.random() - 0.5) * 6, -5 - Math.random() * 4, 0.7, toScript('aeilnorstuvhm'[Math.floor(Math.random() * 13)]), INK.gold, 0);
   const label = `READING ${battle.houses}/${ROW_HOUSES}`;
   screen.text(u.x + Math.floor(a.w / 2) - Math.floor(label.length / 2), u.y - 3, label, INK.gold);
@@ -3494,14 +3673,16 @@ function handleFx(ev: FxEvent): void {
       const pool = sk.target === 'foes' ? battle.foes : battle.party;
       for (const u of pool) if (u.hp > 0 && !targets.includes(u)) targets.push(u);
     }
-    targets.forEach((tu, i) => {
+    // The blow lands 0.52 s after his hand moves (game.ts), so what carries it gets there then and not before: a bolt
+    // as it arrives, lightning as it touches down, a column as it comes up through them.
+    const LANDS = 0.52;
+    targets.forEach((tu) => {
       const tb = bounds(tu);
       const tx = tb.x + tb.w / 2;
       const ty = tb.y + tb.h / 2;
-      const delay = 0.06 + i * 0.05;
-      if (origin === 'sky') fx.travel('sky', tx, 0, tx, ty, ink, name, delay, 0.36);
-      else if (origin === 'below') fx.travel('rise', tx, 47, tx, ty, ink, name, delay, 0.36);
-      else fx.travel(big ? 'wave' : TRAVEL[ev.fx ?? ''] === 'sky' ? 'bolt' : TRAVEL[ev.fx ?? ''] ?? 'bolt', handX, handY, tx, ty, ink, name, delay, 0.34);
+      if (origin === 'sky') fx.travel('sky', tx, 0, tx, ty, ink, name, LANDS - 0.18, 0.4);
+      else if (origin === 'below') fx.travel('rise', tx, 47, tx, ty, ink, name, LANDS - 0.2, 0.42);
+      else fx.travel(big ? 'wave' : TRAVEL[ev.fx ?? ''] === 'sky' ? 'bolt' : TRAVEL[ev.fx ?? ''] ?? 'bolt', handX, handY, tx, ty, ink, name, LANDS - 0.42, 0.42);
     });
     return;
   }
@@ -3690,8 +3871,11 @@ function drawSpecimen(): { x: number; y: number; w: number; h: number } {
   return { x, y, w: art.w, h: art.h };
 }
 
+/** The lit look drew the field this frame, under the page. */
+let litField = 0;
 function render(): void {
   screen.clear();
+  litField = 0;
   if (specimen) {
     drawSpecimen();
     screen.present();
@@ -3703,7 +3887,21 @@ function render(): void {
     return;
   }
   if (scene === 'title') drawTitle();
-  else if (scene === 'walk') walk.draw(screen, t);
+  else if (scene === 'walk') {
+    litStage.used = false;
+    litStage.wanted = !written.on && lit.ready(canvas);
+    if (litStage.wanted) {
+      lit.start();
+      litStage.scenery = (s) => lit.takeScenery(s);
+      openSky.want = true;
+    }
+    walk.draw(screen, t);
+    litStage.end();
+    if (litStage.used) {
+      lit.walk({ t, wind: weather.gusting, rain: weather.rain });
+      litField = 47;
+    }
+  }
   else if (scene === 'explore' && explore) explore.draw(screen, t);
   else if (scene === 'gallery' && gallery) gallery.draw(screen, t);
   else if (scene === 'prologue') drawPrologue();
@@ -3719,7 +3917,9 @@ function render(): void {
   else if (scene === 'codex') drawCodex();
   drawOverlay();
   if (tr) drawWipe();
+  screen.glass = litField;
   screen.present();
+  if (lit.on || lit.gl) lit.show(litField > 0, canvas);
 }
 
 function drawTitle(): void {
@@ -3912,7 +4112,7 @@ let auraClock = 0;
  * the body: a ward turning round them, haste streaming off behind, regen rising, burning, slowed,
  * silenced.
  */
-function drawAuras(): void {
+function drawAuras(L: boolean): void {
   const dt = Math.min(0.1, Math.max(0, t - lastAuraT));
   lastAuraT = t;
   auraClock += dt;
@@ -3941,6 +4141,8 @@ function drawAuras(): void {
       if (hasStatus(u, 'slow')) fx.mote(cx + (Math.random() - 0.5) * b.w * 0.7, b.y + b.h * 0.4, 0, 3, 0.7, ':', INK.teal, 12);
       if (hasStatus(u, 'haste')) fx.mote(cx + back * (b.w / 2), b.y + 2 + Math.random() * (b.h - 4), back * 16, 0, 0.25, '-', INK.dust);
     }
+    // The lit look turns these round them itself, between the cells.
+    if (L) continue;
     if (hasStatus(u, 'ward')) {
       // A ward turns round them, two motes on an ellipse, one in front, one behind.
       for (let k = 0; k < 3; k++) {
@@ -3993,10 +4195,46 @@ let lastCast: { x: number; y: number; name: string } | null = null;
 /** The name of the move now on its way, for looks that write it (letters raining). */
 let lookWord = '';
 
+/** The place this fight stands in, for the lit look. */
+function litPlace(): { key: string; place: LitFrame['place'] } | null {
+  const v = battleVista;
+  if (!v) return null;
+  const indoor = !!battleHall || !!v.under || (!!v.cell.landmark && INDOORS.includes(v.cell.landmark)) || (walkFightOn && !!walk.indoorAir);
+  // The Blank Parish and the ring are open stones whatever stands round them; a chapter's street is its country's.
+  return {
+    key: `${v.cell.x},${v.cell.y},${v.act},${v.light},${indoor}`,
+    place: { terrain: v.cell.terrain, region: v.cell.region, landmark: v.cell.landmark, seed: v.cell.seed, light: v.light as LitFrame['place']['light'], rain: v.outside.rain, fog: v.outside.fog, act: v.act, indoor },
+  };
+}
+/** Who is on the field, gathered as the page is drawn, for the lit look to stand up. */
+const litStands: Stand[] = [];
+function litStand(u: Unit, side: 'party' | 'foes', x: number, y: number, over: Partial<Stand> = {}): void {
+  const a = spriteFor(u);
+  const k = kicks.get(u.uid);
+  const b = blendFor(u);
+  litStands.push({
+    uid: u.uid, key: u.def.sprite as string, side, x, y, w: a.w, h: a.h, pose: u.pose as Stand['pose'], from: b.from === u.pose ? null : (b.from as Stand['pose']), k: b.k,
+    // Struck: white at once, and cooling over a fifth of a second. Thrown back whole, then they shake it off.
+    hurt: k ? 0.36 * Math.exp(-Math.max(0, t - k.at) * 13) : 0,
+    kick: k && t - k.at < 0.004 ? k.dx * 0.15 : 0, trembling: k ? Math.max(0, 1 - (t - k.at) / 0.34) : 0,
+    ward: hasStatus(u, 'ward'), hushed: hasStatus(u, 'silence'), state: side === 'foes' ? bossState(u) : undefined, hp: Math.max(0, u.hp) / u.def.stats.hp, dying: 0, dark: false, unmade: u.unmade, palms: 0, weapon: inv.equip[u.def.id as HeroKey]?.weapon ?? '',
+    paint: (s, px, py) => (side === 'party' ? drawHero(s, u.def.sprite as HeroKey, px, py, t, u.pose, 0) : drawFoe(s, u.def.sprite as string, px, py, t, u.pose, false, over.dying ?? 0, bossState(u), u.hp / u.def.stats.hp)), ...over,
+  });
+}
+
 function drawBattle(): void {
   const W = written.on;
+  const lp = !W && lit.ready(canvas) ? litPlace() : null;
+  const L = !!lp;
+  litField = L ? 38 : 0;
+  if (L) {
+    lit.start();
+    litStands.length = 0;
+  }
   if (W) light.clear(0.22 * (1 - weather.dimming) + weather.flash * 0.6);
-  if (battleVista) {
+  if (L) {
+    // The lit look draws the place itself, under the page.
+  } else if (battleVista) {
     if (battleHall && gallery) gallery.backdrop(screen, t, battleHall.x);
     // An Old Place's fights, and the Glass Orchard's, are fought in the street itself.
     else if (((encounter === 'old' && oldHere) || encounter === 'glass' || encounter === 'quire' || encounter === 'bell' || (encounter === 'boss' && bossSetup.back === 'walk' && (walk.mode === 'quire' || walk.mode === 'bell'))) && walkFightOn) walk.backdrop(screen, t);
@@ -4006,9 +4244,9 @@ function drawBattle(): void {
     drawBackdrop(screen, t);
     drawQuay(screen, t);
   }
-  weather.drawFogBack(screen, 16, 38);
+  if (!L) weather.drawFogBack(screen, 16, 38);
   // Where a move is landing, the field behind it goes quiet (looks.ts).
-  fx.dimBack(screen, 0, 0);
+  if (!L) fx.dimBack(screen, 0, 0);
   if (W) {
     // Sera's lantern lights the field around her; the others carry what they carry.
     for (const p of battle.party) {
@@ -4022,7 +4260,7 @@ function drawBattle(): void {
   }
 
   // The lantern's reach: past it the field goes to dark, in a dither, and what stands there is a shape.
-  if (battle.revealed <= 0) {
+  if (!L && battle.revealed <= 0) {
     const ashDay = walkFightOn && walk.street === 'kilnisle';
     const edge = LANTERN_X - battle.reach();
     for (let y = 4; y < 37; y++) {
@@ -4057,7 +4295,13 @@ function drawBattle(): void {
   darkBg.set(screen.bg);
 
   // Lampwrights' Row: the houses he has read stand up out of the water at the back of the street, lit.
-  if (battle.ward) drawRowHouses();
+  if (battle.ward) {
+    if (!L) drawRowHouses();
+    else {
+      while (houseRose.length < battle.houses) houseRose.push(t);
+      houseRose.length = battle.houses;
+    }
+  }
 
   // The shake moves the people on the field, as the blows land on them.
   const [ox, oy] = fx.shakeOffset();
@@ -4066,10 +4310,15 @@ function drawBattle(): void {
     const died = deathAt.get(f.uid);
     if (f.hp <= 0 && died !== undefined && t - died < DEATH_TIME) {
       // Dying: the body comes apart its own way before only its dust is left.
+      if (L) {
+        litStand(f, 'foes', f.x, f.y, { death: deathOf(f.def.sprite as string), dying: Math.min(1, (t - died) / DEATH_TIME) });
+        continue;
+      }
       drawFoe(screen, f.def.sprite as string, f.x + ox, f.y + oy, t, 'idle', false, Math.min(1, (t - died) / DEATH_TIME), bossState(f));
       continue;
     }
     if (f.hp <= 0) {
+      if (L) continue;
       const a = spriteFor(f);
       for (let r = 0; r < a.h; r++) {
         for (let c = 0; c < a.w; c++) {
@@ -4080,7 +4329,12 @@ function drawBattle(): void {
       }
       continue;
     }
-    if (battle.glimpse > 0 && f.def.id === 'vespera1') {
+    if (L && f.def.id === 'vespera1' && (battle.glimpse > 0 || battle.turning > 0)) {
+      // The veil parting, or coming down for good: the old painting, stood up.
+      const turnK = battle.glimpse > 0 ? glimpseK(battle.glimpse) : 1 - battle.turning / TURN_TIME;
+      litStand(f, 'foes', f.x + ox, f.y + oy, { key: 'vesperaturn', paint: (s, px, py) => drawVesperaTurn(s, px, py, t, turnK) });
+    } else if (L) litStand(f, 'foes', f.x, f.y, { dark: battle.revealed <= 0 && !battle.lit(f) && !BOSSES[f.def.id] && f.def.id !== 'vespera2' });
+    else if (battle.glimpse > 0 && f.def.id === 'vespera1') {
       // The Court's last beat: for a breath the veil parts on the masks beneath, and closes again.
       drawVesperaTurn(screen, f.x + ox, f.y + oy, t, glimpseK(battle.glimpse));
     } else if (battle.turning > 0 && f.def.id === 'vespera1') {
@@ -4094,7 +4348,7 @@ function drawBattle(): void {
     const a = spriteFor(f);
     // A foe past the lantern's reach is a shape in the dark; a boss always stands in its own light.
     if (battle.revealed <= 0 && !battle.lit(f) && !BOSSES[f.def.id] && f.def.id !== 'vespera2') {
-      for (let yy = f.y - 1; yy < f.y + a.h + 1; yy++) {
+      if (!L) for (let yy = f.y - 1; yy < f.y + a.h + 1; yy++) {
         for (let xx = f.x - 1; xx < f.x + a.w + 1; xx++) {
           if (xx < 0 || xx >= COLS || yy < 4 || yy > 36) continue;
           const i = yy * COLS + xx;
@@ -4127,6 +4381,10 @@ function drawBattle(): void {
     const falling = p.hp <= 0 && died !== undefined && t - died < 0.8;
     const pa = spriteFor(p);
     const kx = kickOf(p);
+    if (L) {
+      litStand(p, 'party', p.x, p.y, { dying: falling ? (t - died) / 0.8 : 0, down: p.hp <= 0 && !falling, palms: p.def.id === 'ilm' ? ilmPalms(p) : 0 });
+      continue;
+    }
     drawStruck(p, p.x + ox + kx, p.y + oy, pa.w, pa.h, () =>
       drawHero(screen, p.def.sprite as HeroKey, p.x + ox + kx, p.y + oy, t, falling ? 'idle' : p.pose, p.unmade, {
         blend: blendFor(p),
@@ -4139,11 +4397,14 @@ function drawBattle(): void {
     if (p.def.id === 'sera' && battle.seraWorn > 0 && p.hp > 0) drawWorn(p.x + ox + kx, p.y + oy, pa.w, pa.h, battle.seraWorn);
   }
   if (battle.ward) drawWard(battle.ward, ox, oy);
+  const litG = L ? screen.g.slice() : null;
+  const litFg = L ? screen.fg.slice() : null;
   // Chapter 14: Vespera stands with the company, behind it, her veil up, holding a voice back.
-  if (battle.ally === 'vespera') drawFoe(screen, 'vespera1', 138 + ox, 6 + oy, t, 'cast');
+  if (battle.ally === 'vespera' && !L) drawFoe(screen, 'vespera1', 138 + ox, 6 + oy, t, 'cast');
   // Wren, rooted behind the company at the Glass Reef.
-  if (battle.ally === 'wren') drawHero(screen, 'wren', 144 + ox, 19 + oy, t, 'idle');
-  drawAuras();
+  if (battle.ally === 'wren' && !L) drawHero(screen, 'wren', 144 + ox, 19 + oy, t, 'idle');
+  drawAuras(L);
+  if (litG && litFg) lit.takeLetters(screen, { g: litG, fg: litFg }, [3, 38]);
   if (battle.awaiting && battle.active?.side === 'party' && !startSaid) {
     startSaid = true;
     sayBark(battle.party[Math.floor(Math.random() * battle.party.length)], 'start', 0.85, true);
@@ -4202,10 +4463,25 @@ function drawBattle(): void {
     drawMarks(screen);
     drawFlyers(screen, t);
   }
-  weather.drawFront(screen, 3, 38, [33, 37], W);
+  if (!L) weather.drawFront(screen, 3, 38, [33, 37], W);
 
   drawBossLabel(screen, battle);
-  fx.draw(screen, ox, oy);
+  if (L && lp) {
+    const rain = battleVista?.outside.rain ?? 0;
+    if (!lp.place.indoor) lit.rainOn(t, rain, weather.gusting);
+    // Who stands behind the company, holding something back.
+    const ally = battle.ally === 'vespera' ? { key: 'vespera1', x: 138, y: 6, a: foeArt('vespera1'), pose: 'cast' as const } : battle.ally === 'wren' ? { key: 'wren', x: 144, y: 19, a: heroArt('wren'), pose: 'idle' as const } : null;
+    if (ally) litStands.push({ uid: 'ally', key: ally.key, side: 'party', x: ally.x + ox, y: ally.y + oy, w: ally.a.w, h: ally.a.h, pose: ally.pose, from: null, k: 1, hurt: 0, dying: 0, dark: false, unmade: 0, palms: 0, weapon: '' });
+    lit.battle({
+      houses: battle.ward ? houseRose.map((at) => Math.min(1, (t - at) / 1.1)) : [],
+      t, place: lp.place, placeKey: lp.key, stands: litStands, wind: weather.gusting, rain: lp.place.indoor ? 0 : rain,
+      flame: battle.flame, edge: battle.revealed > 0 ? null : (LANTERN_X - battle.reach()) * 6,
+      flash: fx.flash, flashInk: fx.flashInk, fx,
+      matte: (s) => {
+        if (battleVista) drawVista(s, battleVista, t);
+      },
+    });
+  } else fx.draw(screen, ox, oy);
 
   // A pair acting together: their name across the field for a moment.
   if (teamBanner && t - teamBanner.at < 1.6) {
@@ -4224,7 +4500,7 @@ function drawBattle(): void {
     screen.text(x, 5, parryNote.text, parryNote.ink);
   }
 
-  if (fx.flash > 0) {
+  if (fx.flash > 0 && !L) {
     // A printed flash: bands at the field's edge, not a dot screen over the art.
     for (let y = 3; y < 5; y++) {
       for (let x = 0; x < COLS; x++) screen.bg[y * COLS + x] = fx.flashInk;
@@ -4302,7 +4578,7 @@ function hudState(): HudState {
     const id = names[sel];
     hint = id ? NAMES[id]?.where ?? '' : 'Back to the commands.';
   } else if (menu === 'nameHow') {
-    const burnt = !!pendingName && battle.burned.has(pendingName);
+    const burnt = !!pendingName && !battle.canBurn(pendingName);
     rows = [
       { label: 'Say it to...', ok: true },
       { label: 'Burn it', ok: !burnt },
@@ -4341,6 +4617,8 @@ function drawResults(win: boolean): void {
   const glass = battle.encounter === 'glass';
   const quire = battle.encounter === 'quire';
   const bell = battle.encounter === 'bell';
+  // What came up at sea is a fight of the road's kind, fought from the boat.
+  const afloat = battle.encounter === 'road' && !!roadSetup.company;
   if (win) {
     const road = battle.encounter === 'road';
     if (battle.endedByName && battle.givenBack.length) {
@@ -4348,12 +4626,14 @@ function drawResults(win: boolean): void {
       const names = battle.givenBack.slice(-3).join(', ').toUpperCase();
       screen.tracked(30, 16, names.length > 48 ? names.slice(0, 48) : names, INK.gold, 1);
       screen.text(30, 19, 'They remembered, and went.', INK.ink);
-    } else screen.tracked(30, 16, road ? 'THE ROAD GOES ON' : old ? 'STILL AGAIN' : court || downs || salt || glass || quire || bell || below() ? 'THE LANTERN STILL LIT' : 'THE STREET STAYS LIT', INK.gold, 1);
+    } else screen.tracked(30, 16, road ? (afloat ? 'THE WATER CLOSES' : 'THE ROAD GOES ON') : old ? 'STILL AGAIN' : court || downs || salt || glass || quire || bell || below() ? 'THE LANTERN STILL LIT' : 'THE STREET STAYS LIT', INK.gold, 1);
     if (!battle.endedByName)
       screen.text(
         30,
         19,
-        road || old
+        road && afloat
+          ? 'Pell takes up the pole again.'
+          : road || old
           ? `${battle.place.charAt(0)}${battle.place.slice(1).toLowerCase()} is quiet again.`
           : downs
             ? 'The ash settles on the Downs.'
@@ -4418,7 +4698,9 @@ function drawResults(win: boolean): void {
           : battle.encounter === 'road'
             ? battle.released
               ? 'Some of what you met out here was someone once, and went home with their name.'
-              : 'Whatever it was, it was someone once. The road does not say who.'
+              : afloat
+                ? 'It goes down the way it came up. In a little while there is nothing on the water but the lamp.'
+                : 'Whatever it was, it was someone once. The road does not say who.'
             : (district?.saved ?? '').split('. ')[0].replace(/\.?$/, '.');
     // One line only: the rest of the street's page follows the fight, where there is one.
     screen.paragraph(30, 32, 100, line, INK.slate, 1);
@@ -4454,7 +4736,7 @@ function drawResults(win: boolean): void {
   }
 
   // A chapter's fight has nowhere to go but up again; an Old Place and the road can be left.
-  const options = win ? ['CONTINUE', 'CODEX'] : old || battle.encounter === 'road' ? ['RETRY', 'BACK TO THE ROAD'] : fromWalk() ? ['STAND AGAIN'] : ['RETRY', below() ? 'BACK TO THE LAMP' : 'MAP'];
+  const options = win ? ['CONTINUE', 'CODEX'] : old || battle.encounter === 'road' ? ['RETRY', afloat ? 'BACK TO THE BOAT' : 'BACK TO THE ROAD'] : fromWalk() ? ['STAND AGAIN'] : ['RETRY', below() ? 'BACK TO THE LAMP' : 'MAP'];
   options.forEach((label, i) => {
     const y = 46 + i * 2;
     const active = i === optSel;
@@ -4464,7 +4746,7 @@ function drawResults(win: boolean): void {
     }
     screen.text(31, y, label, active ? INK.paper : INK.slate);
   });
-  screen.text(56, 48, win ? 'Z  choose     X  map' : old || battle.encounter === 'road' ? 'Z  choose     X  the road' : fromWalk() ? 'Z  stand again' : 'Z  choose     X  map     R  retry', INK.dust);
+  screen.text(56, 48, win ? 'Z  choose     X  map' : old || battle.encounter === 'road' ? (afloat ? 'Z  choose     X  the boat' : 'Z  choose     X  the road') : fromWalk() ? 'Z  stand again' : 'Z  choose     X  map     R  retry', INK.dust);
   screen.text(105, 48, 'fifteen inks · one page', INK.dust);
 }
 
@@ -4503,6 +4785,8 @@ function commitWin(): void {
   if (!rehearsing) {
     for (const st of battle.items) inv.items[st.item.id] = st.count;
     inv.marks += REWARD[battle.encounter] ?? 0;
+    // A boss given a name has it now: Sera stops carrying it.
+    for (const id of battle.saidBack) setFate(id, 'given');
   }
   // What the company learned from it. A rehearsal is only a rehearsal: it teaches nothing.
   // On the road, what mana they spent stays spent until a Waystone.
@@ -4510,12 +4794,12 @@ function commitWin(): void {
     for (const u of [...battle.party, ...battle.reserve]) inv.mana[u.def.id as Hero] = u.mp;
   }
   // Only whoever stood in the light during the fight learns from it.
-  growth = rehearsing || battle.asking ? [] : award(inv.levels, battle.foes.map((f) => f.def.id), [...battle.fought] as Hero[], COMPANY.filter((h) => battle.party.concat(battle.reserve).some((u) => u.def.id === h)), (battle.released ? 1.25 : 1) * (battle.old ? 2 : 1), battle.foeLevel);
+  growth = rehearsing || battle.asking ? [] : award(inv.levels, battle.foes.map((f) => f.def.id), [...battle.fought] as Hero[], COMPANY.filter((h) => battle.party.concat(battle.reserve).some((u) => u.def.id === h)), (battle.released ? 1.25 : 1) * (battle.old ? 2 : 1) * (battle.encounter === 'road' ? roadSetup.pay ?? 1 : 1), battle.foeLevel);
   if (growth.some((g) => g.to > g.from)) audio.sfx('confirm');
   // A street saved, a boss ended: the Lantern burns stronger for it.
   if (!rehearsing) {
-    if (battle.encounter === 'oil' || battle.encounter === 'ferry' || battle.encounter === 'court') lightBy(12);
-    else if (battle.encounter === 'boss') lightBy(10);
+    if (battle.encounter === 'oil' || battle.encounter === 'ferry' || battle.encounter === 'row' || battle.encounter === 'court') lightBy(12);
+    else if (battle.encounter === 'boss' && !battle.asking) lightBy(10);
   }
 }
 
@@ -4546,15 +4830,26 @@ function openShop(keeper: 'nan' | 'tamsin' = 'nan', back: Scene = 'map'): void {
   shopSel = 0;
   shopPick = null;
   shopLine = keeper === 'nan' ? 'Marks, love. Not names. I only take the one kind.' : 'Tamsin Quill. I sell what people bring me, and people bring me all sorts. Mind the jars.';
+  // The first time, who she is and why she is still anyone.
+  if (keeper === 'nan' && !storyFlags.has('nan')) {
+    storyFlags.add('nan');
+    shopLine = 'Nan Tolly, love. Eleven of us were out on the rounds with our own lamps when they sang the walls. Marks, please. Not names.';
+  }
   // Nan keeps a shop with a door; Tamsin sells off the back of a cart.
   if (keeper === 'nan') audio.sfx('door');
   go('shop');
 }
 
-/** Who can still learn a tome: those it suits who have not learned it yet. */
+/** Whether someone it suits has yet to learn a tome but is not with the company to learn it. */
+function tomeAbsent(id: string): boolean {
+  const tome = TOMES.find((x) => x.id === id)!;
+  return tome.who.some((h) => !shopParty().includes(h) && !(inv.spells[h] ?? []).includes(id));
+}
+
+/** Who can still learn a tome: those with the company it suits who have not learned it yet. */
 function tomeLearners(id: string): Hero[] {
   const tome = TOMES.find((x) => x.id === id)!;
-  return tome.who.filter((h) => !(inv.spells[h] ?? []).includes(id));
+  return tome.who.filter((h) => shopParty().includes(h) && !(inv.spells[h] ?? []).includes(id));
 }
 
 interface ShopRow {
@@ -4578,7 +4873,7 @@ function shopRows(): ShopRow[] {
     // Tamsin's rare stock waits for her ledger to be closed; and once it is, she is out of the grief line.
     return TOMES.filter((x) => x.keeper === shopKeeper && (!x.after || storyFlags.has(x.after)) && !(x.id === 't_griefjar' && storyFlags.has('tamsin:done'))).map((tome) => {
       const left = tomeLearners(tome.id);
-      return { label: tome.skill.name, price: left.length ? tome.price : undefined, note: left.length ? tome.who.map((h) => h[0].toUpperCase()).join(' ') : 'learned', ok: left.length > 0 && inv.marks >= tome.price, id: tome.id };
+      return { label: tome.skill.name, price: left.length ? tome.price : undefined, note: left.length ? tome.who.map((h) => h[0].toUpperCase()).join(' ') : tomeAbsent(tome.id) ? 'not here' : 'learned', ok: left.length > 0 && inv.marks >= tome.price, id: tome.id };
     });
   }
   if (shopTab === 1 || shopTab === 2) {
@@ -4663,7 +4958,7 @@ function shopKey(k: string): void {
   if (shopTab === TAB_SPELLS) {
     if (!row || !tomeLearners(row.id).length) {
       audio.sfx('deny');
-      shopLine = 'Everyone who could read that one already has.';
+      shopLine = row && tomeAbsent(row.id) ? 'Nobody with you could read that one.' : 'Everyone who could read that one already has.';
       return;
     }
     if (!row.ok) {
@@ -4901,7 +5196,7 @@ function drawMap(): void {
 
   const d = DISTRICTS[mapSel];
   const state = districtState(d.id);
-  screen.window(103, 4, 55, 52, 'VELL');
+  screen.window(103, 4, 55, 54, 'VELL');
   screen.text(106, 8, d.name, INK.ink);
   screen.tracked(106, 10, d.kicker, INK.brass, 0);
   screen.hline(105, 12, 50, '-', INK.slate);
@@ -4932,9 +5227,11 @@ function drawMap(): void {
   }
   // The party talking between fights, each in their own voice.
   const stage = saved.has('clock') ? 'clock' : saved.has('oil') ? 'oil' : saved.has('row') ? 'row' : saved.has('ferry') ? 'ferry' : 'start';
-  const talk = MAP_TALK[stage];
-  const ln = talk[Math.floor(mapTalkT / 7) % talk.length];
-  const age = mapTalkT % 7;
+  // Only by whoever is still with Sera; and nobody has seen Ilm read the widow's lamp if its wick was never trimmed.
+  const talk = MAP_TALK[stage].filter(([k, line]) => rosterNow().includes(k as Hero) && (storyFlags.has('wick') || !line.includes('widow')));
+  const no = roadNo >= 0 && mapTalkT - roadNo < 6;
+  const ln = no ? ['bryn', 'The road can wait. There is still someone out on the Ferry Steps, and that lamp of yours is going past them first.'] : talk[Math.floor(mapTalkT / 7) % talk.length];
+  const age = no ? mapTalkT - roadNo : mapTalkT % 7;
   const who = PERSONAS[ln[0]];
   screen.hline(105, 36, 50, '-', INK.slate);
   screen.text(106, 38, ln[0].toUpperCase(), INK.brass);
@@ -4950,7 +5247,7 @@ function drawMap(): void {
   screen.text(106, 54, "B  Nan Tolly's stall", INK.brass);
   screen.text(106, 56, `THE LANTERN ${inv.light}`, inv.light < 25 ? INK.ember : INK.gold);
   screen.text(131, 54, 'G  the atlas', INK.dust);
-  screen.text(131, 56, 'J  the road', INK.gold);
+  screen.text(131, 56, roadOpen() ? 'J  the road' : 'J  (the Steps first)', roadOpen() ? INK.gold : INK.dust);
   // The weather over Vell tonight falls on the map too.
   weather.drawFront(screen, 3, 58, [57, 58], false, 102);
   const purse = `${inv.marks} MARKS`;
@@ -5159,20 +5456,26 @@ const TESTIMONY_TAB = 6;
 const BOOK_TAB = 7;
 const GUIDE_TAB = 5;
 
-/** The testimonies found in the Old Places: each place's memory, from the side of someone who was there. */
+/** Everything somebody else has told them: the Old Places' testimonies (oldplaces.ts), then what the outer waters kept (waters.ts). */
+const TELLINGS: Array<{ flag: string; testimony: { title: string; who: string; lines: Array<[string, string]> }; hint: string }> = [
+  ...Object.values(OLD_PLACES).map((op) => ({ flag: `testimony:${op.id}`, testimony: op.testimony, hint: 'Somewhere off the road there is an old place that remembers this. It is stronger than the country around it.' })),
+  ...Object.values(WATERS).flatMap((w) => (w.find ? [{ flag: `find:${w.id}`, testimony: w.find, hint: `Something of somebody’s is under ${w.said}, danger ${w.level}. What lives there has to be fought before it shows.` }] : [])),
+];
+
+/** The testimonies: each place's memory, from the side of someone who was there. */
 function drawTestimonies(): void {
-  const list = Object.values(OLD_PLACES);
+  const list = TELLINGS;
   list.forEach((op, i) => {
     const y = 14 + i * 2;
     const on = i === codexIdx;
-    const found = storyFlags.has(`testimony:${op.id}`);
+    const found = storyFlags.has(op.flag);
     if (on) screen.fill(8, y - 1, 46, 2, INK.ink);
     screen.text(10, y, found ? op.testimony.title : '. . .', on ? INK.paper : found ? INK.slate : INK.dust);
   });
   const op = list[Math.min(codexIdx, list.length - 1)];
-  if (!storyFlags.has(`testimony:${op.id}`)) {
+  if (!storyFlags.has(op.flag)) {
     screen.text(60, 14, 'Not yet found', INK.brass);
-    screen.paragraph(60, 17, 90, 'Somewhere off the road there is an old place that remembers this. It is stronger than the country around it.', INK.dust);
+    screen.paragraph(60, 17, 90, op.hint, INK.dust);
     return;
   }
   screen.text(60, 14, op.testimony.title, INK.brass);
@@ -5186,7 +5489,7 @@ function drawTestimonies(): void {
 
 /**
  * The Book of Returned Names: a page for each named foe. Unknown until met or found; what they lost, where it lay,
- * once found; given back or not. Thirty given back fill the book.
+ * once found; given back or not. Twenty-four given back fill the book.
  */
 function drawReturnedBook(): void {
   const SHOWN = 17;
@@ -5219,7 +5522,7 @@ function drawReturnedBook(): void {
   const lostToSea = at && !diveable(at[0], at[1]);
   y += screen.paragraph(60, y, 90, found ? TRACES[id].thing : TRACES[id].region === 'sea' ? `Not found. It lies somewhere under the sea: look for § on the map, and dive there.` : `Not found. It lies somewhere in ${countryOf(id)}: look for § on the map and look around there${lostToSea ? '. The sea took that country whole; after the Flood it is gone with it.' : ', or dive for it after the Flood.'}`, found ? INK.ink : INK.dust) + 1;
   screen.paragraph(60, y, 90, fateOf(id) === 'given' ? 'Given back. They heard their own name, put down what they were, and walked out of the light.' : found ? 'Found. In a fight their name shows as soon as the light reaches them, and can be said sooner.' : 'Not yet given back.', fateOf(id) === 'given' ? INK.gold : INK.dust);
-  screen.paragraph(8, 50, 140, '§ what they lost has been found      * given back. Ten pages teach Given Back, twenty Remembered, and the whole book First Light.', INK.dust, 1);
+  screen.paragraph(8, 50, 140, '§ what they lost has been found      * given back. Ten pages teach Given Back, eighteen Remembered, and twenty-four, the whole book, First Light.', INK.dust, 1);
 }
 
 /** The guide in the codex: every lesson, in the order a player meets them, to read again. */
@@ -5260,6 +5563,8 @@ function lessonLines(id: string): string[] {
   return isTouch() && l.touch ? l.touch : l.lines;
 }
 
+/** The cards about a page rather than a fight. */
+const PLACE_CARDS = new Set(['map', 'shop', 'road', 'sea', 'under', 'gallery']);
 /** Lessons waiting to show (one at a time, over whatever is happening, which waits). */
 const lessonQueue: Array<{ id: string; extra?: string }> = [];
 /** With Auto on, a card over a fight goes on by itself after this many seconds: Auto never waits under one for ever. */
@@ -5275,6 +5580,8 @@ function teach(id: string, extra?: string): void {
 /** What the player is meeting for the first time right now, each lesson at the moment it matters. */
 function lessonsDue(): void {
   if (tr || (overlay && overlay.kind !== 'lesson')) return;
+  // A card about a fight has nothing to say once the fight is over.
+  if (scene !== 'battle' || battle.outcome) for (let i = lessonQueue.length - 1; i >= 0; i--) if (!PLACE_CARDS.has(lessonQueue[i].id)) lessonQueue.splice(i, 1);
   if (scene === 'battle' && !battle.outcome && !rehearsing) {
     const foes = battle.foes.filter((f) => f.hp > 0);
     if (battle.tell && battle.active?.side === 'foes') teach('guard');
@@ -5299,6 +5606,8 @@ function lessonsDue(): void {
   if (scene === 'map') teach('map');
   if (scene === 'shop') teach('shop');
   if (scene === 'journey') teach('road');
+  // The first time something sees the lantern (waters.ts).
+  if (scene === 'journey' && journey.trouble) teach('sea');
   if (scene === 'explore') teach('under');
   if (scene === 'gallery') teach('gallery');
   if (overlay?.kind === 'lesson' && scene === 'battle' && autoBattle.on && t - overlay.at > LESSON_AUTO) {
@@ -5502,6 +5811,10 @@ function endRehearsal(): void {
     restoreLedger(beforeRehearsal.ledger);
     beforeRehearsal = null;
   }
+  // The codex goes back to the page it was opened over, however often it was opened during the rehearsal: going back
+  // to the rehearsal's own fight or results would play its ending for real.
+  codexPrev = rehearsedFrom;
+  syncWorld();
 }
 
 function rehearse(id: string): void {
@@ -5511,11 +5824,15 @@ function rehearse(id: string): void {
     return;
   }
   beforeRehearsal = { inv: JSON.stringify(inv), ledger: ledgerSnapshot() };
+  rehearsedFrom = codexPrev;
+  rehearsedStage = null;
   const act = BOSS_ORDER.find((b) => b.id === id)?.act ?? 1;
   rehearsing = true;
   // As its chapter had it: the company at the level the boss stands at there, not its act's.
   rehearseLevel = BOSS_AT[id] ?? ACT_LEVEL[act];
   rehearseAll = act >= 2;
+  // What the Flood took is the story's, not the rehearsal's.
+  syncWorld();
   bossSetup.back = 'codex';
   if (id === 'warden') {
     encounter = 'court';
@@ -5527,6 +5844,7 @@ function rehearse(id: string): void {
     encounter = 'court';
     newBattle();
     go('battle');
+    rehearsedStage = id;
     pendingStage = id;
     return;
   }
@@ -5765,9 +6083,9 @@ if (debugHook) {
     /** The sea's dials, to try settings on the bench before writing them down. */
     seaDials: () => ({ few: SEA_FEW, fit: SEA_FIT }),
     /** Every dial of the balance that is not a creature's or a boss's own, to try settings on the bench before writing them down. */
-    dials: () => ({ pack: PACK, few: SEA_FEW, fit: SEA_FIT, bossFit: BOSS_FIT, story: STORY_FIT, down: DOWN_FIT, seaBy: SEA_BY, drawn: DRAWN_FIT, packId: PACK_ID, level: LEVEL_FIT, add: ADD_FIT }),
+    dials: () => ({ pack: PACK, few: SEA_FEW, fit: SEA_FIT, bossFit: BOSS_FIT, story: STORY_FIT, down: DOWN_FIT, seaBy: SEA_BY, drawn: DRAWN_FIT, packId: PACK_ID, level: LEVEL_FIT, add: ADD_FIT, waterCo: WATER_CO, waterBy: WATER_BY, waterFit: WATER_FIT, waterPack: WATER_PACK }),
     /** Set dials from one object (as arena.py --dials): creatures and bosses by id, and the rest by name. */
-    setDials: (d: { kin?: typeof KIN_TUNE_ID; boss?: typeof BOSS_TUNE_ID; pack?: number[][]; few?: Array<number[] | null>; fit?: Record<string, number[]>; bossFit?: Record<string, number[]>; story?: Record<string, number[]>; down?: Record<string, number[]>; seaBy?: Record<string, number[]>; drawn?: Record<string, number[]>; one?: Record<string, number[]>; three?: Record<string, number[]>; level?: Record<string, number[]>; add?: Record<string, number[]> }) => {
+    setDials: (d: { kin?: typeof KIN_TUNE_ID; boss?: typeof BOSS_TUNE_ID; pack?: number[][]; few?: Array<number[] | null>; fit?: Record<string, number[]>; bossFit?: Record<string, number[]>; story?: Record<string, number[]>; down?: Record<string, number[]>; seaBy?: Record<string, number[]>; drawn?: Record<string, number[]>; one?: Record<string, number[]>; three?: Record<string, number[]>; level?: Record<string, number[]>; add?: Record<string, number[]>; waterCo?: Record<string, number[]>; waterBy?: Record<string, number[]>; waterFit?: Record<string, number[]>; waterPack?: number[][] }) => {
       for (const [k, v] of Object.entries(d.kin ?? {})) KIN_TUNE_ID[k] = v;
       for (const [k, v] of Object.entries(d.boss ?? {})) BOSS_TUNE_ID[k] = v;
       registerKin();
@@ -5782,6 +6100,10 @@ if (debugHook) {
       for (const [k, v] of Object.entries(d.drawn ?? {})) DRAWN_FIT[k] = { hp: v[0], atk: v[1] };
       for (const [k, v] of Object.entries(d.level ?? {})) LEVEL_FIT[k] = { hp: v[0], atk: v[1] };
       for (const [k, v] of Object.entries(d.add ?? {})) ADD_FIT[k] = { hp: v[0], atk: v[1] };
+      for (const [k, v] of Object.entries(d.waterCo ?? {})) WATER_CO[k] = { hp: v[0], atk: v[1] };
+      for (const [k, v] of Object.entries(d.waterFit ?? {})) WATER_FIT[k] = { hp: v[0], atk: v[1] };
+      for (const [k, v] of Object.entries(d.waterBy ?? {})) WATER_BY[k] = { hp: v[0], atk: v[1] };
+      (d.waterPack ?? []).forEach((v, i) => v && (WATER_PACK[i] = { hp: v[0], atk: v[1] }));
       for (const [k, v] of Object.entries(d.one ?? {})) (PACK_ID[k] ??= {}).one = { hp: v[0], atk: v[1] };
       for (const [k, v] of Object.entries(d.three ?? {})) (PACK_ID[k] ??= {}).three = { hp: v[0], atk: v[1] };
       return true;
@@ -5870,6 +6192,10 @@ if (debugHook) {
       roadSetup.lead = 'A test of the road.';
       roadSetup.place = 'THE ROAD';
       roadSetup.names = undefined;
+      roadSetup.level = undefined;
+      roadSetup.company = undefined;
+      roadSetup.who = undefined;
+      roadSetup.pay = undefined;
       encounter = 'road';
       newBattle();
       applyScene('battle');
@@ -5880,7 +6206,7 @@ if (debugHook) {
     /** Straight into a gallery under Under-Vell (dry), for tests and pictures. */
     enterGallery: (id = 'letting') => {
       if (!explore) explore = new Explore('dry', storyFlags);
-      gallery = new Gallery(id, explore.flags, false, storyFlags.has('ilm'));
+      gallery = new Gallery(id, explore.flags, false, storyFlags.has('ilm'), rosterNow());
       tr = null;
       go('gallery');
     },
@@ -5904,6 +6230,7 @@ if (debugHook) {
     audio,
     storyFlags: () => storyFlags,
     saved: () => saved,
+    fx: () => fx,
     scene: (id: string) => playScene(({ court: () => courtOffers(true), maud: maudAtHerWindow, aubel: aubelGoesOut, night: nightWithLinnet, knot: () => nightKnot(['bryn', 'linnet', 'ilm', 'odalys']), arm: () => nightArm(['bryn', 'linnet', 'ilm', 'odalys']), hands: () => nightArm(['bryn', 'linnet', 'ilm']), stew: () => nightStew(['bryn', 'linnet', 'ilm', 'odalys']), glass: () => nightGlass(['bryn', 'linnet', 'ilm', 'odalys', 'wren'], !storyFlags.has('grove:let')), tallies: () => nightTallies(['bryn', 'linnet', 'ilm', 'odalys', 'wren']), bell: () => nightBell(['bryn', 'linnet', 'ilm', 'odalys', 'wren', 'tollen']), tollhouse: () => tollhouseHall(true) } as Record<string, () => SceneSpec>)[id](), () => go('map')),
     /** The Kiln Island once its chapter is done (the side stories). */
     isleAfter: () => startKilnAfter(),

@@ -89,6 +89,6 @@ export function slotLabel(d: SaveData | null): string {
     const m = /^ch(\d+)$/.exec(f);
     if (m) last = Math.max(last, Number(m[1]));
   }
-  const chapter = d.chapter === 'prologue' && !last ? 'PROLOGUE' : last ? `AFTER CHAPTER ${last}` : `ACT I  ${d.saved.filter((s) => s !== 'court').length}/2 LIT`;
+  const chapter = d.chapter === 'prologue' && !last ? 'PROLOGUE' : last > 1 ? `AFTER CHAPTER ${last}` : `ACT I  ${d.saved.length}/5 LIT`;
   return `${chapter.padEnd(19, ' ')}${(d.place.length > 34 ? d.place.slice(0, 33) + '.' : d.place).padEnd(35, ' ')}${stamp}`;
 }

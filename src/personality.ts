@@ -252,6 +252,8 @@ export const MAP_TALK: Record<'start' | 'ferry' | 'row' | 'oil' | 'clock', Array
     ['odalys', 'She was on the roof. Watching. She wanted us to see her.'],
     ['linnet', 'The bridges are open. The Sentries are back at their posts. (Like nothing happened.) (Something happened.)'],
     ['bryn', 'I liked the clock better stopped. At least then it wasn\u2019t counting.'],
+    ['linnet', 'If I don\u2019t come back, my notes are in the left pocket. (The other left.)'],
+    ['sera', 'Everyone comes back. That\u2019s the arithmetic.'],
   ],
   row: [
     ['bryn', 'He didn\u2019t even look up. Six houses, and he didn\u2019t look up once.'],
@@ -277,9 +279,9 @@ export const MAP_TALK: Record<'start' | 'ferry' | 'row' | 'oil' | 'clock', Array
   oil: [
     ['sera', 'The Court. That\u2019s where she is.'],
     ['odalys', 'Good. I\u2019d like a word with her.'],
+    ['linnet', 'The bridges to it are all Sentries, and they only move on the hour. (There isn\u2019t an hour. The clock\u2019s stopped.)'],
     ['bryn', 'The bells are louder this end. Don\u2019t like it.'],
-    ['linnet', 'If I don\u2019t come back, my notes are in the left pocket. (The other left.)'],
-    ['sera', 'Everyone comes back. That\u2019s the arithmetic.'],
+    ['sera', 'The Clock Tower first, then.'],
   ],
 };
 

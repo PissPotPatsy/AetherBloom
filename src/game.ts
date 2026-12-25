@@ -1,4 +1,4 @@
-import { ADD_FIT, DRAWN_FIT, LEVEL_FIT, PACK, PACK_ID, SEA_BY, STORY_FIT } from './fitted';
+import { ADD_FIT, DRAWN_FIT, LEVEL_FIT, PACK, PACK_ID, SEA_BY, STORY_FIT, WATER_BY, WATER_CO, WATER_FIT, WATER_PACK } from './fitted';
 import { lookOf } from './looks';
 import { DISTRICTS, EncounterId, FOES, HeroKey, ITEMS, Item, Skill, StatusKind, UnitDef, Element } from './data';
 import { Traits, equippedDef, inv, lightBy, traitsOf } from './shop';
@@ -172,7 +172,8 @@ export const bossSetup: { id: string; back: 'road' | 'codex' | 'map' | 'walk'; /
 /** A level every hero fights at instead of their own (a codex rehearsal, the balance bench); 0 for their own. */
 export const partyLevel = { at: 0 };
 
-export const roadSetup: { foes: string[]; lead: string; place: string; names?: string[]; level?: number } = { foes: ['smoothface'], lead: 'Something on the road.', place: 'THE ROAD' };
+/** (At sea, `company` is how many are aboard and `who` they are: what comes up out of the water is sized to them. `pay` is what the water teaches, over the road's.) */
+export const roadSetup: { foes: string[]; lead: string; place: string; names?: string[]; level?: number; company?: number; who?: string; pay?: number } = { foes: ['smoothface'], lead: 'Something on the road.', place: 'THE ROAD' };
 
 /** A unit's strength moved by m, the way a creature's moves with its level: health fully, force and guard gently. */
 function scaleDef(def: UnitDef, m: number, fit = { hp: 1, atk: 1 }): UnitDef {
@@ -271,6 +272,19 @@ function forFew(def: UnitDef, n?: number): UnitDef {
   return { ...def, stats: { ...st, hp: Math.round(st.hp * few.hp), atk: Math.round(st.atk * few.atk), mag: Math.round(st.mag * few.atk) } };
 }
 
+/**
+ * A creature of the waters, or of the drowned Under-Vell, for exactly who is aboard: as many as there are of them
+ * (`seaFew`), and then this company's own dial (fitted.ts WATER_CO), since who they are matters as much as how many.
+ */
+function afloat(def: UnitDef, n: number, who: string, foes: string[]): UnitDef {
+  const one = { hp: 1, atk: 1 };
+  const all = [seaFew(n), WATER_FIT[def.id] ?? one, WATER_CO[who] ?? one, WATER_PACK[Math.min(3, foes.length) - 1], WATER_BY[`${foes.join('+')}@${who}`] ?? one];
+  const hp = all.reduce((m, f) => m * f.hp, 1);
+  const atk = all.reduce((m, f) => m * f.atk, 1);
+  const st = def.stats;
+  return { ...def, stats: { ...st, hp: Math.round(st.hp * hp), atk: Math.round(st.atk * atk), mag: Math.round(st.mag * atk) } };
+}
+
 /** Fitted dials for creatures fought below their tier's level, by tier. */
 export const DOWN_FIT: Record<number, { hp: number; atk: number }> = { 3: { hp: 0.8, atk: 0.82 } };
 
@@ -279,6 +293,14 @@ export function foeAt(id: string, level?: number): UnitDef {
   const def = grownTo(id, level);
   const p = level ? LEVEL_FIT[`${id}@${level}`] : undefined;
   if (!p) return def;
+  const st = def.stats;
+  return { ...def, stats: { ...st, hp: Math.round(st.hp * p.hp), atk: Math.round(st.atk * p.atk), mag: Math.round(st.mag * p.atk) } };
+}
+
+/** A creature as its own water has it (waters.ts), for a full company: what the bestiary shows for one met only there. */
+export function foeInWater(id: string, level: number): UnitDef {
+  const def = foeAt(id, level);
+  const p = WATER_FIT[id] ?? { hp: 1, atk: 1 };
   const st = def.stats;
   return { ...def, stats: { ...st, hp: Math.round(st.hp * p.hp), atk: Math.round(st.atk * p.atk), mag: Math.round(st.mag * p.atk) } };
 }
@@ -407,9 +429,14 @@ export function removeStatus(u: Unit, kind: StatusKind): void {
   u.statuses = u.statuses.filter((s) => s.kind !== kind);
 }
 
+/** The names that weigh: the held ones, but not one Sera only knows by what they lost (the Book of Returned Names). */
+export function weighing(): number {
+  return heldNames().filter((id) => !isTraced(id)).length;
+}
+
 /** The weight of names: past five held, every one the party carries slows them. */
 export function weightMult(): number {
-  const n = heldNames().length;
+  const n = weighing();
   return n > 5 ? Math.max(0.7, 1 - 0.06 * (n - 5)) : 1;
 }
 
@@ -507,6 +534,8 @@ export class Battle {
   released = 0;
   /** Someone who stands with the company for this fight without being commanded (Vespera, in Chapter 14). */
   ally: 'vespera' | 'wren' | null = null;
+  /** Vespera has just failed to hold a boss's voice back: said once, not every round. */
+  private slipped = false;
   /** Chapter 16: Hesk has put the brand down. Nothing ends this but her name, said by the one she asked. */
   asking = false;
   private spawned = 0;
@@ -518,6 +547,10 @@ export class Battle {
   readOff: string[] = [];
   /** Set while two of the party land a Together, so a foe can tell two voices from one (the First Name). */
   together = false;
+  /** Names that can be said in this fight whatever became of them in the ledger: the ones it gives the player (api.learn). */
+  private speak = new Set<string>();
+  /** Names a boss was given back in this fight. The ledger is told when the fight is won (main.ts commitWin). */
+  saidBack: string[] = [];
   /** What the story says is true about this fight that a boss may need: 'ilm:last' (his name is on the Leviathan). */
   told = new Set<string>();
   parries = 0;
@@ -530,6 +563,8 @@ export class Battle {
   erased = new Set<string>();
   /** One creature met alone on the road: an old one of its kind, harder than its pack-mates and worth more. */
   old = false;
+  /** At sea: a creature sized to who is aboard, for what comes up and for anything it calls. */
+  private sizeToBoat: (def: UnitDef) => UnitDef = (def) => def;
   /** How thin Sera came into this fight (Chapter 12's case): she starts it worn, and the room shows through her. */
   seraWorn = 0;
   /** What a boss can do to the fight. */
@@ -570,7 +605,7 @@ export class Battle {
       },
       unmake: (t) => this.unmake(t),
       kill: (u) => this.kill(u),
-      release: (u, as) => this.release(u, as),
+      release: (u, as, named) => this.release(u, as, named),
       spawn: (id, x, y) => {
         // What a boss of the sea grows is grown at the sea's level and for the company it is fighting, as the boss is.
         const sea = encounter === 'boss' && bossSetup.level;
@@ -584,6 +619,7 @@ export class Battle {
       },
       learn: (id) => {
         learn(id);
+        this.speak.add(id);
       },
       end: (text) => {
         for (const f of this.foes) if (f.hp > 0) this.release(f, undefined, false);
@@ -641,20 +677,27 @@ export class Battle {
         const st = def.stats;
         return { ...def, stats: { ...st, hp: Math.round(st.hp * packFit.hp), atk: Math.round(st.atk * packFit.atk), mag: Math.round(st.mag * packFit.atk) } };
       };
-      this.foes = roadSetup.foes.map((id, i) => makeUnit(inPack(forPack(forLoose(foeAt(id, this.foeLevel)), many)), 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
+      if (roadSetup.company) {
+        const { company, who, foes } = roadSetup;
+        this.sizeToBoat = (def) => afloat(def, company, who ?? '', foes);
+      }
+      const sized = (def: UnitDef): UnitDef => (roadSetup.company ? this.sizeToBoat(inPack(def)) : inPack(forPack(forLoose(def), many)));
+      this.foes = roadSetup.foes.map((id, i) => makeUnit(sized(foeAt(id, this.foeLevel)), 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
       this.pushLog(roadSetup.lead, 'lilac');
       this.old = many === 1;
       if (this.old) this.pushLog(`${this.foes[0].def.name} is alone, and old. There is more to it than to the ones that go about together.`, 'dust');
     } else if (encounter === 'under' || encounter === 'guild' || encounter === 'wake' || encounter === 'clock' || encounter === 'downs' || encounter === 'old' || encounter === 'salt' || encounter === 'glass' || encounter === 'quire' || encounter === 'bell') {
       const spots: Array<[number, number]> = belowSetup.foes.length === 2 ? [[24, 19], [56, 17]] : [[16, 19], [40, 16], [64, 19]];
-      this.foeLevel = encounter === 'under' || encounter === 'guild' ? undefined : belowSetup.level;
+      // (Under-Vell's own stand at their tier's level, until it is drowned: then at the sea's, for who is aboard.)
+      const drownedUnder = encounter === 'under' && !!belowSetup.company;
+      this.foeLevel = (encounter === 'under' || encounter === 'guild') && !drownedUnder ? undefined : belowSetup.level;
       this.ally = belowSetup.ally ?? null;
       // At sea a fight is sized to the company; everywhere else, to how many of them there are.
       const loose = encounter === 'under' || encounter === 'guild' || encounter === 'glass' ? forLoose : (def: UnitDef): UnitDef => def;
       // And at sea, for exactly who is aboard, where that company has been played and fitted.
       const by = belowSetup.company ? SEA_BY[`${belowSetup.foes.join('+')}@${belowSetup.who ?? ''}`] : undefined;
       const aboard = (def: UnitDef): UnitDef => (by ? { ...def, stats: { ...def.stats, hp: Math.round(def.stats.hp * by.hp), atk: Math.round(def.stats.atk * by.atk), mag: Math.round(def.stats.mag * by.atk) } } : def);
-      const sized = (def: UnitDef): UnitDef => forStory(belowSetup.company ? aboard(forFew(def, belowSetup.company)) : forPack(loose(def), belowSetup.foes.length), encounter, belowSetup.foes);
+      const sized = (def: UnitDef): UnitDef => drownedUnder ? afloat(def, belowSetup.company!, belowSetup.who ?? '', belowSetup.foes) : forStory(belowSetup.company ? aboard(forFew(def, belowSetup.company)) : forPack(loose(def), belowSetup.foes.length), encounter, belowSetup.foes);
       this.foes = belowSetup.foes.map((id, i) => makeUnit(sized(foeAt(id, this.foeLevel)), 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
       // An Echo wearing someone's voice can be given it back: a held name said to it releases it.
       (belowSetup.names ?? []).forEach((id, i) => {
@@ -795,9 +838,15 @@ export class Battle {
     this.emit({ kind: 'telegraph', unit: f, element: 'radiant' });
   }
 
-  /** Names that can be said in this fight: the held ones, and any read off a foe. */
+  /** Names that can be said in this fight: the held ones (any read off a foe are), and any the fight itself has given. */
   namesToSay(): string[] {
-    return heldNames();
+    const names = heldNames();
+    return [...names, ...[...this.speak].filter((id) => !names.includes(id))];
+  }
+
+  /** Only a name still held can be burned, and only once. */
+  canBurn(id: string): boolean {
+    return !this.burned.has(id) && heldNames().includes(id);
   }
 
   /** A guard pressed while a foe is coming: in the window, the blow is turned. Returns how it went. */
@@ -896,6 +945,14 @@ export class Battle {
     const loud = this.living('foes').filter((f) => !hasStatus(f, 'silence'));
     if (!loud.length) return;
     const f = this.pick(loud);
+    // Ordinary foes she holds every time. A named boss takes it by its own chance, less each time, as any silence does:
+    // none can be held silent, by her or by anyone.
+    if (this.hush(f) !== 'takes') {
+      if (!this.slipped) this.pushLog(`Vespera reaches for ${f.def.short}’s voice, and it slips her.`, 'dust');
+      this.slipped = true;
+      return;
+    }
+    this.slipped = false;
     addStatus(f, 'silence', 1);
     this.pushLog(`Vespera holds ${f.def.short}’s voice back.`, 'lilac');
     this.emit({ kind: 'buff', target: f, element: 'umbral' });
@@ -903,7 +960,7 @@ export class Battle {
 
   private newRound(): void {
     this.allyHolds();
-    const held = heldNames().length;
+    const held = weighing();
     if (this.flame > 0 && !this.steady) {
       this.oil = Math.max(0, this.oil - (this.flame * 3 + held * 0.5 + (this.hazard === 'rain' || this.hazard === 'gale' ? 2 : this.hazard === 'still' ? -1 : 0)));
       if (this.oil <= 0) {
@@ -1034,7 +1091,8 @@ export class Battle {
     actor.guard = false;
 
     // Turn-start upkeep.
-    if (hasStatus(actor, 'burn')) {
+    // (Hesk, asking, is past being burned down: nothing ends that but her name.)
+    if (hasStatus(actor, 'burn') && !this.spared(actor)) {
       const dmg = Math.max(1, Math.round(actor.def.stats.hp * 0.04));
       actor.hp = Math.max(0, actor.hp - dmg);
       this.emit({ kind: 'hit', unit: actor, element: 'ember', amount: dmg });
@@ -1139,8 +1197,8 @@ export class Battle {
       if (!stack || stack.count <= 0) return false;
     }
     if (action.kind === 'team' && !this.canTeam(actor, action.partner, action.goal)) return false;
-    if (action.kind === 'name' && !heldNames().includes(action.id)) return false;
-    if (action.kind === 'name' && !action.target && this.burned.has(action.id)) return false;
+    if (action.kind === 'name' && !this.namesToSay().includes(action.id)) return false;
+    if (action.kind === 'name' && !action.target && !this.canBurn(action.id)) return false;
     if (action.kind === 'lantern') {
       if (action.op === 'up' && (this.flame >= 3 || this.oil <= 0)) return false;
       if (action.op === 'down' && this.flame <= 0) return false;
@@ -1703,8 +1761,14 @@ export class Battle {
     if (actor.kindled > 0) amount *= 1.4;
     amount *= this.groundMult(element, physical);
     const bossHit = BOSSES[target.def.id];
-    if (bossHit?.struck) amount = bossHit.struck(this.api, target, actor, amount, element);
-    if (amount <= 0 && target.hp <= 0) return;
+    if (bossHit?.struck) {
+      amount = bossHit.struck(this.api, target, actor, amount, element);
+      // Nothing of the blow is left (she stepped away, or will not be struck down).
+      if (amount <= 0) {
+        if (target.hp > 0) this.emit({ kind: 'resist', target });
+        return;
+      }
+    }
     // A guard at the right moment: a blow turned aside entirely (and answered), a spell mostly.
     if (target.side === 'party' && actor.side === 'foes' && this.parryGood) {
       this.parries += 1;
@@ -1728,6 +1792,7 @@ export class Battle {
     const crit = this.rng() < Math.min(0.35, 0.015 + actor.def.stats.lck / 400 + (actor.traits?.crit ?? 0));
     if (crit) amount *= 1.65;
     amount = Math.max(1, Math.round(amount));
+    if (this.spared(target)) amount = Math.min(amount, target.hp - 1);
     // Words for blood: some of the blow is paid out of mana instead, while there is mana to pay it.
     let paid = 0;
     if (target.traits?.words && target.mp > 0) {
@@ -1758,6 +1823,11 @@ export class Battle {
         this.emit({ kind: 'buff', target, element: o.status === 'burn' ? 'ember' : 'umbral' });
       }
     }
+  }
+
+  /** Whether this is Hesk with the brand down: only the name she asked for ends that. */
+  private spared(u: Unit): boolean {
+    return this.asking && u.def.id === 'hesk2';
   }
 
   private heal(actor: Unit, target: Unit, power: number): void {
@@ -1849,7 +1919,8 @@ export class Battle {
     this.pushLog(`Ilm reads ${name}. The house rises out of the water. (${this.houses}/${ROW_HOUSES})`, 'gold');
     if (this.houses >= ROW_HOUSES) {
       this.pushLog('The Row stands while he reads it. What is left of them goes back into the dark.', 'gold');
-      for (const f of this.foes) if (f.hp > 0) this.release(f);
+      // Nobody said their names: they go, but they are not given back.
+      for (const f of this.foes) if (f.hp > 0) this.release(f, undefined, false);
       return;
     }
     // A fresh one comes every other round; the street is never empty while he reads.
@@ -2094,7 +2165,7 @@ export class Battle {
       const alive = this.foes.filter((u) => u.hp > 0);
       const spot = spots.find(([x]) => !alive.some((u) => Math.abs(u.x - x) < 12));
       if (!spot) return;
-      const u = makeUnit(this.encounter === 'boss' ? bossAt(k.id, bossSetup.id) : foeAt(k.id, this.foeLevel), 'foes', `${k.id}${Math.floor(this.rng() * 9999)}`, spot[0], spot[1] - (k.hover ? 6 : 0));
+      const u = makeUnit(this.encounter === 'boss' ? bossAt(k.id, bossSetup.id) : this.sizeToBoat(foeAt(k.id, this.foeLevel)), 'foes', `${k.id}${Math.floor(this.rng() * 9999)}`, spot[0], spot[1] - (k.hover ? 6 : 0));
       actor.called = true;
       u.called = true;
       this.foes.push(u);
@@ -2309,7 +2380,7 @@ export class Battle {
     if (this.runner) this.runner.update(dt);
     this.glimpse = Math.max(0, this.glimpse - dt);
     this.turning = Math.max(0, this.turning - dt);
-    for (const u of [...this.party, ...this.foes]) {
+    for (const u of [...this.party, ...this.foes, ...(this.ward ? [this.ward] : [])]) {
       u.hurt = Math.max(0, u.hurt - dt);
       u.flash = Math.max(0, u.flash - dt);
     }

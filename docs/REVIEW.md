@@ -89,18 +89,28 @@ found and left, with the reason. The left list is the to-do list for the next po
   playing, and a new piece comes up under the old one. Coming back to a piece that is still fading turns it round.
 - The Echo's page no longer states a rule the battle does not have.
 
+### After the mechanics audit (December 2026)
+- Opening the codex during a rehearsal and leaving it after played the rehearsal's ending for real (it could skip Act I
+  or throw a chapter's walk away). The codex goes back to the page it was first opened over.
+- NEW GAME wrote over the game's own save, the only one some players have. It is copied to an empty slot, or asked about.
+- The Book of Returned Names could not be filled: three of its names are on creatures no fight has. Ten, eighteen and
+  twenty-four pages now.
+- Hesk, asking, could be beaten or burned to death, and Auto did it. Only her name ends it; Auto leaves it to Odalys.
+- A name a boss fight gives the player can always be said in it, whatever the ledger did with it; a name given to a boss
+  is given back, and stops weighing.
+- A lost fight gives back the Lantern's light. A retried rehearsal of Vespera is Vespera. Rehearsals after the Flood have
+  the company their chapter had. The end of an act is autosaved.
+- After the Flood the Quiet no longer sails into the Blank Parish on foot, nor finds Tamsin's stall in open water.
+- A lit street fought again does not play its story again. Tomes are sold only to whoever is there. The Keeper's door
+  always offers Tobin's name once it has been read.
+
 ## Found and left
 
 These change how the game plays or looks, or are bigger than a fix. Each wants a decision.
 
 **Rules**
 - A blow's rider still lands when the blow is turned aside, misses in the dark, or the target is immune.
-- The Censor's cut commands bind the menu only: auto battle and the bench ignore them. Fixing it moves the
-  Censor's balance.
 - Anything a unit casts on itself loses a turn at once (Vow's Ward 3 is 2).
-- A name kept in a Waystone lamp, given back or let go cannot be said, so the Leviathan's armour can be impossible
-  to take off, and Aubel or Benedek can be unsayable on a retry.
-- Names given back to a boss stay "held" and go on weighing.
 - Under Vell, ambushes roll as if the tunnels were always lit (Sera's own lantern counts as a lamp).
 
 **Under Vell and the halls**

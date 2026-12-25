@@ -1,3 +1,4 @@
+import { openSky } from './lit/stage';
 import { COLS, INK, ROWS, Screen, bayerAt, grainAt, toScript } from './render';
 import { fine, paintMoon } from './fine';
 import { Cell, Region, Terrain } from './world';
@@ -633,9 +634,11 @@ export function drawVista(s: Screen, v: Vista, t: number): void {
   }
   const p: Pano | null = viewFor(v, HZ);
   drawSky(s, v, t, p?.horizon ?? HZ);
+  openSky.drawn(s);
   const skyBg = written.on ? s.bg.slice() : new Uint8Array(0);
   if (p) {
     drawView(s, p, v, t);
+    openSky.settle(s);
     drawAir(s, v, t);
   } else drawIndoors(s, v);
   if (written.on) writeVista(s, v, t, HZ, skyBg);

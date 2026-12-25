@@ -466,6 +466,67 @@ export const KIN: Record<string, KinDef> = {
     moves: [hit('A Fistful Thrown', 8, 3), { ...spell('Let It Blow Away', 'none', 5, 1, 'all'), special: 'forget' }],
     tell: 'It reaches into its cloak for another handful.',
   },
+  // The sea after the Flood (waters.ts): each lives in one water and nowhere else, so none has a country here.
+  casement: {
+    id: 'casement', name: 'Sill-watcher', short: 'SILL', role: 'A window of Vell, and whoever sat up at it', regions: [], plan: 'golem',
+    look: L(INK.bone, INK.dust, INK.slate, INK.gold), f: ['casement'], size: 0.8, tier: 2,
+    stats: [260, 60, 18, 50, 16, 16], aff: { storm: 1.6, radiant: 1.4, umbral: 0.55, frost: 0.7 }, death: 'shatter',
+    moves: [hit('Raps on the Glass', 9, 3), { ...spell('Leaves a Light On', 'umbral', 8, 2), special: 'snuff' }],
+    tell: 'The hand behind the glass lifts off the sill.',
+    names: [['kin_merrow', 'Hob Merrow', 'Sat up at a window on Shade Alley for the nine o’clock ferry. His wife was on it. Her supper is still under a plate.'], ['kin_sayle', 'Winnie Sayle', 'Seven, and sent to bed. She was only looking out to see if it was still light.']],
+  },
+  mooringwife: {
+    id: 'mooringwife', name: 'Mooring-wife', short: 'MOORING', role: 'Held a rope until it held her', regions: [], plan: 'folk',
+    look: L(INK.brass, INK.dust, INK.slate, INK.frost), f: ['mooring', 'smooth', 'drip'], size: 1, tier: 2,
+    stats: [280, 60, 20, 40, 16, 12], aff: { ember: 1.5, storm: 1.3, frost: 0.55 }, death: 'unravel',
+    moves: [{ ...hit('Throws You a Line', 9, 3), special: 'pull' }, hex('Makes You Fast', 'slow', 2, 1, 'all', 'none')],
+    tell: 'She takes up the slack.',
+    names: [['kin_tansley', 'Dorcas Tansley', 'Held the end of her son’s line at the Eel Weir while the water rose. She has not let go, and it is still taut.'], ['kin_rudd', 'Amery Rudd', 'Ferryman’s mate at the north crossing. He was told to hold the boat, and nobody came back to tell him to stop.']],
+  },
+  pageray: {
+    id: 'pageray', name: 'Blotting-ray', short: 'RAY', role: 'Wet leaves of the register, stuck together and swimming', regions: [], plan: 'flyer',
+    look: L(INK.paper, INK.bone, INK.dust, INK.lilac), f: ['ray'], size: 1.15, tier: 3, hover: true,
+    stats: [280, 40, 14, 60, 22, 22], aff: { ember: 0.7, storm: 1.7, radiant: 1.4, umbral: 0.55 }, death: 'fold',
+    moves: [spell('Lies Down on You', 'umbral', 9, 3), { ...hit('Comes Away With It', 7, 1), special: 'unmake' }],
+    tell: 'It lifts at the edges, like a page about to be turned.',
+  },
+  sitter: {
+    id: 'sitter', name: 'The Sitting', short: 'SITTING', role: 'Someone of the Still, who kept still enough', regions: [], plan: 'heap',
+    look: L(INK.bone, INK.sage, INK.teal, INK.rose), f: ['sitter'], size: 1.1, tier: 3,
+    stats: [320, 80, 26, 60, 22, 8], aff: { storm: 1.6, ember: 1.3, frost: 0.55, radiant: 1.4, umbral: 0.55 }, death: 'collapse',
+    moves: [{ ...hit('Gets Up', 15, 2), special: 'pull' }, hex('Asks You to Sit', 'slow', 2, 1, 'all', 'none'), { kind: 'heal', name: 'Never Mind', element: 'none', power: 24, target: 'self', weight: 1 }],
+    tell: 'The cup in its hand stops shaking.',
+    names: [['kin_pask', 'Elin Pask', 'Put the kettle on when the water came in under the door, and sat down to wait for it to boil. Her husband Joss went as far as the wall.'], ['kin_orme', 'Gil Orme', 'Said every evening for thirty years that he would get up early and mend the gate.']],
+  },
+  lowing: {
+    id: 'lowing', name: 'The Lowing', short: 'LOWING', role: 'One of the Low Sedge herd, still coming when called', regions: [], plan: 'beast',
+    look: L(INK.bone, INK.rose, INK.plum, INK.gold), f: ['ribs'], size: 1.2, tier: 3,
+    stats: [340, 80, 24, 30, 16, 14], aff: { storm: 1.6, ember: 1.4, frost: 0.7 }, death: 'collapse',
+    moves: [hit('Leans on the Gate', 13, 3), hex('Calls to Be Let In', 'slow', 2, 1, 'all', 'storm')],
+    tell: 'She drops her head, and the lamp inside her swings.',
+    names: [['kin_marigold', 'Marigold', 'A red cow of Low Sedge, eleven years old. She would come to her name from three fields off, and she did.']],
+  },
+  steepleback: {
+    id: 'steepleback', name: 'Steeple-back', short: 'STEEPLE', role: 'A crab in a drowned church’s spire', regions: [], plan: 'golem',
+    look: L(INK.frost, INK.slate, INK.panel, INK.brass), f: ['steeple'], size: 0.95, tier: 4,
+    stats: [260, 80, 34, 40, 18, 10], aff: { storm: 1.7, frost: 0.6, radiant: 1.2 }, death: 'shatter',
+    moves: [hit('Brings the Steeple Down', 14, 3), spell('Service at Eleven', 'storm', 9, 1, 'all'), { ...hex('Draws In', 'ward', 2, 1, 'one', 'none'), kind: 'buff', target: 'self' }],
+    tell: 'The weathercock on it swings round to face you.',
+  },
+  lull: {
+    id: 'lull', name: 'The Lull', short: 'LULL', role: 'A lullaby with nobody left to sing it to', regions: [], plan: 'flyer',
+    look: L(INK.paper, INK.frost, INK.lilac, INK.rose), f: ['lull'], size: 1.3, tier: 4, hover: true,
+    stats: [230, 40, 16, 60, 26, 14], aff: { storm: 1.8, radiant: 0.7, frost: 0.5, ember: 1.3 }, death: 'melt',
+    moves: [spell('There, There', 'frost', 11, 3), hex('Hush Now', 'silence', 2, 1, 'all', 'none'), { ...spell('Rocks You Under', 'umbral', 9, 1), special: 'pull' }],
+    tell: 'Whoever is asleep in it turns over.',
+  },
+  notyet: {
+    id: 'notyet', name: 'Not-yet', short: 'NOT YET', role: 'An animal nobody had finished thinking of', regions: [], plan: 'beast',
+    look: L(INK.paper, INK.lilac, INK.slate, INK.ember), f: ['notyet'], size: 1.25, tier: 4,
+    stats: [240, 70, 22, 70, 24, 24], aff: { radiant: 1.6, umbral: 0.4, verdant: 1.3 }, death: 'unravel',
+    moves: [hit('Tries Having Teeth', 14, 3), { ...spell('Borrows How You Go', 'umbral', 11, 1), special: 'unmake' }, { ...hex('Thinks of Legs', 'haste', 2, 1, 'one', 'none'), kind: 'buff', target: 'self' }],
+    tell: 'It looks at each of you in turn, for ideas.',
+  },
 };
 
 // ------------------------------------------------------------------ registration
@@ -638,6 +699,7 @@ function glints(g: G, x0: number, y0: number, x1: number, y1: number, n: number,
 /** A person, or what is left of one. */
 function folk(g: G): void {
   const { f, t, pose, ph, lean, P, X, Y, look, has } = g;
+  if (has('mooring')) return mooring(g);
   const float = has('float');
   const breath = Math.round(s1(t * 1.8 + ph) * 0.6);
   const sway = s1(t * 1.3 + ph) * 1.2;
@@ -813,6 +875,8 @@ function folk(g: G): void {
 /** Four legs: hounds, foxes, things of iron. */
 function beast(g: G): void {
   const { f, t, pose, ph, lean, P, X, Y, look, has } = g;
+  if (has('ribs')) return ribs(g);
+  if (has('notyet')) return notyet(g);
   const trot = pose === 'idle' ? s1(t * 2.4 + ph) : 0;
   const crouch = pose === 'windup' ? 3 : 0;
   const dx = lean * 1.5;
@@ -870,6 +934,8 @@ function beast(g: G): void {
 /** Wings: moths, crows, bats. */
 function flyer(g: G): void {
   const { f, t, pose, ph, lean, P, X, Y, look, has } = g;
+  if (has('ray')) return ray(g);
+  if (has('lull')) return lull(g);
   if (has('ashwind')) {
     // Ash given to the wind long ago and never let settle: a turning column of grey, embers in it,
     // something like a face where it is thickest. It leans into a gust to strike.
@@ -1003,6 +1069,7 @@ function crawler(g: G): void {
 function heap(g: G): void {
   const { f, t, pose, ph, lean, P, X, Y, look, has } = g;
   const cx = 17 + lean;
+  if (has('sitter')) return sitter(g);
   if (has('hearth')) {
     // A hunched heap of ash sitting on a stone hearth, its head bowed, its hands out to a fire that went out a
     // thousand years ago and still glows a little in the mouth of the hearth.
@@ -1106,6 +1173,8 @@ function heap(g: G): void {
 /** Big made things that walk: clay tablets, a bookcase, weight-glass, a pair of shears. */
 function golem(g: G): void {
   const { f, t, pose, ph, lean, P, X, Y, look, has } = g;
+  if (has('casement')) return casement(g);
+  if (has('steeple')) return steeple(g);
   const step = s1(t * 1.1 + ph);
   const tilt = lean * 1.5 + (pose === 'idle' ? step * 0.6 : 0);
   if (has('monolith')) {
@@ -1252,6 +1321,428 @@ function boat(g: G): void {
   f.rect(X(41), Y(8 + tilt), 3, 4, lit ? look.accent : INK.slate);
   f.outline(INK.ink);
   for (let x = 0; x < 46; x += 2) if (s1(t * 2 + x * 0.5) > -0.2) f.plot(X(x), Y(28), INK.frost);
+}
+
+// ------------------------------------------------------------------ the sea's own (waters.ts)
+
+/** A window of Vell with the lamp still lit in it, and whoever sat up at it grown into the glass. It walks on its curtains. */
+function casement(g: G): void {
+  const { f, t, pose, ph, lean, P, X, Y, sc, look } = g;
+  const sw = s1(t * 1.1 + ph) * 0.8 + lean * 1.1;
+  // The curtains, let down under the sill, go along the ground a hem at a time.
+  for (let i = 0; i < 7; i++) {
+    const x = 3 + i * 3.8 + sw;
+    const drag = s1(t * 1.8 + i * 0.9 + ph) * 2.2;
+    f.poly([P(x, 59), P(x + 3.8, 59), P(x + 3.2 + drag, 74 - (i % 2) * 2), P(x + 0.4 + drag, 75 - (i % 3))], i % 2 ? INK.rose : INK.plum);
+  }
+  // The frame, with a course of the wall's brick still round it.
+  f.poly([P(0 + sw, 12), P(3 + sw, 6), P(29 + sw, 5), P(32 + sw, 13), P(32 + sw, 60), P(0 + sw, 60)], (x, y) => ((y - Math.floor(Y(0))) % 5 === 0 || (x + ((Math.floor(y / 5) % 2) * 3)) % 7 === 0 ? look.shade : look.body));
+  f.rect(X(3 + sw), Y(9), 26 * sc, 50 * sc, look.lit);
+  // The pane: a lamp low on the right of it, and the room going brown behind.
+  const lx = X(23 + sw);
+  const ly = Y(49);
+  const glow = 10 + s1(t * 5 + ph) * 0.8;
+  f.rect(X(5 + sw), Y(11), 22 * sc, 46 * sc, (x, y) => {
+    const d = Math.hypot(x - lx, (y - ly) * 0.8) / sc;
+    return d < glow ? INK.gold : d < glow + 7 ? INK.brass : d < glow + 17 ? INK.plum : INK.panel;
+  });
+  // Whoever it was: shoulders, a neck, a face pressed so long to the glass that it has taken the glass's flatness.
+  f.poly([P(5 + sw, 57), P(5 + sw, 45), P(9 + sw, 41), P(15 + sw, 41), P(19 + sw, 46), P(20 + sw, 57)], INK.slate);
+  f.rect(X(10 + sw), Y(36), 4 * sc, 7 * sc, look.body);
+  f.ellipse(X(12 + sw), Y(28), 6 * sc, 9 * sc, look.lit);
+  const blink = Math.sin(t * 0.9 + ph) > 0.992 ? 0.4 : 1.5;
+  f.ellipse(X(10 + sw), Y(27), 1.3 * sc, blink * sc, INK.ink);
+  f.ellipse(X(15 + sw), Y(27), 1.3 * sc, blink * sc, INK.ink);
+  f.line(X(11 + sw), Y(33), X(14.5 + sw), Y(33), INK.plum);
+  // The glazing bars go across all of it; where they cross the face the skin has healed round them.
+  f.rect(X(17.5 + sw), Y(11), 1.4, 46 * sc, look.lit);
+  f.rect(X(5 + sw), Y(40), 22 * sc, 1.4, look.lit);
+  f.plot(X(17 + sw), Y(25), INK.rose);
+  f.plot(X(17 + sw), Y(31), INK.rose);
+  // Hands flat on the glass. The near one comes away to knock.
+  const palm = (x: number, y: number, ink: number): void => {
+    f.ellipse(X(x), Y(y), 2.1 * sc, 2.3 * sc, ink);
+    for (let k = -2; k <= 2; k++) f.line(X(x + k * 0.9), Y(y - 1), X(x + k * 1.35), Y(y - 5.5 + Math.abs(k) * 0.8), ink);
+  };
+  palm(9 + sw, 52, look.lit);
+  if (pose === 'strike') {
+    // Through it: the arm comes out of the pane, and the pane goes out from it in lines.
+    for (let k = 0; k < 7; k++) {
+      const a = k * 0.9 + 0.3;
+      f.line(X(22 + sw), Y(36), X(22 + sw + Math.cos(a) * 9), Y(36 + Math.sin(a) * 13), INK.paper);
+    }
+    thick(f, X(20 + sw), Y(43), X(35 + sw), Y(35), look.body, 3);
+    f.ellipse(X(36 + sw), Y(34.5), 2.6 * sc, 3 * sc, look.lit);
+  } else palm(pose === 'windup' || pose === 'cast' ? 22 + sw : 20 + sw, pose === 'windup' || pose === 'cast' ? 24 : 50 + s1(t * 0.8) * 0.4, look.lit);
+  // The sill, and the lamp on it.
+  f.rect(X(-1 + sw), Y(57), 34 * sc, 3.5 * sc, look.lit);
+  f.rect(X(22 + sw), Y(53), 2.6 * sc, 4 * sc, INK.brass);
+  f.ellipse(X(23.2 + sw), Y(50), 1.1 * sc, (2.4 + s1(t * 8) * 0.5) * sc, INK.paper);
+  f.outline(INK.ink);
+}
+
+/** A woman round a mooring post, or a mooring post with a woman round it: she held a rope until there was more rope than her. */
+function mooring(g: G): void {
+  const { f, t, pose, ph, lean, P, X, Y, sc, look } = g;
+  const pull = pose === 'windup' ? -3 : pose === 'strike' ? 3 : s1(t * 0.9 + ph) * 0.9;
+  // The post, leaning the way the boat went.
+  f.poly([P(8, 73), P(9.5 + lean * 0.4, 12), P(14.5 + lean * 0.4, 12), P(16, 73)], (x, y) => (x < X(10.5) ? INK.brass : (y + x * 3) % 13 === 0 ? INK.panel : INK.plum));
+  f.ellipse(X(12 + lean * 0.4), Y(12), 3.6 * sc, 1.8 * sc, INK.brass);
+  // Her body: turn over turn of wet rope, from the hem up, and in between the turns, her.
+  for (let i = 0; i < 12; i++) {
+    const y = 64 - i * 3.4;
+    const w = 8.6 - Math.abs(i - 4) * 0.45 + s1(t * 1.6 + i * 0.7 + ph) * 0.3;
+    const cx = 12 + pull * (i / 12) * 0.8;
+    thick(f, X(cx - w), Y(y + 1.4), X(cx + w), Y(y - 1.4), i % 3 === 1 ? look.body : i % 3 === 2 ? look.lit : INK.bone, 2.6 * sc);
+    for (let k = -3; k <= 3; k++) f.plot(X(cx + k * 2.3), Y(y - k * 0.4), look.shade);
+  }
+  const hx = 12 + pull + lean * 0.5;
+  // The hair is rope too, unlaid, and goes down into the water behind her.
+  for (let k = 0; k < 5; k++) {
+    let px = X(hx - 3 - k * 0.5);
+    let py = Y(13 + k);
+    for (let j = 1; j <= 7; j++) {
+      const nx = X(hx - 4 - k * 0.9 - j * 0.5 + s1(t * 1.4 + j * 0.8 + k) * 0.9);
+      const ny = Y(13 + k + j * 7.6);
+      f.line(px, py, nx, ny, k % 2 ? look.body : look.lit);
+      px = nx;
+      py = ny;
+    }
+  }
+  // Her face, laid along the post with its eyes shut.
+  f.ellipse(X(hx), Y(16), 4.4 * sc, 6 * sc, (x) => (x > X(hx + 2) ? look.body : INK.bone));
+  f.line(X(hx - 0.5), Y(15), X(hx + 1.4), Y(15.6), INK.ink);
+  f.line(X(hx + 2.4), Y(15.4), X(hx + 3.8), Y(15), INK.ink);
+  f.line(X(hx), Y(19), X(hx + 2.4), Y(19), INK.plum);
+  // The arm that throws: rope from the shoulder, and a loop at the end of it where a hand would be.
+  const end: Record<string, [number, number]> = { idle: [21, 47], guard: [20, 34], windup: [3, 4], strike: [33, 33], cast: [19, 6], fallen: [20, 60] };
+  const [ex, ey] = end[pose] ?? end.idle;
+  thick(f, X(hx + 4), Y(26), X(ex), Y(ey), look.lit, 2);
+  const r = pose === 'strike' ? 5.5 : pose === 'idle' ? 3.2 : 4.6;
+  f.ellipse(X(ex + (pose === 'strike' ? 5 : 0)), Y(ey + (pose === 'idle' ? r + 1 : 0)), r * sc, r * 1.15 * sc, (x, y) => {
+    const d = Math.hypot(x - X(ex + (pose === 'strike' ? 5 : 0)), (y - Y(ey + (pose === 'idle' ? r + 1 : 0))) / 1.15) / sc;
+    return d > r - 1.5 ? INK.bone : EMPTY_INK;
+  });
+  f.outline(INK.ink);
+  // Weed and barnacles round the foot, and the drip off her elbow.
+  for (let i = 0; i < 6; i++) f.plot(X(6 + i * 2.2), Y(70 - (i % 3) * 3), i % 2 ? INK.sage : look.accent);
+  for (let i = 0; i < 3; i++) f.plot(X(5 + i * 7), Y(62 + ((t * 0.7 + i / 3) % 1) * 10), look.accent);
+}
+
+/** A ray made of the register's own leaves, stuck together wet. On the side it lies down on you with, the names are backwards. */
+function ray(g: G): void {
+  const { f, t, pose, ph, lean, P, X, Y, sc, look } = g;
+  const beat = pose === 'windup' ? 1.1 : pose === 'strike' ? -0.9 : pose === 'cast' ? 0.8 : s1(t * 2 + ph);
+  const cx = 16 + lean * 1.6;
+  const cy = 15 + (pose === 'strike' ? 4 : 0);
+  const tip = (d: number): [number, number] => [cx + d * (16.5 - Math.abs(beat) * 1.6), cy + 1 - beat * 8.5];
+  // The tail: the ribbon that kept somebody's place.
+  let px = X(cx - 1);
+  let py = Y(cy + 7);
+  for (let j = 1; j <= 6; j++) {
+    const nx = X(cx - 1 - j * 1.2 + s1(t * 2.2 - j * 0.8 + ph) * 1.8);
+    const ny = Y(cy + 7 + j * 2.1);
+    thick(f, px, py, nx, ny, INK.rose, 1.4);
+    px = nx;
+    py = ny;
+  }
+  // The leaves, three deep, each a little off the one above.
+  for (let k = 2; k >= 0; k--) {
+    const o = k * 1.5;
+    const [lx, ly] = tip(-1);
+    const [rx, ry] = tip(1);
+    f.poly([P(cx, cy - 8 + o), P(cx + 6, cy - 5 + o), P(rx, ry + o), P(cx + 7, cy + 5 + o), P(cx, cy + 9 + o * 0.6), P(cx - 7, cy + 5 + o), P(lx, ly + o), P(cx - 6, cy - 5 + o)], k === 0 ? look.lit : k === 1 ? look.body : look.shade);
+  }
+  // Two columns of names, ruled, and every line of them the wrong way round.
+  for (let r = 0; r < 7; r++) {
+    for (const d of [-1, 1]) {
+      const y0 = cy - 4 + r * 1.9;
+      const len = 5.5 + ((r * 5 + (d > 0 ? 3 : 0)) % 4);
+      for (let i = 0; i < len; i++) {
+        if ((i * 3 + r * 5 + (d > 0 ? 1 : 0)) % 5 === 0) continue;
+        const k = i / 12;
+        f.plot(X(cx + d * (1.6 + i)), Y(y0 - beat * 8.5 * k * k * 1.6), r === 3 && d > 0 ? look.accent : INK.dust);
+      }
+    }
+  }
+  f.line(X(cx), Y(cy - 7), X(cx), Y(cy + 8), look.shade);
+  // The holes it was filed by are what it looks at you with.
+  f.ellipse(X(cx - 2.6), Y(cy - 4.6), 1.1 * sc, 1.1 * sc, INK.ink);
+  f.ellipse(X(cx + 2.6), Y(cy - 4.6), 1.1 * sc, 1.1 * sc, INK.ink);
+  // A corner that will not lie flat.
+  f.poly([P(cx - 4, cy - 7), P(cx - 7, cy - 10 - Math.abs(beat)), P(cx - 7.5, cy - 5)], look.body);
+  f.outline(INK.ink);
+  for (let i = 0; i < 5; i++) {
+    const life = (t * 0.8 + i / 5) % 1;
+    f.plot(X(cx - 10 + i * 5), Y(cy + 7 + life * 12), i % 2 ? INK.plum : INK.slate);
+  }
+}
+
+/** Someone in a kitchen chair, with a cup, who has sat so long that the sea has furnished them. The face has opened. */
+function sitter(g: G): void {
+  const { f, t, pose, ph, lean, P, X, Y, sc, look } = g;
+  const up = pose === 'strike' ? -7 : pose === 'windup' ? -2 : 0;
+  const br = s1(t * 0.8 + ph) * 0.5;
+  // The chair. It gets up when they do.
+  const cy = up * 0.8;
+  for (const [x0, y0, x1, y1] of [[5, 9, 6, 41], [9, 8, 9, 41], [21, 27, 22, 41], [6, 27, 22, 27], [5, 12, 9, 12], [5, 17, 9, 17]] as Array<[number, number, number, number]>) thick(f, X(x0), Y(y0 + cy), X(x1), Y(y1 + cy), INK.brass, 1.8 * sc);
+  // Shins and slippers.
+  const legs = pose === 'strike' ? 3 : 0;
+  thick(f, X(22 + legs), Y(27 + up * 0.5), X(23 + legs * 2), Y(39), look.shade, 4 * sc);
+  thick(f, X(19 + legs), Y(27 + up * 0.5), X(19 + legs), Y(39), look.body, 4 * sc);
+  f.poly([P(17 + legs, 38), P(24 + legs, 38), P(26 + legs, 41.5), P(17 + legs, 41.5)], INK.rose);
+  f.poly([P(21 + legs * 2, 38), P(27 + legs * 2, 38), P(30 + legs * 2, 41.5), P(21 + legs * 2, 41.5)], INK.plum);
+  // The lap, the cardigan, the shawl gone to weed.
+  f.poly([P(8, 28 + up), P(9 + lean, 13 + up), P(18 + lean, 12 + up), P(20 + lean, 22 + up), P(25, 23 + up), P(25, 30 + up * 0.6), P(9, 30 + up * 0.6)], (x, y) => ((x * 7 + y * 5) % 17 === 0 ? INK.bone : g.side(15, 8)(x, y)));
+  for (let i = 0; i < 6; i++) f.line(X(8 + i * 1.8 + lean), Y(14 + up), X(6 + i * 1.7 + s1(t * 1.2 + i) * 0.8), Y(23 + up + (i % 3) * 2), i % 2 ? INK.sage : INK.teal);
+  // Barnacles, in the places a hand would rest.
+  for (let i = 0; i < 9; i++) f.ellipse(X(10 + ((i * 5) % 14)), Y(24 + up + ((i * 7) % 6)), 0.9 * sc, 0.8 * sc, i % 3 ? look.lit : INK.dust);
+  // The arm, and the cup it has kept level all this time.
+  const hx = pose === 'strike' ? 32 : pose === 'windup' ? 24 : pose === 'cast' ? 27 : 26;
+  const hy = pose === 'strike' ? 17 : pose === 'cast' ? 14 : 19 + (pose === 'idle' ? s1(t * 9) * 0.35 : 0);
+  thick(f, X(17 + lean), Y(17 + up), X(21), Y(22 + up), look.body, 2.6 * sc);
+  thick(f, X(21), Y(22 + up), X(hx), Y(hy + up * 0.4), look.lit, 2.4 * sc);
+  f.rect(X(hx - 2), Y(hy - 3 + up * 0.4), 5 * sc, 3.6 * sc, INK.paper);
+  f.line(X(hx - 3), Y(hy + 1.4 + up * 0.4), X(hx + 4), Y(hy + 1.4 + up * 0.4), INK.bone);
+  // The head: grey hair in a net, and where the face was, the flower that found the warm of it.
+  const fx = 15 + lean * 1.4;
+  const fy = 8 + up + br;
+  f.ellipse(X(fx - 1), Y(fy), 5 * sc, 5.4 * sc, look.lit);
+  f.outline(INK.ink);
+  const open = pose === 'windup' || pose === 'strike' ? 9 : pose === 'cast' ? 8 : 6 + s1(t * 0.9 + ph) * 1.1;
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * 6.283 + s1(t * 1.1 + i) * 0.12;
+    const l = open * (0.75 + 0.25 * s1(i * 2.3 + t * 1.4));
+    f.line(X(fx + 1.5 + Math.cos(a) * 1.6), Y(fy + Math.sin(a) * 1.8), X(fx + 1.5 + Math.cos(a) * l), Y(fy + Math.sin(a) * l * 1.05), i % 2 ? INK.rose : INK.paper);
+  }
+  f.ellipse(X(fx + 1.5), Y(fy), 2.2 * sc, 2.4 * sc, INK.plum);
+  f.plot(X(fx + 1.5), Y(fy), INK.ink);
+}
+
+/** A cow of Low Sedge. The hide has gone from the barrel of her, and somebody has hung a lamp inside. */
+function ribs(g: G): void {
+  const { f, t, pose, ph, lean, P, X, Y, sc, look } = g;
+  const dx = lean * 1.6;
+  const by = 16 + (pose === 'windup' ? 1.5 : 0);
+  // Legs: slow, set down one at a time, silt to the hock.
+  ([[8, 0], [12, 1.7], [28, 3.2], [32, 4.8]] as Array<[number, number]>).forEach(([lx, p], i) => {
+    const sw = pose === 'strike' ? (i > 1 ? 3 : -2) : s1(t * 1.3 + p + ph) * 1.1;
+    thick(f, X(lx + dx), Y(by + 6), X(lx + dx + sw * 0.4), Y(28), i % 2 ? look.shade : look.body, 3 * sc);
+    thick(f, X(lx + dx + sw * 0.4), Y(28), X(lx + dx + sw), Y(37), INK.dust, 2 * sc);
+  });
+  // Inside her, first: the dark, and the lamp on its hook, swinging as she goes.
+  f.ellipse(X(20 + dx), Y(by + 2), 12 * sc, 8.5 * sc, INK.panel);
+  const sway = s1(t * 1.5 + ph) * 1.6 + (pose === 'windup' ? -3 : pose === 'strike' ? 4 : 0);
+  f.ellipse(X(20 + dx + sway), Y(by + 3), 6.2 * sc, 5.8 * sc, (x, y) => ((x + y) % 2 === 0 ? INK.ember : INK.plum));
+  f.line(X(20 + dx), Y(by - 6), X(20 + dx + sway), Y(by), INK.brass);
+  f.ellipse(X(20 + dx + sway), Y(by + 3), 2.5 * sc, 3.2 * sc, look.accent);
+  f.plot(X(20 + dx + sway), Y(by + 3), INK.paper);
+  // Ribs over it, hoop by hoop.
+  for (let i = 0; i < 6; i++) {
+    const x = 11.5 + i * 3.3 + dx;
+    const bow = 1.6 + (i < 3 ? i * 0.4 : (5 - i) * 0.4);
+    let px = X(x + 1);
+    let py = Y(by - 6);
+    for (let k = 1; k <= 6; k++) {
+      const a = (k / 6) * Math.PI;
+      const nx = X(x + 1 - Math.sin(a) * bow);
+      const ny = Y(by - 6 + (k / 6) * 15.5);
+      f.line(px, py, nx, ny, INK.bone);
+      f.line(px + 1, py, nx + 1, ny, INK.dust);
+      px = nx;
+      py = ny;
+    }
+  }
+  // The hide she has left: rump, shoulder, and along the back, with the red still in it.
+  f.poly([P(5 + dx, by + 6), P(4 + dx, by - 4), P(9 + dx, by - 7.5), P(12 + dx, by - 6), P(10 + dx, by + 1), P(10 + dx, by + 8)], look.body);
+  f.poly([P(27 + dx, by + 8), P(28 + dx, by - 5), P(33 + dx, by - 7), P(36 + dx, by - 1), P(33 + dx, by + 7)], (x) => (x < X(30 + dx) ? look.lit : look.body));
+  f.poly([P(8 + dx, by - 7.5), P(20 + dx, by - 6), P(32 + dx, by - 7.5), P(32 + dx, by - 5), P(20 + dx, by - 3.6), P(8 + dx, by - 5)], look.body);
+  // The tail, and weed on it.
+  f.line(X(5 + dx), Y(by - 4), X(2 + dx + s1(t * 2 + ph)), Y(by + 9), look.shade);
+  f.plot(X(2 + dx + s1(t * 2 + ph)), Y(by + 10), INK.sage);
+  // The head: down on the wind-up, up and calling on a cast.
+  const hx = 38 + dx + (pose === 'strike' ? 3 : 0);
+  const hy = by - 5 + (pose === 'windup' ? 7 : pose === 'cast' ? -5 : s1(t * 0.9 + ph) * 0.8);
+  thick(f, X(33 + dx), Y(by - 2), X(hx), Y(hy), look.body, 5 * sc);
+  f.poly([P(hx - 3, hy - 3), P(hx + 3, hy - 3), P(hx + 7, hy + 4), P(hx + 5, hy + 7), P(hx, hy + 5), P(hx - 3, hy + 2)], (x) => (x > X(hx + 4) ? INK.bone : look.lit));
+  f.line(X(hx - 2), Y(hy - 3), X(hx - 5), Y(hy - 7), INK.paper);
+  f.line(X(hx + 2), Y(hy - 3), X(hx + 4), Y(hy - 8), INK.paper);
+  f.ellipse(X(hx + 1.5), Y(hy), 1.1 * sc, 1.2 * sc, INK.ink);
+  f.plot(X(hx + 6), Y(hy + 5), INK.ink);
+  if (pose === 'cast' || pose === 'strike') f.line(X(hx + 1), Y(hy + 5.5), X(hx + 6), Y(hy + 7.5), INK.ink);
+  // Her bell.
+  f.poly([P(35 + dx, by + 2), P(37 + dx, by + 2), P(38 + dx + sway * 0.2, by + 6), P(34 + dx + sway * 0.2, by + 6)], INK.brass);
+  f.outline(INK.ink);
+}
+
+/** A crab that was looking for a shell and found a church. */
+function steeple(g: G): void {
+  const { f, t, pose, ph, lean, P, X, Y, sc, look } = g;
+  const step = s1(t * 1.2 + ph);
+  const sway = lean * 1.4 + step * 0.5;
+  const drop = pose === 'windup' ? 3 : pose === 'strike' ? -1 : 0;
+  const tip = pose === 'strike' ? 9 : pose === 'windup' ? -3 : 0;
+  // Legs first, folded under the nave, three to a side.
+  for (const d of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const lift = Math.max(0, s1(t * 2.4 + i * 2.1 + (d > 0 ? 3.1 : 0) + ph)) * 2.4;
+      const kx = 16 + d * (10 + i * 2.6);
+      thick(f, X(16 + d * 6), Y(62), X(kx), Y(56 + i * 3 - lift), INK.rose, 2.4 * sc);
+      thick(f, X(kx), Y(56 + i * 3 - lift), X(16 + d * (9 + i * 4)), Y(75 - lift), INK.plum, 1.8 * sc);
+    }
+  }
+  // The tower: coursed stone, a clock stopped, a door it can no longer use.
+  f.poly([P(6 + sway, 38 + drop), P(26 + sway, 38 + drop), P(27, 64 + drop), P(5, 64 + drop)], (x, y) => (Math.floor(y - Y(0)) % 5 === 0 ? look.shade : (x + Math.floor((y - Y(0)) / 5) * 4) % 9 === 0 ? look.shade : x < X(11) ? INK.dust : look.body));
+  f.ellipse(X(16 + sway), Y(45 + drop), 4 * sc, 4.4 * sc, INK.bone);
+  f.line(X(16 + sway), Y(45 + drop), X(16 + sway), Y(41.8 + drop), INK.ink);
+  f.line(X(16 + sway), Y(45 + drop), X(13.6 + sway), Y(45 + drop), INK.ink);
+  f.poly([P(13, 64 + drop), P(13, 57 + drop), P(16, 53 + drop), P(19, 57 + drop), P(19, 64 + drop)], INK.panel);
+  // The belfry, with the bell in it, lit from somewhere under.
+  f.rect(X(7 + sway), Y(28 + drop), 18 * sc, 10 * sc, look.shade);
+  const ring = pose === 'cast' ? s1(t * 14) * 3 : s1(t * 1.6 + ph) * 1;
+  f.poly([P(14 + sway, 29 + drop), P(18 + sway, 29 + drop), P(20 + sway + ring, 37 + drop), P(12 + sway + ring, 37 + drop)], look.accent);
+  for (let i = 0; i < 4; i++) f.rect(X(7 + i * 5.6 + sway), Y(28 + drop), 1.4 * sc, 10 * sc, INK.dust);
+  // The spire: slates, and the weathercock that turns to look.
+  f.poly([P(5 + sway, 28 + drop), P(27 + sway, 28 + drop), P(16.6 + sway + tip, 4 + drop), P(15.4 + sway + tip, 4 + drop)], (x, y) => ((x + (Math.floor((y - Y(0)) / 3) % 2) * 2) % 4 === 0 ? look.shade : Math.floor(y - Y(0)) % 3 === 0 ? look.shade : x < X(14 + sway + tip * 0.5) ? look.lit : INK.teal));
+  const wx = 16 + sway + tip;
+  f.line(X(wx), Y(4 + drop), X(wx), Y(-1 + drop), INK.brass);
+  const look2 = pose === 'idle' ? Math.sin(t * 0.6 + ph) : 1;
+  f.line(X(wx - 3.5 * look2), Y(0 + drop), X(wx + 4 * look2), Y(0 + drop), INK.gold);
+  f.plot(X(wx + 3 * look2), Y(-1.2 + drop), INK.gold);
+  f.plot(X(wx - 3.4 * look2), Y(-1.6 + drop), INK.gold);
+  // What lives in it: eyes on stalks at the door, and the claw it knocks with.
+  for (const d of [-1, 1]) {
+    f.line(X(16 + d * 1.5), Y(62 + drop), X(16 + d * 3 + step * 0.4), Y(57.5 + drop), INK.rose);
+    f.ellipse(X(16 + d * 3 + step * 0.4), Y(57 + drop), 1.2 * sc, 1.2 * sc, INK.paper);
+  }
+  const cx = pose === 'strike' ? 36 : pose === 'windup' ? 26 : 31;
+  const cy = pose === 'strike' ? 54 : pose === 'windup' ? 46 : 60 + step;
+  thick(f, X(22), Y(64), X(cx - 3), Y(cy + 2), INK.rose, 3 * sc);
+  f.ellipse(X(cx), Y(cy), 4.6 * sc, 3.4 * sc, INK.rose);
+  f.poly([P(cx + 1, cy - 2.5), P(cx + 8, cy - 2 - (pose === 'windup' ? 3 : 1)), P(cx + 4, cy)], INK.bone);
+  f.poly([P(cx + 1, cy + 2), P(cx + 8, cy + 2), P(cx + 4, cy + 0.4)], INK.bone);
+  f.outline(INK.ink);
+}
+
+/** A jelly as clear as a night-light, going up and down, with a child curled in the middle of it who has not woken yet. */
+function lull(g: G): void {
+  const { f, t, pose, ph, lean, X, Y, sc, look } = g;
+  const p = pose === 'windup' ? 1 : pose === 'strike' ? -1 : s1(t * 1.15 + ph);
+  const cx = 16 + lean;
+  const cy = 12 + (pose === 'cast' ? -2 : 0);
+  const rx = 13.5 - p * 1.6;
+  const ry = 9.5 + p * 1.6;
+  // Ribbons, first, so the bell sits over them: lace, and cot-ribbon, and the strings of a mobile.
+  for (let i = 0; i < 9; i++) {
+    const x0 = cx - rx * 0.85 + (i / 8) * rx * 1.7;
+    let px = X(x0);
+    let py = Y(cy + 2);
+    for (let j = 1; j <= 6; j++) {
+      const reach = pose === 'strike' ? j * 1.6 : 0;
+      const nx = X(x0 + s1(t * 1.5 - j * 0.7 + i * 1.1) * (0.5 + j * 0.35) + reach);
+      const ny = Y(cy + 2 + j * (2.1 + (i % 3) * 0.35) - p * j * 0.25);
+      if (i % 3 === 1) thick(f, px, py, nx, ny, INK.lilac, 1.8);
+      else f.line(px, py, nx, ny, i % 3 ? INK.frost : INK.bone);
+      px = nx;
+      py = ny;
+    }
+    // At the end of the strings, the things that turned over somebody's bed.
+    if (i % 3 === 0) {
+      f.ellipse(px, py, 1.5, 1.5, i === 3 ? INK.gold : i === 6 ? INK.rose : INK.paper);
+      f.plot(px + 1, py - 2, INK.gold);
+    }
+  }
+  // The bell: solid at the rim, and thinner and thinner toward the middle, where it is only a gleam.
+  const bx = X(cx);
+  const yy = Y(cy);
+  f.ellipse(bx, yy, rx * sc, ry * sc, (x, y) => {
+    if (y > yy + 3.4 * sc) return EMPTY_INK;
+    const d = Math.hypot((x - bx) / (rx * sc), (y - yy) / (ry * sc));
+    if (d > 0.9) return look.lit;
+    if (d > 0.76) return (x + y) % 2 ? look.body : look.shade;
+    return (x * 2 + y * 3) % 7 === 0 ? look.body : (x + y) % 2 ? INK.slate : INK.panel;
+  });
+  // The one asleep: knees up, a thumb near the mouth, the breath going in when the bell does.
+  const b = p * 0.4;
+  f.ellipse(X(cx + 1.5), Y(cy - 0.5), (4.3 + b) * sc, (3 + b) * sc, look.accent);
+  f.ellipse(X(cx - 3), Y(cy - 2.4), 2.7 * sc, 2.6 * sc, INK.bone);
+  f.line(X(cx - 4.4), Y(cy - 2), X(cx - 3.2), Y(cy - 1.7), INK.plum);
+  thick(f, X(cx - 0.5), Y(cy - 1), X(cx - 3), Y(cy + 0.4), INK.bone, 1.5);
+  f.ellipse(X(cx + 4.6), Y(cy + 0.8), 1.7 * sc, 1.4 * sc, INK.bone);
+  // The frill, opening and shutting.
+  for (let i = 0; i <= 14; i++) {
+    const k = i / 14;
+    const x = cx - rx + k * rx * 2;
+    f.ellipse(X(x), Y(cy + 3 + s1(i * 1.9 + t * 2.3) * 0.5 - Math.sin(k * Math.PI) * -0.8), 1.1 * sc, 1 * sc, i % 2 ? INK.paper : INK.rose);
+  }
+  // A light along the top of it, sliding.
+  const s = (t * 0.25 + ph) % 1;
+  for (let i = 0; i < 5; i++) f.plot(X(cx - 7 + s * 9 + i), Y(cy - ry * 0.78 + Math.abs(s * 9 + i - 6) * 0.35), INK.paper);
+}
+
+/** The front of an animal, finished with love; and behind the shoulder, only what somebody had got down so far. */
+function notyet(g: G): void {
+  const { f, t, pose, ph, lean, P, X, Y, sc, look } = g;
+  const dx = lean * 1.6;
+  const by = 16;
+  const idea = Math.floor(t * 0.45 + ph) % 3;
+  // The back of it: guide lines, a circle for the haunch, three tries at a leg, none of them inked.
+  const dash = (x0: number, y0: number, x1: number, y1: number, ink: number, gap = 3): void => {
+    const n = Math.max(2, Math.round(Math.hypot(x1 - x0, y1 - y0) * sc));
+    for (let i = 0; i <= n; i++) if (i % gap) f.plot(X(x0 + ((x1 - x0) * i) / n), Y(y0 + ((y1 - y0) * i) / n), ink);
+  };
+  dash(0 + dx, by - 5, 24 + dx, by - 5, INK.slate, 2);
+  dash(0 + dx, by + 6, 24 + dx, by + 6, INK.slate, 2);
+  for (let a = 0; a < 6.283; a += 0.22) if (Math.floor(a / 0.22) % 3) f.plot(X(8 + dx + Math.cos(a) * 6.5), Y(by + 1 + Math.sin(a) * 6.5), look.shade);
+  for (let k = 0; k < 3; k++) {
+    const on = k === idea;
+    const kx = 5 + k * 2.6 + dx;
+    dash(kx, by + 6, kx - 3 + k * 2, by + 13, on ? look.lit : INK.slate, on ? 4 : 2);
+    dash(kx - 3 + k * 2, by + 13, kx - 1 + k * 2.5, 37, on ? look.lit : INK.slate, on ? 4 : 2);
+  }
+  // A tail, tried twice.
+  dash(2 + dx, by - 3, -2 + dx, by + 7 + s1(t * 2) * 2, idea === 1 ? look.lit : INK.slate);
+  dash(2 + dx, by - 3, -4 + dx, by - 9 + s1(t * 2) * 2, idea === 2 ? look.lit : INK.slate);
+  // Where it is getting to: the fill coming in from the shoulder, dot by dot, and not staying.
+  const reach = 15 + s1(t * 0.7 + ph) * 3 + (pose === 'cast' ? -5 : 0);
+  f.poly([P(8 + dx, by - 5), P(26 + dx, by - 6), P(26 + dx, by + 7), P(8 + dx, by + 6)], (x, y) => {
+    const k = (x - X(reach + dx - 7)) / Math.max(1, X(26 + dx) - X(reach + dx - 7));
+    return ((x * 7 + y * 11 + Math.floor(t * 3)) % 10) / 10 < k ? (y < Y(by - 2) ? look.lit : look.body) : EMPTY_INK;
+  });
+  // The front of it, done properly: chest, two legs with knees, a shoulder that has weight.
+  f.ellipse(X(27 + dx), Y(by), 6.5 * sc, 7.5 * sc, (x, y) => (y < Y(by - 3) ? look.lit : x > X(30 + dx) ? INK.plum : look.body));
+  const st = pose === 'strike' ? 4 : 0;
+  const lift = pose === 'windup' ? -5 : Math.max(0, s1(t * 1.6 + ph)) * -1.5;
+  thick(f, X(25 + dx), Y(by + 5), X(25 + dx - st * 0.4), Y(by + 13), look.body, 3 * sc);
+  thick(f, X(25 + dx - st * 0.4), Y(by + 13), X(24 + dx), Y(37), look.body, 2.2 * sc);
+  thick(f, X(30 + dx), Y(by + 4), X(32 + dx + st), Y(by + 12 + lift), look.lit, 3 * sc);
+  thick(f, X(32 + dx + st), Y(by + 12 + lift), X(31 + dx + st * 1.6), Y(37 + lift), look.lit, 2.2 * sc);
+  // The neck, and a kind face it has been given, which tries on ears.
+  const hx = 35 + dx + (pose === 'strike' ? 4 : 0);
+  const hy = by - 9 + (pose === 'windup' ? 3 : pose === 'cast' ? -3 : s1(t * 1.1 + ph) * 0.8);
+  thick(f, X(29 + dx), Y(by - 4), X(hx - 1), Y(hy + 1), look.lit, 6 * sc);
+  f.ellipse(X(hx), Y(hy), 4.4 * sc, 4.2 * sc, look.lit);
+  f.poly([P(hx + 1, hy - 2.5), P(hx + 8, hy + 1), P(hx + 7.5, hy + 4), P(hx + 1, hy + 4)], look.body);
+  if (idea === 0) {
+    f.poly([P(hx - 3, hy - 3), P(hx - 4, hy - 10), P(hx - 0.5, hy - 4)], look.lit);
+    f.poly([P(hx + 0.4, hy - 4), P(hx + 0.6, hy - 10), P(hx + 2.4, hy - 3)], look.body);
+  } else if (idea === 1) {
+    f.line(X(hx - 2), Y(hy - 3), X(hx - 6), Y(hy - 9), INK.bone);
+    f.line(X(hx - 6), Y(hy - 9), X(hx - 3), Y(hy - 12), INK.bone);
+    f.line(X(hx + 1), Y(hy - 4), X(hx + 4), Y(hy - 10), INK.bone);
+    f.line(X(hx + 4), Y(hy - 10), X(hx + 2), Y(hy - 13), INK.bone);
+  } else {
+    f.poly([P(hx - 4, hy - 1), P(hx - 7, hy + 5), P(hx - 2, hy + 3)], look.body);
+    f.poly([P(hx, hy - 4), P(hx + 3, hy - 8), P(hx + 3, hy - 3)], look.shade);
+  }
+  // One eye is right. The other is still only where it goes.
+  f.ellipse(X(hx + 1.6), Y(hy - 0.8), 1.4 * sc, 1.5 * sc, INK.paper);
+  f.ellipse(X(hx + 2), Y(hy - 0.7), 0.8 * sc, 0.9 * sc, look.accent);
+  f.line(X(hx - 2.4), Y(hy - 1.8), X(hx - 0.6), Y(hy + 0.2), INK.slate);
+  f.line(X(hx - 2.4), Y(hy + 0.2), X(hx - 0.6), Y(hy - 1.8), INK.slate);
+  // The mouth, and, when it means it, more teeth than there was a plan for.
+  f.line(X(hx + 3), Y(hy + 2.6), X(hx + 7.6), Y(hy + 2.4), INK.ink);
+  if (pose === 'windup' || pose === 'strike') for (let i = 0; i < 7; i++) f.line(X(hx + 2 + i), Y(hy + 2.6), X(hx + 2 + i), Y(hy + 4.4 + (i % 3)), INK.paper);
 }
 
 /** Painted as nothing: lets a paint function leave a dot empty. */

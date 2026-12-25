@@ -57,6 +57,9 @@ export function habitK(t: number, seed: number, period: number, len: number): nu
   return Math.sin(Math.PI * Math.min(1, u * 1.25)) ** 0.7;
 }
 
+const COUNT = new Uint8Array(16);
+const CELL = new Uint8Array(8);
+
 export class Fine {
   readonly dots = new Uint8Array(FW * FH).fill(EMPTY);
   private x0 = FW;
@@ -182,8 +185,10 @@ export class Fine {
     const rim: number[] = [];
     for (let y = ya; y <= yb; y++) {
       for (let x = xa; x <= xb; x++) {
-        if (this.get(x, y) !== EMPTY) continue;
-        if (this.get(x - 1, y) !== EMPTY || this.get(x + 1, y) !== EMPTY || this.get(x, y - 1) !== EMPTY || this.get(x, y + 1) !== EMPTY) {
+        const i = y * FW + x;
+        const { dots } = this;
+        if (dots[i] !== EMPTY) continue;
+        if ((x > 0 && dots[i - 1] !== EMPTY) || (x < FW - 1 && dots[i + 1] !== EMPTY) || (y > 0 && dots[i - FW] !== EMPTY) || (y < FH - 1 && dots[i + FW] !== EMPTY)) {
           rim.push(x, y);
         }
       }
@@ -292,36 +297,60 @@ export class Fine {
     const cy0 = Math.floor(this.y0 / 4);
     const cx1 = Math.min(COLS - 1, Math.floor(this.x1 / 2));
     const cy1 = Math.min(ROWS - 1, Math.floor(this.y1 / 4));
-    const count = new Uint8Array(16);
+    const { dots } = this;
+    const count = COUNT;
+    const cell = CELL;
     for (let cy = cy0; cy <= cy1; cy++) {
       for (let cx = cx0; cx <= cx1; cx++) {
-        count.fill(0);
+        // The bounds are inside the page, so the eight dots of a cell always are.
+        const at = cy * 4 * FW + cx * 2;
+        const first = dots[at];
         let covered = 0;
+        let plain = true;
         for (let k = 0; k < 8; k++) {
-          const v = this.get(cx * 2 + (k & 1), cy * 4 + (k >> 1));
-          if (v !== EMPTY) {
-            count[v & 15]++;
-            covered++;
-          }
+          const v = dots[at + (k >> 1) * FW + (k & 1)];
+          cell[k] = v;
+          if (v !== first) plain = false;
+          if (v !== EMPTY) covered++;
         }
         if (!covered) continue;
-        const order = [...Array(15).keys()].filter((i) => count[i]).sort((a, b) => count[b] - count[a] || INK_LUM[a] - INK_LUM[b]);
+        if (plain && first < 15) {
+          // Eight of the same: the commonest cell there is, and nothing to choose.
+          const i = cy * COLS + cx;
+          s.g[i] = 0;
+          s.bg[i] = first;
+          continue;
+        }
+        // The ink there is most of, and the next: of two as common, the darker one.
+        for (let k = 0; k < 8; k++) if (cell[k] !== EMPTY) count[cell[k] & 15]++;
+        let a = -1;
+        let b = -1;
+        for (let q = 0; q < 15; q++) {
+          const n = count[q];
+          if (!n) continue;
+          if (a < 0 || n > count[a] || (n === count[a] && INK_LUM[q] < INK_LUM[a])) {
+            b = a;
+            a = q;
+          } else if (b < 0 || n > count[b] || (n === count[b] && INK_LUM[q] < INK_LUM[b])) b = q;
+        }
+        const rim = rimInk >= 0 && count[rimInk] > 0;
+        for (let k = 0; k < 8; k++) if (cell[k] !== EMPTY) count[cell[k] & 15] = 0;
         let bg: number;
         let fg: number;
         if (covered === 8) {
-          bg = order[0];
-          fg = order[1] ?? order[0];
-        } else if (count[rimInk] && order.length > 1) {
+          bg = a;
+          fg = b < 0 ? a : b;
+        } else if (rim && b >= 0) {
           // The rim ink stands in for the stock, so the art's own colour can take the dots.
           bg = rimInk;
-          fg = order.find((i) => i !== rimInk) ?? rimInk;
+          fg = a !== rimInk ? a : b;
         } else {
           bg = -1;
-          fg = order[0];
+          fg = a;
         }
         let pattern = 0;
         for (let k = 0; k < 8; k++) {
-          const v = this.get(cx * 2 + (k & 1), cy * 4 + (k >> 1));
+          const v = cell[k];
           if (v === EMPTY) continue;
           const ink = v & 15;
           const toFg = bg < 0 ? true : Math.abs(INK_LUM[ink] - INK_LUM[fg]) < Math.abs(INK_LUM[ink] - INK_LUM[bg]) || ink === fg;

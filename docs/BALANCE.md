@@ -4,7 +4,7 @@
 
 The rule the game is balanced to: **if the player sucks they will die and lose; if they are smart they will win.** A fight is well made when it tells players apart, so every fight in the game is played by several different players, hundreds of times each, and its numbers are fitted until each player gets what they have earned.
 
-This page is the game as it stands: 804 fights, each played 300 times by each of thirteen players, 3,135,600 fights in all, with no crash in any of them.
+This page is the game as it stands: 2316 fights, each played 300 times by each of thirteen players, 9,032,400 fights in all, with no crash in any of them. (The road was last played in the run before this one; nothing on it has changed since.)
 
 ## The players
 
@@ -37,9 +37,10 @@ Auto battle will get a company down most of a road. It will not carry them past 
 | Old Places, fight by fight | 6 | 6 | 98% | 100% | 100% | 100% | 100% |
 | Old Places, whole runs | 2 | 2 | 0% | 17% | 96% | 100% | 100% |
 | Act II's bosses in their chapters | 3 | 3 | 0% | 3% | 51% | 92% | 100% |
-| Act III, for every company that can be found | 121 | 112 | 0% | 1% | 55% | 97% | 100% |
+| Act III, for every company that can be found | 121 | 113 | 0% | 0% | 55% | 96% | 100% |
+| What comes up at sea, every pack for every company | 1512 | 1447 | 0% | 21% | 96% | 100% | 100% |
 | Every boss as the codex rehearses it | 14 | 12 | 0% | 0% | 33% | 93% | 100% |
-| **all** | **804** | **774** | | | | | |
+| **all** | **2316** | **2222** | | | | | |
 
 The win rates in that table are the middle fight of each kind. A fight counts as inside its bands with three points of leeway, which is about the bench's own noise at this many runs.
 
@@ -119,35 +120,35 @@ The islands can be sailed in any order, so each island's fights are played for e
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | kiln: smokewife + embercrow (sera) | 22 | 35% | 21% | 76% | 97% | 100% | 9.96 | 44% | costs the smart player too much |
 | kiln: overfedkiln (sera) | 22 | 8% | 1% | 30% | 67% | 96% | 10.03 | 45% |  |
-| kiln: hesk2 asking (sera) | 22 | 100% | 100% | 100% | 100% | 100% | 1 | 100% |  |
+| kiln: hesk2 asking (sera) | 22 | 0% | 0% | 100% | 100% | 100% | 1 | 100% |  |
 | kiln after: nameburnt + nameburnt (sera) | 24 | 33% | 39% | 88% | 100% | 100% | 3.73 | 82% |  |
 | kiln: smokewife + embercrow (sera, linnet, ilm) | 24 | 21% | 42% | 93% | 96% | 100% | 4.32 | 94% |  |
 | kiln: overfedkiln (sera, linnet, ilm) | 24 | 0% | 0% | 21% | 91% | 100% | 15.59 | 68% |  |
-| kiln: hesk2 asking (sera, linnet, ilm) | 24 | 100% | 100% | 100% | 100% | 100% | 1 | 100% |  |
+| kiln: hesk2 asking (sera, linnet, ilm) | 24 | 0% | 0% | 100% | 100% | 100% | 1 | 100% |  |
 | kiln after: nameburnt + nameburnt (sera, linnet, ilm) | 26 | 5% | 28% | 88% | 100% | 100% | 2.7 | 93% |  |
 | kiln: smokewife + embercrow (sera, wren) | 24 | 21% | 10% | 87% | 99% | 100% | 9.11 | 73% |  |
 | kiln: overfedkiln (sera, wren) | 24 | 0% | 1% | 23% | 94% | 99% | 10.17 | 65% |  |
-| kiln: hesk2 asking (sera, wren) | 24 | 100% | 100% | 100% | 100% | 100% | 1 | 100% |  |
+| kiln: hesk2 asking (sera, wren) | 24 | 0% | 0% | 100% | 100% | 100% | 1 | 100% |  |
 | kiln after: nameburnt + nameburnt (sera, wren) | 26 | 18% | 24% | 91% | 100% | 100% | 4.07 | 91% |  |
 | kiln: smokewife + embercrow (sera, linnet, ilm, wren) | 26 | 1% | 19% | 85% | 91% | 100% | 5.35 | 87% |  |
 | kiln: overfedkiln (sera, linnet, ilm, wren) | 26 | 0% | 0% | 38% | 99% | 100% | 14.8 | 75% |  |
-| kiln: hesk2 asking (sera, linnet, ilm, wren) | 26 | 100% | 100% | 100% | 100% | 100% | 1 | 100% |  |
+| kiln: hesk2 asking (sera, linnet, ilm, wren) | 26 | 0% | 0% | 100% | 100% | 100% | 1 | 100% |  |
 | kiln after: nameburnt + nameburnt (sera, linnet, ilm, wren) | 28 | 1% | 34% | 98% | 100% | 100% | 3.88 | 90% |  |
 | kiln: smokewife + embercrow (sera, tollen) | 24 | 22% | 14% | 81% | 97% | 100% | 11.59 | 53% |  |
 | kiln: overfedkiln (sera, tollen) | 24 | 2% | 6% | 38% | 91% | 99% | 13.16 | 51% |  |
-| kiln: hesk2 asking (sera, tollen) | 24 | 100% | 100% | 100% | 100% | 100% | 1 | 100% |  |
+| kiln: hesk2 asking (sera, tollen) | 24 | 0% | 0% | 100% | 100% | 100% | 1 | 100% |  |
 | kiln after: nameburnt + nameburnt (sera, tollen) | 26 | 31% | 40% | 84% | 100% | 100% | 3.87 | 88% |  |
 | kiln: smokewife + embercrow (sera, linnet, ilm, tollen) | 26 | 5% | 22% | 88% | 93% | 100% | 4.76 | 86% |  |
 | kiln: overfedkiln (sera, linnet, ilm, tollen) | 26 | 0% | 1% | 32% | 98% | 99% | 15.42 | 69% |  |
-| kiln: hesk2 asking (sera, linnet, ilm, tollen) | 26 | 100% | 100% | 100% | 100% | 100% | 1 | 100% |  |
+| kiln: hesk2 asking (sera, linnet, ilm, tollen) | 26 | 0% | 0% | 100% | 100% | 100% | 1 | 100% |  |
 | kiln after: nameburnt + nameburnt (sera, linnet, ilm, tollen) | 28 | 3% | 34% | 93% | 100% | 100% | 3.91 | 91% |  |
 | kiln: smokewife + embercrow (sera, wren, tollen) | 26 | 29% | 17% | 88% | 98% | 100% | 8.94 | 83% |  |
 | kiln: overfedkiln (sera, wren, tollen) | 26 | 0% | 1% | 40% | 100% | 100% | 9.79 | 67% |  |
-| kiln: hesk2 asking (sera, wren, tollen) | 26 | 100% | 100% | 100% | 100% | 100% | 1 | 100% |  |
+| kiln: hesk2 asking (sera, wren, tollen) | 26 | 0% | 0% | 100% | 100% | 100% | 1 | 100% |  |
 | kiln after: nameburnt + nameburnt (sera, wren, tollen) | 28 | 20% | 34% | 91% | 100% | 100% | 3.53 | 87% |  |
 | kiln: smokewife + embercrow (sera, linnet, ilm, wren, tollen) | 28 | 4% | 30% | 93% | 95% | 100% | 5.76 | 85% |  |
 | kiln: overfedkiln (sera, linnet, ilm, wren, tollen) | 28 | 0% | 3% | 53% | 96% | 100% | 14.15 | 75% |  |
-| kiln: hesk2 asking (sera, linnet, ilm, wren, tollen) | 28 | 100% | 100% | 100% | 100% | 100% | 1 | 100% |  |
+| kiln: hesk2 asking (sera, linnet, ilm, wren, tollen) | 28 | 0% | 0% | 100% | 100% | 100% | 1 | 100% |  |
 | kiln after: nameburnt + nameburnt (sera, linnet, ilm, wren, tollen) | 30 | 1% | 21% | 86% | 100% | 100% | 4.34 | 88% |  |
 | registry: register (sera) | 22 | 3% | 3% | 88% | 73% | 95% | 7.57 | 38% | the plain player wins too often |
 | registry: register (sera, odalys) | 24 | 0% | 0% | 55% | 73% | 94% | 6.98 | 53% |  |
@@ -212,32 +213,84 @@ The islands can be sailed in any order, so each island's fights are played for e
 | choir: voices (sera, bryn, linnet, wren) | 30 | 0% | 0% | 39% | 95% | 100% | 3.08 | 64% |  |
 | inksea: letterkin + letterkin (sera, bryn, linnet, odalys, wren, tollen) | 32 | 0% | 15% | 75% | 95% | 100% | 5.32 | 76% |  |
 | inksea: brood + brood + letterkin (sera, bryn, linnet, odalys, wren, tollen) | 32 | 1% | 16% | 83% | 97% | 100% | 2.56 | 83% |  |
-| inksea: leviathan (sera, bryn, linnet, odalys, wren, tollen) | 32 | 0% | 0% | 47% | 79% | 100% | 8.86 | 71% |  |
+| inksea: leviathan (sera, bryn, linnet, odalys, wren, tollen) | 32 | 0% | 0% | 48% | 85% | 99% | 9.5 | 63% |  |
 | inksea: letterkin + letterkin (sera, bryn, linnet, wren, tollen) | 32 | 3% | 46% | 95% | 100% | 100% | 2.91 | 81% |  |
 | inksea: brood + brood + letterkin (sera, bryn, linnet, wren, tollen) | 32 | 1% | 19% | 82% | 99% | 100% | 2.35 | 83% |  |
-| inksea: leviathan (sera, bryn, linnet, wren, tollen) | 32 | 0% | 0% | 60% | 100% | 100% | 11.64 | 74% |  |
+| inksea: leviathan (sera, bryn, linnet, wren, tollen) | 32 | 0% | 0% | 23% | 88% | 99% | 14.99 | 66% |  |
 | inksea: letterkin + letterkin (sera, bryn, linnet, odalys, wren) | 32 | 0% | 15% | 79% | 92% | 100% | 4.16 | 82% |  |
 | inksea: brood + brood + letterkin (sera, bryn, linnet, odalys, wren) | 32 | 1% | 19% | 83% | 98% | 100% | 2.36 | 84% |  |
-| inksea: leviathan (sera, bryn, linnet, odalys, wren) | 32 | 0% | 0% | 35% | 98% | 100% | 9.97 | 76% |  |
+| inksea: leviathan (sera, bryn, linnet, odalys, wren) | 32 | 0% | 0% | 16% | 82% | 95% | 11.97 | 64% |  |
 | inksea: letterkin + letterkin (sera, bryn, linnet, wren) | 32 | 6% | 39% | 88% | 99% | 100% | 2.47 | 84% |  |
 | inksea: brood + brood + letterkin (sera, bryn, linnet, wren) | 32 | 0% | 12% | 76% | 98% | 100% | 2.54 | 82% |  |
-| inksea: leviathan (sera, bryn, linnet, wren) | 32 | 0% | 0% | 50% | 100% | 100% | 9.83 | 78% |  |
-| edge: everkept (sera, bryn, linnet, odalys, wren, tollen) | 34 | 0% | 0% | 1% | 94% | 100% | 15.69 | 64% |  |
-| edge: everkept (sera, bryn, linnet, wren, tollen) | 34 | 0% | 0% | 0% | 70% | 97% | 14.7 | 68% |  |
-| edge: everkept (sera, bryn, linnet, odalys, wren) | 34 | 0% | 0% | 6% | 77% | 100% | 18.17 | 56% |  |
-| edge: everkept (sera, bryn, linnet, wren) | 34 | 0% | 0% | 0% | 63% | 94% | 12.96 | 67% |  |
-| first: firstname (sera, bryn, linnet, odalys, wren, tollen) | 80 | 0% | 0% | 0% | 12% | 97% | 30.78 | 48% |  |
-| first: firstname (sera, bryn, linnet, odalys, wren, tollen) | 90 | 0% | 0% | 1% | 99% | 99% | 25.92 | 52% |  |
-| first: firstname (sera, bryn, linnet, odalys, wren, tollen) | 99 | 0% | 0% | 2% | 93% | 100% | 24.74 | 58% |  |
-| first: firstname (sera, bryn, linnet, wren, tollen) | 80 | 0% | 0% | 1% | 91% | 100% | 14.45 | 88% |  |
-| first: firstname (sera, bryn, linnet, wren, tollen) | 90 | 0% | 0% | 11% | 41% | 100% | 19.3 | 67% |  |
-| first: firstname (sera, bryn, linnet, wren, tollen) | 99 | 0% | 0% | 13% | 51% | 100% | 19.7 | 70% |  |
-| first: firstname (sera, bryn, linnet, odalys, wren) | 80 | 0% | 0% | 0% | 38% | 98% | 20.35 | 58% |  |
-| first: firstname (sera, bryn, linnet, odalys, wren) | 90 | 0% | 0% | 2% | 65% | 99% | 20.34 | 65% |  |
-| first: firstname (sera, bryn, linnet, odalys, wren) | 99 | 0% | 0% | 5% | 88% | 100% | 18.29 | 71% |  |
-| first: firstname (sera, bryn, linnet, wren) | 80 | 0% | 0% | 0% | 62% | 99% | 15.51 | 71% |  |
-| first: firstname (sera, bryn, linnet, wren) | 90 | 0% | 0% | 1% | 36% | 99% | 15.01 | 70% | not won often enough by thought alone |
-| first: firstname (sera, bryn, linnet, wren) | 99 | 0% | 0% | 3% | 89% | 100% | 14.09 | 75% |  |
+| inksea: leviathan (sera, bryn, linnet, wren) | 32 | 0% | 0% | 30% | 88% | 99% | 12.03 | 70% |  |
+| edge: everkept (sera, bryn, linnet, odalys, wren, tollen) | 34 | 0% | 0% | 8% | 67% | 96% | 12.75 | 64% |  |
+| edge: everkept (sera, bryn, linnet, wren, tollen) | 34 | 0% | 0% | 0% | 87% | 97% | 15.05 | 63% |  |
+| edge: everkept (sera, bryn, linnet, odalys, wren) | 34 | 0% | 0% | 1% | 85% | 96% | 15.76 | 66% |  |
+| edge: everkept (sera, bryn, linnet, wren) | 34 | 0% | 0% | 0% | 73% | 95% | 12.6 | 66% |  |
+| first: firstname (sera, bryn, linnet, odalys, wren, tollen) | 80 | 0% | 0% | 4% | 45% | 90% | 19.3 | 51% |  |
+| first: firstname (sera, bryn, linnet, odalys, wren, tollen) | 90 | 0% | 0% | 13% | 55% | 91% | 27.64 | 40% |  |
+| first: firstname (sera, bryn, linnet, odalys, wren, tollen) | 99 | 0% | 0% | 20% | 65% | 95% | 26.32 | 43% |  |
+| first: firstname (sera, bryn, linnet, wren, tollen) | 80 | 0% | 0% | 0% | 14% | 100% | 18.42 | 66% |  |
+| first: firstname (sera, bryn, linnet, wren, tollen) | 90 | 0% | 0% | 4% | 95% | 100% | 20.55 | 60% |  |
+| first: firstname (sera, bryn, linnet, wren, tollen) | 99 | 0% | 0% | 9% | 100% | 100% | 19.47 | 72% |  |
+| first: firstname (sera, bryn, linnet, odalys, wren) | 80 | 0% | 0% | 7% | 42% | 82% | 19.44 | 44% |  |
+| first: firstname (sera, bryn, linnet, odalys, wren) | 90 | 0% | 0% | 14% | 64% | 92% | 22.44 | 46% |  |
+| first: firstname (sera, bryn, linnet, odalys, wren) | 99 | 0% | 0% | 20% | 73% | 94% | 21.71 | 52% |  |
+| first: firstname (sera, bryn, linnet, wren) | 80 | 0% | 0% | 0% | 8% | 73% | 28.1 | 33% |  |
+| first: firstname (sera, bryn, linnet, wren) | 90 | 0% | 0% | 7% | 100% | 100% | 17.31 | 73% |  |
+| first: firstname (sera, bryn, linnet, wren) | 99 | 0% | 0% | 13% | 100% | 100% | 16.38 | 86% |  |
+
+## The waters
+
+What comes up out of the sea to the lantern (`src/waters.ts`): every pack of every water, for every company that can be aboard the Quiet and is the size to meet it, at the water's own level. One lamplighter alone meets one or two of anything, two or three aboard the same, four and more two or three.
+
+| water | level | aboard | fights | inside their bands | masher | careless | plain | thought alone | smart | smart keeps |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| lee | 22 | Sera alone | 4 | 4 | 34% | 40% | 100% | 100% | 100% | 60% |
+| lee | 22 | two or three | 28 | 28 | 0% | 24% | 99% | 100% | 100% | 80% |
+| lee | 22 | four to seven | 72 | 72 | 0% | 28% | 100% | 100% | 100% | 81% |
+| vell | 22 | Sera alone | 3 | 3 | 23% | 46% | 99% | 100% | 100% | 68% |
+| vell | 22 | two or three | 21 | 20 | 3% | 30% | 89% | 100% | 100% | 84% |
+| vell | 22 | four to seven | 72 | 72 | 0% | 22% | 94% | 100% | 100% | 85% |
+| reeds | 24 | Sera alone | 4 | 4 | 34% | 28% | 98% | 100% | 100% | 71% |
+| reeds | 24 | two or three | 28 | 22 | 7% | 26% | 91% | 100% | 100% | 89% |
+| reeds | 24 | four to seven | 72 | 72 | 0% | 13% | 96% | 100% | 100% | 87% |
+| downs | 26 | Sera alone | 3 | 3 | 8% | 15% | 92% | 100% | 100% | 60% |
+| downs | 26 | two or three | 21 | 19 | 11% | 25% | 93% | 100% | 100% | 91% |
+| downs | 26 | four to seven | 72 | 72 | 0% | 13% | 96% | 100% | 100% | 93% |
+| salt | 28 | Sera alone | 4 | 4 | 29% | 31% | 100% | 99% | 100% | 64% |
+| salt | 28 | two or three | 28 | 28 | 7% | 33% | 94% | 100% | 100% | 90% |
+| salt | 28 | four to seven | 72 | 72 | 0% | 24% | 99% | 100% | 100% | 89% |
+| reef | 30 | Sera alone | 3 | 3 | 34% | 48% | 99% | 98% | 100% | 62% |
+| reef | 30 | two or three | 21 | 18 | 1% | 23% | 86% | 100% | 100% | 89% |
+| reef | 30 | four to seven | 72 | 72 | 0% | 16% | 93% | 99% | 100% | 84% |
+| quire | 30 | Sera alone | 4 | 4 | 20% | 48% | 90% | 99% | 100% | 55% |
+| quire | 30 | two or three | 28 | 28 | 2% | 26% | 94% | 100% | 100% | 84% |
+| quire | 30 | four to seven | 72 | 72 | 0% | 17% | 92% | 100% | 100% | 84% |
+| grey | 34 | Sera alone | 4 | 4 | 27% | 39% | 97% | 98% | 100% | 77% |
+| grey | 34 | two or three | 28 | 28 | 3% | 24% | 87% | 100% | 100% | 90% |
+| grey | 34 | four to seven | 72 | 71 | 0% | 2% | 88% | 100% | 100% | 87% |
+| still | 40 | Sera alone | 3 | 3 | 23% | 25% | 100% | 100% | 100% | 81% |
+| still | 40 | two or three | 21 | 13 | 1% | 25% | 99% | 100% | 100% | 96% |
+| still | 40 | four to seven | 72 | 47 | 0% | 20% | 100% | 100% | 100% | 97% |
+| low | 47 | Sera alone | 3 | 2 | 30% | 15% | 78% | 98% | 100% | 62% |
+| low | 47 | two or three | 21 | 18 | 2% | 28% | 97% | 100% | 100% | 88% |
+| low | 47 | four to seven | 72 | 68 | 0% | 29% | 99% | 100% | 100% | 93% |
+| steeples | 55 | Sera alone | 3 | 3 | 24% | 10% | 98% | 98% | 100% | 62% |
+| steeples | 55 | two or three | 21 | 21 | 0% | 20% | 99% | 100% | 100% | 91% |
+| steeples | 55 | four to seven | 72 | 68 | 0% | 17% | 100% | 100% | 100% | 93% |
+| ink | 64 | Sera alone | 3 | 2 | 26% | 32% | 100% | 92% | 100% | 59% |
+| ink | 64 | two or three | 21 | 21 | 2% | 28% | 99% | 100% | 100% | 80% |
+| ink | 64 | four to seven | 72 | 72 | 0% | 26% | 94% | 100% | 100% | 86% |
+| unsung | 74 | Sera alone | 4 | 2 | 33% | 20% | 96% | 100% | 100% | 53% |
+| unsung | 74 | two or three | 28 | 27 | 0% | 22% | 96% | 100% | 100% | 87% |
+| unsung | 74 | four to seven | 90 | 90 | 0% | 15% | 97% | 100% | 100% | 92% |
+| unmade | 84 | Sera alone | 3 | 3 | 33% | 50% | 99% | 100% | 100% | 76% |
+| unmade | 84 | two or three | 21 | 21 | 1% | 29% | 95% | 99% | 100% | 86% |
+| unmade | 84 | four to seven | 72 | 72 | 0% | 18% | 97% | 100% | 100% | 90% |
+| under | 24 | Sera alone | 2 | 2 | 30% | 33% | 98% | 100% | 100% | 79% |
+| under | 24 | two or three | 28 | 25 | 1% | 37% | 91% | 100% | 100% | 88% |
+| under | 24 | four to seven | 72 | 72 | 0% | 21% | 100% | 100% | 100% | 84% |
 
 ## The Old Places
 
@@ -322,45 +375,50 @@ The errands' own fights:
 | cutpages | 17 | 14% | 42% | 99% | 100% | 100% | 3.53 | 85% |  |
 | seedling | 15 | 2% | 17% | 84% | 100% | 100% | 3.54 | 90% |  |
 
+
 ## What is still outside its band
 
-30 of 804 fights. 19 of them only cost the smart player less than they should. 2 are held where they are by decision (the Court and the Sentry Choir). The other 9:
+94 of 2316 fights. 79 of them only cost the smart player less than they should. 2 are held where they are by decision (the Court and the Sentry Choir). The other 13:
 
 | fight | level | masher | careless | plain | thought alone | smart | rounds | health kept | |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| road: vell: smoothface + bellhound + shadecutter | 3 | 12% | 36% | 83% | 85% | 100% | 3.93 | 87% | not won often enough by thought alone |
-| road: vell: gutterlost + shadecutter | 3 | 48% | 43% | 87% | 99% | 100% | 2.29 | 82% | pressing Attack wins too often |
-| road: vell: bellhound + shadecutter + shadecutter | 3 | 47% | 39% | 88% | 99% | 100% | 4.48 | 82% | pressing Attack wins too often |
-| road: wilds: mudmourner | 9 | 10% | 68% | 100% | 100% | 100% | 5.62 | 98% | careless play wins too often |
 | sea: kiln: smokewife + embercrow (sera) | 22 | 35% | 21% | 76% | 97% | 100% | 9.96 | 44% | costs the smart player too much |
 | sea: registry: register (sera) | 22 | 3% | 3% | 88% | 73% | 95% | 7.57 | 38% | the plain player wins too often |
 | sea: reef: overgraft (sera) | 22 | 0% | 3% | 89% | 88% | 100% | 17.93 | 48% | the plain player wins too often |
 | sea: shards: sentrychoir (sera) | 22 | 23% | 7% | 42% | 68% | 92% | 11.49 | 48% | pressing Attack wins too often |
-| sea: first: firstname (sera, bryn, linnet, wren) | 90 | 0% | 0% | 1% | 36% | 99% | 15.01 | 70% | not won often enough by thought alone |
+| water: low: lowing + reedwraith (sera) | 47 | 43% | 11% | 74% | 94% | 100% | 12.17 | 54% | pressing Attack wins too often |
+| water: low: lowing + reedwraith (sera, linnet, odalys, ilm) | 47 | 0% | 54% | 100% | 100% | 100% | 2.43 | 96% | careless play wins too often |
+| water: ink: letterkin + marginghost (sera) | 64 | 39% | 23% | 100% | 91% | 99% | 4.13 | 52% | pressing Attack wins too often |
+| water: unsung: lull (sera) | 74 | 33% | 20% | 97% | 94% | 100% | 16.35 | 44% | costs the smart player too much |
+| water: unsung: lull + lull (sera) | 74 | 37% | 19% | 96% | 100% | 100% | 16.97 | 44% | costs the smart player too much |
+| road: vell: smoothface + bellhound + shadecutter | 3 | 12% | 36% | 83% | 85% | 100% | 3.93 | 87% | not won often enough by thought alone |
+| road: vell: gutterlost + shadecutter | 3 | 48% | 43% | 87% | 99% | 100% | 2.29 | 82% | pressing Attack wins too often |
+| road: vell: bellhound + shadecutter + shadecutter | 3 | 47% | 39% | 88% | 99% | 100% | 4.48 | 82% | pressing Attack wins too often |
+| road: wilds: mudmourner | 9 | 10% | 68% | 100% | 100% | 100% | 5.62 | 98% | careless play wins too often |
 
 ## Every move, made
 
-Counted across every player: 96 different skills and spells were used, the least used 1,694 times. Every thing in the pack was used, every way of standing Together, the lantern turned up, down and fed, names said and names burned, guards, switches, and blows turned aside in time.
+Counted across every player: 97 different skills and spells were used, the least used 14,064 times. Every thing in the pack was used, every way of standing Together, the lantern turned up, down and fed, names said and names burned, guards, switches, and blows turned aside in time.
 
 | move | times |
 | --- | --- |
-| attack | 9,994,363 |
-| switch | 4,902,873 |
-| guard in time | 3,585,055 |
-| item: tonic | 3,022,040 |
-| together: break | 2,664,556 |
-| name: said | 2,216,786 |
-| lantern: up | 1,598,822 |
-| together: mend | 799,148 |
-| defend | 521,986 |
-| item: ether | 418,579 |
-| lantern: down | 348,782 |
-| together: unravel | 335,524 |
-| item: salt | 331,368 |
-| item: draught | 329,003 |
-| item: oil | 305,078 |
-| lantern: feed | 279,504 |
-| together: shield | 242,224 |
-| together: light | 226,377 |
-| name: burned | 51,747 |
-| flee | 797 |
+| attack | 20,742,569 |
+| switch | 9,696,159 |
+| guard in time | 6,666,601 |
+| name: said | 6,095,632 |
+| item: tonic | 3,658,549 |
+| lantern: up | 3,652,878 |
+| together: break | 2,456,830 |
+| together: mend | 1,318,396 |
+| defend | 965,665 |
+| item: ether | 846,119 |
+| lantern: down | 746,541 |
+| item: salt | 736,632 |
+| item: draught | 729,555 |
+| item: oil | 670,858 |
+| together: unravel | 646,323 |
+| lantern: feed | 636,294 |
+| together: light | 489,789 |
+| together: shield | 468,061 |
+| name: burned | 115,433 |
+| flee | 849 |

@@ -8,6 +8,7 @@ import { COLS, INK, ROWS, Screen } from './render';
 import { gaps, inv, lightBy, manaShare } from './shop';
 import { REGION_LEVEL, TIER_LEVEL } from './levels';
 import { OLD_PLACES, oldPlaceAt } from './oldplaces';
+import { FIND_AFTER, LEADS, SIGNS, WATERS, Water, WaterId, packSize, waterAt } from './waters';
 import { HAMLETS, PLACES, Region, Terrain, WORLD_H, WORLD_W, cellAt, climateOf, world } from './world';
 import { PRESETS, weather } from './weather';
 
@@ -33,19 +34,19 @@ const BANTER: Partial<Record<Region, Line[][]>> = {
     [['odalys', 'The reeds are whispering.'], ['sera', 'They do that.'], ['odalys', 'They are whispering names, Sera.']],
   ],
   downs: [
-    [['odalys', "My mother's name is in one of these stones."], ['bryn', 'Which one?'], ['odalys', 'I never asked. That was the point of burning it.']],
+    [['odalys', "My mother's name is in one of these stones."], ['bryn', 'Which one?'], ['odalys', 'Third from the gate. I pressed it. Do not ask me if it helped.']],
     [['linnet', 'The ash gets into everything.'], ['odalys', 'That is how they keep you. You carry a little of every name away on your boots.']],
   ],
   saltmere: [
-    [['bryn', 'They pickle their grandparents.'], ['linnet', 'They keep them. It is not the same.'], ['bryn', '...It is a bit the same.']],
+    [['odalys', 'You pickle your grandparents.'], ['bryn', 'We keep them. It is not the same.'], ['odalys', '...It is a bit the same.']],
     [['sera', 'The salt is so white it hurts.'], ['linnet', 'Everything kept too long goes white.']],
   ],
   orchard: [
     [['linnet', "Don't touch the trees."], ['bryn', "I wasn't going to."], ['linnet', 'You were. Everyone does. That is how the gardeners started.']],
     [['sera', 'There is a face in that one.'], ['odalys', 'There is a face in all of them. Keep walking.']],
   ],
-  quire: [[['linnet', 'I used to dream about this city. Every name written down and kept dry.'], ['sera', 'And now?'], ['linnet', "Now I think about the ones who weren't written down."]]],
-  bellwold: [[['bryn', "It's noon."], ['sera', 'How do you know?'], ['bryn', "Every bell in the valley just said someone's name at once."]]],
+  quire: [[['linnet', 'I used to be proud of this city. Every name written down and kept dry.'], ['sera', 'And now?'], ['linnet', "Now I think about the ones who weren't written down."]]],
+  bellwold: [[['bryn', 'You always know when it is dawn, here.'], ['sera', 'How?'], ['bryn', "Every bell in the valley says someone's name at once."]]],
   wilds: [
     [['sera', 'No lamps out here.'], ['bryn', 'No names either. Just the road.'], ['linnet', 'The road has a name.'], ['bryn', 'Does it?'], ['linnet', 'Everyone who ever walked it.']],
     [['odalys', 'Smell that? Rain on dust.'], ['sera', 'It smells like before.']],
@@ -64,7 +65,7 @@ const SIGHTS: Record<string, string> = {
   court: 'The Court of Names. Every lantern-name in Vell was written here once, and sung once a year. On the last night it was sung backwards.',
   clock: 'The Clock Tower, stopped at the hour the lamps went out. Nobody has wound it. Nobody wants to know what time it would say.',
   bridge: "The Lamplighters' Bridge. Agnes Crane kept its lamp for fifty years and then asked for her line to be cut. \"I've seen enough bridges.\"",
-  tollhouse: 'The Tollhouse on the road out of Vell. Everyone who left paid in coin. After the Choir, the keepers began asking for names instead.',
+  tollhouse: 'The Tollhouse, on its stilts, where every fare on the river ends up. The fare is a name, and always has been. The Ferrymen pin them up and do not read them.',
   reedways: 'The Reedways: a town on stilts in a sea of reeds. The houses are built to be drowned and built again. The people here have always expected the water.',
   kilnhold: 'The Kilnhold. Standing stones pressed with ash, a name burned into each. Ash cannot be unwritten: it can no longer change.',
   greatkiln: 'The Great Kiln. The Downs burn their names here so the Choir cannot unsing them. It has not gone out in two hundred years, and it is getting hungrier.',
@@ -217,6 +218,11 @@ function kinFor(region: Region): string[] {
 
 // ------------------------------------------------------------------ the journey
 
+/** Whether the story has seen a dawn yet (Chapter 8). */
+let morning = true;
+export const setRoadMorning = (on: boolean): void => {
+  morning = on;
+};
 const LIGHTS: DayLight[] = ['dusk', 'night', 'night', 'dawn', 'day', 'day'];
 const BLOCKED: Terrain[] = ['sea', 'inksea', 'edge', 'reef'];
 
@@ -230,7 +236,7 @@ const MARK: Partial<Record<Terrain, [string, number, number]>> = {
   shallows: ['~', INK.dust, INK.panel], island: ['o', INK.bone, INK.slate], reef: ['*', INK.frost, INK.plum], inksea: ['~', INK.rose, INK.ink], edge: ['*', INK.paper, INK.lilac],
 };
 
-export type JourneyOut = { kind: 'fight'; foes: string[]; lead: string; place: string; names?: string[]; level?: number } | { kind: 'boss'; id: string } | { kind: 'shop'; keeper: 'tamsin' } | { kind: 'dive' } | { kind: 'land'; isle: 'kiln' | 'tollhouse' | 'reef' | 'shoal' | 'shards' | 'saltmere' | 'still' | 'choir' | 'inksea' | 'first' | 'edge' } | { kind: 'leave' } | null;
+export type JourneyOut = { kind: 'fight'; foes: string[]; lead: string; place: string; names?: string[]; level?: number; water?: WaterId } | { kind: 'find'; water: WaterId } | { kind: 'boss'; id: string } | { kind: 'shop'; keeper: 'tamsin' } | { kind: 'dive' } | { kind: 'land'; isle: 'kiln' | 'tollhouse' | 'reef' | 'shoal' | 'shards' | 'saltmere' | 'still' | 'choir' | 'inksea' | 'first' | 'edge' } | { kind: 'leave' } | null;
 
 /** Who waits at a place on the road, the first time the party comes to it. */
 export const ROAD_BOSSES: Record<string, { id: string; intro: Line[] }> = {
@@ -248,7 +254,14 @@ export interface JourneySnap {
   done: string[];
   seen: string[];
   beaten?: string[];
+  /** Aboard the Quiet: cells sailed, whether Pell has said about the lantern, where she last tied up, and the fights won in each water. */
+  sea?: { aboard: number; told: boolean; land: [number, number, string] | null; wins: Record<string, number> };
 }
+
+/** Cells sailed before anything comes up at all: long enough to learn the boat. */
+const LEARN_BOAT = 16;
+/** And cells between one thing and the next, at the least. */
+const BREATHING = 5;
 
 export class Journey {
   x = PLACES.steps.x;
@@ -260,11 +273,30 @@ export class Journey {
   done = new Set<string>();
   seen = new Set<string>(['steps']);
   /** What is on screen besides the map: someone talking, a place shown, or the view from here. */
-  mode: 'map' | 'talk' | 'sight' | 'look' = 'map';
+  mode: 'map' | 'talk' | 'sight' | 'look' | 'memory' = 'map';
   /** A step into a country far above the company, waiting on the player's word. */
   private ask: { dx: number; dy: number; region: Region } | null = null;
   /** Countries the player has chosen to walk into anyway. */
   private braved = new Set<Region>();
+  /** The same for the waters: a course into a far deeper one, waiting on the player's word, and the ones already chosen. */
+  private askSea: { dx: number; dy: number; water: Water } | null = null;
+  private bravedSea = new Set<WaterId>();
+  /** What has seen the lantern and is coming up toward it: met, or let go by with the lantern covered. */
+  trouble: { foes: string[]; water: Water } | null = null;
+  /** The water a fight is on in, to go back to. */
+  private fighting: WaterId | null = null;
+  /** Cells sailed aboard the Quiet, and since the last thing came up. */
+  aboard = 0;
+  private sinceTrouble = 0;
+  /** Pell has said what the lantern is, out here. */
+  private told = false;
+  /** Where the Quiet last tied up: a loss at sea ends there. */
+  private lastLand: [number, number, string] | null = null;
+  /** Fights won in each water, and (from the story, main.ts) the things the outer ones have already shown. */
+  wins: Partial<Record<WaterId, number>> = {};
+  finds = new Set<string>();
+  /** A chapter is under way between two landings: nothing comes up. Set by main.ts from the story. */
+  calm = false;
   private lines: Array<{ who: string; text: string }> = [];
   private lineAt = 0;
   private sightOf: string | null = null;
@@ -275,7 +307,9 @@ export class Journey {
   note = '';
 
   get light(): DayLight {
-    return LIGHTS[Math.floor(this.steps / 8) % LIGHTS.length];
+    const l = LIGHTS[Math.floor(this.steps / 8) % LIGHTS.length];
+    // Until the city is behind them there has been no morning in this story to walk in.
+    return morning ? l : l === 'dawn' ? 'dusk' : l === 'day' ? 'night' : l;
   }
 
   get cell() {
@@ -283,7 +317,7 @@ export class Journey {
   }
 
   snapshot(): JourneySnap {
-    return { x: this.x, y: this.y, steps: this.steps, heard: [...this.heard], done: [...this.done], seen: [...this.seen], beaten: [...this.beaten] };
+    return { x: this.x, y: this.y, steps: this.steps, heard: [...this.heard], done: [...this.done], seen: [...this.seen], beaten: [...this.beaten], sea: { aboard: this.aboard, told: this.told, land: this.lastLand, wins: { ...this.wins } as Record<string, number> } };
   }
 
   static restore(s: JourneySnap): Journey {
@@ -295,6 +329,12 @@ export class Journey {
     j.done = new Set(s.done);
     j.seen = new Set(s.seen);
     j.beaten = new Set(s.beaten ?? []);
+    if (s.sea) {
+      j.aboard = s.sea.aboard ?? 0;
+      j.told = !!s.sea.told;
+      j.lastLand = s.sea.land ?? null;
+      j.wins = { ...(s.sea.wins ?? {}) };
+    }
     return j;
   }
 
@@ -311,15 +351,74 @@ export class Journey {
   afterFight(won: boolean): void {
     const e = this.pending ? ERRANDS.find((v) => v.id === this.pending) : null;
     this.pending = null;
+    if (this.fighting) {
+      this.afterWater(this.fighting, won);
+      return;
+    }
     if (!won) {
       // A loss on the road: they come to at the last place they knew, a little poorer.
-      this.x = PLACES.steps.x;
-      this.y = PLACES.steps.y;
+      const at = this.leftVell ? PLACES.reedways : PLACES.steps;
+      this.x = at.x;
+      this.y = at.y;
       inv.marks = Math.max(0, inv.marks - 30);
-      this.say([['', 'They come to on the Ferry Steps, with no memory of the road back. Someone has gone through their pockets.']]);
+      this.say([['', this.leftVell ? 'They come to on the landing at the Reedways, with no memory of the road back. Someone has gone through their pockets.' : 'They come to on the Ferry Steps, with no memory of the road back. Someone has gone through their pockets.']]);
       return;
     }
     if (e) this.finish(e);
+  }
+
+  /** Back from what came up out of a water. */
+  private afterWater(id: WaterId, won: boolean): void {
+    this.fighting = null;
+    this.sinceTrouble = 0;
+    if (!won) {
+      // As on the road: they come to at the last place they knew, rested and a little poorer.
+      const [x, y, name] = this.lastLand ?? this.shoalWater();
+      this.x = x;
+      this.y = y;
+      inv.marks = Math.max(0, inv.marks - 30);
+      this.say([['', `They come to in the bottom of the boat, tied up off ${name}. Pell is wringing out Sera’s coat. He does not say what he gave for them.`]]);
+      return;
+    }
+    this.wins[id] = (this.wins[id] ?? 0) + 1;
+    const w = WATERS[id];
+    if (!w.find || this.finds.has(id) || (this.wins[id] ?? 0) < FIND_AFTER) return;
+    // An outer water, fought in long enough, shows what it has: somebody's side of it, and the thing itself.
+    const lines = [...w.find.lines, ['', w.find.lootLine] as [string, string]];
+    this.lines = lines.map(([who, text]) => ({ who, text }));
+    this.lineAt = 0;
+    this.mode = 'memory';
+    this.after = () => (this.out = { kind: 'find', water: id });
+  }
+
+  /** The water off the Shoal, where the Quiet was first put on the sea. */
+  private shoalWater(): [number, number, string] {
+    const at = [this.x, this.y];
+    this.launchNear(PLACES.everbell.x, PLACES.everbell.y);
+    const out: [number, number, string] = [this.x, this.y, 'the Shoal'];
+    [this.x, this.y] = at;
+    return out;
+  }
+
+  /** Whether anything can come up yet: the boat has been learned, and no chapter is between two landings. */
+  get awake(): boolean {
+    return this.quiet && !this.calm && this.aboard >= LEARN_BOAT;
+  }
+
+  /** Something has seen the lantern. It is seen coming, and the company says what to do about it. */
+  private comesUp(w: Water): void {
+    const n = packSize(roadCompany.length, this.rng());
+    const packs = w.packs.filter((p) => p.length === n);
+    const list = packs.length ? packs : w.packs.filter((p) => p.length <= n);
+    const foes = list[Math.floor(this.rng() * list.length)] ?? w.packs[0];
+    this.trouble = { foes, water: w };
+    const pell: Line[] = this.told ? [] : [['PELL', 'Nothing out here can see her. Nobody ever told it her name.'], ['PELL', 'That lamp, though. That they can see.']];
+    this.told = true;
+    this.say([['', SIGNS[foes[0]] ?? 'Something is coming up toward the lantern.'], ...pell, ['', this.troubleLine(w)]]);
+  }
+
+  private troubleLine(w: Water): string {
+    return `Danger ${w.level}; the company is level ${companyLevel()}.      Z  let it come        X  cover the lantern, and lie still`;
   }
 
   private finish(e: Errand): void {
@@ -328,7 +427,7 @@ export class Journey {
     lightBy(5);
     if (e.item) inv.items[e.item] = (inv.items[e.item] ?? 0) + 1;
     if (e.name && !knows(e.name)) learn(e.name);
-    const got = `+${e.marks} marks${e.item ? `, and a ${e.item === 'oil' ? 'flask of lamp oil' : e.item === 'tonic' ? 'Lantern Tonic' : e.item === 'draught' ? 'Long Draught' : e.item}` : ''}${e.name ? `. ${NAMES[e.name]?.name ?? ''} goes into the ledger` : ''}.`;
+    const got = `+${e.marks} marks${e.item ? `, and a ${e.item === 'oil' ? 'flask of lamp oil' : e.item === 'tonic' ? 'Lantern Tonic' : e.item === 'draught' ? 'Tallow Draught' : e.item}` : ''}${e.name ? `. ${NAMES[e.name]?.name ?? ''} goes into the ledger` : ''}.`;
     this.say([['', e.done], ['', got]]);
   }
 
@@ -342,6 +441,8 @@ export class Journey {
   /** One step: where it lands, and what happens there. */
   /** Act III: the company is aboard the Quiet, Pell's ferry, which sails the sea the Flood left. Set by main.ts from the story. */
   quiet = false;
+  /** Chapter 8 is done: the company has left Vell, and a lost fight ends at the Reedways, not back in the city. Set by main.ts from the story. */
+  leftVell = false;
   /** The islands of the sea whose chapters are written: open to land on, or done and left alone. Set by main.ts from the story. */
   isles: Record<string, 'open' | 'done' | undefined> = {};
   /** After the First Name: the Quiet can go down over any water, not only the shallows. */
@@ -374,8 +475,55 @@ export class Journey {
     if (best) [this.x, this.y] = best;
   }
 
-  /** A step aboard the Quiet: the sea and the shallows are hers; the reef, the Ink Sea and the edge are not; the islands open as their chapters are written. */
+  /** A cell sailed: where it goes, whether that ties the boat up somewhere, and whether anything comes up. */
   private sail(nx: number, ny: number): JourneyOut {
+    const lv = companyLevel();
+    const from = waterAt(this.x, this.y);
+    const to = waterAt(nx, ny);
+    // Into a water far deeper than the company: say so first, as the road does, and let them put about.
+    if (this.awake && to && to.id !== from?.id && to.level >= lv + 5 && !this.bravedSea.has(to.id)) {
+      this.askSea = { dx: nx - this.x, dy: ny - this.y, water: to };
+      this.say([
+        ['', `Ahead is ${to.said}. What lives there is danger ${to.level}; the company is level ${lv}.`],
+        ['PELL', to.level >= lv + 12 ? 'I’ve poled over that. I didn’t look down.' : 'It’s deeper than you are. I’ll go if you say.'],
+        ['', 'Z  go on anyway        X  put about'],
+      ]);
+      return null;
+    }
+    const was = [this.x, this.y];
+    const out = this.sailTo(nx, ny);
+    const moved = this.x !== was[0] || this.y !== was[1];
+    const c = cellAt(nx, ny, world.act);
+    if (out?.kind === 'land') {
+      const name = c.name.replace(/^The /, 'the ').replace(/, on its stilts$/, '');
+      this.lastLand = [this.x, this.y, name];
+      inv.mana = {};
+      return out;
+    }
+    if (!moved) {
+      // Any shore will do to lie up under: no landing, but a night's rest, as at a Waystone.
+      if (['island', 'reef', 'cathedral'].includes(c.terrain) && Object.keys(inv.mana).length) {
+        inv.mana = {};
+        this.note = `${c.name}. They do not land. They lie up under it for the night, and their mana comes back.`;
+      }
+      return out;
+    }
+    if (out) return out;
+    this.aboard += 1;
+    // A lamp under the water, over a hamlet or a named place, is still a lamp kept lit for travellers.
+    if ((c.landmark || c.name.startsWith('Drowned ') && c.region !== 'vell') && c.terrain === 'shallows' && Object.keys(inv.mana).length) {
+      inv.mana = {};
+      this.note = `${c.name}, and a Waystone still lit down in it. They lie over the light for the night, and their mana comes back.`;
+    }
+    this.sinceTrouble += 1;
+    if (!to || this.mode !== 'map' || !this.awake || this.sinceTrouble < BREATHING) return null;
+    const rate = (c.terrain === 'shallows' ? 0.09 : 0.12) + (this.light === 'night' ? 0.04 : 0) + (to.outer ? 0.05 : 0);
+    if (this.rng() < rate) this.comesUp(to);
+    return null;
+  }
+
+  /** A step aboard the Quiet: the sea and the shallows are hers; the reef, the Ink Sea and the edge are not; the islands open as their chapters are written. */
+  private sailTo(nx: number, ny: number): JourneyOut {
     const to = cellAt(nx, ny, world.act);
     if (to.name === 'The Kiln Island' && this.isles.kiln) return { kind: 'land', isle: 'kiln' };
     if (to.terrain === 'reef' && this.isles.reef) return { kind: 'land', isle: 'reef' };
@@ -448,7 +596,7 @@ export class Journey {
     const ny = Math.max(0, Math.min(WORLD_H - 1, this.y + dy));
     // Walking into the edge of the world is not a step: no day turns, and nothing comes.
     if (nx === this.x && ny === this.y) return null;
-    // Nothing at sea can see a boat that was never named: aboard the Quiet there are no fights, only water.
+    // Nothing at sea can see a boat that was never named. The lantern in her bow, they can (sail, comesUp).
     if (this.quiet) return this.sail(nx, ny);
     const to = cellAt(nx, ny, world.act);
     if (BLOCKED.includes(to.terrain)) {
@@ -495,7 +643,8 @@ export class Journey {
     const waiting = to.landmark ? ROAD_BOSSES[to.landmark] : undefined;
     const meet = waiting && !this.beaten.has(waiting.id) ? (): void => this.say(waiting.intro, () => (this.out = { kind: 'boss', id: waiting.id })) : undefined;
     // A place seen for the first time.
-    if (to.landmark && SIGHTS[to.landmark] && !this.seen.has(to.landmark)) {
+    // (Not the stopped Clock Tower, once the company has started it again.)
+    if (to.landmark && SIGHTS[to.landmark] && !this.seen.has(to.landmark) && !(to.landmark === 'clock' && this.beaten.has('hourkeeper'))) {
       this.seen.add(to.landmark);
       this.sightOf = to.landmark;
       this.mode = 'sight';
@@ -546,6 +695,35 @@ export class Journey {
   private out: JourneyOut = null;
 
   key(k: string): JourneyOut {
+    if (this.mode === 'talk' && (this.trouble || this.askSea)) {
+      // The last line is the question; what comes before it can be read at leisure.
+      if (this.lineAt < this.lines.length - 1) {
+        if (k === 'confirm' || k === 'cancel') this.lineAt += 1;
+        return null;
+      }
+      if (k !== 'confirm' && k !== 'cancel') return null;
+      this.mode = 'map';
+      const { trouble, askSea } = this;
+      this.trouble = null;
+      this.askSea = null;
+      if (askSea) {
+        if (k === 'cancel') {
+          this.note = 'Pell puts the Quiet about.';
+          return null;
+        }
+        this.bravedSea.add(askSea.water.id);
+        return this.step(askSea.dx, askSea.dy);
+      }
+      if (k === 'cancel') {
+        // The lantern under its cloth: they are nobody, in a boat nobody named, and it goes by. It costs a little light.
+        lightBy(-2);
+        this.sinceTrouble = -BREATHING - 3;
+        this.note = 'Sera puts her coat over the lantern. It goes by underneath them, slowly. Nobody breathes out until it has. (-2 light)';
+        return null;
+      }
+      this.fighting = trouble!.water.id;
+      return { kind: 'fight', foes: [...trouble!.foes], lead: LEADS[trouble!.foes[0]] ?? 'It comes up out of the water.', place: trouble!.water.name, level: trouble!.water.level, water: trouble!.water.id };
+    }
     if (this.mode === 'talk' && this.ask) {
       // The last line of the warning is the question.
       if (this.lineAt < this.lines.length - 1) {
@@ -563,7 +741,7 @@ export class Journey {
       this.braved.add(ask.region);
       return this.step(ask.dx, ask.dy);
     }
-    if (this.mode === 'talk' || this.mode === 'sight') {
+    if (this.mode === 'talk' || this.mode === 'sight' || this.mode === 'memory') {
       if (k === 'confirm' || k === 'cancel') {
         this.lineAt += 1;
         if (this.lineAt >= this.lines.length) {
@@ -580,6 +758,12 @@ export class Journey {
     }
     if (this.mode === 'look') {
       if (k === 'confirm' || k === 'cancel') this.mode = 'map';
+      // At sea: the lantern held out over the side, on purpose, for whatever will come to it.
+      const w = this.awake ? waterAt(this.x, this.y) : null;
+      if (k === 'down' && w) {
+        this.sinceTrouble = 0;
+        this.comesUp(w);
+      }
       return null;
     }
     if (k === 'left') return this.step(-1, 0);
@@ -600,11 +784,12 @@ export class Journey {
 
   /** Standing at the Reedways, where Tamsin Quill's boat is moored. */
   atTamsin(): boolean {
-    return this.x === PLACES.reedways.x && this.y === PLACES.reedways.y;
+    // (Before the Flood: after it that cell is open sea, and she is on the Kiln Island.)
+    return !this.quiet && this.x === PLACES.reedways.x && this.y === PLACES.reedways.y;
   }
 
   draw(s: Screen, t: number): void {
-    if (this.mode === 'look' || this.mode === 'sight') {
+    if (this.mode === 'look' || this.mode === 'sight' || this.mode === 'memory') {
       this.drawView(s, t);
       return;
     }
@@ -615,7 +800,7 @@ export class Journey {
   private drawMap(s: Screen, t: number): void {
     s.fill(0, 0, COLS, ROWS, INK.ink);
     s.text(2, 1, this.quiet ? 'THE UNWRITTEN SEA' : 'THE ROAD', INK.gold);
-    s.text(this.quiet ? 21 : 12, 1, this.quiet ? 'aboard the Quiet' : 'the river country, on foot', INK.dust);
+    s.text(this.quiet ? 21 : 12, 1, this.quiet ? 'aboard the Quiet' : 'the river country, by road and boat', INK.dust);
     const ln = this.light.toUpperCase();
     s.text(156 - ln.length, 1, ln, this.light === 'night' ? INK.slate : INK.brass);
     s.hline(0, 2, COLS, '-', INK.slate);
@@ -674,13 +859,14 @@ export class Journey {
     const c = this.cell;
     s.window(132, 4, 27, 36, 'HERE');
     s.paragraph(134, 7, 24, c.name, INK.ink, 3);
-    s.text(134, 11, c.region.toUpperCase(), INK.brass);
+    const water = this.quiet ? waterAt(this.x, this.y) : null;
+    s.text(134, 11, water ? water.name : c.region.toUpperCase(), INK.brass);
     s.text(134, 12, c.terrain, INK.slate);
     // How dangerous the country is: the hardest thing that lives here.
     const danger = dangerOf(c.region);
     const lv = companyLevel();
     s.text(134, 13, 'DANGER', INK.slate);
-    if (this.quiet) s.text(141, 13, '\u00b7', INK.sage);
+    if (this.quiet) s.text(141, 13, water ? String(water.level) : '\u00b7', !water ? INK.sage : water.level >= lv + 5 ? INK.ember : water.level > lv ? INK.brass : INK.sage);
     else s.text(141, 13, String(danger), danger >= lv + 5 ? INK.ember : danger > lv ? INK.brass : INK.sage);
     s.text(145, 13, `PARTY LV ${lv}`, INK.slate);
     const mana = manaShare(roadCompany);
@@ -689,12 +875,17 @@ export class Journey {
     s.text(134, 15, `step ${this.steps}`, INK.dust);
     s.text(134, 16, `marks ${inv.marks}`, INK.dust);
     s.text(146, 16, `light ${inv.light}${gaps.cap < 100 ? `/${gaps.cap}` : ''}`, inv.light < 25 ? INK.ember : INK.gold);
-    if (mana < 1) s.text(134, 17, 'm rests at a Waystone', INK.dust);
+    if (mana < 1) s.text(134, 17, this.quiet ? 'm rests at any shore' : 'm rests at a Waystone', INK.dust);
     s.text(134, 18, 'RUMOURS', INK.gold);
     let y = 20;
     const open = ERRANDS.filter((e) => this.heard.has(e.id) && !this.done.has(e.id));
     const olds = Object.values(OLD_PLACES).filter((o) => this.heard.has(`old:${o.id}`) && !this.seen.has(o.place));
-    if (!open.length && !olds.length) s.paragraph(134, y, 24, 'Nothing yet. People on the road talk.', INK.dust, 2);
+    const lies = water?.find && !this.finds.has(water.id) ? water : null;
+    if (lies) {
+      const n = this.wins[lies.id] ?? 0;
+      y += s.paragraph(134, y, 23, n ? '? Something of somebody’s is down here. The lantern has nearly found it.' : '? Something of somebody’s is down here, under what lives on it.', INK.lilac, 4) + 1;
+    }
+    if (!open.length && !olds.length && !lies) s.paragraph(134, y, 24, this.quiet ? 'Nothing yet. There is nobody out here to ask.' : 'Nothing yet. People on the road talk.', INK.dust, 2);
     for (const o of olds) {
       const lines = s.wrap(`? ${o.rumour.note}`, 23).slice(0, 4);
       if (y + lines.length > 35) break;
@@ -719,7 +910,7 @@ export class Journey {
       if (this.quiet) {
         const over = this.cell.terrain === 'shallows' || (this.deep && this.cell.terrain === 'sea');
         s.text(2, 47, over ? 'ARROWS  sail     Z  dive     X  menu: save' : 'ARROWS  sail     Z  look around     X  menu: save', over ? INK.gold : INK.slate);
-        s.paragraph(2, 50, 128, 'The Quiet, Pell’s ferry: a boat with no name, which the Flood could not take and nothing at sea can see. Open water is hers, and over the shallows Sera can go down the rope with the lantern. The islands open as their chapters are written.', INK.dust, 3);
+        s.paragraph(2, 50, 128, 'The Quiet, Pell’s ferry: a boat with no name, which the Flood could not take and nothing at sea can see. Open water is hers, and over the shallows Sera can go down the rope with the lantern. Pell knows which islands she is ready for. What lives out here can see the lantern: let it come, or cover the light and it goes by.', INK.dust, 3);
       } else {
       s.text(2, 47, this.atTamsin() ? "ARROWS  walk     Z  Tamsin Quill's boat     X  menu: save, map of Vell" : 'ARROWS  walk     Z  look around     X  menu: save, map of Vell', this.atTamsin() ? INK.gold : INK.slate);
       s.paragraph(2, 50, 128, 'Every step turns the day a little. Out here there are fights with what lives in each country, people with rumours worth following, and places worth stopping for.', INK.dust, 3);
@@ -732,7 +923,7 @@ export class Journey {
     if (!line) return;
     s.fill(0, 44, COLS, 16, INK.ink);
     s.window(2, 45, 156, 13);
-    const hero = ['SERA', 'BRYN', 'LINNET', 'ODALYS', 'ILM'].includes(line.who);
+    const hero = ['SERA', 'BRYN', 'LINNET', 'ODALYS', 'ILM', 'PELL'].includes(line.who);
     if (line.who) s.text(5, 47, line.who, hero ? INK.brass : INK.plum);
     s.paragraph(5, line.who ? 49 : 48, 148, line.text, INK.ink, 5);
     s.text(140, 56, Math.sin(t * 5) > 0 ? 'Z  ...' : '', INK.slate);
@@ -763,10 +954,18 @@ export class Journey {
       s.tracked(4, 42, (this.sightOf ? c.name : '').toUpperCase(), INK.gold, 1);
       s.paragraph(4, 45, 150, shown, INK.bone, 6);
       s.text(140, 56, Math.sin(t * 5) > 0 ? 'Z  ...' : '', INK.slate);
+    } else if (this.mode === 'memory') {
+      // What an outer water has kept: told by whoever it belonged to, over the water it is under.
+      const w = waterAt(this.x, this.y);
+      const line = this.lines[this.lineAt];
+      s.tracked(4, 42, (w?.find?.title ?? '').toUpperCase(), INK.gold, 1);
+      if (line?.who) s.text(4, 45, w?.find?.who ?? line.who, INK.brass);
+      s.paragraph(4, line?.who ? 47 : 45, 150, line?.text ?? '', line?.who ? INK.paper : INK.bone, 6);
+      s.text(140, 56, Math.sin(t * 5) > 0 ? 'Z  ...' : '', INK.slate);
     } else {
-      const used = s.paragraph(4, 42, 150, SIGHTS[c.landmark ?? ''] ?? `${c.name}. The party stops, and looks.`, INK.slate, 5);
+      const used = s.paragraph(4, 42, 150, (c.landmark === 'clock' && !this.quiet && this.beaten.has('hourkeeper') ? undefined : SIGHTS[c.landmark ?? '']) ?? `${c.name}. The party stops, and looks.`, INK.slate, 5);
       if (this.lookNote) s.paragraph(4, 43 + used, 150, this.lookNote, INK.gold, 54 - 43 - used);
-      s.text(4, 56, 'Z  back to the road', INK.dust);
+      s.text(4, 56, this.quiet ? `Z  back to the boat${this.awake ? '        DOWN  hold the lantern out over the side' : ''}` : 'Z  back to the road', INK.dust);
     }
   }
 }

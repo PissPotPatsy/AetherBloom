@@ -164,6 +164,8 @@ const PARTY: Record<string, Look> = {
   remembered: L('flare', bone, '|', gold, true),
   firstLight: L('flare', paper, '*', gold, true),
   theHour: L('nova', brass, 'O', bone, true),
+  // Out of the Unsung Water (waters.ts).
+  cradleSong: L('song', rose, 'u', gold, true),
 };
 
 /** Creatures, by move name. */
@@ -271,6 +273,27 @@ const KIN_LOOKS: Record<string, Look> = {
   'The Hand in the Stone': L('shell', gold, '#', bone),
   'A Fistful Thrown': L('spray', bone, ',', ember),
   'Let It Blow Away': L('gust', bone, '.', dust),
+  // The sea's own (waters.ts).
+  'Raps on the Glass': L('thrust', gold, '#', paper),
+  'Leaves a Light On': L('drain', gold, '#', plum),
+  'Throws You a Line': L('lash', brass, '&', bone),
+  'Makes You Fast': L('grip', brass, '&', dust),
+  'Lies Down on You': L('veil', bone, '=', dust),
+  'Comes Away With It': L('pages', bone, '\\', lilac),
+  'Gets Up': L('slam', sage, 'h', rose, true),
+  'Asks You to Sit': L('sink', sage, 'h', bone),
+  'Never Mind': L('mend', sage, 'u', bone),
+  'Leans on the Gate': L('slam', rose, '|', bone),
+  'Calls to Be Let In': L('song', rose, 'o', gold),
+  'Brings the Steeple Down': L('slam', slate, 'A', brass, true),
+  'Service at Eleven': L('song', brass, '+', paper, true),
+  'Draws In': L('shell', slate, 'A', rose),
+  'There, There': L('lash', lilac, '~', paper),
+  'Hush Now': L('veil', paper, '.', lilac),
+  'Rocks You Under': L('tide', lilac, ')', paper),
+  'Tries Having Teeth': L('jaws', lilac, 'w', paper, true),
+  'Borrows How You Go': L('drain', lilac, '?', paper),
+  'Thinks of Legs': L('rally', lilac, '/', paper),
 };
 
 /** Bosses, by move name. */

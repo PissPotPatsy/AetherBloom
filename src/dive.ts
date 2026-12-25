@@ -14,6 +14,9 @@ const hash = (x: number, y: number): number => {
   return n - Math.floor(n);
 };
 
+/** Lampwrights' Row, the street that stands by itself: under the sea its lamps are still lit, and Sera with them. */
+export const THE_ROW = 'Lampwrights’ Row';
+
 /** What the lantern finds on the bottom, by the kind of place. */
 function bottomLines(kind: DiveKind, name: string): string[] {
   switch (kind) {
@@ -24,6 +27,7 @@ function bottomLines(kind: DiveKind, name: string): string[] {
     case 'shards':
       return ['Bronze, in pieces the size of houses, lying where they fell. The lip of the Ever-Bell, with the dust washed off it.', 'One of the pieces is still humming. She can feel it in her teeth.'];
     case 'vell':
+      if (name === THE_ROW) return ['Lampwrights’ Row, lamp by lamp, and every one of them lit, forty feet down. He read them back once, and they have not forgotten it.', 'She can feel each of them in her hands.'];
       return ['A street of Vell, lamp by lamp, and every one of them out. She knows whose each one was.', 'She does not read them. She has not the breath.'];
     case 'deep':
       return ['Nothing was ever built here. The floor of the aether, pale lines laid one over another, and letters drifted into ripples on it.', 'A shell, with a name worn so smooth inside it that it is only a shape now. She leaves it where it is.'];
@@ -217,15 +221,17 @@ export class Dive {
 
   /** Which of the street's lit lamps (1-based) a lamp head at this column and height is, or 0. */
   private litLamp(wx: number, up: number): number {
-    if (this.kind !== 'vell' || !this.relight || up < 11 || up > 12) return 0;
+    if (this.kind !== 'vell' || (!this.relight && this.name !== THE_ROW) || up < 11 || up > 12) return 0;
     const k = ((wx % 22) + 22) % 22;
     if (k < 19 || k > 21) return 0;
+    if (this.name === THE_ROW) return 1;
     const at = RELIGHT_LAMPS.indexOf(Math.floor(wx / 22));
     return at >= 0 && at < this.cut ? at + 1 : 0;
   }
 
   /** Near a lit lamp: its light on the water. */
   private lampGlow(wx: number, up: number): boolean {
+    if (this.kind === 'vell' && this.name === THE_ROW) return Math.hypot((((((wx % 22) + 22) % 22) - 20 + 33) % 22 - 11) / 2, up - 11.5) < 4.2;
     if (this.kind !== 'vell' || !this.relight) return false;
     for (let i = 0; i < this.cut; i++) {
       const cx = RELIGHT_LAMPS[i] * 22 + 20;

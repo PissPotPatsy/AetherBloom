@@ -341,7 +341,7 @@ const LETTING: Hall = {
         line(c, w / 2 - 14, 3, w / 2 + 14, 3);
         c(Math.round(w / 2 - 15), 3, '<', 1);
       },
-      after: [{ who: 'SERA', text: 'The Reading. It’s this song, backwards. We sang it every spring and never knew what it was.' }],
+      after: [{ who: 'SERA', text: 'The Reading. It’s this song, backwards. We sang it every year and never knew what it was.' }],
     },
     {
       x: P(540),
@@ -433,7 +433,7 @@ const SOUNDING: Hall = {
       opened: [
         { who: 'ILM', text: 'It is not locked. It is waiting for a word. They wrote doors the way they wrote everything: to be said, not kept.' },
         { text: 'Ilm lets the book go. It opens in the air in front of him and the pages run, and stop; he puts out his hand, palm to the stone, and says one word in the old voice, the cantor’s voice he gave up. The ring of letters on the door lights, letter by letter, and the door rolls aside into the wall like a held breath let out.' },
-        { who: 'ILM', text: '...I had not said a word like that in forty years.' },
+        { who: 'ILM', text: '...I had not said a word like that since I left them.' },
       ],
       shut: [
         { text: 'A round door, taller than the Bellwold gate, with no handle and no keyhole: only one ring of letters cut deep into the stone, all the way round.' },
@@ -454,7 +454,7 @@ const SOUNDING: Hall = {
     { text: 'The light goes out of the Lens along the floor, up every carved line, across every stone, and on into the dark beyond them. And the dark is not empty. Lethe is out there: the whole city, hanging from the roof of the world, every window answering.' },
     { who: 'BRYN', text: '...Oh.' },
     { who: 'ODALYS', text: 'Nobody up there is ever going to believe this. I don’t believe this.' },
-    { who: 'LINNET', text: 'Ten thousand years, and it waited in the dark for someone to bring a light down.' },
+    { who: 'LINNET', text: 'A thousand years, and it waited in the dark for someone to bring a light down.' },
     { who: 'SERA', text: 'Then let’s look at it. All of it. Slowly.' },
   ],
   reward: {
@@ -747,11 +747,12 @@ export class Gallery {
   private carved = new Int16Array(COLS * ROWS);
   private carvedCh: string[] = new Array(COLS * ROWS).fill('');
 
-  constructor(id: string, flags: Set<string>, atEnd = false, ilm = false) {
+  constructor(id: string, flags: Set<string>, atEnd = false, ilm = false, company: HeroKey[] = FOLLOWERS) {
     this.hall = HALLS[id];
     this.flags = flags;
     this.ilm = ilm;
-    this.team = ilm ? ['ilm', ...FOLLOWERS] : FOLLOWERS;
+    const here = FOLLOWERS.filter((k) => company.includes(k));
+    this.team = ilm ? ['ilm', ...here] : here;
     if (atEnd) {
       this.x = this.hall.length - 30;
       this.facing = -1;
@@ -772,6 +773,8 @@ export class Gallery {
   }
 
   private say(who: string | undefined, text: string): void {
+    // Lines by whoever has left the company are not said.
+    if (who && FOLLOWERS.includes(who.toLowerCase() as HeroKey) && !this.team.includes(who.toLowerCase() as HeroKey)) return;
     this.queue.push({ kind: 'say', who, text });
   }
 

@@ -293,3 +293,20 @@ body.touch.portrait #turnhint { display: block; }
 /* On a phone, messages appear at the top, clear of the controls and of the page's own words. */
 body.touch #toast { bottom: auto; top: calc(8px + env(safe-area-inset-top)); transform: translate(-50%, -8px); }
 body.touch #toast.show { transform: translate(-50%, 0); }
+
+/* The lit look: its own canvas lies exactly under the battlefield, and the page above it is clear there. */
+#lit {
+  position: absolute;
+  z-index: 0;
+  display: none;
+  pointer-events: none;
+}
+
+#screen {
+  position: relative;
+  z-index: 1;
+}
+
+body.litfield #screen {
+  background: transparent;
+}

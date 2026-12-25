@@ -2,7 +2,8 @@ import { CODEX_FOES, Element, FOES, StatusKind } from './data';
 import { BOSSES, BOSS_ORDER } from './bosses';
 import { KIN, Move } from './kin';
 import { REGION_LEVEL, foeLevel } from './levels';
-import { bossAt, foeAt } from './game';
+import { bossAt, foeAt, foeInWater } from './game';
+import { UNDER_LEVEL, UNDER_PACKS, waterOf } from './waters';
 
 /**
  * The full bestiary: for every foe in the world, what it is, why it is like that, what it does to you,
@@ -296,6 +297,40 @@ export const LORE: Record<string, Lore> = {
     why: 'The Leviathan is every unmade name together. Its brood are the names it has only half taken, still small, still hungry, and still calling the rest.',
   },
 
+  // ---------------------------------------------------------------- the waters (waters.ts)
+  casement: {
+    what: 'A window of drowned Vell that has come away from its house with the lamp still lit in it. Whoever was sitting up at it is part of the glass now, as far as the wrists. It goes along the bottom on its curtains.',
+    why: 'In Vell you put a light in the window for anyone who was out. When the water came there were people out. The ones at the windows did not like to leave, in case.',
+  },
+  mooringwife: {
+    what: 'A mooring post, and a woman round it, and by now it is hard to say which is holding the other. Most of her is rope. She throws the end of herself to passing boats.',
+    why: 'Somebody has to stand on the bank and hold the line, and it is a job you can’t put down to go and see why nobody is coming back. The rope swelled, and grew in, and she let it.',
+  },
+  pageray: {
+    what: 'Forty or fifty leaves of the Quire register, stuck together wet, swimming as a ray swims. On its underside the names are the wrong way round, where they came off on it from other pages.',
+    why: 'A clerk’s blotter takes a little of every name that is ever written down, backwards, and nobody reads it. When Quire went under, the blotters were the only pages still drinking.',
+  },
+  sitter: {
+    what: 'Somebody from the Still, on a kitchen chair on the sea floor, with a cup of tea. Barnacles have come up over the lap. Where the face was there is an anemone, which opens when you speak.',
+    why: 'They believed that if they kept still enough nothing would change, and they kept still through the water coming in at the door, and over the table, and over them. In one way they were right.',
+  },
+  lowing: {
+    what: 'A red cow of Low Sedge with the sides gone out of her and a storm lamp hung up inside, still lit. She goes round and round over the drowned pasture, calling to be let in.',
+    why: 'Someone hung the lamp there to find her by, afterwards, and did not come. She knows it is long past milking. She has been to every boat on the sea to see if it is the one with the girl in.',
+  },
+  steepleback: {
+    what: 'A crab the size of a cart, living in the spire of a Bellwold church. The clock has stopped, the bell has not, and the weathercock turns round to look at you.',
+    why: 'A soft thing on the sea bed takes whatever has a hollow in it. This one looked a long time, and found a place with room for four hundred, and is still trying to feel that it is full.',
+  },
+  lull: {
+    what: 'A jelly as wide as a room and as clear as a night-light, trailing cot-ribbons, with a child curled up asleep in the middle of it. It rises and sinks at the speed of someone breathing.',
+    why: 'Before there were names there were already lullabies. A song made for one person does not stop because the person has. It goes on looking for somebody the right size to go round.',
+  },
+  notyet: {
+    what: 'An animal. The front half has a brave chest and a kind eye, and somebody took trouble over the knees. Behind the shoulder it is only guide lines, and three tries at a leg.',
+    why: 'Out here the world was not sung to the end. This one had been begun. It is not angry about it; it looks at what you are made of, and takes the parts it was not given, because nobody told it they were yours.',
+  },
+
   // ---------------------------------------------------------------- the Old Places
   hearthsitter: {
     what: 'A heap of hearth-ash with a glow still in it, sitting on a hearthstone in the Blank Parish where a family once sat of an evening. It leans toward anything warm.',
@@ -512,6 +547,14 @@ const MOVE_NOTES: Record<string, string[]> = {
   reefgrafted: ['A cut from the coral hand.', 'Spores that root and burn.'],
   unwritten: ['It unsings a little of you.', 'Nothing here: no one can speak.'],
   brood: ['It bites a letter off your name.', 'It calls the rest of the brood.'],
+  casement: ['The near hand comes through the pane, still flat.', 'It turns its lamp up, and yours goes down.'],
+  mooringwife: ['The end of her comes across the water with a loop in it.', 'A turn round every ankle, and a good knot.'],
+  pageray: ['It lies down over your face, quite gently, and drinks.', 'It peels away, and some of your name goes with it, backwards.'],
+  sitter: ['It gets up. Nothing on the Still has got up for years.', 'It asks if you won’t sit down a minute, and you find you are tired.', 'It says never mind, never mind, and the barnacles close.'],
+  lowing: ['The whole weight of her, as she would lean on a gate.', 'She calls to be let in, and it goes through your legs.'],
+  steepleback: ['It tips the church over onto you.', 'The bell goes, inside, for a service nobody is at.', 'It draws in and pulls the door to.'],
+  lull: ['A ribbon laid along your cheek, very cold.', 'A finger to every pair of lips.', 'It rocks you, and at the bottom of the rock is a long way down.'],
+  notyet: ['It has seen teeth, and tries them.', 'It looks at how you stand, and then it can, and you can’t quite.', 'It thinks of legs, and for a moment has enough.'],
   hearthsitter: ['It reaches toward you as if you were the fire.', 'It sits down beside everyone, and nobody wants to get up.'],
   duskvoice: ['The old song, sung the right way round: it lifts and burns.', 'It sings you a reason to let go, and one thing you knew goes quiet.'],
   footing: ['A hearthstone, brought down like a fist.', 'The floor gives under everyone at once.'],
@@ -656,15 +699,19 @@ function hushLine(id: string): string {
   if (!b) return '';
   const h = b.hush ?? 0.45;
   if (h <= 0) return ' Silence never takes.';
-  return ` Silence takes ${h >= 0.55 ? 'more often than not' : h >= 0.4 ? 'about half the time' : h >= 0.28 ? 'about one time in three' : 'about one time in four'}, less each time; while it holds, it has only its body.`;
+  return ` Silence takes ${h >= 0.55 ? 'more often than not' : h >= 0.4 ? 'about half the time' : h >= 0.28 ? 'about one time in three' : h >= 0.22 ? 'about one time in four' : h >= 0.16 ? 'about one time in five' : 'about one time in eight'}, less each time; while it holds, it has only its body.`;
 }
 export function bestiaryEntry(id: string): Entry {
   const lore = LORE[id];
   // Shown as first met: a creature of Act II's countries at the lowest of their levels (levels.ts REGION_LEVEL), a boss at its chapter's.
   const k0 = KIN[id];
-  const met = k0 ? Math.min(...k0.regions.map((r) => REGION_LEVEL[r] ?? Infinity)) : Infinity;
+  // A creature with no country on land is shown at its water's level (waters.ts), or at the drowned Under-Vell's.
+  const water = k0 ? waterOf(id) : undefined;
+  const onLand = !!k0 && k0.regions.some((r) => REGION_LEVEL[r] || r === 'vell');
+  const wet = !k0 || onLand ? undefined : water ? water.level : UNDER_PACKS.some((p) => p.includes(id)) ? UNDER_LEVEL : undefined;
+  const met = wet ?? (k0 ? Math.min(...k0.regions.map((r) => REGION_LEVEL[r] ?? Infinity)) : Infinity);
   const level = Number.isFinite(met) ? met : foeLevel(id);
-  const st = (KIN[id] ? foeAt(id, level) : BOSSES[id] ? bossAt(id) : FOES[id]).stats;
+  const st = (wet !== undefined ? foeInWater(id, wet) : KIN[id] ? foeAt(id, level) : BOSSES[id] ? bossAt(id) : FOES[id]).stats;
   const base = { id, level, hp: st.hp, def: st.def, res: st.res, spd: st.spd, what: lore?.what ?? '', why: lore?.why ?? '', armour: `${lore?.armour ?? ''}${hushLine(id)}` };
   const k = KIN[id];
   if (k) {
@@ -672,7 +719,7 @@ export function bestiaryEntry(id: string): Entry {
       ...base,
       name: k.name,
       role: k.role,
-      where: k.regions.map((r) => REGION_NAME[r] ?? r).join(', ').replace(/^./, (c) => c.toUpperCase()),
+      where: [...k.regions.filter((r) => !water || (r !== 'sea' && r !== 'inksea')).map((r) => REGION_NAME[r] ?? r), ...(water ? [`${k.regions.some((r) => r !== 'sea' && r !== 'inksea') ? 'at sea, ' : ''}${water.said} (level ${water.level})`] : [])].join(', ').replace(/^./, (c) => c.toUpperCase()),
       kind: 'creature',
       affinity: affinityLine(k.aff),
       attacks: k.moves.map((m, i) => moveAttack(m, MOVE_NOTES[id]?.[i])),

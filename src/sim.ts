@@ -10,6 +10,7 @@ import { gaps, inv } from './shop';
 import { hazardFor } from './tactics';
 import { ENCOUNTER_PLACE, PLACES, cellAt } from './world';
 import { ERRANDS } from './journey';
+import { UNDER_LEVEL, UNDER_PACKS, WATERS, cellsOf, packsFor } from './waters';
 import { PLAIN, PLAYERS, forgetFight, playOut } from './players';
 import type { Player } from './players';
 
@@ -282,9 +283,10 @@ export interface Fight {
    * pair: each creature, two of it, at its tier. road: every pack a country's road can roll (one to three of what
    * lives there). chapter: a chapter's own set fights. old: an Old Place's fights; oldrun: a whole run through one.
    * story: Act I as written. boss: a boss as its chapter has it. sea: Act III's fights, for every company that can
-   * have been found by then. rehearsal: a boss as the codex rehearses it.
+   * have been found by then. water: what comes up out of the sea to the lantern (waters.ts), and what waits in the
+   * drowned Under-Vell, for the companies that can be aboard. rehearsal: a boss as the codex rehearses it.
    */
-  group: 'pair' | 'road' | 'chapter' | 'old' | 'oldrun' | 'story' | 'boss' | 'sea' | 'rehearsal' | 'drill';
+  group: 'pair' | 'road' | 'chapter' | 'old' | 'oldrun' | 'story' | 'boss' | 'sea' | 'water' | 'rehearsal' | 'drill';
   level: number;
   foes: string[];
   /** A boss, or a fight with one in it. */
@@ -312,6 +314,13 @@ const onRoad = (foes: string[], level?: number, names?: string[]): (() => void) 
   roadSetup.level = level;
 };
 
+/** What comes up out of a water, for whoever is aboard. */
+const afloat = (foes: string[], level: number, co: HeroKey[]): (() => void) => () => {
+  onRoad(foes, level)();
+  roadSetup.company = co.length;
+  roadSetup.who = co.join('+');
+};
+
 const inStreet = (foes: string[], level?: number, company?: () => number, ally?: 'vespera' | 'wren', who?: HeroKey[]): (() => void) => () => {
   belowSetup.foes = foes;
   belowSetup.level = level;
@@ -334,6 +343,8 @@ const atBoss = (id: string, o: { level?: number; company?: () => number; who?: H
 
 function tidy(): void {
   roadSetup.level = undefined;
+  roadSetup.company = undefined;
+  roadSetup.who = undefined;
   roadSetup.names = undefined;
   belowSetup.level = undefined;
   belowSetup.company = undefined;
@@ -394,6 +405,29 @@ function atSea<T>(done: number, f: () => T): T {
     Object.assign(gaps, was);
     inv.light = light;
   }
+}
+
+/**
+ * Every company that can be aboard the Quiet, and how many islands it has been to: Sera with any of the four found
+ * (Tollen perhaps gone again), Bryn once three are, and after the Choir nobody's Ilm; less whoever took an offer.
+ */
+export function crews(): Array<{ co: HeroKey[]; done: number }> {
+  const out = new Map<string, { co: HeroKey[]; done: number }>();
+  const put = (keys: HeroKey[], done: number): void => {
+    const co = SEA_ORDER.filter((k) => keys.includes(k));
+    if (!out.has(co.join('+'))) out.set(co.join('+'), { co, done });
+  };
+  for (let mask = 0; mask < 1 << ISLANDS.length; mask++) {
+    const found = ISLANDS.filter((_, i) => mask & (1 << i));
+    const keys: HeroKey[] = ['sera', ...found.flatMap((o) => o.finds)];
+    put(keys, found.length);
+    if (found.length >= 3) put([...keys, 'bryn'], found.length);
+  }
+  for (let mask = 0; mask < 8; mask++) {
+    const gone = (['odalys', 'ilm', 'tollen'] as HeroKey[]).filter((_, i) => mask & (1 << i));
+    put(SEA_ORDER.filter((k) => !gone.includes(k)), ISLANDS.length);
+  }
+  return [...out.values()];
 }
 
 let listed: Fight[] | null = null;
@@ -562,6 +596,25 @@ export function fights(): Fight[] {
     for (const level of [80, 90, 99]) {
       add(`sea:first:firstname@${level}:${co.join('+')}`, 'sea', level, ['firstname'], 'boss', atBoss('firstname', { level, company: () => seaCompany(co), who: co, ally: 'vespera' }), co, groundAt('inksea', 4), { boss: true }, ISLANDS.length);
     }
+  }
+
+  // The waters: what comes up to the lantern, every pack of every water, for every company that can be aboard and is
+  // the size to meet it, at the water's own level.
+  const aboard = crews();
+  for (const w of Object.values(WATERS)) {
+    // On the ground most of it is: open water, or the shallows over something.
+    const cells = cellsOf(w.id).map(([x, y]) => cellAt(x, y, 3));
+    const shallow = cells.filter((k) => k.terrain === 'shallows');
+    const c = shallow.length * 2 >= cells.length ? shallow[0] : cells.find((k) => k.terrain === 'sea')!;
+    for (const { co, done } of aboard) {
+      for (const foes of packsFor(w, co.length)) add(`water:${w.id}:${foes.join('+')}@${done}:${co.join('+')}`, 'water', w.level, foes, 'road', afloat(foes, w.level, co), co, hazardFor(c.terrain, c.landmark, calm, 3), {}, done);
+    }
+  }
+  // And under Vell, drowned.
+  for (const { co, done } of aboard) {
+    const packs = UNDER_PACKS.filter((p) => (co.length <= 1 ? p.length === 1 : co.length <= 3 ? p.length <= 2 : p.length >= 2));
+    const level = UNDER_LEVEL;
+    for (const foes of packs) add(`water:under:${foes.join('+')}@${done}:${co.join('+')}`, 'water', level, foes, 'under', inStreet(foes, level, () => co.length, undefined, co), co, 'drowned', {}, done);
   }
 
   // Every boss as the codex rehearses it: the company its chapter had (the four of Act I, or the five), at the level

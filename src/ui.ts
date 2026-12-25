@@ -1,4 +1,4 @@
-import { Battle, hasStatus, Unit, weightMult } from './game';
+import { Battle, hasStatus, Unit, weighing, weightMult } from './game';
 import { gaps, inv } from './shop';
 import { held } from './ledger';
 import { COLS, INK, ROWS, Screen } from './render';
@@ -114,7 +114,7 @@ export function drawPartyWindow(s: Screen, battle: Battle, t: number): void {
     }
   }
   s.hline(42, 53, 53, '-', INK.slate);
-  if (weightMult() < 1) s.text(42, 54, `THE WEIGHT: ${held().length} names held. Everyone moves slower.`, INK.plum);
+  if (weightMult() < 1) s.text(42, 54, `THE WEIGHT: ${weighing()} names held. Everyone moves slower.`, INK.plum);
   else s.text(42, 54, 'B burn S slow H haste !silence W ward R regen U unmade', INK.dust);
 }
 

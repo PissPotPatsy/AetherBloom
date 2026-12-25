@@ -27,13 +27,14 @@ export interface NameDef {
 }
 
 export const NAMES: Record<string, NameDef> = {
-  // Chapter 23: names the Leviathan wears, read off it in the Ink Sea.
+  // Chapter 4: remembered at the Wick-mother, before she is given it.
   aubel: {
     name: 'Aubel',
-    where: 'On the Leviathan, the Ink Sea',
+    where: 'Sera\u2019s own memory',
     tag: 'AUBEL \u00b7 LAMPWRIGHT \u00b7 LAMPWRIGHTS\u2019 ROW',
-    note: 'The lampwright who cut Sera her lamp and her name. She went out in the Oil Market. The piece of the serpent that was her came away like cooling wax.',
+    note: 'The lampwright who cut half the names on the Row, and Sera\u2019s. Lampwrights never cut their own, so there was no shade to read it from. Only Sera knew it.',
   },
+  // Chapter 23: names the Leviathan wears, read off it in the Ink Sea.
   vesp_mother: {
     name: 'Orla Vey',
     where: 'On the Leviathan, the Ink Sea',
@@ -88,7 +89,7 @@ export const NAMES: Record<string, NameDef> = {
     name: 'Wenna Hask',
     where: 'The Feeds',
     tag: 'WENNA HASK · BAKERS ROW · NINETY YEARS · NOT CUT',
-    note: "The baker's mother, one of the six names on his lamp. She died in her sleep. He never asked for her line to be cut, and nobody told him it hadn't been.",
+    note: "The baker's mother. Her lamp hung over the oven, beside the one with his six. She died in her sleep. He never asked for her line to be cut, and nobody told him it hadn't been.",
   },
   pip: {
     name: 'Pip Lisle',
@@ -219,9 +220,11 @@ export function count(fate: Fate): number {
 
 /**
  * The Book of Returned Names (side story): every Smoothface, wick-man, Sentry and creature in the game was someone.
- * A page is a foe given its own name back in a fight, so it could go. Thirty pages fill the book.
+ * A page is a foe given its own name back in a fight, so it could go. There are thirty-eight names, and every one of
+ * them is met in a fight somewhere, most of them as often as you like (the waters and the drowned Under-Vell,
+ * waters.ts, hold the ones the road did not): twenty-four fill the book, so letting some go does not close it.
  */
-export const BOOK_PAGES = 30;
+export const BOOK_PAGES = 24;
 const FOE_BOOK = new Set(['abel', 'osk', 'quill', 'brann', 'harrow', 'dunmore', 'ostrey']);
 /** Names whose lost thing Sera has found in the world (returned.ts): set from the story by main.ts. */
 const traced = new Set<string>();

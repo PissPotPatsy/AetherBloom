@@ -1,3 +1,4 @@
+import { UNDER_PACKS, packSize } from './waters';
 import { COLS, INK, Screen, toScript } from './render';
 import { audio } from './audio';
 import { NARRATOR, personaOf } from './personality';
@@ -326,6 +327,10 @@ export class Explore {
     this.queue.push({ kind: 'say', who, text });
   }
 
+  private here(who: string): boolean {
+    return !this.company || this.company.includes(who);
+  }
+
   private ask(who: string | undefined, text: string, options: string[], on: (i: number) => void): void {
     this.queue.push({ kind: 'choice', who, text, options, on });
   }
@@ -514,6 +519,26 @@ export class Explore {
       const chance = 0.028 * (1 + names * 0.18) * (this.oil <= 0 ? 2 : 1) * (lit ? 0.35 : 1);
       if (Math.random() < chance) this.ambush(names);
     }
+    // Drowned, it is not echoes. Something lets go of the lines as the lantern goes by.
+    if (this.state === 'drowned' && zone !== 'THE STAIR' && zone !== "TOBIN'S ROOM" && zone !== 'THE CISTERN' && this.stepsSinceFight > 22) {
+      if (Math.random() < 0.03 * (this.staticLight(this.x, this.y) > 0.25 ? 0.35 : 1)) this.drownedAmbush();
+    }
+  }
+
+  /** What was always down here and kept out of the way of the lamps. There are no lamps now. */
+  private drownedAmbush(): void {
+    // (In a tunnel, somebody alone meets one of anything.)
+    const aboard = this.company?.length ?? 1;
+    const n = aboard <= 1 ? 1 : packSize(aboard, Math.random());
+    const packs = UNDER_PACKS.filter((p) => p.length === n);
+    const foes = packs[Math.floor(Math.random() * packs.length)];
+    const lead: Record<string, string> = {
+      valvewight: 'A wheel is turning in the dark ahead, very slowly, with somebody’s hands still on it.',
+      tagswarm: 'Every tag that ever came off its hook is hanging in the water, and they all turn edge-on at once.',
+    };
+    this.act(() => {
+      this.battle = { kind: 'under', foes: [...foes], lead: lead[foes[0]] };
+    });
   }
 
   private ambush(names: number): void {
@@ -600,7 +625,7 @@ export class Explore {
       case 'pip':
         this.say(undefined, 'Under the tag, scratched in another hand: his mother still trims it.');
         this.say('ODALYS', '…Five.');
-        this.say('BRYN', 'Leave it, Odalys.');
+        if (this.here('ODALYS')) this.say('BRYN', 'Leave it, Odalys.');
         this.say('ODALYS', 'I wasn’t going to say anything.');
         break;
       case 'dace':
@@ -734,8 +759,10 @@ export class Explore {
       this.say('SERA', 'I don’t know whose. Not yet.');
       return;
     }
-    const opts = names.slice(-5).map((id) => NAMES[id].name);
-    const ids = names.slice(-5);
+    // The last five learned; Tobin's is always among them once it has been read, or the door could shut for good.
+    const last = names.slice(-5);
+    const ids = names.includes('tobin') && !last.includes('tobin') ? ['tobin', ...last.slice(1)] : last;
+    const opts = ids.map((id) => NAMES[id].name);
     this.ask('SERA', 'Say a name to the plate.', [...opts, 'Not now'], (i) => {
       if (i >= ids.length) return;
       if (ids[i] === 'tobin') {
@@ -816,8 +843,11 @@ export class Explore {
       for (const [who, text] of lines[id] ?? [['LINNET', '(I’ll keep the spelling. Only the spelling.)']]) this.say(who, text);
       if (!this.flags.has('letOnce')) {
         this.flags.add('letOnce');
-        this.say('ODALYS', 'Lighter?');
-        this.say('SERA', '…Yes. I didn’t think it would be.');
+        const asks = ['ODALYS', 'BRYN', 'LINNET'].find((k) => this.here(k));
+        if (asks) {
+          this.say(asks, 'Lighter?');
+          this.say('SERA', '…Yes. I didn’t think it would be.');
+        }
       }
     });
   }
@@ -1071,7 +1101,7 @@ export class Explore {
       }
     }
     // The party: Sera with the lantern, the others a step behind each.
-    const followers = PARTY.slice(1).map((key, n) => {
+    const followers = PARTY.slice(1).filter((key) => this.here(key.toUpperCase())).map((key, n) => {
       const a = this.trailFrom[n] ?? this.trail[n];
       const b = this.trail[n];
       const dir: Dir = b.x > a.x ? 'right' : b.x < a.x ? 'left' : b.y < a.y ? 'up' : 'down';

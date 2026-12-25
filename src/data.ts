@@ -617,7 +617,7 @@ export const DISTRICTS: Array<{
     name: 'THE CLOCK TOWER',
     kicker: 'THE STOPPED HOUR OVER THE RIVER',
     title: 'There has been no hour since the oldest lamp went out.',
-    body: 'Hollow Sentries hold the bridges to the Court, and they move only on the hour. The clock stopped when the oldest lamp went out, and nobody has climbed the tower since. Its gearworks are in the river now. At the top the great bell hangs still, and something is welded to it.',
+    body: 'Hollow Sentries hold the bridges to the Court, and they move only on the hour. The clock stopped when the oldest lamp on the Court\'s wall went out, and nobody has climbed the tower since. Its gearworks are in the river now. At the top the great bell hangs still, and something is welded to it.',
     saved: 'The clock runs again. On the bridges to the Court, the Sentries have gone back to their posts.',
     foes: 'Hollow Sentries, Lamp-moths, the Hour-Keeper',
     x: 88,
@@ -640,7 +640,7 @@ export const DISTRICTS: Array<{
 export const ACT_ONE_END = {
   kicker: 'END OF ACT I',
   title: 'One lamp, going downriver.',
-  body: "Pell's ferry goes on down the river with five of them in it. Behind them Vell is dark but for one street, and the city is all that holds Sera. Ahead of them, somewhere, the Choir is singing backwards.",
+  body: "Pell's ferry goes on down the river with five of them in it. Behind them eleven Lamplighters are keeping forty-one streets lit, and what is left of the city is all that holds Sera. Ahead of them, somewhere, the Choir is singing backwards.",
 };
 
 export const CODEX_HEROES: Array<{ key: HeroKey; title: string; text: string; quote: string }> = [

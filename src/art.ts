@@ -1,4 +1,5 @@
 import { inv } from './shop';
+import { litStage } from './lit/stage';
 import { weather } from './weather';
 import { KIN, kinRows, kinSize, paintKin } from './kin';
 import { BOSSES, bossRows } from './bosses';
@@ -719,6 +720,10 @@ export function drawHero(
   unmade = 0,
   opts: { flip?: boolean; lantern?: boolean; blend?: PoseBlend; dying?: number; hurt?: boolean; palms?: number } = {},
 ): void {
+  if (litStage.on) {
+    const a = heroArt(key);
+    if (litStage.note(s, { kind: 'hero', key, x, y, w: a.w, h: a.h, pose, flip: !!opts.flip, lantern: opts.lantern !== false, unmade, dying: opts.dying ?? 0, hurt: !!opts.hurt, palms: opts.palms ?? 0, paint: (p, px, py) => drawHero(p, key, px, py, t, pose, unmade, { ...opts, flip: false }) })) return;
+  }
   if (written.on && !s.fineOn && !opts.dying) {
     const a = heroArt(key);
     figureBegin(s, x - 4, y - 4, a.w + 8, a.h + 8);
@@ -1003,6 +1008,7 @@ function cellStreamers(s: Screen, rows: string[], px: number, py: number, map: R
 
 /** Anyone in Vell, 12x16 cells: dot art in fine print, a plain plate in cells. */
 export function drawFolk(s: Screen, x: number, y: number, t: number, style: FolkStyle, flip = false, name = ''): void {
+  if (litStage.on && litStage.note(s, { kind: 'folk', key: 'folk', x, y, w: FOLK_W, h: FOLK_H, pose: 'idle', flip, lantern: false, unmade: 0, dying: 0, hurt: false, palms: 0, style, paint: (p, px, py) => drawFolk(p, px, py, t, style) })) return;
   if (written.on && !s.fineOn && name) {
     figureBegin(s, x - 1, y - 3, FOLK_W + 2, FOLK_H + 4);
     drawFolk(s, x, y, t, style, flip);
@@ -1076,6 +1082,10 @@ export function drawFoe(
   hp = 1,
 ): void {
   const boss = BOSSES[key];
+  if (litStage.on) {
+    const a = boss ? { w: boss.w, h: boss.h } : foeArt(key);
+    if (litStage.note(s, { kind: 'foe', key, x, y, w: a.w, h: a.h, pose, flip: false, lantern: false, unmade: 0, dying, hurt, palms: 0, paint: (p, px, py) => drawFoe(p, key, px, py, t, pose, hurt, dying, state, hp) })) return;
+  }
   if (boss) {
     // A boss: always in dots, its own painting, alive between blows, rocked by them, dying its own way.
     env.wind = weather.gusting;
@@ -1157,6 +1167,9 @@ export function drawVesperaTurn(s: Screen, x: number, y: number, t: number, k: n
 
 /** How each foe dies: a bell shatters, wax melts, a robe empties, a voice unravels. */
 const FOE_DEATH: Record<string, DeathKind> = { sentry: 'shatter', wickman: 'melt', warden: 'fold', pruner: 'fold', vespera1: 'unravel', vespera2: 'unravel', echo: 'unravel' };
+
+/** The way this one goes, for whoever draws it going. */
+export const deathOf = (key: string): DeathKind => BOSSES[key]?.death ?? KIN[key]?.death ?? FOE_DEATH[key] ?? 'collapse';
 
 /** A sprite dying in cell print: each cell of it moved by its death, at cell scale. */
 function cellDeath(s: Screen, art: Sprite, px: number, py: number, plate: number, kind: DeathKind, k: number, seed: number): void {

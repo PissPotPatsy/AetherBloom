@@ -12,6 +12,8 @@ export interface Trace {
   region: Region;
   /** What they lost, and where it is: said when it is found, and kept on their page. */
   thing: string;
+  /** For a thing the sea took: on the bottom, in the shallows nearest this cell. */
+  near?: [number, number];
 }
 
 export const TRACES: Record<string, Trace> = {
@@ -49,6 +51,14 @@ export const TRACES: Record<string, Trace> = {
   // Under the sea.
   kin_maud2: { region: 'sea', thing: 'A pair of boots side by side on the bottom, laced, facing the way Maud Ferrow’s window was.' },
   kin_wren2: { region: 'sea', thing: 'A glass rose growing out of the sand, and wound round its stem a garden label: T. HOLM.' },
+  // What the waters keep (waters.ts).
+  kin_merrow: { region: 'sea', near: [7, 18], thing: 'A plate with another plate upside down on it. Between them, dry, a supper for one, and a fork. On the underside, in chalk: E. MERROW, BACK AT NINE.' },
+  kin_sayle: { region: 'sea', near: [3, 13], thing: 'A nightcap, very small, snagged on a chimney. Someone has sewn WINNIE SAYLE in it, for the wash, in red.' },
+  kin_tansley: { region: 'sea', near: [27, 10], thing: 'A fishing-line reel gone green, with all the line off it. TANSLEY & SON, burned into the wood, and under that a boy has added his own mark.' },
+  kin_rudd: { region: 'sea', near: [33, 10], thing: 'A ferryman’s whistle on a lanyard. Cut in the side, by the owner, for something to do: RUDD. HOLDING HER. RUDD. STILL HOLDING HER.' },
+  kin_pask: { region: 'sea', near: [36, 32], thing: 'A kettle, upright on the bottom with its lid on, PASK in the enamel. The whistle has been stuffed with a bit of rag, so as not to disturb anybody.' },
+  kin_orme: { region: 'sea', near: [33, 32], thing: 'A hammer and a paper of nails, laid ready on a step. The paper has a day of the week on it, crossed out, and another, and another, and G. ORME.' },
+  kin_marigold: { region: 'sea', near: [4, 33], thing: 'A cow’s ear-tag, brass, number nine of nine. On the back somebody has scratched what she was really called.' },
 };
 
 /** The book's pages in the order the story meets them. */
@@ -85,6 +95,11 @@ export function traceCells(avoid: Set<string>): Record<string, [number, number]>
         if (before.landmark || after.landmark) continue;
         const key = (after.seed ^ (id.length * 2654435761)) >>> 0;
         const wet = after.terrain === 'shallows';
+        if (TRACES[id].near) {
+          const [nx, ny] = TRACES[id].near;
+          if (wet) both.push([x, y, Math.hypot(x - nx, y - ny) * 1000 + (key % 997) / 997]);
+          continue;
+        }
         if (region === 'sea') {
           if (wet && ['sea', 'mouth'].includes(after.region)) both.push([x, y, key]);
           continue;

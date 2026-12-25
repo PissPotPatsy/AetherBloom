@@ -8,7 +8,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ## Contents
 
-- [Creatures](#creatures) (55)
+- [Creatures](#creatures) (63)
 - [Bosses](#bosses) (17)
 
 ## Creatures
@@ -28,7 +28,9 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 | [Empty Boat](#empty-boat) | [Hedge-mimic](#hedge-mimic) | [Toll-bandit](#toll-bandit) | [The Sunken](#the-sunken) |
 | [Letterkin](#letterkin) | [Bell-shard](#bell-shard) | [Coral-sewn](#coral-sewn) | [Unwritten](#unwritten) |
 | [The Leviathan's brood](#the-leviathans-brood) | [Hearth-sitter](#hearth-sitter) | [Dusk-voice](#dusk-voice) | [Footing](#footing) |
-| [Windborne](#windborne) | [Ring-stone](#ring-stone) | [Scatterer](#scatterer) |  |
+| [Windborne](#windborne) | [Ring-stone](#ring-stone) | [Scatterer](#scatterer) | [Sill-watcher](#sill-watcher) |
+| [Mooring-wife](#mooring-wife) | [Blotting-ray](#blotting-ray) | [The Sitting](#the-sitting) | [The Lowing](#the-lowing) |
+| [Steeple-back](#steeple-back) | [The Lull](#the-lull) | [Not-yet](#not-yet) |  |
 
 ### Hollow Sentry
 
@@ -167,7 +169,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ![Gutterlost: idle, wind-up, strike, cast, hurt, death](media/bestiary/gutterlost.gif)
 
-*Names washed into the drains.* Vell, Under-Vell.
+*Names washed into the drains.* Vell, Under-Vell, at sea, drowned Vell (level 22).
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
@@ -257,7 +259,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 3 | 279 | 14 | 12 | 12 | WEAK radiant ×1.4, ember ×1.6 · RESISTS umbral ×0.55 |
+| 24 | 458 | 16 | 14 | 12 | WEAK radiant ×1.4, ember ×1.6 · RESISTS umbral ×0.55 |
 
 **What it is.** Fat, dark things that live in the lamp-oil lines under Vell and drink what flows through them: oil, and the memory carried in it.
 
@@ -278,7 +280,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 18 | 435 | 22 | 16 | 14 | WEAK radiant ×1.6, storm ×1.3 · RESISTS umbral ×0.55 |
+| 24 | 621 | 23 | 16 | 14 | WEAK radiant ×1.6, storm ×1.3 · RESISTS umbral ×0.55 |
 
 **What it is.** A lamplighter fused to the valve wheel they turned for twenty years, still turning it, opening and shutting the oil to lamps that are out.
 
@@ -301,7 +303,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 3 | 256 | 8 | 18 | 26 | WEAK storm ×1.6, radiant ×1.2 |
+| 24 | 672 | 9 | 21 | 26 | WEAK storm ×1.6, radiant ×1.2 |
 
 **What it is.** A cloud of loose brass tags, the kind hung on every oil line in Under-Vell with a house name stamped on it, rattling together like a swarm.
 
@@ -341,7 +343,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ![Reed-wraith: idle, wind-up, strike, cast, hurt, death](media/bestiary/reedwraith.gif)
 
-*A drowned ferryman's shape, woven of reeds.* The Reedways, the river country.
+*A drowned ferryman's shape, woven of reeds.* The Reedways, the river country, at sea, the Low Water, over Low Sedge (level 47).
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
@@ -362,7 +364,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ![Eel of the Weir: idle, wind-up, strike, cast, hurt, death](media/bestiary/weireel.gif)
 
-*Long, pale, ringed with tags it swallowed.* The Reedways.
+*Long, pale, ringed with tags it swallowed.* The Reedways, at sea, the river country, under the sea (level 24).
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
@@ -383,7 +385,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ![Mud-mourner: idle, wind-up, strike, cast, hurt, death](media/bestiary/mudmourner.gif)
 
-*River silt that weeps and keeps you.* The Reedways, the river country.
+*River silt that weeps and keeps you.* The Reedways, the river country, at sea, the still water behind the Still (level 40).
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
@@ -404,7 +406,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ![Nameburnt: idle, wind-up, strike, cast, hurt, death](media/bestiary/nameburnt.gif)
 
-*Cinder's people, who burned their own names.* The Ember Downs.
+*Cinder's people, who burned their own names.* The Ember Downs, at sea, the drowned Downs (level 26).
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
@@ -448,7 +450,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ![Claystack: idle, wind-up, strike, cast, hurt, death](media/bestiary/kilngolem.gif)
 
-*Name tablets of fired clay, walking.* The Ember Downs.
+*Name tablets of fired clay, walking.* The Ember Downs, at sea, the drowned Downs (level 26).
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
@@ -511,7 +513,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ![The Brined: idle, wind-up, strike, cast, hurt, death](media/bestiary/brined.gif)
 
-*Preserved elders, asking to be put back.* Saltmere.
+*Preserved elders, asking to be put back.* Saltmere, at sea, Saltmere water (level 28).
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
@@ -558,7 +560,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ![Tank-lamprey: idle, wind-up, strike, cast, hurt, death](media/bestiary/brineeel.gif)
 
-*Guards the elders in their tanks.* Saltmere.
+*Guards the elders in their tanks.* Saltmere, at sea, Saltmere water (level 28).
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
@@ -579,7 +581,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ![Crystal-crab: idle, wind-up, strike, cast, hurt, death](media/bestiary/saltcrab.gif)
 
-*Grows its shell out of salt and names.* Saltmere, the drowned sea.
+*Grows its shell out of salt and names.* Saltmere, at sea, Saltmere water (level 28).
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
@@ -623,7 +625,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ![Prism-wing: idle, wind-up, strike, cast, hurt, death](media/bestiary/prismmoth.gif)
 
-*Splits light into seven colours, and one that hurts.* The Glass Orchard.
+*Splits light into seven colours, and one that hurts.* The Glass Orchard, at sea, the water round the reef (level 30).
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
@@ -707,7 +709,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ![Ink-scribe: idle, wind-up, strike, cast, hurt, death](media/bestiary/inkscribe.gif)
 
-*Ottilie's clerks, writing you into the register.* Quire.
+*Ottilie's clerks, writing you into the register.* Quire, at sea, the water over Quire (level 30).
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
@@ -772,7 +774,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ![Margin-ghost: idle, wind-up, strike, cast, hurt, death](media/bestiary/marginghost.gif)
 
-*A note in a book's margin, still arguing.* Quire.
+*A note in a book's margin, still arguing.* Quire, at sea, the shallows of the Ink Sea (level 64).
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
@@ -814,7 +816,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ![The Deaf: idle, wind-up, strike, cast, hurt, death](media/bestiary/thedeaf.gif)
 
-*Wax-eared folk who can't hear their names.* The Bellwold.
+*Wax-eared folk who can't hear their names.* The Bellwold, at sea, the drowned steeples of the southern Bellwold (level 55).
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
@@ -837,7 +839,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ![Belfry-bat: idle, wind-up, strike, cast, hurt, death](media/bestiary/belfrybat.gif)
 
-*Shrieks on the hour.* The Bellwold.
+*Shrieks on the hour.* The Bellwold, at sea, the lee of the Shoal (level 22).
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
@@ -902,7 +904,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ![Empty Boat: idle, wind-up, strike, cast, hurt, death](media/bestiary/ferryghost.gif)
 
-*A boat with no one in it, asking a fare.* The river country, the Reedways, the river mouth.
+*A boat with no one in it, asking a fare.* The river country, the Reedways, the river mouth, at sea, the Grey Water, where the river used to end (level 34).
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
@@ -967,11 +969,11 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ![The Sunken: idle, wind-up, strike, cast, hurt, death](media/bestiary/drowned.gif)
 
-*Smoothfaces and Brined under the sea.* The drowned sea, the river mouth, the Ink Sea.
+*Smoothfaces and Brined under the sea.* The river mouth, at sea, the Grey Water, where the river used to end (level 34).
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 57 | 986 | 32 | 32 | 12 | WEAK radiant ×1.6, storm ×1.4 · RESISTS ember ×0.4 |
+| 34 | 878 | 28 | 28 | 12 | WEAK radiant ×1.6, storm ×1.4 · RESISTS ember ×0.4 |
 
 **What it is.** The Smoothfaces and the Brined under the sea after the Flood, walking slowly toward the lights they remember. Bubbles rise from where the mouth was.
 
@@ -990,11 +992,11 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ![Letterkin: idle, wind-up, strike, cast, hurt, death](media/bestiary/letterkin.gif)
 
-*Loose letters crawling into half-words.* The Ink Sea.
+*Loose letters crawling into half-words.* The shallows of the Ink Sea (level 64).
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 57 | 577 | 24 | 30 | 28 | WEAK radiant ×1.6 |
+| 64 | 780 | 25 | 31 | 28 | WEAK radiant ×1.6 |
 
 **What it is.** Loose letters crawling together into half-words on the Ink Sea, like insects. They shuffle into a word you almost know.
 
@@ -1011,7 +1013,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ![Bell-shard: idle, wind-up, strike, cast, hurt, death](media/bestiary/bellshard.gif)
 
-*A broken piece of bell, still ringing.* The drowned sea, the Bellwold.
+*A broken piece of bell, still ringing.* The Bellwold, at sea, the lee of the Shoal (level 22).
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
@@ -1032,11 +1034,11 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ![Coral-sewn: idle, wind-up, strike, cast, hurt, death](media/bestiary/reefgrafted.gif)
 
-*The orchard's gardeners, now coral.* The drowned sea.
+*The orchard's gardeners, now coral.* The water round the reef (level 30).
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 57 | 795 | 38 | 32 | 14 | WEAK storm ×1.8 · RESISTS ember ×0.55 |
+| 30 | 526 | 32 | 27 | 14 | WEAK storm ×1.8 · RESISTS ember ×0.55 |
 
 **What it is.** The Orchard’s gardeners after the Flood, glass gone to coral. The coral opens like a hand, and gives off spores.
 
@@ -1055,11 +1057,11 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ![Unwritten: idle, wind-up, strike, cast, hurt, death](media/bestiary/unwritten.gif)
 
-*An outline with nothing inside.* The Ink Sea, the drowned sea.
+*An outline with nothing inside.* The Unmade Sea (level 84).
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 57 | 487 | 30 | 38 | 24 | WEAK radiant ×2 · ABSORBS umbral |
+| 84 | 628 | 34 | 44 | 24 | WEAK radiant ×2 · ABSORBS umbral |
 
 **What it is.** An outline with nothing inside it. For a moment you can see straight through it.
 
@@ -1076,11 +1078,11 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ![The Leviathan's brood: idle, wind-up, strike, cast, hurt, death](media/bestiary/brood.gif)
 
-*Small serpents of unsung names.* The Ink Sea.
+*Small serpents of unsung names.* The Unsung Water (level 74).
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 57 | 345 | 27 | 30 | 32 | WEAK radiant ×1.6 · RESISTS umbral ×0.55 |
+| 74 | 820 | 29 | 32 | 32 | WEAK radiant ×1.6 · RESISTS umbral ×0.55 |
 
 **What it is.** Small serpents of unsung names, the Leviathan’s young, with mouths full of words. Where there is one there are more.
 
@@ -1218,6 +1220,186 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 - **Let It Blow Away** (`PHYS 5 · ALL`): It throws at everyone, and one thing you knew blows away. It also unmakes: the last skill learned is forgotten.
 
 **Tell.** It reaches into its cloak for another handful.
+
+### Sill-watcher
+
+![Sill-watcher: idle, wind-up, strike, cast, hurt, death](media/bestiary/casement.gif)
+
+*A window of Vell, and whoever sat up at it.* Drowned Vell (level 22).
+
+| Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
+|---|---|---|---|---|---|
+| 22 | 412 | 21 | 18 | 16 | WEAK storm ×1.6, radiant ×1.4 · RESISTS umbral ×0.55, frost ×0.7 |
+
+**What it is.** A window of drowned Vell that has come away from its house with the lamp still lit in it. Whoever was sitting up at it is part of the glass now, as far as the wrists. It goes along the bottom on its curtains.
+
+**Why it is like this.** In Vell you put a light in the window for anyone who was out. When the water came there were people out. The ones at the windows did not like to leave, in case.
+
+**Attacks**
+
+- **Raps on the Glass** (`PHYS 9 · ONE`): The near hand comes through the pane, still flat.
+- **Leaves a Light On** (`UMBRAL 8 · ONE`): It turns its lamp up, and yours goes down. It also drains 15 oil from the lantern; at empty the flame goes out.
+
+**Tell.** The hand behind the glass lifts off the sill.
+
+**It was someone.** Hob Merrow, Winnie Sayle: read the name off it in the light and say it back.
+
+### Mooring-wife
+
+![Mooring-wife: idle, wind-up, strike, cast, hurt, death](media/bestiary/mooringwife.gif)
+
+*Held a rope until it held her.* The river country, under the sea (level 24).
+
+| Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
+|---|---|---|---|---|---|
+| 24 | 579 | 23 | 19 | 12 | WEAK ember ×1.5, storm ×1.3 · RESISTS frost ×0.55 |
+
+**What it is.** A mooring post, and a woman round it, and by now it is hard to say which is holding the other. Most of her is rope. She throws the end of herself to passing boats.
+
+**Why it is like this.** Somebody has to stand on the bank and hold the line, and it is a job you can’t put down to go and see why nobody is coming back. The rope swelled, and grew in, and she let it.
+
+**Attacks**
+
+- **Throws You a Line** (`PHYS 9 · ONE`): The end of her comes across the water with a loop in it. It also drags the target under: slowed for two turns.
+- **Makes You Fast** (`SLOW 2T · ALL`): A turn round every ankle, and a good knot.
+
+**Tell.** She takes up the slack.
+
+**It was someone.** Dorcas Tansley, Amery Rudd: read the name off it in the light and say it back.
+
+### Blotting-ray
+
+![Blotting-ray: idle, wind-up, strike, cast, hurt, death](media/bestiary/pageray.gif)
+
+*Wet leaves of the register, stuck together and swimming.* The water over Quire (level 30).
+
+| Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
+|---|---|---|---|---|---|
+| 30 | 511 | 17 | 27 | 22 | WEAK storm ×1.7, radiant ×1.4 · RESISTS ember ×0.7, umbral ×0.55 |
+
+**What it is.** Forty or fifty leaves of the Quire register, stuck together wet, swimming as a ray swims. On its underside the names are the wrong way round, where they came off on it from other pages.
+
+**Why it is like this.** A clerk’s blotter takes a little of every name that is ever written down, backwards, and nobody reads it. When Quire went under, the blotters were the only pages still drinking.
+
+**Attacks**
+
+- **Lies Down on You** (`UMBRAL 9 · ONE`): It lies down over your face, quite gently, and drinks.
+- **Comes Away With It** (`PHYS 7 · ONE`): It peels away, and some of your name goes with it, backwards. It also unmakes a little (a skill, then items, then the name).
+
+**Tell.** It lifts at the edges, like a page about to be turned.
+
+### The Sitting
+
+![The Sitting: idle, wind-up, strike, cast, hurt, death](media/bestiary/sitter.gif)
+
+*Someone of the Still, who kept still enough.* The still water behind the Still (level 40).
+
+| Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
+|---|---|---|---|---|---|
+| 40 | 868 | 34 | 28 | 8 | WEAK storm ×1.6, ember ×1.3, radiant ×1.4 · RESISTS frost ×0.55, umbral ×0.55 |
+
+**What it is.** Somebody from the Still, on a kitchen chair on the sea floor, with a cup of tea. Barnacles have come up over the lap. Where the face was there is an anemone, which opens when you speak.
+
+**Why it is like this.** They believed that if they kept still enough nothing would change, and they kept still through the water coming in at the door, and over the table, and over them. In one way they were right.
+
+**Attacks**
+
+- **Gets Up** (`PHYS 15 · ONE`): It gets up. Nothing on the Still has got up for years. It also drags the target under: slowed for two turns.
+- **Asks You to Sit** (`SLOW 2T · ALL`): It asks if you won’t sit down a minute, and you find you are tired.
+- **Never Mind** (`HEAL 24 · SELF`): It says never mind, never mind, and the barnacles close. It mends 24.
+
+**Tell.** The cup in its hand stops shaking.
+
+**It was someone.** Elin Pask, Gil Orme: read the name off it in the light and say it back.
+
+### The Lowing
+
+![The Lowing: idle, wind-up, strike, cast, hurt, death](media/bestiary/lowing.gif)
+
+*One of the Low Sedge herd, still coming when called.* The Low Water, over Low Sedge (level 47).
+
+| Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
+|---|---|---|---|---|---|
+| 47 | 820 | 32 | 22 | 14 | WEAK storm ×1.6, ember ×1.4 · RESISTS frost ×0.7 |
+
+**What it is.** A red cow of Low Sedge with the sides gone out of her and a storm lamp hung up inside, still lit. She goes round and round over the drowned pasture, calling to be let in.
+
+**Why it is like this.** Someone hung the lamp there to find her by, afterwards, and did not come. She knows it is long past milking. She has been to every boat on the sea to see if it is the one with the girl in.
+
+**Attacks**
+
+- **Leans on the Gate** (`PHYS 13 · ONE`): The whole weight of her, as she would lean on a gate.
+- **Calls to Be Let In** (`SLOW 2T · ALL`): She calls to be let in, and it goes through your legs.
+
+**Tell.** She drops her head, and the lamp inside her swings.
+
+**It was someone.** Marigold: read the name off it in the light and say it back.
+
+### Steeple-back
+
+![Steeple-back: idle, wind-up, strike, cast, hurt, death](media/bestiary/steepleback.gif)
+
+*A crab in a drowned church’s spire.* The drowned steeples of the southern Bellwold (level 55).
+
+| Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
+|---|---|---|---|---|---|
+| 55 | 735 | 50 | 26 | 10 | WEAK storm ×1.7, radiant ×1.2 · RESISTS frost ×0.6 |
+
+**What it is.** A crab the size of a cart, living in the spire of a Bellwold church. The clock has stopped, the bell has not, and the weathercock turns round to look at you.
+
+**Why it is like this.** A soft thing on the sea bed takes whatever has a hollow in it. This one looked a long time, and found a place with room for four hundred, and is still trying to feel that it is full.
+
+**Attacks**
+
+- **Brings the Steeple Down** (`PHYS 14 · ONE`): It tips the church over onto you.
+- **Service at Eleven** (`STORM 9 · ALL`): The bell goes, inside, for a service nobody is at.
+- **Draws In** (`WARD 2T · SELF`): It draws in and pulls the door to.
+
+**Tell.** The weathercock on it swings round to face you.
+
+### The Lull
+
+![The Lull: idle, wind-up, strike, cast, hurt, death](media/bestiary/lull.gif)
+
+*A lullaby with nobody left to sing it to.* The Unsung Water (level 74).
+
+| Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
+|---|---|---|---|---|---|
+| 74 | 2028 | 26 | 42 | 14 | WEAK storm ×1.8, ember ×1.3 · RESISTS radiant ×0.7, frost ×0.5 |
+
+**What it is.** A jelly as wide as a room and as clear as a night-light, trailing cot-ribbons, with a child curled up asleep in the middle of it. It rises and sinks at the speed of someone breathing.
+
+**Why it is like this.** Before there were names there were already lullabies. A song made for one person does not stop because the person has. It goes on looking for somebody the right size to go round.
+
+**Attacks**
+
+- **There, There** (`FROST 11 · ONE`): A ribbon laid along your cheek, very cold.
+- **Hush Now** (`SILENCE 2T · ALL`): A finger to every pair of lips.
+- **Rocks You Under** (`UMBRAL 9 · ONE`): It rocks you, and at the bottom of the rock is a long way down. It also drags the target under: slowed for two turns.
+
+**Tell.** Whoever is asleep in it turns over.
+
+### Not-yet
+
+![Not-yet: idle, wind-up, strike, cast, hurt, death](media/bestiary/notyet.gif)
+
+*An animal nobody had finished thinking of.* The Unmade Sea (level 84).
+
+| Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
+|---|---|---|---|---|---|
+| 84 | 898 | 37 | 40 | 24 | WEAK radiant ×1.6, verdant ×1.3 · RESISTS umbral ×0.4 |
+
+**What it is.** An animal. The front half has a brave chest and a kind eye, and somebody took trouble over the knees. Behind the shoulder it is only guide lines, and three tries at a leg.
+
+**Why it is like this.** Out here the world was not sung to the end. This one had been begun. It is not angry about it; it looks at what you are made of, and takes the parts it was not given, because nobody told it they were yours.
+
+**Attacks**
+
+- **Tries Having Teeth** (`PHYS 14 · ONE`): It has seen teeth, and tries them.
+- **Borrows How You Go** (`UMBRAL 11 · ONE`): It looks at how you stand, and then it can, and you can’t quite. It also unmakes a little (a skill, then items, then the name).
+- **Thinks of Legs** (`HASTE 2T · SELF`): It thinks of legs, and for a moment has enough.
+
+**Tell.** It looks at each of you in turn, for ideas.
 
 ## Bosses
 
@@ -1478,7 +1660,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 **Tell.** Its head pulls back, and the roots tighten.
 
-**How the fight goes.** It grafts one of the party in: they are held, and drained to feed it, until someone breaks the graft with storm or Together. Shardlings grow off it.
+**How the fight goes.** It grafts one of the party in: they are held, and drained to feed it, until someone breaks the graft with storm or Together. Shardlings grow off it, and break when it falls.
 
 ### The Sentry Choir
 
@@ -1626,7 +1808,7 @@ In story order. Several can be ended with a name instead of a blow.
 - **Every Page ... Every Lamp** (`14-24 · ALL`): One per phase (ink, bells, glass, salt, ash, lamps), harder each time.
 - **The Weight** (`PHYS 22 · ONE`): Slows the one it falls on for two turns.
 
-**Armour.** Takes 60% from anyone but the right one: each phase is weak (x2.5) to Linnet, Tollen, Wren, Bryn, Odalys, then Sera (bells and glass to storm too). Every round it takes a little from everyone, never the last of it. Silence takes about one time in four, less each time; while it holds, it has only its body.
+**Armour.** Takes 60% from anyone but the right one: each phase is weak (x2.5) to Linnet, Tollen, Wren, Bryn, Odalys, then Sera (bells and glass to storm too). Every round it takes a little from everyone, never the last of it. Silence takes about one time in five, less each time; while it holds, it has only its body.
 
 **Tell.** The layer that is speaking lights up before it acts.
 
@@ -1653,7 +1835,7 @@ In story order. Several can be ended with a name instead of a blow.
 - **Ten Thousand Years** (`SLOW 2T · ALL`): How long it has been held, all at once.
 - **The First Song** (`RADIANT 30 · ALL`): Awake: it draws breath, then sings. Guard.
 
-**Armour.** Blows struck alone do half; two together land in full and more. Asleep (every third turn) it lies open. It cannot be named, and fire goes out on it after a turn. Silence takes about one time in four, less each time; while it holds, it has only its body.
+**Armour.** Blows struck alone do half; two together land in full and more. Asleep (every third turn) it lies open. It cannot be named, and fire goes out on it after a turn. Silence takes about one time in eight, less each time; while it holds, it has only its body.
 
 **Tell.** It draws breath before it sings: the aether goes still for a round. Every third turn it sleeps.
 

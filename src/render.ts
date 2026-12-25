@@ -141,6 +141,8 @@ export class Screen {
   readonly bg = new Uint8Array(COLS * ROWS);
   /** Fine print: when on, cast and scenery that have fine art draw through the dot layer. */
   fineOn = false;
+  /** The lit look: the field's empty cells are clear glass, and the lit scene under the page shows through them, down to this row (0: none). */
+  glass = 0;
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly image: ImageData;
@@ -148,11 +150,14 @@ export class Screen {
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    const ctx = canvas.getContext('2d', { alpha: false });
+    const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas unavailable');
     this.ctx = ctx;
     this.image = new ImageData(PX_W, PX_H);
     this.u32 = new Uint32Array(this.image.data.buffer);
+    // A tab brought back, or a canvas the browser had to throw away, may have lost what was on it.
+    canvas.addEventListener('contextrestored', () => this.reprint());
+    document.addEventListener('visibilitychange', () => this.reprint());
     this.clear();
   }
 
@@ -160,6 +165,12 @@ export class Screen {
     this.g.fill(0);
     this.fg.fill(INK.bone);
     this.bg.fill(bg);
+  }
+
+  /** Rows y0 to y1 back to bare page: nothing printed, nothing behind. */
+  clearField(y0: number, y1: number): void {
+    this.g.fill(0, y0 * COLS, y1 * COLS);
+    this.bg.fill(NO_BG, y0 * COLS, y1 * COLS);
   }
 
   /** Fill cells with a background ink (no glyph). */
@@ -336,19 +347,46 @@ export class Screen {
     }
   }
 
+  private readonly wasG = new Uint16Array(COLS * ROWS);
+  private readonly wasFg = new Uint8Array(COLS * ROWS);
+  private readonly wasBg = new Uint8Array(COLS * ROWS);
+  private readonly wasJoined = new Uint8Array(COLS * ROWS);
+  private shown = false;
+  private glassWas = 0;
+  /** Print the whole page next time: whoever cleared the canvas or changed the inks calls this. */
+  reprint(): void {
+    this.shown = false;
+  }
+
   present(): void {
+    // Only what has changed is printed again: most of the page is the same as it was a sixtieth of a second ago, and
+    // over a lit scene most of it is not there at all.
     const px = this.u32;
-    px.fill(COLORS[INK.ink]);
+    const all = !this.shown || this.glass !== this.glassWas;
+    this.shown = true;
+    this.glassWas = this.glass;
+    const { wasG, wasFg, wasBg } = this;
+    let top = ROWS;
+    let bottom = -1;
     for (let r = 0; r < ROWS; r++) {
       const rowBase = r * CELL_H * PX_W;
       for (let c = 0; c < COLS; c++) {
         const i = r * COLS + c;
         const bg = this.bg[i];
         const gid = this.g[i];
-        if (bg === NO_BG && gid === 0) continue;
+        // (The gap after a Vellish letter belongs to the letter after it too.)
+        const next = c + 1 < COLS ? this.g[i + 1] : 0;
+        const joined = isScriptGlyph(gid) && isScriptGlyph(next) ? 1 : 0;
+        if (!all && gid === wasG[i] && bg === wasBg[i] && (gid === 0 || this.fg[i] === wasFg[i]) && joined === this.wasJoined[i]) continue;
+        wasG[i] = gid;
+        wasBg[i] = bg;
+        wasFg[i] = this.fg[i];
+        this.wasJoined[i] = joined;
+        if (r < top) top = r;
+        bottom = r;
         const base = rowBase + c * CELL_W;
-        if (bg !== NO_BG) {
-          const col = COLORS[bg];
+        {
+          const col = bg !== NO_BG ? COLORS[bg] : r >= 3 && r < this.glass ? 0 : COLORS[INK.ink];
           for (let yy = 0; yy < CELL_H; yy++) {
             const p = base + yy * PX_W;
             px[p] = col;
@@ -384,11 +422,11 @@ export class Screen {
             if (bits & 1) px[p + 4] = col;
           }
           // Vellish letters in a word share one rail: close the gap to the next letter.
-          if (c + 1 < COLS && isScriptGlyph(gid) && isScriptGlyph(this.g[i + 1])) px[base + 5] = col;
+          if (joined) px[base + 5] = col;
         }
       }
     }
-    this.ctx.putImageData(this.image, 0, 0);
+    if (bottom >= 0) this.ctx.putImageData(this.image, 0, 0, 0, top * CELL_H, PX_W, (bottom - top + 1) * CELL_H);
   }
 
   /** Wrap text to a cell width, preserving explicit newlines. */

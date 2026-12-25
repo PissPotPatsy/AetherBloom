@@ -16,8 +16,8 @@ import { BOSSES } from './bosses';
  *   Octopath Traveler shows a danger level, and the road asks before a country far above you.
  * - Levels add new things to do, not only bigger numbers: a new skill every several levels, all the
  *   way up. Shops sell spells that no level ever teaches.
- * - A long game wants a long climb: the cap is 99, the story asks for about 60, and the rest is for
- *   the deep side stories and the thing under the Ink Sea.
+ * - A long game wants a long climb: the cap is 99, the story's own fights end at 34, and the rest is for
+ *   the outer waters (waters.ts) and the thing under the Ink Sea.
  */
 
 export const LEVEL_CAP = 99;
@@ -208,12 +208,14 @@ export const TOMES: Tome[] = [
   { id: 't_lastrite', price: 0, keeper: 'found', who: ['odalys'], skill: sk('lastRite', 'Last Rite', 'heal', 'ember', 'ally', 30, 22, 'ward', 'A fire that keeps a name only if its owner asks. Raises a fallen friend at half, and gives back what was unmade of them.') },
   // Given, not sold: the Book of Returned Names, a page for every foe given its own name back (main.ts bookSync).
   { id: 't_givenback', price: 0, keeper: 'found', who: ['sera'], skill: sk('givenBack', 'Given Back', 'heal', 'radiant', 'allies', 26, 16, 'glintward', 'Ten names said back to the ones they belonged to, and each one left something behind. Heals everyone, then Regen 2.', 'regen', 2) },
-  { id: 't_remembered', price: 0, keeper: 'found', who: ['sera'], skill: sk('remembered', 'Remembered', 'mag', 'radiant', 'foes', 30, 22, 'lumen', 'Twenty names, every one of them come out of the dark to hear itself said. Radiant, every foe.') },
+  { id: 't_remembered', price: 0, keeper: 'found', who: ['sera'], skill: sk('remembered', 'Remembered', 'mag', 'radiant', 'foes', 30, 22, 'lumen', 'Eighteen names, every one of them come out of the dark to hear itself said. Radiant, every foe.') },
   { id: 't_firstlight', price: 0, keeper: 'found', who: ['sera'], skill: sk('firstLight', 'First Light', 'mag', 'radiant', 'foes', 58, 38, 'lumen', 'The whole book read aloud at once, the way the first lamp in Vell was lit off nothing. Radiant, every foe.') },
   // Given, not sold: the Hour-Keeper's chime, from the drowned Clock Tower (the side story The Last Hour).
   { id: 't_hour', price: 0, keeper: 'found', who: ['sera'], skill: sk('theHour', 'The Hour', 'phys', 'storm', 'foes', 34, 28, 'strike', 'Sera strikes the Hour-Keeper’s chime and the clock comes when it is called: the hour falls on every foe at once. Storm, physical, then Slow 1.', 'slow', 1) },
   // Found, not sold: an Old Place's (oldplaces.ts).
   { id: 't_scatter', price: 0, keeper: 'found', who: ['odalys', 'ilm', 'linnet'], skill: sk('scattering', 'The Scattering', 'mag', 'storm', 'foes', 16, 18, 'blot', 'What the Downs did before the Ashbinders: the ash given to the wind from the ring on the hill. Storm, every foe, then Slow 1.', 'slow', 1) },
+  // Found in the Unsung Water (waters.ts).
+  { id: 't_cradle', price: 0, keeper: 'found', who: ['linnet', 'wren', 'odalys', 'sera'], skill: sk('cradleSong', 'What the Cradle Was Called', 'heal', 'none', 'allies', 66, 28, 'glintward', 'Five notes made for one person, before there were names, sung to whoever is here. Heals everyone, then Ward 2.', 'ward', 2) },
   { id: 't_griefjar', price: 1200, keeper: 'tamsin', who: ['linnet'], skill: sk('griefJar', 'A Jar of Grief', 'mag', 'umbral', 'foe', 48, 20, 'blot', 'A name someone sold to stop hurting. Opening it at something is a way of letting it go. Umbral.') },
 ];
 

@@ -24,7 +24,8 @@ export interface BossApi {
   unmake(t: Unit): void;
   kill(u: Unit): void;
   /** Let a foe go, given back by name; `as` is the name it goes by, if not its own. */
-  release(u: Unit, as?: string): void;
+  /** `named` false: it goes without its own name having been said. */
+  release(u: Unit, as?: string, named?: boolean): void;
   spawn(id: string, x: number, y: number): Unit | null;
   learn(id: string): void;
   end(text: string): void;
@@ -112,8 +113,7 @@ addName('ione', 'Ione Vell', 'The Choir’s roll', 'Vespera’s choir-sister, fi
 addName('mabyn', 'Mabyn Rush', 'The Choir’s roll', 'Second voice at the Reading. She laughed in the loft and was told off for it every year.');
 addName('cassia', 'Cassia Thorne', 'The Choir’s roll', 'Third voice. She held the longest notes, and held Vespera’s hand when the fever came.');
 addName('vesp_mother', 'Orla Vey', 'The Leviathan', 'Vespera’s mother. A seamstress on the Row who mended the Choir’s veils.');
-addName('vesp_father', 'Teague Vey', 'The Leviathan', 'Vespera’s father. A ferryman who read Vell from the water at dusk.');
-addName('vesp_brother', 'Little Wil Vey', 'The Leviathan', 'Vespera’s brother. Seven. He took the fever first.');
+// Her father and her brother are in the ledger's own table (ledger.ts).
 
 // ------------------------------------------------------------------ painters
 
@@ -688,8 +688,10 @@ export const BOSSES: Record<string, BossDef> = {
       if (id !== 'aubel') return false;
       api.log('"Aubel." The face comes back. It looks at Sera’s lamp, and reads it.', 'gold');
       api.log('"Oh. There it is. It suits you." She goes out gently, into ash and cooling wax.', 'gold');
+      api.b.saidBack.push(id);
+      // Her wick-men go out with her; nobody said their names.
+      for (const w of api.b.foes) if (w.def.id === 'wickman' && w.hp > 0) api.release(w, undefined, false);
       api.release(me, 'Aubel');
-      for (const w of api.b.foes) if (w.def.id === 'wickman' && w.hp > 0) api.release(w);
       return true;
     },
     meter: (me) => (st(me).known ? 'SAY HER NAME' : ''),
@@ -853,6 +855,7 @@ export const BOSSES: Record<string, BossDef> = {
       }
       api.log(`${by.def.id === 'linnet' ? 'Linnet' : by.def.short} reads it to her: "Benedek."`, 'gold');
       api.log('"Benedek. Oh. Of course. Benedek." Her ink runs out into the canal, and she goes, at peace.', 'gold');
+      api.b.saidBack.push(id);
       api.release(me, 'Ottilie Quaire');
       return true;
     },
@@ -975,6 +978,7 @@ export const BOSSES: Record<string, BossDef> = {
         return true;
       }
       api.log(by.def.id === 'odalys' ? 'Odalys burns her sister’s name into a stone, because she asked. It is the first holding chosen rather than grabbed.' : `${by.def.short} burns Hesk’s name into a stone, because she asked. It is the first holding chosen rather than grabbed.`, 'gold');
+      api.b.saidBack.push(id);
       api.release(me, 'Hesk Fenn');
       return true;
     },
@@ -1029,6 +1033,7 @@ export const BOSSES: Record<string, BossDef> = {
     named(api, me, id) {
       if (me.nameId !== id) return false;
       st(me).named = 1;
+      api.b.saidBack.push(id);
       api.log(`"${NAMES[id].name}." The mask stops singing. It turns to look for Vespera, and goes quiet.`, 'gold');
       api.release(me);
       return true;
@@ -1149,7 +1154,7 @@ export const BOSSES: Record<string, BossDef> = {
     },
     named(api) {
       api.log('It has no letters. Nobody ever knew it; it was only ever sung.', 'dust');
-      return false;
+      return true;
     },
     meter: (me) => (st(me).sleep ? 'ASLEEP' : st(me).breath ? 'DRAWS BREATH' : st(me).awake ? 'AWAKE' : 'TIRED'),
   },

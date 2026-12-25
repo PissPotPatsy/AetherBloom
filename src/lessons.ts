@@ -187,6 +187,17 @@ export const LESSONS: Lesson[] = [
     ],
   },
   {
+    id: 'sea',
+    order: 16,
+    title: 'THE LANTERN AT SEA',
+    lines: [
+      'Nothing out here can see the Quiet, but the lantern can be seen, and sometimes something comes up to it.',
+      'Z lets it come, and it is a fight. X covers the lantern and lies still, for a little light, and it goes by.',
+      'What you meet belongs to what is under the keel. The deeper the water, the more it is worth. HERE says how',
+      'dangerous each water is. MP comes back when you tie up, or lie up under any shore.',
+    ],
+  },
+  {
     id: 'under',
     order: 14,
     title: 'BELOW THE STREETS',
