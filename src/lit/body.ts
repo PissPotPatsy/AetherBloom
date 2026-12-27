@@ -3,7 +3,7 @@
 //
 // A figure's own space: f is the way it faces, y is up, s is toward whoever is watching. One unit is a metre.
 
-import { MAT, Mesh, P3, PointLight, RGB } from './gl';
+import { MAT, Mesh, P3, PointLight, RGB, STRIDE } from './gl';
 
 export type Tint = RGB | ((u: number, v: number) => RGB);
 
@@ -98,6 +98,9 @@ function foldsOf(N: number, fn: number): { w: Float64Array; d: Float64Array } {
   return t;
 }
 const KEEP = new Uint8Array(4096);
+/** A row of corners on its way from a figure to the page: where each is, and which way it looks. */
+const ROW = 256;
+const S = new Float64Array(6 * ROW);
 
 export class Fig {
   private cy = 1;
@@ -147,43 +150,87 @@ export class Fig {
 
   /** From the figure's space to the world's. */
   out(p: P3): P3 {
-    this.place(p[0], p[1], p[2]);
-    return [this.wx, this.wy, this.wz];
+    // (In the last place in the row, where nobody part way through one is writing.)
+    const o = (ROW - 1) * 6;
+    S[o] = p[0];
+    S[o + 1] = p[1];
+    S[o + 2] = p[2];
+    this.carry(ROW - 1, ROW);
+    return [S[o], S[o + 1], S[o + 2]];
   }
-  private wx = 0;
-  private wy = 0;
-  private wz = 0;
-  /** The same, left in wx, wy, wz: thousands of corners a frame go through here, and none of them may leave rubbish. */
-  private place(px: number, py: number, pz: number): void {
-    let f0 = px * this.wide;
-    let y = py * this.tall;
-    if (this.bend) {
-      // Bent like a reed: the feet stay, the head goes furthest, and it loses a little height as it goes over.
-      const u = Math.max(0, y) / 1.7;
-      const b = this.bend * u * Math.sqrt(u);
-      f0 += b;
-      y -= b * b * 0.22;
+  /**
+   * Corners `from` to `to` in S, out of the figure's own space into the world's, where they lie. Thousands of corners a
+   * frame go through here: it asks the figure how it stands once a row, not once a corner, and leaves no rubbish.
+   */
+  private carry(from: number, to: number): void {
+    const { cy, sy, k, face, wide, tall, bend, lay } = this;
+    const [X, Y, Z] = this.at;
+    const c = lay ? Math.cos(lay * 1.5) : 1;
+    const s = lay ? Math.sin(lay * 1.5) : 0;
+    for (let o = from * 6; o < to * 6; o += 6) {
+      let f0 = S[o] * wide;
+      let y = S[o + 1] * tall;
+      if (bend) {
+        // Bent like a reed: the feet stay, the head goes furthest, and it loses a little height as it goes over.
+        const u = Math.max(0, y) / 1.7;
+        const b = bend * u * Math.sqrt(u);
+        f0 += b;
+        y -= b * b * 0.22;
+      }
+      if (lay) {
+        const f1 = f0 * c - y * s;
+        y = Math.max(0.02, f0 * s * 0.6 + y * c + 0.11 * lay);
+        f0 = f1;
+      }
+      const z0 = S[o + 2] * wide;
+      S[o] = X + (f0 * cy - z0 * sy) * k * face;
+      S[o + 1] = Y + y * k;
+      S[o + 2] = Z + (f0 * sy + z0 * cy) * k;
+      const nx = S[o + 3];
+      const nz = S[o + 5];
+      S[o + 3] = (nx * cy - nz * sy) * face;
+      S[o + 5] = nx * sy + nz * cy;
     }
-    if (this.lay) {
-      const a = this.lay * 1.5;
-      const c = Math.cos(a);
-      const s = Math.sin(a);
-      const f1 = f0 * c - y * s;
-      y = Math.max(0.02, f0 * s * 0.6 + y * c + 0.11 * this.lay);
-      f0 = f1;
-    }
-    const z0 = pz * this.wide;
-    this.wx = this.at[0] + (f0 * this.cy - z0 * this.sy) * this.k * this.face;
-    this.wy = this.at[1] + y * this.k;
-    this.wz = this.at[2] + (f0 * this.sy + z0 * this.cy) * this.k;
   }
-  private outN(n: P3): P3 {
-    return [(n[0] * this.cy - n[2] * this.sy) * this.face, n[1], n[0] * this.sy + n[2] * this.cy];
+  /** A row of `n` corners from S into the mesh, all of one stuff; what else each has (uv, colour) is there already. */
+  private row(n: number, glow: number, mat: number, gs: number, rim: number): void {
+    const m = this.m;
+    const v = m.v;
+    let o = m.nv * STRIDE;
+    if (this.hang === this.hang) for (let j = 0; j < n; j++) v[o + j * STRIDE + 14] = this.hereAt(S[j * 6 + 1]);
+    else for (let j = 0; j < n; j++) v[o + j * STRIDE + 14] = this.here;
+    this.carry(0, n);
+    for (let q = 0; q < n * 6; q += 6, o += STRIDE) {
+      v[o] = S[q];
+      v[o + 1] = S[q + 1];
+      v[o + 2] = S[q + 2];
+      v[o + 3] = S[q + 3];
+      v[o + 4] = S[q + 4];
+      v[o + 5] = S[q + 5];
+      v[o + 11] = glow;
+      v[o + 12] = mat;
+      v[o + 13] = gs;
+      v[o + 15] = rim;
+    }
+    m.nv += n;
   }
   /** One corner: where it is and which way it looks, both in the figure's own space. */
-  private corner(px: number, py: number, pz: number, nx: number, ny: number, nz: number, u: number, w: number, c: RGB, shade: number, glow: number, mat: number, gs: number, rim: number): number {
-    this.place(px, py, pz);
-    return this.m.put(this.wx, this.wy, this.wz, (nx * this.cy - nz * this.sy) * this.face, ny, nx * this.sy + nz * this.cy, u, w, c[0] * shade, c[1] * shade, c[2] * shade, glow, mat, gs, this.hereAt(py), rim);
+  private corner(px: number, py: number, pz: number, nx: number, ny: number, nz: number, u: number, w: number, c: RGB, glow: number, mat: number, gs: number, rim: number): number {
+    const o = this.m.room(1);
+    const v = this.m.v;
+    S[0] = px;
+    S[1] = py;
+    S[2] = pz;
+    S[3] = nx;
+    S[4] = ny;
+    S[5] = nz;
+    v[o + 6] = u;
+    v[o + 7] = w;
+    v[o + 8] = c[0];
+    v[o + 9] = c[1];
+    v[o + 10] = c[2];
+    this.row(1, glow, mat, gs, rim);
+    return this.m.nv - 1;
   }
   private tint(c: Tint, u: number, v: number): RGB {
     const a = typeof c === 'function' ? c(u, v) : c;
@@ -258,7 +305,9 @@ export class Fig {
       const fo = fold ? fold * v ** 1.3 : 0;
       const ia = 1 / Math.max(ra, 0.001);
       const ib = 1 / Math.max(rb, 0.001);
-      for (let j = 0; j <= N; j++) {
+      let o = this.m.room(N + 1);
+      const mv = this.m.v;
+      for (let j = 0; j <= N; j++, o += STRIDE) {
         const ca = cos[j];
         const sa = sin[j];
         const w = folds ? folds.w[j] : 0;
@@ -275,8 +324,22 @@ export class Fig {
         const ny = Ay * c1 + By * s1 - Ty * slope;
         const nz = Az * c1 + Bz * s1 - Tz * slope;
         const m = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
-        this.corner(p[0] + Ax * ea + Bx * eb, p[1] + Ay * ea + By * eb, p[2] + Az * ea + Bz * eb, nx / m, ny / m, nz / m, (j / N) * Math.PI * 2 * maxR * k, along * k, flat ?? this.tint(s.c, j / N, v), 1 - fo * 1.6 * (0.5 - 0.5 * w), glow, s.mat, gs, rim);
+        const at = j * 6;
+        S[at] = p[0] + Ax * ea + Bx * eb;
+        S[at + 1] = p[1] + Ay * ea + By * eb;
+        S[at + 2] = p[2] + Az * ea + Bz * eb;
+        S[at + 3] = nx / m;
+        S[at + 4] = ny / m;
+        S[at + 5] = nz / m;
+        const c = flat ?? this.tint(s.c, j / N, v);
+        const shade = 1 - fo * 1.6 * (0.5 - 0.5 * w);
+        mv[o + 6] = (j / N) * Math.PI * 2 * maxR * k;
+        mv[o + 7] = along * k;
+        mv[o + 8] = c[0] * shade;
+        mv[o + 9] = c[1] * shade;
+        mv[o + 10] = c[2] * shade;
       }
+      this.row(N + 1, glow, s.mat, gs, rim);
     }
     const W = N + 1;
     for (let i = 0; i + 1 < n; i++)
@@ -293,7 +356,7 @@ export class Fig {
         const dy = p[1] - o[1];
         const dz = p[2] - o[2];
         const m = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
-        const c = this.corner(p[0], p[1], p[2], dx / m, dy / m, dz / m, 0, 0, flat ?? this.tint(s.c, 0, e ? 1 : 0), 1, glow, s.mat, gs, 0);
+        const c = this.corner(p[0], p[1], p[2], dx / m, dy / m, dz / m, 0, 0, flat ?? this.tint(s.c, 0, e ? 1 : 0), glow, s.mat, gs, 0);
         const row = first + e * W;
         for (let j = 0; j < N; j++) this.m.tri(c, row + j, row + j + 1);
       }
@@ -319,7 +382,9 @@ export class Fig {
     for (let i = 0; i <= M; i++) {
       const st = up.sin[i];
       const ct = up.cos[i];
-      for (let j = 0; j <= N; j++) {
+      let o = this.m.room(W);
+      const mv = this.m.v;
+      for (let j = 0; j <= N; j++, o += STRIDE) {
         const nx = st * cos[j];
         const nz = st * sin[j];
         let bx = nx;
@@ -335,9 +400,22 @@ export class Fig {
         const ay = ct / R1;
         const az = nz / R2;
         const m = Math.sqrt(ax * ax + ay * ay + az * az) || 1;
-        this.corner(c[0] + bx * R0, c[1] + by * R1, c[2] + bz * R2, ax / m, ay / m, az / m, (j / N) * Math.PI * 2 * R2 * k, (i / M) * Math.PI * R1 * k, flat ?? this.tint(s.c, j / N, i / M), 1, glow, s.mat, gs, rim);
+        const at = j * 6;
+        S[at] = c[0] + bx * R0;
+        S[at + 1] = c[1] + by * R1;
+        S[at + 2] = c[2] + bz * R2;
+        S[at + 3] = ax / m;
+        S[at + 4] = ay / m;
+        S[at + 5] = az / m;
+        const q = flat ?? this.tint(s.c, j / N, i / M);
+        mv[o + 6] = (j / N) * Math.PI * 2 * R2 * k;
+        mv[o + 7] = (i / M) * Math.PI * R1 * k;
+        mv[o + 8] = q[0];
+        mv[o + 9] = q[1];
+        mv[o + 10] = q[2];
         if (ok) ok[i * W + j] = keep!([nx, ct, nz]) ? 1 : 0;
       }
+      this.row(W, glow, s.mat, gs, rim);
     }
     for (let i = 0; i < M; i++)
       for (let j = 0; j < N; j++) {
@@ -351,24 +429,42 @@ export class Fig {
 
   /** A flat ribbon along `pts`, `w` wide, spread in direction `across`: scarves, blades, pages, straps. */
   strip(pts: P3[], w: number | number[], across: P3, s: Skin): void {
-    const A = unit(across);
-    const gs = this.gs * (s.g ?? 1);
+    const [ax, ay, az] = unit(across);
+    const k = this.k;
+    const gs = this.gs * (s.g ?? 1) * k;
+    const glow = s.glow ?? 0;
+    const first = this.m.nv;
     let along = 0;
-    let last: [number, number] | null = null;
     for (let i = 0; i < pts.length; i++) {
-      if (i) along += len(sub(pts[i], pts[i - 1]));
+      const p = pts[i];
+      const pb = pts[i ? i - 1 : 0];
+      const pn = pts[i + 1 < pts.length ? i + 1 : i];
+      if (i) along += Math.sqrt((p[0] - pb[0]) ** 2 + (p[1] - pb[1]) ** 2 + (p[2] - pb[2]) ** 2);
       const ww = (typeof w === 'number' ? w : w[Math.min(w.length - 1, i)]) / 2;
-      const T = unit(sub(pts[Math.min(pts.length - 1, i + 1)], pts[Math.max(0, i - 1)]));
-      let n = unit(cross(T, A));
-      if (this.outN(n)[2] < 0) n = [-n[0], -n[1], -n[2]];
+      let tx = pn[0] - pb[0];
+      let ty = pn[1] - pb[1];
+      let tz = pn[2] - pb[2];
+      let l = Math.sqrt(tx * tx + ty * ty + tz * tz) || 1;
+      tx /= l;
+      ty /= l;
+      tz /= l;
+      let nx = ty * az - tz * ay;
+      let ny = tz * ax - tx * az;
+      let nz = tx * ay - ty * ax;
+      l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      // Whichever side is toward us is the front.
+      if ((nx / l) * this.sy + (nz / l) * this.cy < 0) l = -l;
+      nx /= l;
+      ny /= l;
+      nz /= l;
       const c = this.tint(s.c, 0.5, i / Math.max(1, pts.length - 1));
-      const a = this.m.vert(this.out([pts[i][0] - A[0] * ww, pts[i][1] - A[1] * ww, pts[i][2] - A[2] * ww]), this.outN(n), -ww * this.k, along * this.k, c, s.glow ?? 0, s.mat, gs * this.k, this.hereAt(pts[i][1] - A[1] * ww), 0.4);
-      const b = this.m.vert(this.out([pts[i][0] + A[0] * ww, pts[i][1] + A[1] * ww, pts[i][2] + A[2] * ww]), this.outN(n), ww * this.k, along * this.k, c, s.glow ?? 0, s.mat, gs * this.k, this.hereAt(pts[i][1] + A[1] * ww), 0.4);
-      if (last) {
-        this.m.tri(last[0], a, last[1]);
-        this.m.tri(last[1], a, b);
+      this.corner(p[0] - ax * ww, p[1] - ay * ww, p[2] - az * ww, nx, ny, nz, -ww * k, along * k, c, glow, s.mat, gs, 0.4);
+      this.corner(p[0] + ax * ww, p[1] + ay * ww, p[2] + az * ww, nx, ny, nz, ww * k, along * k, c, glow, s.mat, gs, 0.4);
+      if (i) {
+        const a = first + i * 2;
+        this.m.tri(a - 2, a, a - 1);
+        this.m.tri(a - 1, a, a + 1);
       }
-      last = [a, b];
     }
   }
 
@@ -378,19 +474,30 @@ export class Fig {
     const z = unit(cross(x, Y));
     const y = cross(z, x);
     const ax = [x, y, z];
-    const gs = this.gs * (s.g ?? 1);
+    const k = this.k;
+    const gs = this.gs * (s.g ?? 1) * k;
+    const glow = s.glow ?? 0;
     for (let d = 0; d < 3; d++)
-      for (const sg of [-1, 1]) {
+      for (let sg = -1; sg <= 1; sg += 2) {
         const e = (d + 1) % 3;
         const g = (d + 2) % 3;
-        const n: P3 = mul(ax[d] as RGB, sg);
-        const q: number[] = [];
-        for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-          const p: P3 = [0, 1, 2].map((i) => c[i] + ax[d][i] * h[d] * sg + ax[e][i] * h[e] * a + ax[g][i] * h[g] * b) as P3;
-          q.push(this.m.vert(this.out(p), this.outN(n), (d === 2 ? h[e] * a * sg : h[g] * b) * this.k, (d === 2 ? -h[g] * b : d === 1 ? h[e] * a : -h[e] * a) * this.k, this.tint(s.c, (a + 1) / 2, (b + 1) / 2), s.glow ?? 0, s.mat, gs * this.k, this.hereAt(p[1]), 0.25));
+        const D = ax[d];
+        const E = ax[e];
+        const G = ax[g];
+        const first = this.m.nv;
+        for (let q = 0; q < 4; q++) {
+          // Round the face: low low, high low, high high, low high.
+          const a = q === 1 || q === 2 ? 1 : -1;
+          const b = q > 1 ? 1 : -1;
+          this.corner(
+            c[0] + D[0] * h[d] * sg + E[0] * h[e] * a + G[0] * h[g] * b, c[1] + D[1] * h[d] * sg + E[1] * h[e] * a + G[1] * h[g] * b, c[2] + D[2] * h[d] * sg + E[2] * h[e] * a + G[2] * h[g] * b,
+            D[0] * sg, D[1] * sg, D[2] * sg,
+            (d === 2 ? h[e] * a * sg : h[g] * b) * k, (d === 2 ? -h[g] * b : d === 1 ? h[e] * a : -h[e] * a) * k,
+            this.tint(s.c, (a + 1) / 2, (b + 1) / 2), glow, s.mat, gs, 0.25,
+          );
         }
-        this.m.tri(q[0], q[1], q[2]);
-        this.m.tri(q[0], q[2], q[3]);
+        this.m.tri(first, first + 1, first + 2);
+        this.m.tri(first, first + 2, first + 3);
       }
   }
 

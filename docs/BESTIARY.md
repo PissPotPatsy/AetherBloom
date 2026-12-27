@@ -1099,11 +1099,11 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ![Hearth-sitter: idle, wind-up, strike, cast, hurt, death](media/bestiary/hearthsitter.gif)
 
-*Hearth-ash that sits where a family sat.* .
+*Hearth-ash that sits where a family sat.* The Blank Parish.
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 18 | 342 | 20 | 22 | 16 | WEAK frost ×1.6 · RESISTS ember ×0.4 |
+| 16 | 327 | 20 | 22 | 16 | WEAK frost ×1.6 · RESISTS ember ×0.4 |
 
 **What it is.** A heap of hearth-ash with a glow still in it, sitting on a hearthstone in the Blank Parish where a family once sat of an evening. It leans toward anything warm.
 
@@ -1120,11 +1120,11 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ![Dusk-voice: idle, wind-up, strike, cast, hurt, death](media/bestiary/duskvoice.gif)
 
-*A singer from before the Holding, still singing the dead out.* .
+*A singer from before the Holding, still singing the dead out.* The Blank Parish.
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 18 | 218 | 13 | 24 | 24 | WEAK umbral ×1.6 · RESISTS radiant ×0.5 |
+| 16 | 208 | 13 | 24 | 24 | WEAK umbral ×1.6 · RESISTS radiant ×0.5 |
 
 **What it is.** A hooded singer the colour of the hour after sunset, floating a little off the ground with its mouth open, singing the old song that sent the dead back into the aether.
 
@@ -1141,11 +1141,11 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ![Footing: idle, wind-up, strike, cast, hurt, death](media/bestiary/footing.gif)
 
-*The foundations of a house nobody named, walking.* .
+*The foundations of a house nobody named, walking.* The Blank Parish.
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
-| 18 | 354 | 27 | 16 | 10 | WEAK storm ×1.5 · RESISTS umbral ×0.7 |
+| 16 | 338 | 26 | 15 | 10 | WEAK storm ×1.5 · RESISTS umbral ×0.7 |
 
 **What it is.** The foundations of a house, footings and hearthstone and the bottom three steps, standing up and walking. There is moss in its cracks and no name cut anywhere on it.
 
@@ -1162,7 +1162,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ![Windborne: idle, wind-up, strike, cast, hurt, death](media/bestiary/ashwind.gif)
 
-*The ash of the old Downs dead, given to the wind and never let settle.* .
+*The ash of the old Downs dead, given to the wind and never let settle.* The Scattering Ring.
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
@@ -1183,7 +1183,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ![Ring-stone: idle, wind-up, strike, cast, hurt, death](media/bestiary/ringstone.gif)
 
-*A stone of the hilltop ring, smooth, unmarked, walking.* .
+*A stone of the hilltop ring, smooth, unmarked, walking.* The Scattering Ring.
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
@@ -1204,7 +1204,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ![Scatterer: idle, wind-up, strike, cast, hurt, death](media/bestiary/scatterer.gif)
 
-*Whoever threw the ash from the ring, still throwing.* .
+*Whoever threw the ash from the ring, still throwing.* The Scattering Ring.
 
 | Level | Health | Armour (DEF) | Ward (RES) | Speed | Elements |
 |---|---|---|---|---|---|
@@ -1217,7 +1217,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 **Attacks**
 
 - **A Fistful Thrown** (`PHYS 8 · ONE`): A fistful of ash, thrown hard.
-- **Let It Blow Away** (`PHYS 5 · ALL`): It throws at everyone, and one thing you knew blows away. It also unmakes: the last skill learned is forgotten.
+- **Let It Blow Away** (`MAGIC 5 · ALL`): It throws at everyone, and one thing you knew blows away. It also unmakes: the last skill learned is forgotten.
 
 **Tell.** It reaches into its cloak for another handful.
 

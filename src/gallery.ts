@@ -3,7 +3,7 @@ import { drawHero } from './art';
 import { bookAt, drawReadingBook } from './book';
 import type { HeroKey } from './data';
 import { audio } from './audio';
-import { NARRATOR, personaOf } from './personality';
+import { personaOf, voiceOfSpeaker } from './personality';
 import { equippedDef, inv } from './shop';
 
 /**
@@ -750,9 +750,10 @@ export class Gallery {
   constructor(id: string, flags: Set<string>, atEnd = false, ilm = false, company: HeroKey[] = FOLLOWERS) {
     this.hall = HALLS[id];
     this.flags = flags;
-    this.ilm = ilm;
+    // (He has joined, and he is with them now: after the Flood he may be lost, or gone for good.)
+    this.ilm = ilm && company.includes('ilm');
     const here = FOLLOWERS.filter((k) => company.includes(k));
-    this.team = ilm ? ['ilm', ...here] : here;
+    this.team = this.ilm ? ['ilm', ...here] : here;
     if (atEnd) {
       this.x = this.hall.length - 30;
       this.facing = -1;
@@ -862,6 +863,8 @@ export class Gallery {
       }
       return;
     }
+    // Something is about to happen (a second key in the same frame): it is not hers to act yet.
+    if (head) return;
     if (k === 'confirm') this.interact();
   }
 
@@ -883,7 +886,7 @@ export class Gallery {
     if (!n) return;
     if (n.kind === 'bowl') {
       this.flags.add(`${this.hall.id}:bowl:${n.k}`);
-      audio.sfx('heal');
+      audio.sfx('lampLit');
       this.say(undefined, this.flags.has(`${this.hall.id}:bowl:any`) ? 'Sera holds the lantern up to the bowl. It takes the light, and keeps it.' : 'A bowl of old glass set in the wall, dark. Sera holds the lantern up to it and the glass takes the light like a held breath, and keeps it: pale, steady, cold. The carvings around it come out of the stone.');
       this.flags.add(`${this.hall.id}:bowl:any`);
       return;
@@ -909,6 +912,8 @@ export class Gallery {
         fn: () => {
           this.reading = this.t;
           audio.sfx('bookOpen');
+          // And his voice, reading, under the pages: the word the door has been waiting for.
+          audio.state('reads', true, 100);
           for (let k = 0; k < 5; k++) window.setTimeout(() => audio.sfx('pageTurn'), 450 + k * 140 + k * k * 18);
         },
       });
@@ -916,7 +921,6 @@ export class Gallery {
       this.queue.push({ kind: 'do', fn: () => {
         this.flags.add(`${this.hall.id}:door:${d.id}`);
         this.reading = -1;
-        audio.sfx('name');
         audio.stoneDoor();
         window.setTimeout(() => audio.sfx('bookClose'), 300);
       } });
@@ -961,7 +965,7 @@ export class Gallery {
     this.radiant = 0;
     this.flags.add(`${this.hall.id}:radiant`);
     this.still = 0;
-    audio.sfx('radiant');
+    audio.scene('lens');
     this.queue.push({ kind: 'do', fn: () => undefined });
     this.wait = 5.5;
     for (const l of this.hall.lit ?? []) this.say(l.who, l.text);
@@ -988,7 +992,7 @@ export class Gallery {
       const before = Math.floor(this.reveal);
       const who = personaOf(head.who);
       this.reveal = Math.min(head.text.length, this.reveal + dt * 60 * (who?.pace ?? 1));
-      if (Math.floor(this.reveal) > before && head.text[before] !== ' ') audio.voice(who?.voice ?? NARRATOR);
+      if (Math.floor(this.reveal) > before && head.text[before] !== ' ') audio.voice(voiceOfSpeaker(head.who));
     }
     const dir = this.busy || this.leaving || this.next ? 0 : held.left ? -1 : held.right ? 1 : 0;
     this.moving = dir !== 0;
@@ -1003,7 +1007,7 @@ export class Gallery {
       this.stepT -= dt;
       if (this.stepT <= 0) {
         this.stepT = 0.34;
-        audio.sfx('step');
+        audio.step(this.follow.length);
       }
     }
     // The others follow a step behind each, the way she is going (or stand where a scene puts them).
@@ -1036,7 +1040,7 @@ export class Gallery {
       if (this.read[k] >= len + 1) {
         this.read[k] = 999;
         this.flags.add(`${this.hall.id}:read:${k}`);
-        if (R <= 0.5) audio.sfx('confirm');
+        if (R <= 0.5) audio.sfx('nameRead');
         // Behind the round door the names are read long after the bloom, when the hall is all light.
         if (R <= 0.5 || p.behind) for (const l of p.after ?? []) this.say(l.who, l.text);
         if (this.hall.panels.every((q, j) => q.behind || this.read[j] >= 999)) this.finish();
@@ -1129,10 +1133,18 @@ export class Gallery {
   /** How strongly Radiance lights a place in the hall, 0 to about 1. */
   private radiantAtWorld(wx: number, y = TOP + 10): number {
     if (this.radiant < 0 || this.hall.lens === undefined) return 0;
-    const front = this.radiant * 75;
-    const d = Math.hypot(wx - this.hall.lens, (y - FEET) * 2.2);
-    const reached = Math.max(0, Math.min(1, (front - d) / 30));
-    return reached * (1.05 + 0.1 * Math.sin(this.t * 1.3 - wx * 0.05));
+    return this.reached(wx, y, this.hall.lens) * this.shimmer(wx);
+  }
+
+  /** How far the front of the light has come over a place, 0 to 1 (on a later visit it is past everywhere). */
+  private reached(wx: number, y: number, lens: number): number {
+    if (this.radiant === Infinity) return 1;
+    return Math.max(0, Math.min(1, (this.radiant * 75 - Math.hypot(wx - lens, (y - FEET) * 2.2)) / 30));
+  }
+
+  /** The light's slow shimmer, the same all the way down a column. */
+  private shimmer(wx: number): number {
+    return 1.05 + 0.1 * Math.sin(this.t * 1.3 - wx * 0.05);
   }
 
   /** Radiance has filled this hall. */
@@ -1170,10 +1182,12 @@ export class Gallery {
     this.L.fill(0);
     this.warm.fill(0);
     this.rad.fill(0);
-    if (this.radiant >= 0) {
-      for (let y = 0; y < ROWS; y++) {
-        for (let x = 0; x < COLS; x++) {
-          const v = this.radiantAtWorld(x + cam, y);
+    const lens = this.hall.lens;
+    if (this.radiant >= 0 && lens !== undefined) {
+      for (let x = 0; x < COLS; x++) {
+        const shimmer = this.shimmer(x + cam);
+        for (let y = 0; y < ROWS; y++) {
+          const v = this.reached(x + cam, y, lens) * shimmer;
           if (v <= 0) continue;
           const i = y * COLS + x;
           this.L[i] += v;
@@ -1281,7 +1295,16 @@ export class Gallery {
     const pillars: number[] = [];
     const ps = this.hall.panels;
     if (!this.hall.grand) for (let k = 0; k + 1 < ps.length; k++) pillars.push(Math.round((ps[k].x + ps[k].w + ps[k + 1].x) / 2));
-    const stone = (wx: number, y: number): boolean => !this.hall.grand || (y >= 1 && ps.some((p, k) => this.shown(k) && wx >= p.x - 3 && wx < p.x + p.w + 3));
+    // What stands in each column of the page, worked out once for the column: whether there is stone, its cut edge, a pillar.
+    const stone: boolean[] = [];
+    const edge: boolean[] = [];
+    const pillarAt: Array<number | undefined> = [];
+    for (let x = 0; x < COLS; x++) {
+      const wx = x + cam;
+      stone.push(!this.hall.grand || ps.some((p, k) => wx >= p.x - 3 && wx < p.x + p.w + 3 && this.shown(k)));
+      edge.push(!!this.hall.grand && ps.some((p) => wx === p.x - 3 || wx === p.x + p.w + 2));
+      pillarAt.push(pillars.find((px) => Math.abs(wx - px) <= 2));
+    }
     if (this.hall.grand) this.drawCity(s, cam, t);
 
     // The wall: dark stone in courses. Where the light falls it glows (warm or cold), and the carving shows.
@@ -1291,18 +1314,18 @@ export class Gallery {
         const L = this.L[i];
         const warm = this.warm[i] > L * 0.5;
         const wx = x + cam;
-        if (!stone(wx, y)) continue;
+        if (!stone[x]) continue;
         const R = this.rad[i] > L * 0.5;
         // A soft pool of light on the stone, its edge broken up so it reads as glow, not a disc.
         const glow = L > 0.34 + bayerAt(x, y) * 0.42;
         const bg = glow ? INK.panel : INK.ink;
         s.fill(x, y, 1, 1, bg);
         // The edge of a standing stone, cut square.
-        if (this.hall.grand && L > 0.15 && ps.some((p) => wx === p.x - 3 || wx === p.x + p.w + 2)) {
+        if (edge[x] && L > 0.15) {
           s.set(x, y, '|', R ? INK.brass : warm ? INK.dust : INK.slate, bg);
           continue;
         }
-        const pillar = pillars.find((px) => Math.abs(wx - px) <= 2);
+        const pillar = pillarAt[x];
         if (pillar !== undefined && L > 0.1) {
           const d = wx - pillar;
           const ch = y === TOP - 2 ? '=' : y === TOP - 1 ? (Math.abs(d) === 2 ? (d < 0 ? '/' : '\\') : '_') : Math.abs(d) === 2 ? '|' : d === 0 && y % 3 === 0 ? ':' : ' ';
@@ -1329,7 +1352,7 @@ export class Gallery {
     // The cornice over the carvings, with each panel's name cut into it.
     for (let x = 0; x < COLS; x++) {
       const L = this.lightAt(x, TOP - 1);
-      if (L < 0.15 || !stone(x + cam, TOP - 1)) continue;
+      if (L < 0.15 || !stone[x]) continue;
       s.set(x, TOP - 1, '^v'[(x + cam) % 2], L > 0.6 ? INK.teal : INK.slate);
     }
     this.hall.panels.forEach((p, k) => {

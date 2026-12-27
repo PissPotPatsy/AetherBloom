@@ -1403,7 +1403,8 @@ export function drawView(s: Screen, p: Pano, v: Vista, t: number): void {
   // Windows, now and then going out and coming back.
   for (let k = 0; k < p.lamps.length; k++) {
     const i = p.lamps[k];
-    if (Math.sin(t * 0.7 + k * 5.1) < -0.97) s.fg[i] = INK.ember;
+    // (Not one with something nearer standing in front of it, or the post would go red for the window.)
+    if (Math.sin(t * 0.7 + k * 5.1) < -0.97 && p.fg[i] === INK.gold) s.fg[i] = INK.ember;
     if (written.on && k % 3 === 0) light.add(i % COLS, Math.floor(i / COLS), 4, 0.25);
   }
   const wind = weather.wind || 0.1;

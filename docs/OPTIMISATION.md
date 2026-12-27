@@ -15,7 +15,7 @@ The first look was taken while other jobs were running, which made everything se
 | Fine dots into page cells | `Fine.resolve` | 48 ms of the title's 76 | Four arrays, a filter and a sort for every one of 9,600 cells, every frame, on every screen drawn in fine print |
 | Building the figures | `Fig.tube`, `Fig.ball` | about 33 of 60 in a fight | Ten small arrays for every corner, and the same sines worked out for every sleeve; then the rubbish collected |
 | Printing the page | `Screen.present` | 10 of 60 | The whole page printed again each frame, though over a lit scene nearly all of it is clear glass |
-| The far country's picture | `bakeMatte` | one frame of about 70 every four seconds | Painted, blurred and sent all in one frame: a hitch you could see |
+| The far country's picture | `baker` (`src/lit/index.ts`) | one frame of about 70 every four seconds | Painted, blurred and sent all in one frame: a hitch you could see |
 | The street's painting | `takeScenery` | 8 of 71 on a street | Every dot taken again, and each letter asked if it was a word by a pattern match |
 | Starting the lit page | `LitGL` | a fifth of a second | Shaders built at the first step into a street |
 | Cloud and water, per dot of the screen | `gl.ts` | about 430 ms a frame drawn in software | New this week, and written for looks first |
@@ -51,6 +51,28 @@ Script time a frame, processor slowed four times.
 | The Everkept | 47 ms | 16 ms |
 
 About a third of what it was. A sixtieth of a second is 16.7 ms, so all four now fit in one, or nearly, on a processor a quarter the speed of the one measured.
+
+The start screen, the maps and the menus were rebuilt as lit scenes afterwards. Measured the same way: the start screen 9 ms, a page of the bestiary 6, Vell from above 4, the atlas and the road 2.5, the stall 4.5, the seven of the company together in the codex 15. The maps are built once and kept: opening the atlas for the first time takes half a second at a quarter speed, behind the page turn, and nothing after that.
+
+## The second pass (26 December 2026)
+
+The same pictures and the same sound, for less. Each was run old beside new and compared, cell for cell or sample for sample.
+
+| What | Before | After |
+| --- | --- | --- |
+| The printed backdrops (Node, a frame): the Ferry Steps | 1.22 ms | 0.20 ms |
+| Quire | 1.49 ms | 0.43 ms |
+| Fog | 0.31 ms | 0.15 ms |
+| The lit Sounding Hall | 2.05 to 2.62 ms | 0.71 to 0.89 ms |
+| All eighty-eight sculpted bodies, one frame each | 35.2 ms | 27.9 ms |
+| Kept for the map of the country | 22.6 MB | 12.6 MB |
+| Kept for each stall | 3.3 MB | 0.5 MB |
+| Downloaded again after an update that changed no sound | 4,298 KB | 8 KB |
+| Requests on a second visit | 315 | 2 |
+
+- The figures' numbers are from Node on one machine: the shares can be trusted more than the milliseconds.
+- `public/sw.js` keeps files by what is in them (vite.config.ts writes the list at the build), not by when they were sent.
+- Closed with the sound off, the game now fetches no sound; muted, the sound clock stops.
 
 ## Looked at and left alone
 

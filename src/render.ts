@@ -105,8 +105,12 @@ export function toScript(s: string): string {
   return out;
 }
 
+/** The same table by character code: every cell printed asks for one, thousands a frame. */
+const GLYPH_BY_CODE = new Uint16Array(65536).fill(GLYPH_INDEX.get('?') ?? 0);
+for (const [ch, id] of GLYPH_INDEX) if (ch.length === 1) GLYPH_BY_CODE[ch.charCodeAt(0)] = id;
+
 export function glyphIndex(ch: string): number {
-  return GLYPH_INDEX.get(ch) ?? GLYPH_INDEX.get('?') ?? 0;
+  return ch && ch.length === 1 ? GLYPH_BY_CODE[ch.charCodeAt(0)] : GLYPH_INDEX.get(ch) ?? GLYPH_INDEX.get('?') ?? 0;
 }
 
 export function glyphChar(id: number): string {
@@ -143,6 +147,8 @@ export class Screen {
   fineOn = false;
   /** The lit look: the field's empty cells are clear glass, and the lit scene under the page shows through them, down to this row (0: none). */
   glass = 0;
+  /** And from this row: the heading keeps its paper, except on the first page. */
+  glassTop = 3;
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly image: ImageData;
@@ -290,6 +296,16 @@ export class Screen {
     for (let c = 1; c < w; c++) this.set(x + c, y + h, ' ', ink, INK.ink);
   }
 
+  /** Clear glass: in the lit look, what is under the page shows here. */
+  hole(x: number, y: number, w: number, h: number): void {
+    for (let r = Math.max(0, y); r < Math.min(ROWS, y + h); r++)
+      for (let c = Math.max(0, x); c < Math.min(COLS, x + w); c++) {
+        const i = r * COLS + c;
+        this.g[i] = 0;
+        this.bg[i] = NO_BG;
+      }
+  }
+
   hline(x: number, y: number, w: number, ch = '-', fg: number = INK.gold): void {
     for (let i = 0; i < w; i++) this.set(x + i, y, ch, fg);
   }
@@ -362,9 +378,9 @@ export class Screen {
     // Only what has changed is printed again: most of the page is the same as it was a sixtieth of a second ago, and
     // over a lit scene most of it is not there at all.
     const px = this.u32;
-    const all = !this.shown || this.glass !== this.glassWas;
+    const all = !this.shown || this.glass * 64 + this.glassTop !== this.glassWas;
     this.shown = true;
-    this.glassWas = this.glass;
+    this.glassWas = this.glass * 64 + this.glassTop;
     const { wasG, wasFg, wasBg } = this;
     let top = ROWS;
     let bottom = -1;
@@ -375,8 +391,7 @@ export class Screen {
         const bg = this.bg[i];
         const gid = this.g[i];
         // (The gap after a Vellish letter belongs to the letter after it too.)
-        const next = c + 1 < COLS ? this.g[i + 1] : 0;
-        const joined = isScriptGlyph(gid) && isScriptGlyph(next) ? 1 : 0;
+        const joined = gid >= SCRIPT_LO && gid <= SCRIPT_HI && c + 1 < COLS && isScriptGlyph(this.g[i + 1]) ? 1 : 0;
         if (!all && gid === wasG[i] && bg === wasBg[i] && (gid === 0 || this.fg[i] === wasFg[i]) && joined === this.wasJoined[i]) continue;
         wasG[i] = gid;
         wasBg[i] = bg;
@@ -386,7 +401,7 @@ export class Screen {
         bottom = r;
         const base = rowBase + c * CELL_W;
         {
-          const col = bg !== NO_BG ? COLORS[bg] : r >= 3 && r < this.glass ? 0 : COLORS[INK.ink];
+          const col = bg !== NO_BG ? COLORS[bg] : r >= this.glassTop && r < this.glass ? 0 : COLORS[INK.ink];
           for (let yy = 0; yy < CELL_H; yy++) {
             const p = base + yy * PX_W;
             px[p] = col;

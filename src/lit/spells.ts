@@ -357,7 +357,7 @@ export class Spells {
       case 'shock': {
         // Out along the ground both ways, a low wall of light that thins as it goes, and the grass goes down before it.
         const r = (1 + out3(u) * 17) * CW;
-        const f = (1 - u) ** 1.2 * smooth(u * 12);
+        const f = (1 - clamp01(u)) ** 1.2 * smooth(u * 12);
         const x0 = (p.x1 + 0.5) * CW;
         const y0 = (p.y1 + 0.5) * CH;
         const n = 46;

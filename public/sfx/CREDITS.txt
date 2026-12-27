@@ -1,15 +1,745 @@
 Recorded sound effects in Aetherbloom. All are CC0 (public domain); credit is given with thanks, not because it is required.
 
-RPG Audio, by Kenney (www.kenney.nl). CC0. Books, cloth, footsteps on stone, doors, coins, leather, blades, metal.
+RPG Audio, by Kenney (www.kenney.nl). CC0. Books, cloth, footsteps on stone, leather, blades, metal.
   https://kenney.nl/assets/rpg-audio
 Book Flip Sounds, by Voltiment555. CC0. Page turns for Ilm's book.
   https://opengameart.org/content/book-flip-sounds
-Different steps on wood, stone, leaves, gravel and mud, by TinyWorlds. CC0. Footsteps on wood and wet ground.
+Different steps on wood, stone, leaves, gravel and mud, by TinyWorlds. CC0. Footsteps on wood.
   https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud
 
 Impact Sounds, by Kenney (www.kenney.nl). CC0. Blows by what they land on (flesh, stone, metal, wood, glass, bells, brass, the soft and wet), parries and wards, footsteps on concrete and wood.
   https://kenney.nl/assets/impact-sounds
-Interface Sounds, by Kenney (www.kenney.nl). CC0. Menu cursor, confirm, back and refusal; the scratch of Linnet's pen.
+Interface Sounds, by Kenney (www.kenney.nl). CC0. The scratch of Linnet's pen.
   https://kenney.nl/assets/interface-sounds
 
 Each take was trimmed, faded, mixed to mono and loudness-normalised by scripts/tools/sfx_import.py.
+
+-- magic: begin --
+Magic (every m_ file, for src/magic.ts). All CC0 1.0. Cut, slowed, filtered and levelled; many are layered or played backwards in the game.
+From FSD50K (Freesound Dataset 50k), its CC0 clips. Freesound id, uploader, title:
+  m_bite_1  145363  kleanthism: KleAudio_CrackingBone2_msST.wav
+  m_bite_2  403646  LamaMakesMusic: Wood_Bones_Break_Slow_Juicy - 02.ogg
+  m_bite_3  145361  kleanthism: KleAudio_CrackingBone_msST.wav
+  m_wet_1  148972  Adam_N: Squelch_4.wav
+  m_cut_1  60016  qubodup: windy movement 29
+  m_cut_2  352719  Dalesome: Woosh (stick swung in the air)
+  m_cut_3  72193  snowflakes: whips04.wav
+  m_swing_1  427823  Kinoton: Whoosh #1
+  m_swing_2  398608  Locky_bee: Whoosh
+  m_rip_1  378297  13GPanska_Langerova_Lucie: tearing canvas.wav
+  m_rip_2  172627  FrogPrince79: RippingCloth7.wav
+  m_rip_3  172628  FrogPrince79: RippingCloth6.wav
+  m_sheet_1  342541  sgrowe: Fast Paper Rip
+  m_sheet_2  170311  ludde44: Tearing paper
+  m_slab_1  346694  Adam_N: Body fall_02.wav
+  m_slab_2  369109  newagesoup: VSH-14-fist-slam-concrete wall-short.wav
+  m_slab_3  369095  newagesoup: VSH-21-fist-slam-concrete wall-long.wav
+  m_grit_1  204110  Hortilux: Rocks in a bucket.wav
+  m_grit_2  245681  TicAshfield: Pebbles On The Beach 02.aif
+  m_rope_1  127555  romulofs: Leather.wav
+  m_rope_2  127555  romulofs: Leather.wav
+  m_creak_1  323558  jameswrowles: Creak 3.wav
+  m_creak_2  264143  Reitanna: creak3.wav
+  m_snap_1  319231  worthahep88: Stick Snap 1.wav
+  m_snap_2  183453  corkscr3w: Wood Crack 1
+  m_nib_1  371026  theshuggie: Writing with pencil.wav
+  m_nib_2  335503  newagesoup: writing-short-13
+  m_whisper_1  193808  geoneo0: Four_Voices_Whispering_5.wav
+  m_whisper_2  193812  geoneo0: Four_Voices_Whispering_6.wav
+  m_chant_1  319253  adharca: Low chant.wav
+  m_cough_1  317439  Drkvixn91: Breathless Coughing_2
+  m_cough_2  414693  Mafon2: Evil Exhale
+  m_salt_1  235561  simosco: salt shaking.wav
+  m_salt_2  235561  simosco: salt shaking.wav
+  m_drain_1  268340  vanoosbree: Kitchen Sink Draining
+  m_drain_2  104472  cobrakissrock: MZ000005.wav
+  m_gulp_1  66945  nanascho3: bottle_drink.wav
+  m_gulp_2  320139  OwlStorm: Drink Sip and Swallow
+  m_shard_2  320167  joshs: small-shot-glass-breaking.wav
+  m_torch_1  249809  spookymodem: Waving Torch.wav
+  m_torch_2  386163  ldezem: Gas furnace - Ignition tight
+  m_flame_1  395883  jokallset: flame in furnace.wav
+  m_coal_1  368684  TomLeroy: Grand feu, Big fire, gran incendio
+  m_coal_2  415201  Yin_Yang_Jake007: Crackling Fire (Crushing Bark).mp3
+  m_match_1  398448  brachern: Match Ignite (No Strike)
+  m_puff_1  242867  Reitanna: blowing out candle.wav
+  m_sizzle_1  405753  davidh4976: sizzle4-water-into-hot-pan.wav
+  m_press_1  347353  Kinoton: Squeaky cork pull
+  m_cork_1  347353  Kinoton: Squeaky cork pull
+  m_wind_1  411846  SamuelGremaud: WIND CROSSING REEDS - 2
+  m_wind_2  113175  Fasolt: wind_howling_03.wav
+  m_whip_1  191766  UnderlinedDesigns: Bamboo Whip Sound Effect
+  m_sigh_1  403936  nikki bass: Sigh 1.mp3
+  m_sigh_2  318089  Drkvixn91: Sigh_3_Female
+  m_sigh_3  318087  Drkvixn91: Sigh_3_Male_Deep
+  m_inhale_1  394732  inseedee: inhale
+  m_inhale_2  401333  ckvoiceover: Man gasp of breath
+  m_teeth_1  252227  Reitanna: inhale through teeth.wav
+  m_pour_1  163731  mrbriandesign: pouring water short.wav
+  m_drop_1  273870  beskhu: water drop 1.aif
+  m_drop_2  166951  jamesabels: Drip_002.wav
+  m_wave_1  418417  wormer2: Water splash, emptying a bucket 9
+  m_wave_2  389621  SilentStrikeZ: Bathtub_Wave_1.wav
+  m_wave_3  149249  Henrythetrain: Wave Swoosh.aif
+  m_shingle_1  321737  Skjor1: Waves Medium Strength [St. Ives - Cornwall - England] 03
+  m_under_1  395280  Sejebel: water bubbles
+  m_thunder_1  237409  squareal: Thunder 02
+  m_thunder_2  243778  bastipictures: peal of thunder close
+  m_leaves_1  211246  Tomoyo Ichijouji: PageRustle
+  m_fall_1  389999  morganveilleux: thump- cloth
+  m_fall_2  389170  akennedybrewer: Fabric Flap.wav
+  m_groan_1  166124  Adam_N: Groan_male.wav
+  m_groan_2  275295  dylanbigdaddy: Didg Howl 3.wav
+  m_choir_1  315852  benjaminharveydesign: cluster chord reverb.aiff
+  m_choir_2  274121  bone666138: Choir of Voices - Single Chord
+From Versilian Studios, CC0:
+  m_shard_1  VSCO 2 Community Edition (Versilian Studios): Miscellania Raw/Misc 1/glass_break8.wav
+  m_rim_1  Versilian Community Sample Library (Versilian Studios): Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow/glass1_D#4_Slow_1_Main.wav
+  m_whip_2  Versilian Community Sample Library (Versilian Studios): Idiophones/Struck Idiophones/Slapstick/slapstick_quiet_rr1.wav
+  m_bronze_1  Versilian Community Sample Library (Versilian Studios): Idiophones/Struck Idiophones/Tubular Bells 1/chimes_C3_f_rr1.wav
+  m_gong_1  Versilian Community Sample Library (Versilian Studios): Idiophones/Struck Idiophones/Gong 1/gong_mf.wav
+  m_rub_1  Versilian Community Sample Library (Versilian Studios): Membranophones/Struck Membranophones/Bass Drum 2/bassdrum_rub2.wav
+  m_rub_2  Versilian Community Sample Library (Versilian Studios): Membranophones/Struck Membranophones/Bass Drum 2/bassdrum_rub7.wav
+  m_drum_1  Versilian Community Sample Library (Versilian Studios): Membranophones/Struck Membranophones/Bass Drum 2/bassdrum_hit_mf1.wav
+  m_brick_1  VSCO 2 Community Edition (Versilian Studios): Miscellania Raw/Misc 1/brick_scrape.wav
+  m_chain_1  VSCO 2 Community Edition (Versilian Studios): Miscellania Raw/Misc 1/chain_grind.wav
+-- magic: end --
+
+-- air: begin --
+The air of places (every loop in air/, and every air_ file, for src/ambience.ts). All CC0 1.0. Each loop is grains of these laid round a circle, slowed, filtered and mixed,
+with a little noise of the game's own making under most of them; each small event is one moment of a recording, slowed and set further off.
+From FSD50K (Freesound Dataset 50k), its CC0 clips, by Freesound id: uploader, title, and what it is part of:
+  18631  Walter_Odington: female deep breathing.aif  (air_breath)
+  66763  Bidone: Raven.mp3  (air_crow)
+  76405  dsp9000: Old Church Bell.wav  (air/bellfar, air_bell)
+  88468  davidou: MontagnesRusses.wav  (air/clockwork)
+  119938  ftpalad: Water Dripping on Water.aif  (air_drip)
+  127555  romulofs: Leather.wav  (air_pump)
+  127858  Julien Matthey: JM_AMB_EXT_Church Bell - 06PM.wav  (air/bellfar)
+  134909  barrygusey: Rain Rain  (air/ash)
+  141440  freezound5: rain on a tarp.mp3  (air/rainroof)
+  150359  Zbylut: burning_wood.flac  (air/fire)
+  157157  muaB: Deckel_Med_2.wav  (air_lid)
+  167034  soundrecorder7: Light Rain  (air/rainlight)
+  171233  OrbitalChiller: clock / music-box spring mechanism wind-up  (air/clockwork)
+  174896  toiletrolltube: 110728_01 (10) seagull.wav  (air_gull)
+  176753  dav0r: d0_drips_01  (air_drip)
+  182713  qubodup: Keychain Movement.flac  (air/chain)
+  182921  toiletrolltube: kitchen window 8 - 3.2.11.wav  (air/gap)
+  183565  PSsoundproject: woman humming   (air/hum)
+  184444  neizvestnost: dark bell.wav  (air/bellfar)
+  184622  kim.headlee: canalloop.wav  (air/river)
+  189524  tinga: Turdus_merula_00.wav  (air_bird)
+  189527  tinga: Turdus_merula_05.wav  (air_bird)
+  190594  imeil: gurgling.wav  (air/under, air_under)
+  192553  IgorMatijevic: Small waves 1m away from the sea  (air/lap)
+  198385  ani_music: ANI - Cocktail Glass - Hard 1a  (air_glass)
+  202636  jongrubbs: INT_RainAgainstWindowPane.wav  (air/rainroof)
+  203917  JuGaspari: pencil in a paper  (air/pens)
+  212146  blaukreuz: 120307_ManhattanWide01.wav  (air/river, air/lap)
+  213802  laribum: burning-fire-steam.wav  (air/furnace)
+  213887  tamogapo: Fire.MP3  (air/fire)
+  215709  VKProduktion: Creek 01 (loop).MP3  (air/river)
+  232731  PhilllChabbb: Rain Indoor Cabin (loop)  (air/rainroof)
+  234016  rivernile7: Writing On Paper.wav  (air/pens)
+  234856  mlsulli: Fire Burning.wav  (air/fire, air_ember)
+  236695  klankbeeld: Ogg versus WAV 48kHz sample.wav  (air/ash)
+  238017  eaglechopper: rain 3   (air/rainheavy)
+  245462  Rhulk: mechanism.mp3  (air/clockwork)
+  246055  blukotek: Wind Chimes 02.wav  (air/glass)
+  248258  stondi: floorboards creaking  (air_plank)
+  249418  midimagician: Fire Burning Loop  (air/furnace)
+  250653  pieltain: wind.wav  (air/howl)
+  252789  DisasterServices: church bell.WAV  (air/bellfar)
+  265754  vacuumfan7072: creaky_Stairs.wav  (air/timber, air_plank, air_pump)
+  274121  bone666138: Choir of Voices - Single Chord  (air/hum)
+  275468  adharca: fast stream.ogg  (air/river)
+  275965  derjuli: Old squeaky door  (air/timber, air_groan)
+  276535  blukotek: sea waves beach Poland Sopot  (air/seanear)
+  316797  dimbark1: Ghostly Whispers  (air_whisper)
+  319363  monosfera: facet kaszle - guy coughs 01.wav  (air_cough)
+  323553  jameswrowles: Creak 12.wav  (air/timber, air_plank)
+  323626  Duasun: Old clock tick-tock  (air/clockwork, air_tick)
+  323638  Krucifix1974: Rainfall by Krucifix Productions.wav  (air/rainheavy)
+  327771  Jeffreys2: Wind_Heulen_Wind howling_2.mp3  (air/wind, air/howl, air/gap)
+  329032  humanoide7000: Coin Rolling 2  (air_coin)
+  336652  chrillz3r: Wind blowing through leaves  (air/reeds)
+  337085  Anthousai: writing - pencil - wide 01.wav  (air/pens)
+  337086  Anthousai: writing - pen 01.wav  (air/pens)
+  337087  Anthousai: writing - pen - wide 01.wav  (air/pens)
+  337089  Anthousai: writing - pencil 01.wav  (air/pens)
+  344433  Eipeiknip: Wrapping Paper Rustle  (air/paper)
+  344887  thearxx08: Sound Of Strong Wind.mp3  (air/wind)
+  347557  Kinoton: Rustling leaves  (air/reeds, air_broom)
+  348958  Agaxly: Wooden stick and glass.wav  (air_glass)
+  349071  Yoyodaman234: Water Flowing Through Distant Rapids 1  (air/river)
+  349287  Adam_N: Knocking_01.wav  (air_knock)
+  349304  Adam_N: Knocking_11.wav  (air_knock)
+  350755  aerror: floatingpier.wav  (air/lap)
+  368684  TomLeroy: Grand feu, Big fire, gran incendio  (air/fire)
+  371303  Iamgiorgio: C1_baby_crying.mp3  (air_baby)
+  372020  kijjaz: 20161230 Kijjaz - Pattaya Beach - Far 02  (air/seafar)
+  376796  amholma: Gentle Waves - Quiet Beach 2  (air/lap)
+  377634  fthgurdy: A paper bag filled with tea 1  (air/paper)
+  382654  bbrocer: Paper Fluttering.wav  (air/paper)
+  390287  pflanigan: 060516 lake biwa.mp3  (air/lap)
+  390368  Josethehedgehog: Sonido de Cadenas.wav  (air/chain, air_chain)
+  392153  vsipereck: WritingPen.wav  (air/pens)
+  392647  corkob: Ambience EXT day beach medium waves splash (estoril portugal).flac  (air/seanear)
+  392663  corkob: Ambience EXT night beach waves strong wind distant.flac  (air/wind)
+  392668  corkob: Ambience INT water drip dropping cave grotto spooky (quinta da regaleira portugal).flac  (air/cellar)
+  394792  LanooskiProductions: Rain Trickle.wav  (air/rainlight, air/rainheavy)
+  395937  BlindRainGames: rain01.wav  (air/rainlight)
+  398495  Anthousai: wind chimes - rough.wav  (air/glass)
+  398739  Anthousai: rain - garage - back door.wav  (air/rainroof)
+  398746  Anthousai: creak - front door 03.wav  (air/timber)
+  398778  Anthousai: footsteps - gravel 01.wav  (air_step)
+  400660  tomattka: The Black Sea - waves' rustle  (air/seanear)
+  404684  johnderekbishop: Ocean Crete .wav  (air/seafar, air/seanear)
+  410404  AlexanderChe: Fire.000924_0418.wav  (air/fire, air_ember)
+  411761  Jamsponge: Water Bubbles and Gurgles  (air_under)
+  411846  SamuelGremaud: WIND CROSSING REEDS - 2  (air/reeds)
+  413854  jaegrover: Ambience - Freezing Rain falling on snow-covered leaves  (air/ash)
+  416961  Yin_Yang_Jake007: Light Rainfall.mp3  (air/rainlight)
+  418016  derjuli: Dripping Faucet 3  (air_drip)
+  418356  SomeoneCool14: Ocean Beach (loop)  (air/seanear)
+  420061  14FPanskaPavlik_Filip: sand paper.wav  (air/ash)
+  423959  Infernus2: Bubbling  (air/under)
+  424740  Joaofmms: Wind on grass  (air/wind, air/reeds)
+  425074  hmilleo: sea 01.wav  (air/seanear)
+  427549  crazyadamos: Rain knocking on the window sill - downpour .wav  (air/rainheavy)
+  431156  _Stregone_: Rattling_chain_necklace_01.wav  (air/chain, air_chain)
+  434345  draftcraft: Stream loop  (air/river)
+From the Versilian Community Sample Library (Versilian Studios), CC0:
+  Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow/glass1_D#4_Slow_1_Main.wav  (air/glass)
+  Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow/glass2_F#4_Slow_1_Main.wav  (air/glass)
+  Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow/glass3_A#4_Slow_1_Main.wav  (air/glass)
+  Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow/glass4_D5_Slow_2_Main.wav  (air/glass)
+  Idiophones/Struck Idiophones/Gong 1/gong_scrape_mf.wav  (air/chain)
+Made here from nothing (no recording in them): air/hall, air/room, air_four.
+-- air: end --
+-- creatures: begin --
+Creatures (every cry_ file) and people talking (say_1), for src/creatures.ts. All CC0 1.0. Cut, slowed, filtered, layered and levelled; six moments to a voice, four voices to a file.
+From FSD50K (Freesound Dataset 50k), its CC0 clips, and from Versilian Studios (CC0). Freesound id, uploader, title:
+  cry_1_1, wax
+    127555  romulofs: Leather.wav
+    148972  Adam_N: Squelch_4.wav
+    333564  Sillyslimeball: inhale 
+    370362  devilqube: Match Lighting Candle
+    389996  morganveilleux: man holds breath- gasp
+    394754  jovanovich: Fireplace.wav
+    395883  jokallset: flame in furnace.wav
+    399641  SoundsForHim: Sigh #2.MP3
+    406646  tlcolbe: Blowing Out Candle_softer.wav
+    412558  GrimGrum: Combust.wav
+    431655  scenes: Pressing mic into bedsheets, crackling sponge rumble
+  cry_1_1, mouth
+    190580  conradts: gurgle.wav
+    249911  hintringer: footsteps in a water puddle
+    257711  vmgraw: WHIMPERING.wav
+    329908  jlaclare: Random Grunting
+    332658  vjoe1985: Bubbles.wav
+    333564  Sillyslimeball: inhale 
+    360942  gprosser: splat.ogg
+    377737  BlueSiren: Female groaning creepy
+    381243  zxin: Water splash (.wav)
+    398944  carroll27: 151920_carroll27_exhale_mono.aif
+  cry_1_1, bronze
+    330136  soundjoao: Bowed Bell 03.wav
+    333564  Sillyslimeball: inhale 
+    389996  morganveilleux: man holds breath- gasp
+    390368  Josethehedgehog: Sonido de Cadenas.wav
+    399453  celadon_noise: cemeterygate3.aif
+    399641  SoundsForHim: Sigh #2.MP3
+    Versilian Community Sample Library: Idiophones/Struck Idiophones/Hand Bells, Nepalese/HB_1.wav
+    Versilian Community Sample Library: Idiophones/Struck Idiophones/Hand Bells, Nepalese/HB_2.wav
+    Versilian Community Sample Library: Idiophones/Struck Idiophones/Hand Bells, Nepalese/HB_3.wav
+    Versilian Community Sample Library: Idiophones/Struck Idiophones/Gong 1/gong_mf.wav
+    Versilian Community Sample Library: Idiophones/Struck Idiophones/Gong 1/gong_scrape_mf.wav
+  cry_1_1, iron
+    125320  adeluc4: Clock Wind.wav
+    333564  Sillyslimeball: inhale 
+    333611  blevesque4: Ratchet2.aif
+    389996  morganveilleux: man holds breath- gasp
+    394673  ihitokage: Scary old rusty gate squeaking
+    398944  carroll27: 151920_carroll27_exhale_mono.aif
+    399449  celadon_noise: cemeterygate16.aif
+    399453  celadon_noise: cemeterygate3.aif
+    399626  SoundsForHim: Male grunt.MP3
+    399641  SoundsForHim: Sigh #2.MP3
+    54269  jaava73: gate_1.wav
+    96147  BMacZero: MultiWind1.wav
+    Versilian Community Sample Library: Idiophones/Struck Idiophones/Anvil/Anvil_Hit2_v2_rr1_Mid.wav
+  cry_2_1, tags
+    163450  LeMudCrab: Money Drop
+    167876  gmarchisio: Shaking Keys
+    175411  Housed1J: Keys Flutter.aif
+    184735  NickMorris: CoinDrop3.wav
+    218466  vumseplutten1709: rotation1enpenny.wav
+    235466  jcdecha: Keychain_Jingling_multiple.wav
+    333564  Sillyslimeball: inhale 
+    392852  sebbas414: Murmullos.mp3
+    427715  lemigoga: 04. Suspiro niña.wav
+  cry_2_1, wings
+    119133  esperri: Glass Clinking.aif
+    263483  lwdickens: crow wings flutter.wav
+    330965  Adam_N: Bird Flap B 02.wav
+    333564  Sillyslimeball: inhale 
+    361148  Gutek: Sleeping Baby 2yo - 002.wav
+    381194  hmoosher: yellow grass.wav
+    409643  las98: 7. Aleteo 2.wav
+    411070  Hjkloom11: Crumpling Leaves
+    414671  zouzmusic: short pigeon wing flap
+    431655  scenes: Pressing mic into bedsheets, crackling sponge rumble
+    43674  stijn: Pencil2.wav
+  cry_2_1, eel
+    148949  Adam_N: Squeak_window_1.wav
+    148972  Adam_N: Squelch_4.wav
+    167876  gmarchisio: Shaking Keys
+    190580  conradts: gurgle.wav
+    235625  vmgraw: Water Sloshing
+    317654  bernalchaves: Bubbles 10032015.aif
+    333564  Sillyslimeball: inhale 
+    343927  Reitanna: hiss2.wav
+    360942  gprosser: splat.ogg
+    361030  gprosser: splat2.ogg
+    422655  JavierZumer: Hydrophone drain sink metal kitchen suck.wav
+  cry_2_1, silt
+    119115  domrodrig: Water; draining_1-2.aif
+    319019  galora: cry.wav
+    333564  Sillyslimeball: inhale 
+    360942  gprosser: splat.ogg
+    364481  Samusasi: Mujer_Llorando_s.wav
+    381243  zxin: Water splash (.wav)
+    391966  ssierra1202: small splash on water
+    422655  JavierZumer: Hydrophone drain sink metal kitchen suck.wav
+  cry_3_1, reed
+    144945  Adam_N: Crack_of_branch_2.wav
+    254866  blukotek: swish twig.wav
+    319231  worthahep88: Stick Snap 1.wav
+    333564  Sillyslimeball: inhale 
+    360469  Topschool: gasp.mp3
+    381194  hmoosher: yellow grass.wav
+    409131  rosmerypillcofarfan: 17 suspiro.wav
+    411070  Hjkloom11: Crumpling Leaves
+    411846  SamuelGremaud: WIND CROSSING REEDS - 2
+    429331  Tomycatts: 54-murmullos.wav
+  cry_3_1, coal
+    125418  jyoung20: Man Coughing.wav
+    164471  Adam_N: Crackle (fire).wav
+    214189  kikuchiyo: ceramicCups5.wav
+    329908  jlaclare: Random Grunting
+    333564  Sillyslimeball: inhale 
+    353793  Ironlink15: Clank from two clay pots.wav
+    379193  13GPanska_Dubnova_Magdalena: 014-praskani dreva.wav
+    386163  ldezem: Gas furnace - Ignition tight
+    395883  jokallset: flame in furnace.wav
+    398944  carroll27: 151920_carroll27_exhale_mono.aif
+  cry_3_1, ash
+    219366  bushi3593: charchoal drawing on paper.wav
+    22329  Black Boe: whisper trail 2.ogg
+    235561  simosco: salt shaking.wav
+    274693  dsws: flutter from whoosh.mp3
+    333564  Sillyslimeball: inhale 
+    344553  dster777: Salt Shaker;Shaken.wav
+    360469  Topschool: gasp.mp3
+    409131  rosmerypillcofarfan: 17 suspiro.wav
+    412558  GrimGrum: Combust.wav
+    422866  ciaranm758: WindWhistle1.wav
+    427722  lemigoga: 05. Suspiro madre.wav
+    45642  stomachache: whislingwind.WAV
+  cry_3_1, stone
+    214189  kikuchiyo: ceramicCups5.wav
+    333564  Sillyslimeball: inhale 
+    353793  Ironlink15: Clank from two clay pots.wav
+    390858  nickyg11p: RockScrape03.wav
+    391882  Ephisus: Running with leather bag filled with rocks
+    399626  SoundsForHim: Male grunt.MP3
+    429331  Tomycatts: 54-murmullos.wav
+    Versilian Community Sample Library: Membranophones/Struck Membranophones/Bass Drum 2/bassdrum_hit_f.wav
+  cry_4_1, salt
+    125418  jyoung20: Man Coughing.wav
+    235561  simosco: salt shaking.wav
+    250133  FngerSounds: Egg cracking.wav
+    325318  kemcdonald11: egg crackling-RVRS_01.wav
+    333564  Sillyslimeball: inhale 
+    344553  dster777: Salt Shaker;Shaken.wav
+    378288  13GPanska_Langerova_Lucie: destruction of nutshell.wav
+    391966  ssierra1202: small splash on water
+    399641  SoundsForHim: Sigh #2.MP3
+    405634  Anthousai: footsteps - ice 01.wav
+    422747  KieranKeegan: Footsteps_Gravel_3.wav
+  cry_4_1, glass
+    119133  esperri: Glass Clinking.aif
+    257711  vmgraw: WHIMPERING.wav
+    333564  Sillyslimeball: inhale 
+    344712  Jamitch2: Glass_rubbing_cups.wav
+    353626  drmarkreuter: Smashing Glass
+    360469  Topschool: gasp.mp3
+    378332  13F_Panska_Tlolkova_Matilda: wine_glass.wav
+    378847  kijjaz: 20170101 Big Wine Bottle on Ceramic Floor 03
+    409131  rosmerypillcofarfan: 17 suspiro.wav
+    60469  thumpmonk: teasounds_click.03.wav
+    Versilian Community Sample Library: Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow/glass1_D#4_Slow_1_Main.wav
+    Versilian Community Sample Library: Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow/glass2_F#4_Slow_1_Main.wav
+    Versilian Community Sample Library: Idiophones/Friction Idiophones/Wine Glasses/Sustains/Fast/glass4_D5_Fast_1_Main.wav
+  cry_4_1, paper
+    125418  jyoung20: Man Coughing.wav
+    151906  carroll27: Drawer opened.aif
+    237698  dmitrydiez: Drawer.wav
+    267954  anagar: rasgar.wav
+    272453  ryanharding95: Ripping a Piece of Paper.wav
+    333564  Sillyslimeball: inhale 
+    348135  NikoMyth: Cut Paper.wav
+    367052  TheBuilder15: Wooden door creaking
+    411070  Hjkloom11: Crumpling Leaves
+  cry_4_1, ink
+    119853  kbnevel: Scissor_cutting.aif
+    154710  mistorcaveman: WRITING_PENCIL_1-2.aif
+    157163  SteveOShore: Man Sniffling
+    333564  Sillyslimeball: inhale 
+    360942  gprosser: splat.ogg
+    361030  gprosser: splat2.ogg
+    381243  zxin: Water splash (.wav)
+    398944  carroll27: 151920_carroll27_exhale_mono.aif
+    429331  Tomycatts: 54-murmullos.wav
+    43674  stijn: Pencil2.wav
+    44775  Heigh-hoo: pouring_wine.aif
+  cry_5_1, bird
+    257926  Kane53126: Bones Crack.wav
+    330963  Adam_N: Bird Flap B 04.wav
+    333564  Sillyslimeball: inhale 
+    346318  nielstii: raven x3
+    399302  Ranne_Madsen: Crack.wav
+    409643  las98: 7. Aleteo 2.wav
+    73497  nigelcoop: Gull.wav
+    97167  Ryding: Skinnjacka.wav
+  cry_5_1, man
+    157163  SteveOShore: Man Sniffling
+    329908  jlaclare: Random Grunting
+    333564  Sillyslimeball: inhale 
+    389996  morganveilleux: man holds breath- gasp
+    399626  SoundsForHim: Male grunt.MP3
+    399641  SoundsForHim: Sigh #2.MP3
+    405112  monte32: WoodType_1_Footstep_LeatherBoot.wav
+    409131  rosmerypillcofarfan: 17 suspiro.wav
+    97167  Ryding: Skinnjacka.wav
+  cry_5_1, hull
+    144945  Adam_N: Crack_of_branch_2.wav
+    159645  rightpurdy: CHAIR,_WOODEN_SQUEAKS2.wav
+    235625  vmgraw: Water Sloshing
+    249159  MHockett: RatchetStrap_Tightening.wav
+    333564  Sillyslimeball: inhale 
+    409131  rosmerypillcofarfan: 17 suspiro.wav
+    94773  taylorsyoung: Door Knock.wav
+    95264  Department64: tree_creak_06.wav
+  cry_5_1, words
+    144904  sketchygio: CrowdWhisper.aiff
+    204465  NHumphrey: typewriter at work.wav
+    333564  Sillyslimeball: inhale 
+    360469  Topschool: gasp.mp3
+    392852  sebbas414: Murmullos.mp3
+    433597  mincedbeats: Typewriter Button SLIDE 2B.wav
+  cry_6_1, coral
+    234235  ProductionNow: Small Bones Breaking.wav
+    235625  vmgraw: Water Sloshing
+    249911  hintringer: footsteps in a water puddle
+    325318  kemcdonald11: egg crackling-RVRS_01.wav
+    332658  vjoe1985: Bubbles.wav
+    333564  Sillyslimeball: inhale 
+    378288  13GPanska_Langerova_Lucie: destruction of nutshell.wav
+    381243  zxin: Water splash (.wav)
+    391966  ssierra1202: small splash on water
+    399641  SoundsForHim: Sigh #2.MP3
+    79390  j1987: spongesqueezeinsink.wav
+  cry_6_1, beast
+    159645  rightpurdy: CHAIR,_WOODEN_SQUEAKS2.wav
+    257926  Kane53126: Bones Crack.wav
+    333564  Sillyslimeball: inhale 
+    380042  edsward: Sheeplings.wav
+    381798  Haxxar: E3Ko.wav
+    397236  black_trillium: Horse Snort.wav
+    94773  taylorsyoung: Door Knock.wav
+  cry_6_1, names
+    144904  sketchygio: CrowdWhisper.aiff
+    214189  kikuchiyo: ceramicCups5.wav
+    333564  Sillyslimeball: inhale 
+    390858  nickyg11p: RockScrape03.wav
+    391882  Ephisus: Running with leather bag filled with rocks
+    43674  stijn: Pencil2.wav
+    94775  taylorsyoung: Hands Wiping.wav
+    95264  Department64: tree_creak_06.wav
+    Versilian Community Sample Library: Membranophones/Struck Membranophones/Bass Drum 2/bassdrum_hit_f.wav
+  cry_6_1, choir
+    360469  Topschool: gasp.mp3
+    398944  carroll27: 151920_carroll27_exhale_mono.aif
+    409131  rosmerypillcofarfan: 17 suspiro.wav
+    427722  lemigoga: 05. Suspiro madre.wav
+  cry_7_1, warden
+    235466  jcdecha: Keychain_Jingling_multiple.wav
+    333564  Sillyslimeball: inhale 
+    390368  Josethehedgehog: Sonido de Cadenas.wav
+    398944  carroll27: 151920_carroll27_exhale_mono.aif
+    97167  Ryding: Skinnjacka.wav
+    Versilian Community Sample Library: Idiophones/Struck Idiophones/Gong 1/gong_mf.wav
+  cry_7_1, vespera
+    187266  Jonnyhoff91: paper tear.wav
+    235625  vmgraw: Water Sloshing
+    360469  Topschool: gasp.mp3
+    364481  Samusasi: Mujer_Llorando_s.wav
+    427722  lemigoga: 05. Suspiro madre.wav
+    45642  stomachache: whislingwind.WAV
+  cry_7_1, voices
+    257926  Kane53126: Bones Crack.wav
+    360469  Topschool: gasp.mp3
+    367052  TheBuilder15: Wooden door creaking
+    398944  carroll27: 151920_carroll27_exhale_mono.aif
+    94773  taylorsyoung: Door Knock.wav
+  cry_7_1, wickmother
+    118799  lmbubec: 8_Knife_Slash_H.wav
+    148972  Adam_N: Squelch_4.wav
+    159645  rightpurdy: CHAIR,_WOODEN_SQUEAKS2.wav
+    360469  Topschool: gasp.mp3
+    370362  devilqube: Match Lighting Candle
+    379193  13GPanska_Dubnova_Magdalena: 014-praskani dreva.wav
+    394338  Denys: Drawing a sword
+    395883  jokallset: flame in furnace.wav
+    406646  tlcolbe: Blowing Out Candle_softer.wav
+    412558  GrimGrum: Combust.wav
+    427722  lemigoga: 05. Suspiro madre.wav
+  cry_8_1, hourkeeper
+    125320  adeluc4: Clock Wind.wav
+    326458  miekyj: Clock OWI.wav
+    394673  ihitokage: Scary old rusty gate squeaking
+    399449  celadon_noise: cemeterygate16.aif
+    399453  celadon_noise: cemeterygate3.aif
+    96147  BMacZero: MultiWind1.wav
+    Versilian Community Sample Library: Idiophones/Struck Idiophones/Anvil/Anvil_Hit1_v2_rr1_Mid.wav
+    Versilian Community Sample Library: Idiophones/Struck Idiophones/Tubular Bells 2/TB_hit_C4_v2_1.wav
+    Versilian Community Sample Library: Idiophones/Struck Idiophones/Gong 1/gong_f.wav
+    Versilian Community Sample Library: Idiophones/Struck Idiophones/Gong 1/gong_scrape_mf.wav
+  cry_8_1, concordance
+    249159  MHockett: RatchetStrap_Tightening.wav
+    318686  ramsamba: Typewriter Carriage Return.wav
+    333611  blevesque4: Ratchet2.aif
+    406238  _stubb: Typewriter back moving_near_mono.wav
+    Versilian Community Sample Library: Idiophones/Struck Idiophones/Anvil/Anvil_Hit1_v2_rr1_Mid.wav
+    Versilian Community Sample Library: Idiophones/Struck Idiophones/Anvil/Anvil_Hit3_v3_rr1_Mid.wav
+    Versilian Community Sample Library: Idiophones/Struck Idiophones/Hand Bells, Nepalese/HB_1.wav
+    Versilian Community Sample Library: Idiophones/Struck Idiophones/Hand Bells, Nepalese/HB_2.wav
+    Versilian Community Sample Library: Idiophones/Struck Idiophones/Hand Bells, Nepalese/HB_3.wav
+    Versilian Community Sample Library: Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_G3_rr1_Main.wav
+  cry_8_1, hesk
+    164471  Adam_N: Crackle (fire).wav
+    214189  kikuchiyo: ceramicCups5.wav
+    242623  Reitanna: grunt.wav
+    360469  Topschool: gasp.mp3
+    379193  13GPanska_Dubnova_Magdalena: 014-praskani dreva.wav
+    386163  ldezem: Gas furnace - Ignition tight
+    395883  jokallset: flame in furnace.wav
+    409131  rosmerypillcofarfan: 17 suspiro.wav
+    427722  lemigoga: 05. Suspiro madre.wav
+    Versilian Community Sample Library: Idiophones/Struck Idiophones/Anvil/Anvil_Hit2_v2_rr1_Mid.wav
+    Versilian Community Sample Library: Idiophones/Struck Idiophones/Gong 1/gong_scrape_mf.wav
+  cry_8_1, censor
+    119853  kbnevel: Scissor_cutting.aif
+    235625  vmgraw: Water Sloshing
+    333564  Sillyslimeball: inhale 
+    348135  NikoMyth: Cut Paper.wav
+    360942  gprosser: splat.ogg
+    361030  gprosser: splat2.ogg
+    392852  sebbas414: Murmullos.mp3
+    394338  Denys: Drawing a sword
+    422655  JavierZumer: Hydrophone drain sink metal kitchen suck.wav
+    43674  stijn: Pencil2.wav
+    44775  Heigh-hoo: pouring_wine.aif
+  cry_9_1, overfedkiln
+    125418  jyoung20: Man Coughing.wav
+    164471  Adam_N: Crackle (fire).wav
+    214189  kikuchiyo: ceramicCups5.wav
+    333564  Sillyslimeball: inhale 
+    353793  Ironlink15: Clank from two clay pots.wav
+    377737  BlueSiren: Female groaning creepy
+    379193  13GPanska_Dubnova_Magdalena: 014-praskani dreva.wav
+    386164  ldezem: Gas furnace - Ignition long
+    391882  Ephisus: Running with leather bag filled with rocks
+    395883  jokallset: flame in furnace.wav
+    398944  carroll27: 151920_carroll27_exhale_mono.aif
+    412558  GrimGrum: Combust.wav
+    54269  jaava73: gate_1.wav
+    Versilian Community Sample Library: Membranophones/Struck Membranophones/Bass Drum 2/bassdrum_hit_f.wav
+  cry_9_1, register
+    137256  xenognosis: Paper tear.wav
+    154710  mistorcaveman: WRITING_PENCIL_1-2.aif
+    272453  ryanharding95: Ripping a Piece of Paper.wav
+    360469  Topschool: gasp.mp3
+    409131  rosmerypillcofarfan: 17 suspiro.wav
+    411070  Hjkloom11: Crumpling Leaves
+    427722  lemigoga: 05. Suspiro madre.wav
+    43674  stijn: Pencil2.wav
+    44775  Heigh-hoo: pouring_wine.aif
+    60469  thumpmonk: teasounds_click.03.wav
+  cry_9_1, overgraft
+    119133  esperri: Glass Clinking.aif
+    144945  Adam_N: Crack_of_branch_2.wav
+    148949  Adam_N: Squeak_window_1.wav
+    254866  blukotek: swish twig.wav
+    322415  Glitchedtones: Twig Snap 06.wav
+    333564  Sillyslimeball: inhale 
+    344712  Jamitch2: Glass_rubbing_cups.wav
+    353626  drmarkreuter: Smashing Glass
+    361030  gprosser: splat2.ogg
+    378847  kijjaz: 20170101 Big Wine Bottle on Ceramic Floor 03
+    409131  rosmerypillcofarfan: 17 suspiro.wav
+    95264  Department64: tree_creak_06.wav
+    Versilian Community Sample Library: Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow/glass1_D#4_Slow_1_Main.wav
+  cry_9_1, sentrychoir
+    378799  kgeshev: BELL.wav
+    390368  Josethehedgehog: Sonido de Cadenas.wav
+    Versilian Community Sample Library: Idiophones/Struck Idiophones/Anvil/Anvil_Hit3_v2_rr1_Mid.wav
+    Versilian Community Sample Library: Idiophones/Struck Idiophones/Gong 1/gong_f.wav
+    Versilian Community Sample Library: Idiophones/Struck Idiophones/Gong 1/gong_scrape_mf.wav
+  cry_10_1, leviathan
+    115423  mpfeiffer: basset_hound-howl.mp3
+    144904  sketchygio: CrowdWhisper.aiff
+    235625  vmgraw: Water Sloshing
+    360469  Topschool: gasp.mp3
+    360942  gprosser: splat.ogg
+    361030  gprosser: splat2.ogg
+    381243  zxin: Water splash (.wav)
+    409131  rosmerypillcofarfan: 17 suspiro.wav
+    422655  JavierZumer: Hydrophone drain sink metal kitchen suck.wav
+    Versilian Community Sample Library: Membranophones/Struck Membranophones/Bass Drum 2/bassdrum_hit_f.wav
+  cry_10_1, everkept
+    119133  esperri: Glass Clinking.aif
+    214189  kikuchiyo: ceramicCups5.wav
+    235561  simosco: salt shaking.wav
+    333564  Sillyslimeball: inhale 
+    344712  Jamitch2: Glass_rubbing_cups.wav
+    360942  gprosser: splat.ogg
+    370362  devilqube: Match Lighting Candle
+    390858  nickyg11p: RockScrape03.wav
+    391882  Ephisus: Running with leather bag filled with rocks
+    395883  jokallset: flame in furnace.wav
+    44775  Heigh-hoo: pouring_wine.aif
+    Versilian Community Sample Library: Idiophones/Struck Idiophones/Hand Bells, Nepalese/HB_1.wav
+    Versilian Community Sample Library: Idiophones/Struck Idiophones/Hand Bells, Nepalese/HB_2.wav
+    Versilian Community Sample Library: Idiophones/Struck Idiophones/Hand Bells, Nepalese/HB_3.wav
+    Versilian Community Sample Library: Membranophones/Struck Membranophones/Bass Drum 2/bassdrum_hit_f.wav
+    Versilian Community Sample Library: Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow/glass1_D#4_Slow_1_Main.wav
+    Versilian Community Sample Library: Idiophones/Struck Idiophones/Gong 1/gong_f.wav
+    Versilian Community Sample Library: Idiophones/Struck Idiophones/Gong 1/gong_scrape_mf.wav
+  cry_10_1, firstname
+    389996  morganveilleux: man holds breath- gasp
+    398944  carroll27: 151920_carroll27_exhale_mono.aif
+    399641  SoundsForHim: Sigh #2.MP3
+    45642  stomachache: whislingwind.WAV
+  choir, warden, vespera, voices and firstname also have voices made here: a drawn glottis and throat, summed.
+  say_1  made here the same way, eight throats (the last is breath alone). The colour of some vowels was measured from CC0 singers in FSD50K; none of their sound is in the files.
+-- creatures: end --
+
+-- foley: begin --
+The foley sheets (foley_steps, foley_small, foley_low, for src/foley.ts; src/foleysheet.ts says where each take lies). All CC0 1.0. Cut, slowed, filtered, layered and levelled.
+From FSD50K (Freesound Dataset 50k), its CC0 clips. Freesound id, uploader, title (what it was used for):
+  13845  adcbicycle: 4.wav (back)
+  35385  UncleSigmund: thunder.wav (thunder_mid)
+  43673  stijn: Pencil1.wav (nib)
+  48248  stomachache: footstepswetgrass.WAV (step_grass)
+  51734  cidchili: pied sur Neon Eclate.wav (step_glass)
+  66397  110110010: wood_knock.wav (deny)
+  66945  nanascho3: bottle_drink.wav (cork)
+  76405  dsp9000: Old Church Bell.wav (bell, bell_cracked)
+  82372  gynation: paper crush short 1.wav (move)
+  82375  gynation: paper crush short 4.wav (move, confirm)
+  82383  gynation: paper scrape 1.wav (move, confirm)
+  104103  RutgerMuller: Wooden Door Squeaking 1.aif (door)
+  133448  chaosportal: Cigarette Sizzle 01 (sizzle)
+  135445  jwb4: ice2.wav (icecrack)
+  144942  Adam_N: Knock_1b.wav (confirm, back)
+  144948  Adam_N: Knock_2b.wav (confirm, back)
+  148972  Adam_N: Squelch_4.wav (step_mud, squelch)
+  155660  the_semen_incident: cig_extinguish.wav (pinch, puff)
+  164472  Adam_N: Crack of branch 3.wav (splinter)
+  166963  jamesabels: Small_Slap_001.wav (pinch)
+  166973  jamesabels: Slap_001.wav (slap)
+  183451  corkscr3w: Wood Crack 4 (splinter)
+  193808  geoneo0: Four_Voices_Whispering_5.wav (wall)
+  203375  C_Rogers: glass-shattering_01.ogg (shards)
+  204110  Hortilux: Rocks in a bucket.wav (crumble)
+  235561  simosco: salt shaking.wav (grains)
+  237409  squareal: Thunder 02 (thunder_near)
+  237410  squareal: Thunder 03 (thunder_far)
+  242867  Reitanna: blowing out candle.wav (puff)
+  245683  TicAshfield: The Sea 01.aif (swell)
+  248258  stondi: floorboards creaking (creak)
+  252222  Reitanna: heavy sigh.wav (breathOut)
+  252224  Reitanna: defeated sigh.wav (breathOut, hall)
+  262634  j_p_higgins: Ice Crack 2 (rime)
+  273466  jemburyturner: Big door creak.wav (groan)
+  316568  EpicWizard: Water_Paddle_heavy_027.wav (slosh)
+  316572  EpicWizard: Water_Paddle_impact_001.wav (step_shallow)
+  316574  EpicWizard: Water_Paddle_heavy_029.wav (slosh)
+  316577  EpicWizard: Water_Paddle_soft_021.wav (step_shallow)
+  316584  EpicWizard: Water_Paddle_soft_020.wav (step_shallow)
+  316589  EpicWizard: Water_Paddle_med_004.wav (step_shallow)
+  323724  Reitanna: distant creak5.wav (creak)
+  331922  Andre_Desartistes: Bris-009.wav (step_glass, shards)
+  332112  rambler52: newspaper_open_point.wav (unfold)
+  334683  Yoyodaman234: Metal Shed Door Close 1 (ironDoor)
+  335503  newagesoup: writing-short-13 (nib, write)
+  335511  newagesoup: writing-short-2.wav (nib)
+  335760  j1987: wet_rubber_footsteps.wav (step_mud)
+  336574  Anthousai: coins - in cloth 02.wav (coins)
+  336580  Anthousai: coins - in cloth 09.wav (coins)
+  339652  prodepha: Glas T3.wav (glass)
+  340496  mickyman5000: Metallic_Barrel_Hits_Various.wav (step_metal)
+  340577  mickyman5000: Ratchet_Triple_Click_Slow.wav (wheel)
+  340608  mickyman5000: Steel_Disk_Scraping_Concrete_2.wav (grind)
+  342546  timbreknight: Ice cracking (icecrack)
+  343878  Reitanna: big gasp.wav (breathIn, hall)
+  344145  Brokenphono: Swig_of_Whiskey_001.wav (glug)
+  346692  Adam_N: Body fall_04.wav (bodyfall)
+  346695  Adam_N: Body fall_01.wav (bodyfall)
+  349270  Adam_N: Clatter wood_05.wav (deny, bell_cracked)
+  360942  gprosser: splat.ogg (squelch)
+  365037  dpusetic: Match Strike (strike)
+  367221  elliottmoo: Heavy_wooden_door_close_mansion.wav (door, doorShut)
+  371093  mccormick_iain: glass break 2.wav (step_glass)
+  371564  morganpurkis: Crunch.wav (squelch)
+  378317  13F_Panska_Koprivikova_Klara: pouring bucket (rush)
+  379037  13FPanska_Stewart_Gerron: Odepnuti pasu v aute.wav (strap)
+  381862  Cribbler: Fireblast lightly.wav (roar)
+  386103  ldezem: Anvil - Lokomo A 100 kg - Hammer on horn 1 time short (steel)
+  386109  ldezem: Anvil - Lokomo 125 kg - Hammer on 16mm steel 1 times short (steel)
+  386379  ldezem: Torch - Ignite flame on (catch)
+  386385  ldezem: Torch - Ignite flame on soft (catch)
+  394338  Denys: Drawing a sword (draw)
+  397609  swordofkings128: Scissors cutting paper 2 (snip)
+  402465  LampEight: Door Open Close Heavy Wooden Hard Loud Creak Seal Theatre (doorShut)
+  403643  LamaMakesMusic: Wood_Bones_Break_Quick_Dry - 03.wav (carve)
+  404472  Ethanred1: walking on wet road.wav (step_wet)
+  405632  Anthousai: footsteps - ice 03.wav (step_salt)
+  405633  Anthousai: footsteps - ice 02.wav (step_salt)
+  410792  univ_lyon3: RAPHEL_Gabriel_2017_2018_bulleLacGrotte.wav (bubbles)
+  421134  GiocoSound: Footstep_Metal_1.wav (step_metal, step_glass)
+  421147  GiocoSound: Footstep_Metal_Crouch_1.wav (step_metal)
+  422630  Aurelon: Steps on snow passing by (step_ash)
+  422743  KieranKeegan: Footsteps_Gravel_1.wav (step_gravel)
+  422747  KieranKeegan: Footsteps_Gravel_3.wav (step_gravel)
+  422758  KieranKeegan: Footsteps_Gravel_4.wav (step_gravel)
+From the Versilian Community Sample Library (Versilian Studios), CC0:
+  Idiophones/Struck Idiophones/Gong 1/gong_f.wav (gong)
+  Idiophones/Struck Idiophones/Hand Bells, Nepalese/HB_2.wav (handbell)
+  Idiophones/Struck Idiophones/Hand Chimes/sus_D4_r01_main.wav (chime)
+  Membranophones/Struck Membranophones/Bass Drum 1/BDrumNew_hit_v2_rr1_Sum.wav (boom)
+  Membranophones/Struck Membranophones/Frame Drum/HDrumL_HitMuted_v3_rr1_Sum.wav (skin)
+  Membranophones/Struck Membranophones/Frame Drum/HDrumL_HitMuted_v3_rr2_Sum.wav (skin)
+From the VSCO 2 Community Edition (Versilian Studios), CC0:
+  Miscellania Raw/Misc 1/brick_scrape.wav (crumble, grind)
+  Miscellania Raw/Misc 1/brick_scrape2.wav (grind)
+-- foley: end --
+
+-- cues: begin --
+Made for this game, CC0 1.0 (public domain): no recording and no AI model in it.
+  lastbreath_1  the first name letting go: six throats breathing out, noise through a modelled throat, computed by our own code
+-- cues: end --

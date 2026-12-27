@@ -25,12 +25,14 @@ export const LESSONS: Lesson[] = [
       'On your turn pick a command with the arrows and Z, then who it is aimed at. X goes back.',
       'ATTACK is a plain blow. SKILL spends MP on something stronger. ITEM uses what the party carries.',
       'The words under the menu always say what the highlighted choice does.',
+      'Q lets the company fight on its own, until you press it again.',
     ],
     touch: [
       'Three of you stand in the light at a time. The line along the top shows who acts next.',
       'On your turn touch a command, then touch who it is aimed at. Touch the menu again to go back.',
       'ATTACK is a plain blow. SKILL spends MP on something stronger. ITEM uses what the party carries.',
       'The words under the menu always say what the highlighted choice does.',
+      'AUTO, at the foot of the page, lets the company fight on its own, until you touch it again.',
     ],
   },
   {
@@ -39,11 +41,13 @@ export const LESSONS: Lesson[] = [
     title: 'WATCH FOR THE TELL',
     lines: [
       'Every foe shows what it is about to do: a bell swings back, a censer rises, a wick gutters.',
+      'Each has its own sound as well, so you can hear one coming.',
       'Press Z just as the blow lands: a blow is turned aside and answered, a spell mostly turned.',
       'Too early and it is wasted ("too soon"). Wait for the swing, not the wind-up.',
     ],
     touch: [
       'Every foe shows what it is about to do: a bell swings back, a censer rises, a wick gutters.',
+      'Each has its own sound as well, so you can hear one coming.',
       'Touch the page just as the blow lands: a blow is turned aside and answered, a spell mostly turned.',
       'Too early and it is wasted ("too soon"). Wait for the swing, not the wind-up.',
     ],
@@ -147,6 +151,8 @@ export const LESSONS: Lesson[] = [
       'Two of the party can act as one: choose TOGETHER, then who with, then what for.',
       'It costs MP from both, and the partner gives up their next turn, but together they do',
       'what neither can alone.',
+      'BREAK strikes a foe, UNRAVEL slows them all, SHIELD wards the party, MEND heals it, and LIGHT feeds',
+      'the lantern. Each pair adds something of its own to all five: the words under the menu say what.',
     ],
   },
   {
@@ -157,11 +163,11 @@ export const LESSONS: Lesson[] = [
       'Move between the streets and press Z to go to one. Each street you save stays lit.',
       'B is Nan Tolly\'s stall (items, weapons, things to wear). J sets out on the road.',
       'C opens the codex: the party, every foe, the bosses, the sounds, and this guide.',
-      'X pauses, and saves. Fights give marks to spend and teach the party as they go.',
+      'X opens the pause menu: saving, loading, sound, and these tips. Fights give marks to spend and teach the party as they go.',
     ],
     touch: [
       'Move between the streets with the pad and press Z to go to one. Each street you save stays lit.',
-      'X opens the pause menu: Nan Tolly\'s stall, saving and loading. J sets out on the road.',
+      'X opens the pause menu: Nan Tolly\'s stall, saving, loading, and these tips. J sets out on the road.',
       'C opens the codex: the party, every foe, the bosses, the sounds, and this guide.',
       'Fights give marks to spend and teach the party as they go.',
     ],
@@ -183,7 +189,8 @@ export const LESSONS: Lesson[] = [
     lines: [
       'Every step on the road passes a little of the day. Where it is dangerous, things find you.',
       'Out here MP does not come back between fights: rest at a Waystone, where you can also save.',
-      'Z looks around: people with rumours, places worth stopping for. X goes back to Vell.',
+      'Z looks around: people with rumours, places worth stopping for. X opens the menu: saving, loading,',
+      'and the way back to Vell. Now and then a storm goes over. It sounds worse than it is: it is only weather.',
     ],
   },
   {

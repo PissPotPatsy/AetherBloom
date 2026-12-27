@@ -380,9 +380,11 @@ export class Runner {
   duration = 0;
   onDone: (() => void) | null = null;
   private beats: Array<{ at: number; fn: () => void }> = [];
+  private inOrder = true;
 
   at(time: number, fn: () => void): this {
     this.beats.push({ at: time, fn });
+    this.inOrder = false;
     this.duration = Math.max(this.duration, time);
     return this;
   }
@@ -390,7 +392,10 @@ export class Runner {
   update(dt: number): void {
     if (this.done) return;
     this.t += dt;
-    this.beats.sort((a, b) => a.at - b.at);
+    if (!this.inOrder) {
+      this.beats.sort((a, b) => a.at - b.at);
+      this.inOrder = true;
+    }
     while (this.beats.length && this.beats[0].at <= this.t) {
       const beat = this.beats.shift()!;
       beat.fn();
@@ -549,6 +554,8 @@ export class Battle {
   together = false;
   /** Names that can be said in this fight whatever became of them in the ledger: the ones it gives the player (api.learn). */
   private speak = new Set<string>();
+  /** Names read off a foe in this fight. One can be in the ledger already as something other than held (kept in a lamp; or an errand's own, met before). */
+  private showing = new Set<string>();
   /** Names a boss was given back in this fight. The ledger is told when the fight is won (main.ts commitWin). */
   saidBack: string[] = [];
   /** What the story says is true about this fight that a boss may need: 'ilm:last' (his name is on the Leviathan). */
@@ -756,7 +763,7 @@ export class Battle {
     // The pack, as it stands: the three every lamplighter carries, and anything else bought and not yet used.
     this.items = ITEMS.map((item) => ({ item, count: inv.items[item.id] ?? 0 })).filter((st) => st.count > 0 || ['tonic', 'ether', 'salt'].includes(st.item.id));
     this.pushLog(this.party.some((u) => u.def.id === 'sera') ? 'Sera lifts the lantern.' : 'No lantern. They fight by what light there is.', 'gold');
-    if (encounter === 'wake') this.pushLog('Watch for the tell: Z as a blow lands turns it.', 'dust');
+    if (encounter === 'wake') this.pushLog('Watch for the tell: a guard as the blow lands turns it.', 'dust');
     this.allyHolds();
     this.start();
     // Anyone whose lost thing Sera has found is known as soon as the lantern reaches them.
@@ -833,15 +840,22 @@ export class Battle {
     if (!force && (f.hp / f.def.stats.hp > at || !this.lit(f))) return;
     f.nameRead = true;
     learn(f.nameId);
+    this.showing.add(f.nameId);
     if (known) this.pushLog(`Sera knows this one by what they lost: ${NAMES[f.nameId].name.toUpperCase()}. Say it, and it can go sooner.`, 'gold');
     else this.pushLog(`${READ_LINE[f.def.id] ?? 'A name shows on it'}: ${NAMES[f.nameId].name.toUpperCase()}. Say it, and it can go.`, 'gold');
     this.emit({ kind: 'telegraph', unit: f, element: 'radiant' });
   }
 
-  /** Names that can be said in this fight: the held ones (any read off a foe are), and any the fight itself has given. */
+  /** Names that can be said in this fight: the held ones, any read off a foe in it, and any the fight itself has given. */
   namesToSay(): string[] {
     const names = heldNames();
-    return [...names, ...[...this.speak].filter((id) => !names.includes(id))];
+    // (One read off a foe and given back since is done with, as it always was.)
+    return [...new Set([...names, ...this.speak, ...[...this.showing].filter((id) => this.foes.some((f) => f.hp > 0 && f.nameId === id))])];
+  }
+
+  /** Whether the fight itself has given this name to be said in it: a boss's own, or one it wears. */
+  gives(id: string): boolean {
+    return this.speak.has(id);
   }
 
   /** Only a name still held can be burned, and only once. */
@@ -980,7 +994,12 @@ export class Battle {
       rounded.add(d.id);
       d.round(this.api, f);
     }
-    if (this.ward && this.ward.hp > 0) this.readHouse();
+    if (this.ward && this.ward.hp > 0) {
+      this.readHouse();
+      // He takes no turns of his own for a status to run out on: on him they run by the round.
+      for (const s of this.ward.statuses) s.turns -= 1;
+      this.ward.statuses = this.ward.statuses.filter((s) => s.turns > 0);
+    }
     const living = [...this.living('party'), ...this.living('foes')];
     if (this.hazard === 'tide' && this.round % 3 === 0) {
       this.pushLog('The tide surges up the steps.', 'frost');
@@ -1049,8 +1068,10 @@ export class Battle {
   private pickActor(): Unit | null {
     const living = [...this.living('party'), ...this.living('foes')];
     if (!living.length) return null;
+    // Nobody's pace changes while the race runs: worked out once, not every tick (the names held are counted for it).
+    const rate = living.map((u) => (u.def.stats.spd / 10) * speedMult(u));
     for (let tick = 0; tick < 5000; tick++) {
-      for (const u of living) u.charge += (u.def.stats.spd / 10) * speedMult(u);
+      for (let i = 0; i < living.length; i++) living[i].charge += rate[i];
       let picked: Unit | null = null;
       for (const u of living) {
         if (u.charge >= 100 && (!picked || u.charge > picked.charge || (u.charge === picked.charge && u.def.stats.spd > picked.def.stats.spd))) {
@@ -1267,7 +1288,8 @@ export class Battle {
       const strike = actor.traits?.strike ? { ...E_STRIKE, element: actor.traits.strike } : E_STRIKE;
       r.at(apply * 0.62, () => this.landDamage(actor, [action.target], strike));
       r.at(0.8, () => {
-        actor.pose = 'idle';
+        // (A foe felled by the answer to its own blow stays down.)
+        if (actor.hp > 0) actor.pose = 'idle';
       });
     } else if (action.kind === 'skill' && actor.def.id === 'ilm' && actor.side === 'party' && action.skill.kind !== 'phys') {
       // Ilm reads every spell out of the book: it leaves his hands, opens, and the pages turn to the one
@@ -1295,7 +1317,7 @@ export class Battle {
       });
       r.at(apply, () => this.landSkill(actor, skill, action.targets));
       r.at(1.05, () => {
-        actor.pose = 'idle';
+        if (actor.hp > 0) actor.pose = 'idle';
       });
     } else if (action.kind === 'item') {
       r.at(0, () => {
@@ -1492,10 +1514,11 @@ export class Battle {
       const list = spread ? foes : target && target.hp > 0 ? [target] : foes.slice(0, 1);
       let dealt = 0;
       for (const t of list) {
+        const standing = t.hp > 0;
         const el: Element = els.length ? els.reduce((best, e) => ((t.def.affinities[e] ?? 1) > (t.def.affinities[best] ?? 1) ? e : best)) : 'none';
         const base = Math.max(4, (sa.atk + sb.atk) * 1.3 + (sa.mag + sb.mag) * 1.1 - t.def.stats.def) + 20;
         const before = t.hp;
-        this.emit({ kind: 'impact', target: t, element: el });
+        if (standing) this.emit({ kind: 'impact', target: t, element: el });
         this.sure = gifts.has('light');
         this.damage(a, t, base * (spread ? 0.65 : 1), el, el === 'none');
         this.sure = false;
@@ -1591,14 +1614,14 @@ export class Battle {
     if (skill.id.startsWith('boss_') && skill.id.split('_')[1] !== 'none') {
       const special = skill.id.split('_')[1];
       if (skill.kind !== 'buff') this.landSkill(actor, { ...skill, id: 'boss_none' }, targets);
-      this.bossSpecial(actor, special, targets);
+      if (!this.felled(actor, special, targets)) this.bossSpecial(actor, special, targets);
       return;
     }
     if (skill.id.startsWith('kin_') && skill.id.split('_')[1] !== 'none') {
       // The numbers first, then what the creature's move does beyond them.
       const plain = { ...skill, id: 'kin_none' };
       this.landSkill(actor, plain, targets);
-      this.kinSpecial(actor, skill, targets);
+      if (!this.felled(actor, skill.id.split('_')[1], targets)) this.kinSpecial(actor, skill, targets);
       return;
     }
     if (skill.kind === 'phys' || skill.kind === 'mag') {
@@ -1607,7 +1630,7 @@ export class Battle {
       }
       this.landDamage(actor, targets, skill);
       if (skill.id === 'gutter') for (const t of targets) this.unmake(t);
-      if (skill.status) {
+      if (skill.status && actor.hp > 0) {
         for (const t of targets) {
           if (t.hp <= 0) continue;
           addStatus(t, skill.status, skill.turns ?? 2);
@@ -1664,6 +1687,8 @@ export class Battle {
         if (skill.id === 'vow') t.taunt = skill.turns ?? 3;
         this.emit({ kind: 'buff', target: t, element: skill.element });
       }
+      // (Sleeping, or drawing breath, the First Name sets nothing on anyone: its own line has said what it does.)
+      if (!skill.status) return;
       const word = skill.status === 'haste' ? 'quickens the field' : skill.status === 'regen' ? 'mends the field' : 'sets a ward';
       this.pushLog(`${actor.def.short} ${word}.`, 'gold');
       return;
@@ -1678,6 +1703,12 @@ export class Battle {
           continue;
         }
         if (skill.status) addStatus(t, skill.status, skill.turns ?? 2);
+        if (skill.status && t.traits?.immune?.includes(skill.status)) {
+          // What they wear will not let it take hold (an oilskin, a veil, Ringers' Wax).
+          this.pushLog(`${t.def.short} is untouched.`, 'dust');
+          this.emit({ kind: 'resist', target: t });
+          continue;
+        }
         const word = skill.status === 'slow' ? 'slowed' : skill.status === 'burn' ? 'burning' : skill.status === 'silence' ? 'silenced' : skill.status ?? 'struck';
         this.pushLog(`${t.def.short} is ${word}.`, 'lilac');
         this.emit({ kind: 'buff', target: t, element: 'umbral' });
@@ -1713,6 +1744,16 @@ export class Battle {
         this.unmake(t);
       }
     }
+  }
+
+  /**
+   * Whether the answer to its own blow has just felled whoever made this move: then what the move does beyond the blow
+   * (a hand in the pack, a name taken) is not done. The roll a name would have been kept by is still made.
+   */
+  private felled(actor: Unit, special: string, targets: Unit[]): boolean {
+    if (actor.hp > 0) return false;
+    if (special === 'unmake' || special === 'forget') for (const t of targets) if (t.side === 'party' && t.hp > 0 && t.unmade < 3 && t.traits?.keep) this.rng();
+    return true;
   }
 
   private landDamage(actor: Unit, targets: Unit[], skill: Skill): void {
@@ -1774,6 +1815,8 @@ export class Battle {
       this.parries += 1;
       this.emit({ kind: 'parry', target, unit: actor });
       if (physical) {
+        // One blow over all of them, and the first answer felled it: there is nothing left to answer.
+        if (actor.hp <= 0) return;
         this.pushLog(`${target.def.short} turns the blow aside, and answers it.`, 'gold');
         const back = Math.max(1, Math.round((target.def.stats.atk * 2 - actor.def.stats.def) * 0.5));
         actor.hp = Math.max(0, actor.hp - back);
@@ -1791,6 +1834,8 @@ export class Battle {
     if (hasStatus(target, 'ward')) amount *= 0.75;
     const crit = this.rng() < Math.min(0.35, 0.015 + actor.def.stats.lck / 400 + (actor.traits?.crit ?? 0));
     if (crit) amount *= 1.65;
+    // It fell to the same blow, a moment ago (a shardling, when the Overgraft it grew on is felled beside it).
+    if (target.hp <= 0) return;
     amount = Math.max(1, Math.round(amount));
     if (this.spared(target)) amount = Math.min(amount, target.hp - 1);
     // Words for blood: some of the blow is paid out of mana instead, while there is mana to pay it.
@@ -1894,6 +1939,7 @@ export class Battle {
     u.thorns = 0;
     this.emit({ kind: 'death', unit: u });
     this.pushLog(`${u.def.short} falls.`, 'dust');
+    BOSSES[u.def.id]?.felled?.(this.api, u);
   }
 
   // ---------------------------------------------------------------- AI
@@ -1962,7 +2008,9 @@ export class Battle {
     // A silenced boss has only its body for as long as the silence holds.
     if (boss && hasStatus(actor, 'silence')) {
       this.pushLog(`${actor.def.short} opens its mouth, and nothing comes.`, 'dust');
-      return { kind: 'attack', target: this.pick(this.targetPartyByTaunt()) };
+      const target = this.pick(this.targetPartyByTaunt());
+      // (Hesk, asking, has put the brand down: silenced or not, she does not lift a hand.)
+      return this.spared(actor) ? { kind: 'defend' } : { kind: 'attack', target };
     }
     if (boss) return boss.act(this.api, actor);
     const kin = KIN[actor.def.id];
@@ -2153,7 +2201,7 @@ export class Battle {
       const stack = this.items.find((st) => st.count > 0);
       if (stack) {
         stack.count -= 1;
-        this.pushLog(`${actor.def.short} takes a ${stack.item.name} from the pack.`, 'dust');
+        this.pushLog(`${actor.def.short} takes one ${stack.item.name} from the pack.`, 'dust');
       }
     } else if (special === 'pull' && t && t.hp > 0) {
       addStatus(t, 'slow', 2);

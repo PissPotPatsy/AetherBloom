@@ -4,6 +4,7 @@
 import type { FolkStyle } from '../fine';
 import { MAT, P3, RGB } from './gl';
 import { C, Fig, LitPose, POSE as P, PoseRow, mix3, mixc, mul, posed, wound, pendulum } from './body';
+import { keep } from './cast3';
 
 export interface Act {
   t: number;
@@ -39,6 +40,8 @@ const add = (a: P3, b: P3, k = 1): P3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2]
 /** Where the chest is once the body has leaned and dropped. */
 const chest = (r: PoseRow, y: number): P3 => [r[P.lean] * (y / 1.4) ** 1.5, y - r[P.drop] * Math.min(1, y), 0];
 const breath = (a: Act, d = 0): number => Math.sin(a.t * 1.7 + a.seed) * 0.008 + d;
+/** How far into a pose the body is, 0 to 1: coming on as it is taken up, and going off again as it is left. */
+const into = (a: Act, p: LitPose): number => (a.pose === p ? a.k : a.from === p ? 1 - a.k : 0);
 
 /** A long garment from the shoulders to the hem, leaning with the body and blown by the wind. */
 function robe(g: Fig, a: Act, r: PoseRow, o: { top: number; hem: number; sh: [number, number]; waist: [number, number]; foot: [number, number]; c: Parameters<Fig['tube']>[2]['c']; mat: number; fold?: number; folds?: number; sway?: number; belt?: number }): void {
@@ -67,7 +70,7 @@ function robe(g: Fig, a: Act, r: PoseRow, o: { top: number; hem: number; sh: [nu
   g.tube(pts, rad, { c: o.c, mat: o.mat, fold: o.fold ?? 0.13, folds: o.folds ?? 9, seg: 30 }, false);
 }
 
-function face(g: Fig, h: P3, o: { c?: RGB; eye?: RGB; r?: number; glow?: number } = {}): void {
+export function face(g: Fig, h: P3, o: { c?: RGB; eye?: RGB; r?: number; glow?: number } = {}): void {
   const r = o.r ?? 0.1;
   g.ball(h, [r * 0.95, r * 1.22, r * 0.9], { c: o.c ?? C.bone, mat: MAT.skin, g: 0.75 });
   for (const s of [-1, 1]) g.ball([h[0] + r * 0.82, h[1] + r * 0.12, h[2] + s * r * 0.38], [0.012, 0.016, 0.014], { c: o.eye ?? C.ink, mat: MAT.skin, glow: o.glow ?? 0, seg: 5, rim: 0 });
@@ -290,7 +293,7 @@ export const linnet: Body = (g, a) => {
   g.arm([n[0], n[1] - 0.08, 0.155], near, slv, { r: 0.05, cuff: 0.012, palm: 0.038 });
   g.arm([n[0], n[1] - 0.08, -0.155], far, slv, { r: 0.05, cuff: 0.012, palm: 0.038, skin: C.dust, hint: [-0.6, -0.8, -0.3] });
   // The ledger, open when she casts, and the quill.
-  const open = (a.pose === 'cast' ? a.k : a.from === 'cast' ? 1 - a.k : 0);
+  const open = into(a, 'cast');
   const lb: P3 = [near[0] + 0.05, near[1] + 0.07, near[2]];
   for (const s of [-1, 1]) {
     const q = 0.12 + open * 1.0;
@@ -329,12 +332,16 @@ export const odalys: Body = (g, a) => {
   g.tube([[h[0] - 0.07, h[1], 0], [h[0] - 0.09, h[1] - 0.12, 0], [h[0] - 0.08, h[1] - 0.2, 0]], [[0.08, 0.11], [0.07, 0.1], [0.03, 0.06]], { c: mixc(C.plum, C.rose, 0.3), mat: MAT.hair, seg: 10 });
   // The scarf: twice round the throat, and away on the wind.
   for (const [y, q] of [[0.03, 0.125], [0.075, 0.11]]) g.tube([[n[0], n[1] + y - 0.03, 0], [n[0] + 0.005, n[1] + y, 0], [n[0], n[1] + y + 0.03, 0]], [q * 0.85, q, q * 0.82], { c: C.ember, mat: MAT.cloth, seg: 16 }, false);
-  const wild = 1 + a.wind + (a.pose === 'strike' || a.pose === 'cast' ? 0.7 : 0);
+  const hot = into(a, 'cast');
+  const hit = into(a, 'strike');
+  const wild = 1 + a.wind + 0.7 * (hit + hot);
+  // (Stepping back can still the air altogether: then it hangs, and no longer than it is.)
+  const sag = 0.34 / Math.max(0.5, wild);
   const flap = wound(1, 3.1 * wild, a);
   const sc: P3[] = [];
   for (let i = 0; i <= 14; i++) {
     const v = i / 14;
-    sc.push([n[0] - 0.1 - v * (0.75 + 0.35 * wild), n[1] + 0.05 - v * 0.34 / wild + Math.sin(flap - v * 6) * 0.075 * v * wild, -0.03 + Math.sin(a.t * 2.3 - v * 5) * 0.07 * v]);
+    sc.push([n[0] - 0.1 - v * (0.75 + 0.35 * wild), n[1] + 0.05 - v * sag + Math.sin(flap - v * 6) * 0.075 * v * wild, -0.03 + Math.sin(a.t * 2.3 - v * 5) * 0.07 * v]);
   }
   g.strip(sc, [0.1, 0.12, 0.13, 0.13, 0.13, 0.12, 0.12, 0.11, 0.09], [0, 1, 0.25], { c: (_u, v) => mixc(C.ember, C.rose, v), mat: MAT.cloth, glow: 0.12 });
   const near: P3 = [r[P.nf] + n[0] * 0.5, r[P.ny] + b, r[P.ns]];
@@ -343,7 +350,7 @@ export const odalys: Body = (g, a) => {
   // The burned arm is bandaged from the elbow, and the binding glows at the seams.
   g.arm([n[0], n[1] - 0.09, 0.19], near, { c: (_u, v) => (v > 0.5 ? (Math.sin(v * 70) > 0.55 ? mul(C.ember, 1.5) : C.paper) : mixc(C.plum, C.rose, 0.45)), mat: MAT.cloth }, { r: 0.062, skin: C.paper });
   g.arm([n[0], n[1] - 0.09, -0.19], far, slv, { r: 0.06, skin: mixc(C.bone, C.brass, 0.25), hint: [-0.6, -0.8, -0.3] });
-  const big = a.pose === 'cast' ? 0.3 : a.pose === 'strike' || a.pose === 'windup' ? 0.24 : 0.17;
+  const big = 0.17 + 0.13 * hot + 0.07 * (hit + into(a, 'windup'));
   g.flame([near[0] + 0.02, near[1] + 0.04, near[2]], big, a.t, 3, 1.6 + big * 4, 0.75 + big, C.gold, C.ember);
 };
 
@@ -360,10 +367,11 @@ const ILM: Poses = {
 export const ilm: Body = (g, a) => {
   const r = posed(ILM, a.pose, a.from, a.k);
   const b = breath(a);
-  if (a.palms > 0) {
-    r[P.nf] = 0.58; r[P.ny] = 1.34; r[P.ns] = 0.16;
-    if (a.palms > 1) { r[P.af] = 0.56; r[P.ay] = 1.36; r[P.as] = -0.16; }
-  }
+  // Letting go of the book, one hand out, and the other: each takes a moment.
+  const away = Math.max(0, keep(0, a.palms !== 0 ? 1 : 0, 13));
+  const out = Math.max(0, keep(1, a.palms > 0 ? 1 : 0, 16));
+  const both = Math.max(0, keep(2, a.palms > 1 ? 1 : 0, 16));
+  for (const [i, to, k] of [[P.nf, 0.58, out], [P.ny, 1.34, out], [P.ns, 0.16, out], [P.af, 0.56, both], [P.ay, 1.36, both], [P.as, -0.16, both]]) r[i] += (to - r[i]) * k;
   g.turn(0.6 + r[P.twist] * 0.4);
   robe(g, a, r, { top: 1.42 + b, hem: 0.05, sh: [0.12, 0.17], waist: [0.135, 0.165], foot: [0.25, 0.27], c: (u, v) => {
     const d = u - 0.5 + (v - 0.18) * 0.9;
@@ -389,22 +397,26 @@ export const ilm: Body = (g, a) => {
     g.ball([-0.13 + Math.cos(q) * 0.11, 1.98 + Math.sin(q * 2) * 0.02, -0.22 + Math.sin(q) * 0.11], 0.012, { c: mul(C.frost, 1.6), mat: MAT.wax, glow: 1.5, seg: 5, rim: 0 });
   }
   // The book: against his chest, or open on the air in front of him while the spell is found.
-  const away = a.palms !== 0;
-  if (!away) {
-    const bk = mix3(near, far, 0.5);
-    g.box([bk[0] + 0.02, bk[1] + 0.06, bk[2]], [0.035, 0.12, 0.095], { c: mixc(C.plum, C.rose, 0.25), mat: MAT.coat });
-    g.box([bk[0] + 0.02, bk[1] + 0.06, bk[2]], [0.026, 0.125, 0.09], { c: C.paper, mat: MAT.paper, g: 0.7 });
+  const held = mix3(near, far, 0.5);
+  const bk: P3 = [held[0] + 0.02, held[1] + 0.06, held[2]];
+  if (away < 0.02) {
+    g.box(bk, [0.035, 0.12, 0.095], { c: mixc(C.plum, C.rose, 0.25), mat: MAT.coat });
+    g.box(bk, [0.026, 0.125, 0.09], { c: C.paper, mat: MAT.paper, g: 0.7 });
   } else {
-    const hov: P3 = [0.62, 1.38 + Math.sin(a.t * 3) * 0.015, 0.06];
+    // It opens as it goes: shut, its two halves lie one on the other.
+    const shut = 1 - away;
+    const hov = mix3(bk, [0.62, 1.38 + Math.sin(a.t * 3) * 0.015, 0.06], away);
     for (const s of [-1, 1]) {
-      g.box([hov[0] + 0.012, hov[1] - 0.012, hov[2] + s * 0.085], [0.008, 0.115, 0.085], { c: mixc(C.plum, C.rose, 0.3), mat: MAT.coat }, [1, 0.35, s * 0.35]);
-      g.box([hov[0] - 0.008, hov[1], hov[2] + s * 0.08], [0.01, 0.105, 0.078], { c: C.paper, mat: MAT.paper, glow: 0.45, g: 0.75 }, [1, 0.35, s * 0.35]);
+      const X: P3 = [1, 0.35 * away, s * 0.35 * away];
+      g.box([hov[0] + 0.012 * away + s * 0.018 * shut, hov[1] - 0.012 * away, hov[2] + s * 0.085 * away], [0.008 + 0.009 * shut, 0.115 + 0.005 * shut, 0.085 + 0.01 * shut], { c: mixc(C.plum, C.rose, 0.3), mat: MAT.coat }, X);
+      g.box([hov[0] - 0.008 * away + s * 0.013 * shut, hov[1], hov[2] + s * 0.08 * away], [0.01 + 0.003 * shut, 0.105 + 0.02 * shut, 0.078 + 0.012 * shut], { c: C.paper, mat: MAT.paper, glow: 0.45 * away, g: 0.75 }, X);
     }
-    g.light([hov[0] - 0.12, hov[1], hov[2]], 1.6, mul(C.frost, 1.8));
+    g.light([hov[0] - 0.12, hov[1], hov[2]], 1.6, mul(C.frost, 1.8 * away));
   }
-  if (a.palms > 0) for (const p of a.palms > 1 ? [near, far] : [near]) {
-    g.ball([p[0] + 0.12, p[1], p[2]], 0.045 + 0.01 * Math.sin(a.t * 20), { c: mul(C.frost, 2), mat: MAT.wax, glow: 2.2, seg: 8, rim: 0 });
-    g.light([p[0] + 0.2, p[1], p[2]], 2.4, mul(C.frost, 2.6));
+  for (const [p, k] of [[near, out], [far, both]] as Array<[P3, number]>) {
+    if (k < 0.02) continue;
+    g.ball([p[0] + 0.12, p[1], p[2]], (0.045 + 0.01 * Math.sin(a.t * 20)) * Math.min(1, k), { c: mul(C.frost, 2), mat: MAT.wax, glow: 2.2, seg: 8, rim: 0 });
+    g.light([p[0] + 0.2, p[1], p[2]], 2.4, mul(C.frost, 2.6 * k));
   }
 };
 
@@ -442,8 +454,8 @@ export const wickman: Body = (g, a) => {
     g.tube([[h[0] + Math.cos(q) * 0.085, h[1] - 0.08, Math.sin(q) * 0.085], [h[0] + Math.cos(q) * 0.1, h[1] - 0.12 - L * 0.5, Math.sin(q) * 0.11], [h[0] + Math.cos(q) * 0.105, h[1] - 0.12 - L, Math.sin(q) * 0.12]], [0.03, 0.02, 0.026], { c: C.paper, mat: MAT.wax, seg: 6 });
   }
   g.rod([[h[0], h[1] + 0.17, 0], [h[0] + 0.005, h[1] + 0.215, 0]], 0.009, { c: C.ink, mat: MAT.cloth });
-  const low = a.pose === 'windup' || a.pose === 'cast';
-  g.flame([h[0], h[1] + 0.19, 0], low ? 0.12 : 0.24, a.t, a.seed, low ? 1.2 : 2.6, low ? 0.5 : 1.0, C.gold, C.ember);
+  const low = into(a, 'windup') + into(a, 'cast');
+  g.flame([h[0], h[1] + 0.19, 0], 0.24 - 0.12 * low, a.t, a.seed, 2.6 - 1.4 * low, 1 - 0.5 * low, C.gold, C.ember);
   const near: P3 = [r[P.nf] + n[0] * 0.5, r[P.ny] + b, r[P.ns]];
   const far: P3 = [r[P.af] + n[0] * 0.5, r[P.ay] + b, r[P.as]];
   const slv = { c: mixc(C.dust, C.lilac, 0.35), mat: MAT.coat } as const;
@@ -460,8 +472,9 @@ export const wickman: Body = (g, a) => {
 /** The Wick-mother: a hill of poured wax in an apron, nine flames on a face that has run smooth. */
 export const wickmother: Body = (g, a) => {
   const b = breath(a) * 2;
-  const up = a.pose === 'windup' ? a.k : a.pose === 'strike' ? 1 - a.k : 0;
-  const lean = a.pose === 'strike' ? 0.22 * a.k : -0.08 * up;
+  const up = into(a, 'windup');
+  const hit = into(a, 'strike');
+  const lean = 0.22 * hit - 0.08 * up;
   g.turn(0.92);
   // Her apron is still on, still white, gone into the wax.
   const wax = (u: number, v: number): RGB => {
@@ -515,7 +528,7 @@ export const wickmother: Body = (g, a) => {
     g.flame([p[0], p[1] + 0.07 + (i % 3) * 0.03, p[2]], 0.13 + 0.05 * up, a.t, i * 1.7, i === 0 ? 4.6 : 0.001, i === 0 ? 1.15 : 0.9);
   }
   for (const s of [1, -1]) {
-    const hand: P3 = a.pose === 'strike' ? [0.35 + 0.65 * a.k, 1.25, s * 0.3] : [0.34 - up * 0.1, 1.05 + up * 1.05, s * (0.52 + up * 0.1)];
+    const hand: P3 = [0.34 - up * 0.1 + hit * 0.66, 1.05 + up * 1.05 + hit * 0.2, s * (0.52 + up * 0.1 - hit * 0.22)];
     const sh: P3 = [lean, 1.62, s * 0.24];
     g.arm(sh, hand, { c: wax, mat: MAT.wax }, { up: 0.42, lo: 0.42, r: 0.1, skin: C.paper, palm: 0.085 });
     for (let i = 0; i < 4; i++) g.tube([[hand[0] + 0.05, hand[1] - 0.02, hand[2] + (i - 1.5) * 0.04], [hand[0] + 0.1, hand[1] - 0.1, hand[2] + (i - 1.5) * 0.05], [hand[0] + 0.1, hand[1] - 0.2 - 0.05 * Math.sin(a.t + i), hand[2] + (i - 1.5) * 0.05]], [0.024, 0.018, 0.022], { c: C.paper, mat: MAT.wax, seg: 5 });

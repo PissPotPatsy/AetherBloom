@@ -1,9 +1,13 @@
-import { COLS, INK, ROWS, Screen } from './render';
+import { COLS, INK, NO_BG, ROWS, Screen } from './render';
 import { Cell, PLACES, Terrain, WORLD_H, WORLD_W, cellAt, climateOf, world } from './world';
 import { DayLight, drawFooting, drawVista } from './backdrops';
 import { PRESETS, weather } from './weather';
 import { drawHero } from './art';
+import { litView } from './lit/view';
 import { FACINGS, FACING_NAMES, facingOf } from './vista';
+import { litPage, litStage } from './lit/stage';
+import { lit } from './lit/index';
+import { countryAt, countryCell, countryModel } from './lit/country';
 
 /**
  * The atlas: the whole world on one page, cell by cell, before or after the Flood. Move over any
@@ -104,7 +108,8 @@ export function drawAtlas(s: Screen, t: number): void {
   s.text(13, 1, atlas.act >= 3 ? 'AFTER THE FLOOD: THE UNWRITTEN SEA' : 'BEFORE THE FLOOD: THE RIVER COUNTRY', INK.bone);
   s.hline(0, 2, COLS, '-', INK.slate);
   s.text(2, 3, 'the Lethe-Vell, from Vell on its delta to the sea where the first names were sung', INK.dust);
-  for (let y = 0; y < WORLD_H; y++) {
+  if (litPage.want) litAtlas(s, t);
+  else for (let y = 0; y < WORLD_H; y++) {
     for (let x = 0; x < WORLD_W; x++) {
       const c = cellAt(x, y, atlas.act);
       const [ch, fg, bg] = MARK[c.terrain];
@@ -120,7 +125,7 @@ export function drawAtlas(s: Screen, t: number): void {
   const sx = OX + atlas.x * CW;
   const sy = OY + atlas.y * CH;
   const on = Math.sin(t * 6) > -0.3;
-  if (on) {
+  if (on && !litPage.want) {
     s.set(sx - 1, sy, '[', INK.paper);
     s.set(sx + CW, sy, ']', INK.paper);
   }
@@ -147,17 +152,40 @@ export function drawAtlas(s: Screen, t: number): void {
   s.text(2, 45, `${WORLD_W} by ${WORLD_H} cells, every one its own battleground, looking out at what can really be seen from it`, INK.slate);
 }
 
+/** The country itself, carved and lit, with the page's marks standing over it. */
+function litAtlas(s: Screen, t: number): void {
+  lit.start();
+  lit.model(countryModel({ t, act: atlas.act, wind: 0.3 + 0.15 * Math.sin(t * 0.4), who: 'atlas', at: [atlas.x, atlas.y] }));
+  litPage.rows = ROWS;
+  s.hole(0, 4, 131, 38);
+  for (const p of Object.values(PLACES)) {
+    const c = cellAt(p.x, p.y, atlas.act);
+    if (!c.landmark || c.landmark === 'shards') continue;
+    const [mx, my] = countryCell(p.x, p.y, atlas.act);
+    s.set(mx, my, '@', INK.gold, INK.ink);
+  }
+  if (Math.sin(t * 6) > -0.3) {
+    const [px, py] = countryAt(atlas.x, atlas.y, atlas.act);
+    const mx = Math.floor(px / 6);
+    const my = Math.floor(py / 9);
+    s.set(mx - 2, my, '[', INK.paper);
+    s.set(mx + 2, my, ']', INK.paper);
+  }
+}
+
 function drawPreview(s: Screen, t: number): void {
   const c = atlasCell();
   const v = { cell: c, light: LIGHTS[atlas.light], outside: PRESETS[SKIES[atlas.sky]], act: atlas.act, facing: atlas.facing ?? undefined };
   const facing = atlas.facing ?? facingOf(c, atlas.act);
-  drawVista(s, v, t);
-  drawFooting(s, v, t);
-  weather.drawFogBack(s, 16, 38);
-  drawHero(s, 'sera', 104, 17, t, 'idle');
-  drawHero(s, 'bryn', 122, 18, t + 0.3, 'idle');
-  drawHero(s, 'linnet', 140, 19, t + 0.6, 'idle');
-  weather.drawFront(s, 3, 38, [33, 37], false);
+  if (!litView(s, v, t, true)) {
+    drawVista(s, v, t);
+    drawFooting(s, v, t);
+    weather.drawFogBack(s, 16, 38);
+    drawHero(s, 'sera', 104, 17, t, 'idle');
+    drawHero(s, 'bryn', 122, 18, t + 0.3, 'idle');
+    drawHero(s, 'linnet', 140, 19, t + 0.6, 'idle');
+    weather.drawFront(s, 3, 38, [33, 37], false);
+  }
   s.fill(0, 0, COLS, 3, INK.ink);
   s.text(2, 1, c.name.toUpperCase(), INK.gold);
   s.text(3 + c.name.length, 1, `  ${c.region} · ${c.terrain} · ${c.x},${c.y}`, INK.dust);
@@ -178,6 +206,16 @@ export function drawFloodMap(s: Screen, t: number, k: number): void {
   let far = 1;
   for (const [cx, cy] of [[0, 0], [WORLD_W, 0], [0, WORLD_H], [WORLD_W, WORLD_H]]) far = Math.max(far, Math.hypot((cx - bell.x) * 0.6, cy - bell.y));
   const mx = Math.floor((COLS - WORLD_W * CW) / 2);
+  if (litStage.wanted) {
+    // It takes the whole page from the street it is told on: the carved country, and the water going out over it.
+    lit.start();
+    lit.model(countryModel({ t, act: 1, wind: 0.5, who: 'flood', flood: k, offset: (mx - OX) * 6 }));
+    for (let i = 0; i < COLS * ROWS; i++) if (s.bg[i] === NO_BG) s.bg[i] = INK.ink;
+    s.hole(mx, OY, WORLD_W * CW, 37);
+    litPage.rows = ROWS;
+    litStage.used = false;
+    return;
+  }
   for (let y = 0; y < WORLD_H; y++) {
     for (let x = 0; x < WORLD_W; x++) {
       // The front is not a clean circle: it runs ahead down the valleys.

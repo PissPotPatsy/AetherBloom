@@ -3,7 +3,9 @@ import { BOSSES, BOSS_ORDER } from './bosses';
 import { KIN, Move } from './kin';
 import { REGION_LEVEL, foeLevel } from './levels';
 import { bossAt, foeAt, foeInWater } from './game';
+import { OLD_PLACES } from './oldplaces';
 import { UNDER_LEVEL, UNDER_PACKS, waterOf } from './waters';
+import { PLACES } from './world';
 
 /**
  * The full bestiary: for every foe in the world, what it is, why it is like that, what it does to you,
@@ -614,7 +616,7 @@ export function moveAttack(m: Move, note = ''): Attack {
     tag = `${m.element === 'none' ? 'PHYS' : `PHYS+${upper(m.element)}`} ${m.power} · ${who}`;
     text = m.element === 'none' ? `A blow at ${at}` : `${/^[aeiou]/.test(m.element) ? 'An' : 'A'} ${m.element} blow at ${at}`;
   } else if (m.kind === 'mag') {
-    tag = `${upper(m.element)} ${m.power} · ${who}`;
+    tag = `${m.element === 'none' ? 'MAGIC' : upper(m.element)} ${m.power} · ${who}`;
     text = `${m.element[0].toUpperCase()}${m.element.slice(1)} magic at ${at}`;
   } else if (m.kind === 'heal') {
     tag = `HEAL ${m.power} · SELF`;
@@ -709,7 +711,9 @@ export function bestiaryEntry(id: string): Entry {
   const water = k0 ? waterOf(id) : undefined;
   const onLand = !!k0 && k0.regions.some((r) => REGION_LEVEL[r] || r === 'vell');
   const wet = !k0 || onLand ? undefined : water ? water.level : UNDER_PACKS.some((p) => p.includes(id)) ? UNDER_LEVEL : undefined;
-  const met = wet ?? (k0 ? Math.min(...k0.regions.map((r) => REGION_LEVEL[r] ?? Infinity)) : Infinity);
+  // One that lives only in an Old Place is shown at that place's level, and the place is where it is met.
+  const ruin = k0 && !k0.regions.length ? Object.values(OLD_PLACES).find((o) => o.fights.some((f) => f.foes.includes(id))) : undefined;
+  const met = ruin?.level ?? wet ?? (k0 ? Math.min(...k0.regions.map((r) => REGION_LEVEL[r] ?? Infinity)) : Infinity);
   const level = Number.isFinite(met) ? met : foeLevel(id);
   const st = (wet !== undefined ? foeInWater(id, wet) : KIN[id] ? foeAt(id, level) : BOSSES[id] ? bossAt(id) : FOES[id]).stats;
   const base = { id, level, hp: st.hp, def: st.def, res: st.res, spd: st.spd, what: lore?.what ?? '', why: lore?.why ?? '', armour: `${lore?.armour ?? ''}${hushLine(id)}` };
@@ -719,7 +723,7 @@ export function bestiaryEntry(id: string): Entry {
       ...base,
       name: k.name,
       role: k.role,
-      where: [...k.regions.filter((r) => !water || (r !== 'sea' && r !== 'inksea')).map((r) => REGION_NAME[r] ?? r), ...(water ? [`${k.regions.some((r) => r !== 'sea' && r !== 'inksea') ? 'at sea, ' : ''}${water.said} (level ${water.level})`] : [])].join(', ').replace(/^./, (c) => c.toUpperCase()),
+      where: ruin ? PLACES[ruin.place].name : [...k.regions.filter((r) => !water || (r !== 'sea' && r !== 'inksea')).map((r) => REGION_NAME[r] ?? r), ...(water ? [`${k.regions.some((r) => r !== 'sea' && r !== 'inksea') ? 'at sea, ' : ''}${water.said} (level ${water.level})`] : [])].join(', ').replace(/^./, (c) => c.toUpperCase()),
       kind: 'creature',
       affinity: affinityLine(k.aff),
       attacks: k.moves.map((m, i) => moveAttack(m, MOVE_NOTES[id]?.[i])),
@@ -757,5 +761,5 @@ export function bestiaryEntry(id: string): Entry {
 
 /** Every foe that is not a boss, the drawn ones first, then the bestiary by where it lives. */
 export const CREATURE_IDS: string[] = ['sentry', 'wickman', 'echo', 'pruner', ...Object.keys(KIN)];
-/** The sixteen bosses, in story order. */
+/** The seventeen bosses, in story order. */
 export const BOSS_IDS: string[] = BOSS_ORDER.map((b) => b.id);

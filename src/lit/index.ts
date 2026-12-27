@@ -9,13 +9,19 @@ import { Act, BODIES } from './cast';
 import { BODIES2 } from './cast2';
 import { BODIES3 } from './cast3';
 import { BODIES4 } from './cast4';
+import { BODIES5 } from './cast5';
+import { BODIES6 } from './cast6';
+import { BODIES7 } from './cast7';
 import { C, Fig, LitPose, Rig, mixc, moving, mul, newRig, spring } from './body';
-import { FrameIn, LitGL, MAT, P3, PointLight, CAM, Mesh, RGB, VIEW, VIEW_W, groundAt, metre, setView, swayAt } from './gl';
+import { Air, FrameIn, Ground, LitGL, MAT, P3, PointLight, CAM, Mesh, RGB, VIEW, VIEW_W, groundAt, metre, setView, swayAt } from './gl';
 import { AIR, GROUND, Place, PlaceIn, buildPlace } from './place';
 import type { Fx } from '../fx';
+import { boltFar, boltOver, strike, struck } from './bolt';
 import { Spells } from './spells';
 import { streetProps } from './street';
 import { litStage, openSky } from './stage';
+import { Thing, drawThing } from './things';
+import { SERA_AT, TitlePlace, titleLive, titlePlace, titleStars } from './title';
 
 const KEY = 'aether.lit';
 
@@ -83,9 +89,42 @@ export interface LitFrame {
   houses: number[];
   /** Draws the far country the old way onto a spare page. */
   matte: (s: Screen) => void;
+  /** Seen on a whole page rather than across a fight: the row of pixels people's feet are on, and the page's x that the middle of the place is put at. */
+  page?: { foot: number; x: number };
+  /** Lamps held just out of a picture: page pixels. */
+  lamps?: Array<{ x: number; foot: number }>;
+  /** Not somebody but something: what, and where on the page (px). */
+  thing?: { what: Thing; x: number; foot: number };
+  /** How far it has come up out of the dark, 0 to 1. */
+  up?: number;
 }
 
-Object.assign(BODIES, BODIES2, BODIES3, BODIES4);
+/** A small thing built to be looked down on, or into: the city, the country, a stall. Its own file builds it. */
+export interface Model {
+  /** Another key is another model. */
+  key: string;
+  /** Where the horizon is on the page (px; far above it to look down) and how high the eye is (m). */
+  hz: number;
+  h: number;
+  /** The page's x (px) the middle of it is put at. */
+  x?: number;
+  /** What never moves, built once, when it is first looked at (the camera is already set). */
+  build: () => { mesh: Mesh; grass?: Float32Array; lamps?: Array<PointLight & { seed: number }> };
+  /** What does, every frame. */
+  live?: (g: LitGL, lights: PointLight[], gust: [number, number, number]) => void;
+  air: Air;
+  ground: Ground;
+  t: number;
+  wind: number;
+  rain?: number;
+  /** Cloud, as sky() makes it: how thick a night it is (0 none). */
+  cloud?: number;
+  stands?: Stand[];
+  ripples?: Array<[number, number, number, number]>;
+  up?: number;
+}
+
+Object.assign(BODIES, BODIES2, BODIES3, BODIES4, BODIES5, BODIES6, BODIES7);
 
 export const INK_RGB: RGB[] = PALETTE_HEX.map((h) => [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2) as RGB);
 const RAW: RGB[] = PALETTE_HEX.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as RGB);
@@ -235,6 +274,8 @@ class Lit {
   on = false;
   gl: LitGL | null = null;
   private failed = false;
+  /** The graphics were taken away (a phone does it to a page out of sight): the tries left at getting them back, and when. */
+  private lost = { tries: 0, at: 0, tier: 0 };
   private place: Place | null = null;
   private placeKey = '';
   private spare: Screen | null = null;
@@ -271,21 +312,33 @@ class Lit {
   ready(page: HTMLCanvasElement): boolean {
     if (!this.on || this.failed) return false;
     if (this.gl) return true;
+    if (this.lost.tries && performance.now() < this.lost.at) return false;
     try {
       const g = new LitGL();
       if (!g.ok) throw new Error('no float buffers');
       this.gl = g;
-      g.tier = Math.max(0, Math.min(2, Number(new URLSearchParams(location.search).get('litq') ?? 0) || 0));
+      g.tier = Math.max(this.lost.tier, Math.min(2, Number(new URLSearchParams(location.search).get('litq') ?? 0) || 0));
       page.parentElement?.insertBefore(g.canvas, page);
       g.canvas.addEventListener('webglcontextlost', () => {
-        this.gl?.canvas.remove();
+        // The next one starts with nothing: it has to be put on the page again, and given its place and its picture.
+        this.show(false);
+        g.canvas.remove();
         this.gl = null;
         this.placeKey = '';
+        this.modelKey = '';
+        this.street = '';
+        this.matteIs = '';
+        this.lost = { tries: 5, at: 0, tier: g.tier };
       });
       return true;
     } catch (e) {
       console.warn('lit look unavailable:', e);
-      this.failed = true;
+      // Never yet drawn here: it can't be. Lost a moment ago: the page is in print until it can be had again.
+      if (this.lost.tries > 0) {
+        this.lost.tries--;
+        this.lost.at = performance.now() + 2000;
+      }
+      this.failed = !this.lost.tries;
       return false;
     }
   }
@@ -382,7 +435,7 @@ class Lit {
   private vista: { g: Uint16Array; fg: Uint8Array; bg: Uint8Array; sky: Uint8Array } | null = null;
   private baking: Generator<void> | null = null;
   /** Whose picture is hung behind the scene just now. */
-  private matteIs: 'flat' | 'vista' | '' = '';
+  private matteIs: 'flat' | 'vista' | 'title' | '' = '';
 
   /**
    * A foe as the game has always painted it, given a body: the painting is puffed out from its own outline, so it has
@@ -531,7 +584,8 @@ class Lit {
     const d = now - this.slow.last;
     this.slow.last = now;
     if (d > 400 || this.steady) return;
-    this.slow.sum += d;
+    // (One long frame, a place being built, is not a slow machine: it counts for no more than a very slow one.)
+    this.slow.sum += Math.min(d, 100);
     if (++this.slow.n < 50) return;
     const avg = this.slow.sum / this.slow.n;
     this.slow.n = 0;
@@ -857,10 +911,15 @@ class Lit {
       if (stands.some((a) => q.x >= a.x + 1 && q.x < a.x + a.w - 1 && q.y >= a.y && q.y < a.y + a.h)) continue;
       g.letter(q.x * 6 + 3 - odd, q.y * 9 + 4.5, 9, q.ch, mul(byInk(q.ink), 1.1));
     }
-    if (!indoor) this.rainOn(f.t, f.rain, f.wind);
+    const hit = indoor ? 0 : strike();
+    if (!indoor) {
+      const { wasSky } = this.scene;
+      boltOver(g, hit, (cx, cy) => cx >= 0 && cx < 160 && cy >= 0 && cy < 47 && wasSky[cy * 160 + cx] > 0, odd);
+      this.rainOn(f.t, f.rain, f.wind);
+    }
     this.ripples = this.ripples.filter((r) => f.t - r.t < 1.6).slice(-8);
     g.draw({
-      t: f.t, air, ground: { kind: spec.kind, a: spec.a, b: spec.b, wet }, lights: this.lights, wind: f.wind, rain: indoor ? 0 : f.rain, push: push.slice(0, 8),
+      t: f.t, air: struck(air, hit), ground: { kind: spec.kind, a: spec.a, b: spec.b, wet }, lights: this.lights, wind: f.wind, rain: indoor ? 0 : f.rain, push: push.slice(0, 8),
       ripples: this.ripples.map((r) => [r.x, r.z, (f.t - r.t) * 0.9, 1 - (f.t - r.t) / 1.6]), shake: [0, 0], gust: gustOf(f.t, indoor ? f.wind * 0.12 : f.wind), sky: indoor ? [0, 0, 0, 0] : this.sky(f.t, f.rain, 1.4, f.wind), flash: 0, flashC: [0, 0, 0], wrap: 16, flatK: indoor ? 1.5 : { night: 1.15, dusk: 0.85, dawn: 0.6, day: 0.34 }[st.light] ?? 1,
     });
   }
@@ -881,8 +940,18 @@ class Lit {
     setView('battle');
     CAM.x = 0;
     if (f.placeKey !== this.placeKey || !this.place) {
+      this.street = '';
       this.placeKey = f.placeKey;
-      this.place = buildPlace(f.place);
+      // The last few places are kept: a list gone up and down, a page turned back to the fight it came from.
+      const name = `${f.placeKey}|${f.place.fog}|${f.place.rain}`;
+      let kept = this.places.get(name);
+      if (kept) this.places.delete(name);
+      else {
+        kept = buildPlace(f.place);
+        if (this.places.size > 4) this.places.delete(this.places.keys().next().value!);
+      }
+      this.places.set(name, kept);
+      this.place = kept;
       g.setPlace(this.place.mesh, this.place.grass);
       this.lastMatte = -9;
       this.baking = null;
@@ -899,6 +968,13 @@ class Lit {
       if (this.baking) do if (this.baking.next().done) this.baking = null;
       while (first && this.baking);
     }
+    if (f.page) {
+      // The same place at the same size, its people's feet put on another line of the page.
+      setView('page', f.page.foot - 185);
+      CAM.x = (VIEW_W / 2 - f.page.x) * metre(-0.4);
+    }
+    // (Before it is drawn, not after: a canvas given a new size is wiped.)
+    if (this.wanted) g.resize(this.wanted);
     const pl = this.place;
     this.lights = [];
     // Indoors there is only a draught.
@@ -918,12 +994,19 @@ class Lit {
       for (let q = 0; q < 2; q++) for (const wx of [-0.23, 0.23]) if (0.62 + q * 0.78 < h - 0.2) fig.box([wx, 0.62 + q * 0.78, 0.41], [0.12, 0.17, 0.012], { c: C.gold, mat: MAT.paper, glow: 0.9 * e * (0.9 + 0.1 * Math.sin(f.t * 2 + i + wx * 9)) });
       if (i % 2 === 0 && this.lights.length < 7) this.lights.push({ p: [x, 1.0, -1.9], r: 2.1, c: mul([1.7, 1.0, 0.42], e) });
     });
+    const hit = f.place.indoor ? 0 : strike();
+    boltFar(g, hit);
     // What a move is doing in the air lights whoever is near it.
     this.spells.draw(g, f.fx, f.t);
     for (const q of this.spells.glows) {
       const p = groundAt(q.x * 6, 318);
       const pxm = metre(p[2]);
       this.lights.push({ p: [p[0], Math.max(0.3, (318 - q.y * 9) * pxm), p[2] + 0.55], r: 2.6, c: mul(byInk(q.ink), 2.0 * q.k) });
+    }
+    if (f.thing) drawThing(f.thing.what, g.dyn, this.lights, groundAt(f.thing.x, f.thing.foot), f.t, wind, (x, y, size, ch, c, turn) => g.letter(x, y, size, ch, c, turn, 0));
+    for (const l of f.lamps ?? []) {
+      const p = groundAt(l.x, l.foot);
+      this.lights.push({ p: [p[0], 1.9, p[2] + 1.9], r: 3.9, c: mul([1.45, 1.2, 0.92], f.place.indoor ? 1.5 : 1) });
     }
     for (const l of pl.lamps) {
       const [dx, dy] = l.hang ? swayAt(l.p[0], l.hang, gust) : [0, 0];
@@ -933,7 +1016,7 @@ class Lit {
     this.ripples = this.ripples.filter((r) => f.t - r.t < 1.6).slice(-8);
     g.draw({
       t: f.t,
-      air: pl.air,
+      air: struck(f.up === undefined ? pl.air : { ...pl.air, tint: mul(pl.air.tint, f.up) }, hit),
       ground: pl.ground,
       lights: this.lights,
       wind: f.wind,
@@ -948,6 +1031,85 @@ class Lit {
       // A flash comes up at once and dies away, never cuts.
       flash: 0.42 * (1 - Math.exp(-f.flash * 6)),
       flashC: byInk(f.flashInk),
+    });
+  }
+
+  private places = new Map<string, Place>();
+  private front: TitlePlace | null = null;
+  /** The first page: the gate of the drowned court, and Sera coming in by it. `up` is how far it has come up out of the dark. */
+  title(f: { t: number; wind: number; up: number }): void {
+    const g = this.gl!;
+    this.pace();
+    setView('title');
+    if (this.wanted) g.resize(this.wanted);
+    CAM.x = 0;
+    const here = (this.front ??= titlePlace());
+    if (this.placeKey !== 'title' || this.matteIs !== 'title') {
+      this.placeKey = 'title';
+      this.street = '';
+      this.place = null;
+      this.baking = null;
+      g.setPlace(here.mesh, new Float32Array(0));
+      g.setMatte(here.sky);
+      this.matteIs = 'title';
+      this.ripples = [];
+    }
+    this.lights = [];
+    const gust = gustOf(f.t, f.wind);
+    const sera: Stand = {
+      uid: 'title-sera', key: 'sera', side: 'party', flip: true, x: SERA_AT.x - 7, y: SERA_AT.foot - SERA_AT.tall, w: 14, h: SERA_AT.tall, pose: 'idle', from: null, k: 1, hurt: 0, dying: 0, dark: false, unmade: 0, palms: 0, weapon: '',
+      flame: 1, sunk: -(0.2 + 0.014 * Math.sin(f.t * 1.1) + 0.008 * Math.sin(f.t * 1.9 + 1)),
+    };
+    this.stand([sera], f.t, f.wind, 1, 1);
+    titleLive(g.dyn, this.lights, f.t, f.wind, gust, (x, y, size, i, c, turn) => g.letter(x, y, size, String.fromCharCode(0xe000 + ((i * 7) % 20)), c, turn, 0));
+    titleStars(f.t, (x, y, size, ch, c) => g.letter(x, y, size, ch, c, 0, 0));
+    for (const l of here.lamps) this.lights.push({ ...l, c: mul(l.c, 1 + 0.07 * Math.sin(f.t * 7.3 + l.seed * 5) + 0.05 * Math.sin(f.t * 13 + l.seed)) });
+    this.ripples = this.ripples.filter((r) => f.t - r.t < 1.6).slice(-8);
+    const e = f.up * f.up * (3 - 2 * f.up);
+    g.draw({
+      t: f.t,
+      air: { sunDir: [0.46, 0.6, 0.65], sun: [1.0, 1.16, 1.62], amb: [0.075, 0.095, 0.17], fog: [0.085, 0.115, 0.22], fogK: 0.034, matteK: 0.95, tint: [e, e, 1.02 * e] },
+      ground: { kind: GROUND.water, a: [0.1, 0.15, 0.24], b: [0.2, 0.3, 0.4], wet: 1 },
+      lights: this.lights, wind: f.wind, rain: 0, push: [],
+      ripples: this.ripples.map((r) => [r.x, r.z, (f.t - r.t) * 0.9, 1 - (f.t - r.t) / 1.6]),
+      shake: [0, 0], gust, moon: here.moon, sky: this.sky(f.t, 0, 0.3, f.wind), flash: 0, flashC: [0, 0, 0],
+    });
+  }
+
+  private models = new Map<string, ReturnType<Model['build']>>();
+  private modelKey = '';
+  /** A model on the page: the city from above, the whole country, a stall. */
+  model(f: Model): void {
+    const g = this.gl!;
+    this.pace();
+    setView('page', f.hz, f.h);
+    if (this.wanted) g.resize(this.wanted);
+    CAM.x = 0;
+    if (this.placeKey !== 'model' || this.modelKey !== f.key) {
+      let it = this.models.get(f.key);
+      if (!it) {
+        if (this.models.size > 5) this.models.delete(this.models.keys().next().value!);
+        this.models.set(f.key, (it = f.build()));
+      }
+      this.placeKey = 'model';
+      this.modelKey = f.key;
+      this.street = '';
+      this.place = null;
+      this.baking = null;
+      g.setPlace(it.mesh, it.grass ?? new Float32Array(0));
+      this.ripples = [];
+    }
+    const it = this.models.get(f.key)!;
+    if (f.x !== undefined) CAM.x = (VIEW_W / 2 - f.x) * metre(0);
+    this.lights = [];
+    const gust = gustOf(f.t, f.wind);
+    const push = f.stands ? this.stand(f.stands, f.t, f.wind, f.ground.wet, 1) : [];
+    f.live?.(g, this.lights, gust);
+    for (const l of it.lamps ?? []) this.lights.push({ ...l, c: mul(l.c, 1 + 0.07 * Math.sin(f.t * 7.3 + l.seed * 5) + 0.05 * Math.sin(f.t * 13 + l.seed)) });
+    const e = f.up ?? 1;
+    g.draw({
+      t: f.t, air: struck({ ...f.air, tint: mul(f.air.tint, e) }, f.cloud ? strike() * 0.7 : 0), ground: f.ground, lights: this.lights, wind: f.wind, rain: f.rain ?? 0, push: push.slice(0, 8), ripples: f.ripples ?? [], shake: [0, 0], gust,
+      sky: f.cloud ? this.sky(f.t, f.rain ?? 0, f.cloud, f.wind) : [0, 0, 0, 0], flash: 0, flashC: [0, 0, 0],
     });
   }
 

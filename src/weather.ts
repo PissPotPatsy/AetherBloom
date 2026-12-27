@@ -15,6 +15,8 @@ export interface WeatherSet {
   rain: number;
   fog: number;
   storm?: boolean;
+  /** Not here yet, or going: only the light of it, and the thunder a long way off. */
+  far?: boolean;
   /**
    * What the air holds, where a place has its own: 'ash' on the wind (the Scattering Ring), or 'still', dust
    * hanging in air too still to move it (the Blank Parish). Otherwise the wind carries leaves and paper.
@@ -56,19 +58,36 @@ interface Mote {
 }
 
 /** Smooth value noise, 0 to 1. */
-function vnoise(x: number, y: number, seed: number): number {
-  const xi = Math.floor(x);
+/** One row of smooth noise across the page, a bank `step` cells wide, slid along by `drift` and `more`. */
+function noiseRow(out: Float64Array, y: number, seed: number, step: number, drift: number, more = 0): void {
   const yi = Math.floor(y);
-  const fx = x - xi;
   const fy = y - yi;
-  const sx = fx * fx * (3 - 2 * fx);
   const sy = fy * fy * (3 - 2 * fy);
-  const a = hash3(xi, yi, seed);
-  const b = hash3(xi + 1, yi, seed);
-  const c = hash3(xi, yi + 1, seed);
-  const d = hash3(xi + 1, yi + 1, seed);
-  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  let at = NaN;
+  let a = 0;
+  let across = 0;
+  let down = 0;
+  let both = 0;
+  for (let i = 0; i < COLS; i++) {
+    const x = (i + drift + more) / step;
+    const xi = Math.floor(x);
+    if (xi !== at) {
+      // The four corners of the bank: the same for every cell inside it.
+      at = xi;
+      a = hash3(xi, yi, seed);
+      const b = hash3(xi + 1, yi, seed);
+      const c = hash3(xi, yi + 1, seed);
+      across = b - a;
+      down = (c - a) * sy;
+      both = a - b - c + hash3(xi + 1, yi + 1, seed);
+    }
+    const fx = x - xi;
+    const sx = fx * fx * (3 - 2 * fx);
+    out[i] = a + across * sx + down + both * sx * sy;
+  }
 }
+const BANKS = new Float64Array(COLS);
+const WISPS = new Float64Array(COLS);
 
 class Weather {
   wind = 0;
@@ -78,6 +97,8 @@ class Weather {
   /** Lightning, 1 at the strike and falling away. */
   flash = 0;
   boltX = 80;
+  /** How near it was: 1 overhead, 0.6 over the hill, 0.2 only the light of it. */
+  near = 1;
   private base: WeatherSet = PRESETS.clear;
   private target: WeatherSet = PRESETS.clear;
   private clock = 0;
@@ -93,7 +114,7 @@ class Weather {
   /** Set where we are. With `snap`, the weather is already there instead of rolling in. */
   climate(c: WeatherSet, snap = false): void {
     const set = this.forced ?? c;
-    const same = set.wind === this.base.wind && set.rain === this.base.rain && set.fog === this.base.fog && !!set.storm === !!this.base.storm && set.carry === this.base.carry;
+    const same = set.wind === this.base.wind && set.rain === this.base.rain && set.fog === this.base.fog && !!set.storm === !!this.base.storm && !!set.far === !!this.base.far && set.carry === this.base.carry;
     if (same && !snap) return;
     this.base = set;
     this.target = set;
@@ -110,6 +131,17 @@ class Weather {
       }
       if (!set.storm) this.flash = 0;
     }
+  }
+
+  /** One stroke of lightning, from overhead (0) to the edge of hearing (1). */
+  bolt(d: number): void {
+    this.flash = 1;
+    this.boltX = 10 + Math.random() * (COLS - 20);
+    // The light first, and then however far off it was.
+    this.near = d < 0.2 ? 1 : d < 0.6 ? 0.6 : 0.2;
+    if (d < 0.2) audio.thunder('near', 0.12);
+    else if (d < 0.6) audio.thunder('mid', 0.7 + Math.random() * 0.6);
+    else audio.thunder('far', 1.6 + Math.random() * 1.6);
   }
 
   /** The wind right now, gusts included. */
@@ -137,11 +169,7 @@ class Weather {
 
     // Lightning, now and then, in a storm.
     this.flash = Math.max(0, this.flash - dt * 2.5);
-    if (this.storm && this.rain > 0.5 && Math.random() < dt * 0.09) {
-      this.flash = 1;
-      this.boltX = 10 + Math.random() * (COLS - 20);
-      audio.sfx('storm');
-    }
+    if (this.storm && this.rain > 0.5 && Math.random() < dt * 0.09) this.bolt(this.base.far ? 1 : Math.random());
 
     // Rain.
     const w = this.gusting;
@@ -230,9 +258,11 @@ class Weather {
     const drift = this.t * (1.2 + this.wind * 5) + cam * 0.5;
     for (let y = Math.max(0, y0); y < Math.min(ROWS, y1); y++) {
       const low = 0.4 + 0.8 * ((y - y0) / Math.max(1, y1 - y0));
+      noiseRow(BANKS, y / 5, 61, 14, drift);
+      noiseRow(WISPS, y / 3, 62, 6, drift * 0.6);
       for (let x = 0; x < COLS; x++) {
         // Smooth drifting banks, printed as an even grain so it reads as haze, not blocks or stripes.
-        const n = vnoise((x + drift) / 14, y / 5, 61) * 0.65 + vnoise((x + drift * 0.6) / 6, y / 3, 62) * 0.35;
+        const n = BANKS[x] * 0.65 + WISPS[x] * 0.35;
         const d = Math.max(0, Math.min(1, (this.fog * low * 1.5 - n * 0.6) * 1.6));
         if (d <= 0.02) continue;
         const i = y * COLS + x;
@@ -267,8 +297,9 @@ class Weather {
     if (this.fog > 0.15) {
       const drift = this.t * (2 + this.wind * 8);
       for (let y = y0 + 6; y < y1; y += 3) {
+        noiseRow(WISPS, y / 2, 71, 7, drift, y * 7);
         for (let x = 0; x < x1; x++) {
-          const n = vnoise((x + drift + y * 7) / 7, y / 2, 71);
+          const n = WISPS[x];
           if (n < this.fog * 0.22 && bayerAt(x, y) < 0.5) s.set(x, y, n < this.fog * 0.1 ? '~' : '-', INK.dust);
         }
       }

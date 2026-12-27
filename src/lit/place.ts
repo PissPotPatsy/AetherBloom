@@ -34,14 +34,15 @@ export interface Place {
 export const GROUND = { setts: 0, earth: 1, boards: 2, water: 3, drift: 4, flags: 5 } as const;
 
 function rng(seed: number): () => number {
-  let s = (seed * 2654435761) >>> 0 || 1;
+  // (Kept in an array of its own: a hillside asks for a hundred thousand of these, and a loose number this big is rubbish each time.)
+  const at = new Int32Array([(seed * 2654435761) >>> 0 || 1]);
   return () => {
+    let s = at[0];
     s ^= s << 13;
-    s >>>= 0;
     s ^= s >>> 17;
     s ^= s << 5;
-    s >>>= 0;
-    return s / 4294967296;
+    at[0] = s;
+    return (s >>> 0) / 4294967296;
   };
 }
 
@@ -129,7 +130,10 @@ export function buildPlace(o: PlaceIn): Place {
   const top = CAM.h + (CAM.hz - 27) * m;
   const bot = 0;
   if (!o.indoor) {
-    const q = [[-W, bot, 0, 1], [W, bot, 1, 1], [W, top, 1, 0], [-W, top, 0, 0]].map(([x, y, u, v]) => mesh.vert([x, y, Z], [0, 0, 1], u, v, [1, 1, 1], 0, MAT.matte, 1, 1, 0));
+    // (Wider and taller than a fight ever shows: a picture on a page may look at any part of it.)
+    const up = top + 330 * m;
+    const over = up / top;
+    const q = [[-W * 1.24, bot, -0.12, 1], [W * 1.24, bot, 1.12, 1], [W * 1.24, up, 1.12, 1 - over], [-W * 1.24, up, -0.12, 1 - over]].map(([x, y, u, v]) => mesh.vert([x, y, Z], [0, 0, 1], u, v, [1, 1, 1], 0, MAT.matte, 1, 1, 0));
     mesh.tri(q[0], q[1], q[2]);
     mesh.tri(q[0], q[2], q[3]);
   }
@@ -355,15 +359,25 @@ export function buildPlace(o: PlaceIn): Place {
   }
 
   // What grows. Thick behind the fighters, thin among them, and a few stalks close to whoever is watching.
-  const blades: number[] = [];
   const gr = kit.grass;
+  const n = gr ? Math.min(17000, Math.round(gr.n * 150)) : 0;
+  const blades = new Float32Array(gr ? (n + 260) * 8 : 0);
+  let nb = 0;
   if (gr) {
     const put = (x: number, z: number, hk: number): void => {
       const c = mul(mixc(gr.a, gr.b, r()), (0.55 + r() * 0.75) * dim);
       const reed = r() < (gr.reed ?? 0) ? 1 : 0;
-      blades.push(x, z, gr.h * hk * (0.55 + r() * 0.8) * (1 + reed * 0.35), r(), ...(reed && r() > 0.5 ? mixc(c, C.brass, 0.5) : c), reed);
+      blades[nb] = x;
+      blades[nb + 1] = z;
+      blades[nb + 2] = gr.h * hk * (0.55 + r() * 0.8) * (1 + reed * 0.35);
+      blades[nb + 3] = r();
+      const q = reed && r() > 0.5 ? mixc(c, C.brass, 0.5) : c;
+      blades[nb + 4] = q[0];
+      blades[nb + 5] = q[1];
+      blades[nb + 6] = q[2];
+      blades[nb + 7] = reed;
+      nb += 8;
     };
-    const n = Math.min(17000, Math.round(gr.n * 150));
     for (let i = 0; i < n; i++) {
       const v = r();
       const z = 1.1 - v ** 1.35 * 15;
@@ -378,7 +392,7 @@ export function buildPlace(o: PlaceIn): Place {
     if (!gr.back && gr.n > 40) for (let i = 0; i < 260; i++) put((r() * 2 - 1) * 5.6, 1.9 + r() * 1.3, 0.75);
   }
   lamps.push(...lights.map((l) => ({ ...l, seed: 1 })));
-  return { mesh, grass: new Float32Array(blades), ground: { ...kit.ground, wet: Math.min(1, kit.ground.wet + o.rain * 0.45) }, air, lamps, moon };
+  return { mesh, grass: blades.slice(0, nb), ground: { ...kit.ground, wet: Math.min(1, kit.ground.wet + o.rain * 0.45) }, air, lamps, moon };
 }
 
 // ---------------------------------------------------------------- what a place is for

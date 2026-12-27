@@ -1,7 +1,7 @@
 import { UNDER_PACKS, packSize } from './waters';
 import { COLS, INK, Screen, toScript } from './render';
 import { audio } from './audio';
-import { NARRATOR, personaOf } from './personality';
+import { personaOf, voiceOfSpeaker } from './personality';
 import { NAMES, count, drawLedger, fateOf, held, knows, learn, sayable, setFate } from './ledger';
 
 /**
@@ -96,7 +96,7 @@ const OIL = new Set(['o', 'p', 'q', 'r']);
 const TAG_OF: Record<string, string> = { a: 'ellis', b: 'hask', c: 'pip', d: 'dace', e: 'tobin', f: 'corin', g: 'marren', h: 'crane' };
 
 /** Where you are, by the part of the tunnels. */
-function zoneOf(x: number, y: number): string {
+export function zoneOf(x: number, y: number): string {
   if (x <= 13) return 'THE STAIR';
   if (y <= 3 && x >= 26 && x <= 36) return "TOBIN'S ROOM";
   if (x <= 44) return 'THE FEEDS';
@@ -256,6 +256,13 @@ export class Explore {
     return !this.busy && this.nextToLitLamp();
   }
 
+  /** What is underfoot: the sea, over all of it; else stone, and wet where the channel, the cistern or the drain is beside her. */
+  get floor(): 'shallow' | 'wet' | 'stone' {
+    if (this.state === 'drowned') return 'shallow';
+    const near = [[0, -1], [0, 1], [-1, 0], [1, 0]].some(([dx, dy]) => this.grid[this.y + dy]?.[this.x + dx] === '~');
+    return near || zoneOf(this.x, this.y) === 'THE LETTING DRAIN' ? 'wet' : 'stone';
+  }
+
   get placeName(): string {
     return this.state === 'drowned' ? 'UNDER-VELL, DROWNED' : 'UNDER-VELL';
   }
@@ -389,10 +396,12 @@ export class Explore {
       }
       return;
     }
+    // Something is about to happen (a second key in the same frame): it is not hers to act yet.
+    if (head) return;
     if (k === 'ledger') {
       this.ledgerOpen = true;
       this.ledgerSel = 0;
-      audio.sfx('confirm');
+      audio.sfx('load');
       return;
     }
     if (k === 'confirm') this.interact();
@@ -414,7 +423,7 @@ export class Explore {
       const before = Math.floor(this.reveal);
       const who = personaOf(head.who);
       this.reveal = Math.min(head.text.length, this.reveal + dt * 60 * (who?.pace ?? 1));
-      if (Math.floor(this.reveal) > before && head.text[before] !== ' ') audio.voice(who?.voice ?? NARRATOR);
+      if (Math.floor(this.reveal) > before && head.text[before] !== ' ') audio.voice(voiceOfSpeaker(head.who));
     }
     if (this.move < 1) {
       this.move = Math.min(1, this.move + dt / (this.state === 'drowned' ? 0.2 : 0.11));
@@ -459,7 +468,8 @@ export class Explore {
   }
 
   private stepped(): void {
-    audio.sfx('step');
+    audio.surface = this.floor;
+    audio.step(Math.min(1, this.company?.length ?? 1));
     const names = held().length;
     this.oil = Math.max(0, this.oil - 0.22 * (1 + names * 0.1));
     if (this.oil <= 0 && !this.flags.has('saidDry')) {
@@ -474,7 +484,7 @@ export class Explore {
       this.grid[this.y][this.x] = '.';
       this.flags.add(`took:${ch}`);
       this.oil = Math.min(100, this.oil + 35);
-      audio.sfx('heal');
+      audio.sfx('oil');
       this.say(undefined, this.state === 'drowned' ? 'A guild flask, still stoppered. Oil keeps under water. Sera fills the lantern.' : 'A guild flask, half full, left on a ledge for whoever came next. Sera fills the lantern.');
       return;
     }
@@ -605,7 +615,7 @@ export class Explore {
     this.say(undefined, d.tag);
     const first = learn(id);
     if (first) {
-      this.act(() => audio.sfx('name'));
+      this.act(() => audio.sfx('nameRead'));
       if (!drowned) this.tagTalk(id);
       this.say(undefined, `${d.name} is in the ledger, held.`);
     } else this.say(undefined, `${d.name}. ${fateOf(id) === 'let' ? 'Let go, at the drain.' : 'Already in the ledger.'}`);
@@ -712,11 +722,11 @@ export class Explore {
     if (lit) {
       const id = [...this.flags].find((f) => f.startsWith(`wayname:${ch}:`))?.split(':')[2];
       const who = id ? NAMES[id]?.name : undefined;
-      this.say(undefined, `${this.state === 'drowned' ? 'Still burning, under the sea. A name keeps a lamp lit wherever it is.' : 'The lamp burns'}${who ? ` with ${who}’s name cut into its post` : ''}. The lantern is filled from it. (X: you can save here.)`);
+      this.say(undefined, `${this.state === 'drowned' ? `Still burning, under the sea${who ? `, with ${who}’s name cut into its post` : ''}. A name keeps a lamp lit wherever it is` : `The lamp burns${who ? ` with ${who}’s name cut into its post` : ''}`}. The lantern is filled from it. (X: you can save here.)`);
       this.act(() => {
         this.oil = 100;
         this.safe = { x: this.x, y: this.y };
-        audio.sfx('heal');
+        audio.sfx('rest');
       });
       return;
     }
@@ -737,7 +747,7 @@ export class Explore {
       this.oil = 100;
       this.safe = { x: this.x, y: this.y };
       this.lightDirty = true;
-      audio.sfx('save');
+      audio.sfx('nameKept');
       this.say('SERA', `${NAMES[id].name}. Stay lit.`);
       this.say(undefined, `The knife goes in easily, as if the post was waiting. The lamp takes. ${NAMES[id].name} is kept in it now, and out of the lantern. (X: you can save here.)`);
       if (id === 'dace') this.say('BRYN', 'He’d have complained about the price of the oil.');
@@ -781,7 +791,7 @@ export class Explore {
     this.flags.add('door');
     this.grid[8][80] = '.';
     this.lightDirty = true;
-    audio.sfx('confirm');
+    audio.sfx('ironDoor');
   }
 
   private corin(): void {
@@ -825,12 +835,12 @@ export class Explore {
     this.ask('SERA', 'Let a name go?', [...opts, 'Not now'], (i) => {
       if (i >= opts.length) return;
       const id = names[i];
+      this.act(() => audio.sfx('nameLet'));
       this.say(undefined, `Sera says it once, clearly, and opens her hand over the water. A small light goes down through the grating and is gone.`);
       this.act(() => {
         setFate(id, 'let');
         this.oil = Math.min(100, this.oil + 15);
         this.lightDirty = true;
-        audio.sfx('lampOut');
       });
       const lines: Record<string, Array<[string, string]>> = {
         dace: [['SERA', 'Go on, Dace. Run.']],
@@ -871,7 +881,7 @@ export class Explore {
     this.say('HESPER VANE', 'Hesper Vane. Somebody should know it, for when I’m wax. The guild’s all wax now, upstairs. They kept walking their rounds.');
     this.act(() => {
       learn('hesper');
-      audio.sfx('name');
+      audio.sfx('nameRead');
     });
     this.say(undefined, 'Hesper Vane is in the ledger, held.');
     this.say('SERA', 'The lines. You never cut them.');
@@ -901,13 +911,13 @@ export class Explore {
       this.say('HESPER VANE', 'Tobin. It was Tobin.');
       this.say(undefined, 'It is the first time she has said it aloud in eleven years. It comes out quite ordinary.');
     }
+    this.act(() => audio.scene('linesCut'));
     this.say(undefined, 'She turns the wheel all the way round. Down the Gallery the lamps go out one by one, very gently, the way you close doors in a house where people are sleeping.');
     this.act(() => {
       this.flags.add('cut');
       this.story.add('under:let');
       this.story.delete('under:held');
       this.lightDirty = true;
-      audio.sfx('lampOut');
     });
     this.say(undefined, 'Then, through every grating, the street lamps of the poor quarter take the oil and flare, one after another, all the way up the hill.');
     this.say('BRYN', 'Would you look at that.');
@@ -920,6 +930,7 @@ export class Explore {
   private keepLines(): void {
     this.say('SERA', 'Keep them lit. They aren’t mine to cut.');
     this.say('HESPER VANE', 'No. They aren’t.');
+    this.act(() => audio.sfx('valve'));
     this.say(undefined, 'She goes back to the wheel. A quarter turn, a line in the book, another quarter turn.');
     this.say('HESPER VANE', 'If you pass his room on the way out, trim the wick. Just a little. He never liked it smoking.');
     this.act(() => {
@@ -973,11 +984,17 @@ export class Explore {
         this.say('HESPER VANE', '…Tobin?');
         this.say(undefined, 'Her hands stop. For a moment there is a face in the wax, listening very hard to something a long way off.');
         this.say('HESPER VANE', 'Oh. He isn’t down here, is he. He never was.');
-        this.act(() => setFate('tobin', 'given'));
+        this.act(() => {
+          setFate('tobin', 'given');
+          audio.sfx('nameGiven');
+        });
       } else {
         this.say('SERA', 'Hesper Vane.');
         this.say('HESPER VANE', 'Somebody… knew it.');
-        this.act(() => setFate('hesper', 'given'));
+        this.act(() => {
+          setFate('hesper', 'given');
+          audio.sfx('nameGiven');
+        });
       }
       this.say(undefined, 'She lets go of the wheel. Along the drowned Gallery the last lamps go out, gently, one by one, and the water is only water.');
       this.say('SERA', 'It isn’t too late. It’s only later.');

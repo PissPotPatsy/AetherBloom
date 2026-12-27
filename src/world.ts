@@ -375,8 +375,8 @@ export const INDOORS = ['hall', 'tollhouse', 'lanternroom', 'clock', 'court', 'c
  */
 export function climateOf(cell: Cell, story: StoryWeather): WeatherSet {
   const base = PRESETS[story];
-  // Indoors: the weather is on the windows, not on you.
-  if (cell.landmark && INDOORS.includes(cell.landmark)) return { wind: 0, rain: 0, fog: 0, storm: false };
+  // Indoors: the weather is on the windows, not on you. (Under the sea there is no indoors: over it, the Quiet is out in the rain.)
+  if (cell.landmark && INDOORS.includes(cell.landmark) && cell.terrain !== 'shallows') return { wind: 0, rain: 0, fog: 0, storm: false };
   const local = { ...base };
   switch (cell.terrain) {
     case 'quay':

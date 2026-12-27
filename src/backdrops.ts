@@ -1,5 +1,5 @@
 import { openSky } from './lit/stage';
-import { COLS, INK, ROWS, Screen, bayerAt, grainAt, toScript } from './render';
+import { COLS, INK, ROWS, Screen, bayerAt, glyphIndex, grainAt, toScript } from './render';
 import { fine, paintMoon } from './fine';
 import { Cell, Region, Terrain } from './world';
 import { WeatherSet, weather } from './weather';
@@ -45,6 +45,38 @@ const F = (s: Screen, x: number, y: number, w: number, hh: number, ink: number):
 
 /** A horizon profile: rolling ground, seeded. */
 // ------------------------------------------------------------------ sky
+
+/** The sky's bands of colour, which do not move: worked out once for each light and side of the sky. */
+const skies = new Map<string, Uint8Array>();
+function skyBands(key: string, bands: Array<[number, number, number, number]>, most: number): Uint8Array {
+  let sky = skies.get(key);
+  if (sky) return sky;
+  sky = new Uint8Array(HZ * COLS);
+  for (const [y0, y1, a, b] of bands) {
+    for (let y = y0; y < y1; y++) {
+      // Flat at either end of each band, dithered only through the middle of it.
+      const p = Math.max(0, Math.min(1, ((y - y0) / Math.max(1, y1 - y0) - 0.3) / 0.4));
+      for (let x = 0; x < COLS; x++) sky[y * COLS + x] = bayerAt(x, y) < p * most ? b : a;
+    }
+  }
+  sky = sky.slice(3 * COLS);
+  skies.set(key, sky);
+  return sky;
+}
+
+/** The parts of the cloud's shape that stay put, for the cell it was last asked for. */
+const cloudShape = { seed: NaN, a: new Float64Array(HZ * COLS), b: new Float64Array(HZ * COLS), across: new Float64Array(COLS) };
+function cloudFor(seed: number): typeof cloudShape {
+  if (cloudShape.seed !== seed) {
+    cloudShape.seed = seed;
+    for (let y = 3; y < HZ; y++)
+      for (let x = 0; x < COLS; x++) {
+        cloudShape.a[y * COLS + x] = Math.sin(y * 0.83 + x * 0.019);
+        cloudShape.b[y * COLS + x] = Math.sin(x * 0.023 - y * 0.31 + seed * 0.7);
+      }
+  }
+  return cloudShape;
+}
 
 function drawSky(s: Screen, v: Vista, t: number, eye = HZ): void {
   const { cell } = v;
@@ -93,22 +125,24 @@ function drawSky(s: Screen, v: Vista, t: number, eye = HZ): void {
       [14, HZ, INK.bone, INK.paper],
     ],
   };
-  for (const [y0, y1, a, b] of bands[v.light]) {
-    for (let y = y0; y < y1; y++) {
-      // Flat at either end of each band, dithered only through the middle of it.
-      const p = Math.max(0, Math.min(1, ((y - y0) / Math.max(1, y1 - y0) - 0.3) / 0.4));
-      for (let x = 0; x < COLS; x++) s.bg[y * COLS + x] = bayerAt(x, y) < (v.light === 'night' ? p * 0.6 : p) ? b : a;
-    }
-  }
+  s.bg.set(skyBands(`${v.light}${warm < 0.35 ? '' : ' warm'}`, bands[v.light], v.light === 'night' ? 0.6 : 1), 3 * COLS);
   // Overcast: the cloud comes down over everything; by day it greys the whole sky.
   if (cloud > 0.25) {
     const top = v.light === 'day' ? INK.dust : INK.slate;
     const under = v.light === 'day' ? INK.frost : INK.panel;
+    const { a, b, across } = cloudFor(cell.seed);
+    for (let x = 0; x < COLS; x++) across[x] = Math.sin(x * 0.071 + t * 0.12 + cell.seed);
+    const drift = Math.floor(t * 1.5);
     for (let y = 3; y < HZ - 4; y++) {
+      const high = cloud * (1 - (y - 3) / (HZ - 3));
+      // The cloud's grain is four cells wide.
+      let g = grainAt(Math.floor(drift / 4), y);
       for (let x = 0; x < COLS; x++) {
-        const n = (Math.sin(x * 0.071 + t * 0.12 + cell.seed) * Math.sin(y * 0.83 + x * 0.019) + Math.sin(x * 0.023 - y * 0.31 + cell.seed * 0.7)) * 0.25 + 0.5;
-        const k = cloud * (1 - (y - 3) / (HZ - 3)) * (0.6 + n * 0.5);
-        if (grainAt(Math.floor((x + Math.floor(t * 1.5)) / 4), y) < k) s.bg[y * COLS + x] = k > 0.55 ? top : under;
+        const i = y * COLS + x;
+        if (((x + drift) & 3) === 0) g = grainAt(Math.floor((x + drift) / 4), y);
+        const n = (across[x] * a[i] + b[i]) * 0.25 + 0.5;
+        const k = high * (0.6 + n * 0.5);
+        if (g < k) s.bg[i] = k > 0.55 ? top : under;
       }
     }
   }
@@ -447,15 +481,33 @@ function drawNave(s: Screen, v: Vista, t: number): void {
 
 // ------------------------------------------------------------------ the ground
 
-function water(s: Screen, v: Vista, t: number, y0: number, ink: number, glint: number): void {
-  for (let y = y0; y < ROWS; y++) {
-    const k = y - y0;
+/** The dark of the water with a grain of a second ink in it: the same every frame, so kept for each ink. */
+const waters = new Map<number, Uint8Array>();
+const RIPPLE_S = Float64Array.from({ length: COLS }, (_, x) => Math.sin(x * 0.7));
+const RIPPLE_C = Float64Array.from({ length: COLS }, (_, x) => Math.cos(x * 0.7));
+function water(s: Screen, v: Vista, t: number, ink: number, glint: number): void {
+  let dark = waters.get(ink);
+  if (!dark) {
+    dark = new Uint8Array((ROWS - HZ) * COLS);
+    for (let y = HZ; y < ROWS; y++) for (let x = 0; x < COLS; x++) dark[(y - HZ) * COLS + x] = grainAt(x, y) < 0.04 + (y - HZ) * 0.012 ? ink : INK.ink;
+    waters.set(ink, dark);
+  }
+  s.bg.set(dark, HZ * COLS);
+  for (let y = HZ + 1; y < ROWS; y += 2) {
+    // A cell glints where sin(x * 0.7 + y + run + seed) is over 0.86. A seed runs to a thousand million, and the sine of
+    // one is slow to take, so it is taken once a row and turned from cell to cell; only a near thing is asked outright.
+    const run = t * (1.2 + (y - HZ) * 0.2);
+    const sin = Math.sin(y + run + v.cell.seed);
+    const cos = Math.cos(y + run + v.cell.seed);
     for (let x = 0; x < COLS; x++) {
-      s.bg[y * COLS + x] = grainAt(x, y) < 0.04 + k * 0.012 ? ink : INK.ink;
-      if (k % 2 === 1 && Math.sin(x * 0.7 + y + t * (1.2 + k * 0.2) + v.cell.seed) > 0.86) W(s, x, y, '~', glint);
+      const near = sin * RIPPLE_C[x] + cos * RIPPLE_S[x];
+      if (near > 0.8601 || (near > 0.8599 && Math.sin(x * 0.7 + y + run + v.cell.seed) > 0.86)) W(s, x, y, '~', glint);
     }
   }
 }
+
+/** Dry ground, which is the same every frame of a fight: the last one laid, and the marks on it. */
+const dry = { key: '', bg: new Uint8Array((ROWS - HZ) * COLS), at: new Int32Array((ROWS - HZ) * COLS), g: new Uint16Array((ROWS - HZ) * COLS), fg: new Uint8Array((ROWS - HZ) * COLS), n: 0 };
 
 function drawGround(s: Screen, v: Vista, t: number): void {
   const tr = v.cell.terrain;
@@ -473,7 +525,7 @@ function drawGround(s: Screen, v: Vista, t: number): void {
     case 'cathedral':
     case 'island':
     case 'reef':
-      water(s, v, t, HZ, tr === 'glasscanal' || tr === 'reef' ? INK.lilac : tr === 'cathedral' ? INK.panel : INK.slate, tr === 'reef' ? INK.frost : INK.teal);
+      water(s, v, t, tr === 'glasscanal' || tr === 'reef' ? INK.lilac : tr === 'cathedral' ? INK.panel : INK.slate, tr === 'reef' ? INK.frost : INK.teal);
       if (tr === 'marsh') for (let x = 0; x < COLS; x++) if (h(seed, 900 + x) > 0.7) W(s, x, HZ + 1 + Math.floor(h(seed, 950 + x) * 4), '|', INK.sage);
       if (tr === 'cathedral') for (let i = 0; i < 6; i++) for (let c = 0; c < 12; c++) W(s, 4 + i * 16 + c, HZ + 2 + (i % 2), c === 0 || c === 11 ? '|' : '_', INK.brass);
       break;
@@ -508,16 +560,35 @@ function drawGround(s: Screen, v: Vista, t: number): void {
         hamlet: [v.light === 'day' ? INK.sage : INK.panel, INK.brass, '.,'],
         shore: [v.light === 'day' ? INK.brass : INK.slate, INK.bone, '.~'],
       };
-      const [bg, fg, chs] = ground[tr] ?? [INK.panel, INK.slate, '.'];
-      for (let y = HZ; y < ROWS; y++) {
-        for (let x = 0; x < COLS; x++) {
-          // A light grain of a second ink, thickening a little toward the front: soil, not a checkerboard.
-          s.bg[y * COLS + x] = grainAt(x, y) < 0.05 + (y - HZ) * 0.012 ? (fg === INK.sage ? INK.teal : bg === INK.panel ? INK.ink : INK.slate) : bg;
-          const k = h(seed, x * 64 + y);
-          if (k > 0.9) W(s, x, y, chs[Math.floor(k * 100) % chs.length], fg);
-          // Rain stands in puddles on hard ground and reflects the light.
-          if (wet && (tr === 'street' || tr === 'road' || tr === 'saltpan') && k < 0.07) W(s, x, y, '~', INK.frost, INK.slate);
+      const key = `${tr} ${v.light} ${seed} ${wet}`;
+      if (dry.key !== key) {
+        dry.key = key;
+        dry.n = 0;
+        const [bg, fg, chs] = ground[tr] ?? [INK.panel, INK.slate, '.'];
+        const mark = (i: number, ch: string, ink: number): void => {
+          dry.at[dry.n] = HZ * COLS + i;
+          dry.g[dry.n] = glyphIndex(ch);
+          dry.fg[dry.n++] = ink;
+        };
+        for (let y = HZ; y < ROWS; y++) {
+          for (let x = 0; x < COLS; x++) {
+            const i = (y - HZ) * COLS + x;
+            // A light grain of a second ink, thickening a little toward the front: soil, not a checkerboard.
+            dry.bg[i] = grainAt(x, y) < 0.05 + (y - HZ) * 0.012 ? (fg === INK.sage ? INK.teal : bg === INK.panel ? INK.ink : INK.slate) : bg;
+            const k = h(seed, x * 64 + y);
+            if (k > 0.9) mark(i, chs[Math.floor(k * 100) % chs.length], fg);
+            // Rain stands in puddles on hard ground and reflects the light.
+            if (wet && (tr === 'street' || tr === 'road' || tr === 'saltpan') && k < 0.07) {
+              mark(i, '~', INK.frost);
+              dry.bg[i] = INK.slate;
+            }
+          }
         }
+      }
+      s.bg.set(dry.bg, HZ * COLS);
+      for (let k = 0; k < dry.n; k++) {
+        s.g[dry.at[k]] = dry.g[k];
+        s.fg[dry.at[k]] = dry.fg[k];
       }
     }
   }

@@ -1,6 +1,5 @@
 import { Battle, hasStatus, Unit, weighing, weightMult } from './game';
 import { gaps, inv } from './shop';
-import { held } from './ledger';
 import { COLS, INK, ROWS, Screen } from './render';
 import { STATUS_INK, STATUS_LABEL, UNMADE_INK } from './data';
 import { BOSSES } from './bosses';
@@ -73,16 +72,18 @@ export function drawPartyWindow(s: Screen, battle: Battle, t: number): void {
     const hpInk = dead ? INK.dust : ratio < 0.3 ? INK.ember : ratio < 0.6 ? INK.brass : INK.sage;
     s.bar(50, y, 11, ratio, hpInk, INK.dust);
     s.text(62, y, `${String(u.hp).padStart(2, ' ')}/${u.def.stats.hp}`, ratio < 0.3 ? INK.ember : INK.ink);
-    s.text(74, y, `MP ${u.mp}/${u.def.stats.mp}`, u.mp < 8 ? INK.ember : INK.slate);
+    const mp = `MP ${u.mp}/${u.def.stats.mp}`;
+    s.text(74, y, mp, u.mp < 8 ? INK.ember : INK.slate);
+    // (Past a hundred the count is wider, and what is on them starts after it.)
+    let sx = Math.max(83, 75 + mp.length);
     if (dead) {
-      s.text(83, y, 'DOWN', INK.dust);
+      s.text(sx, y, 'DOWN', INK.dust);
     } else {
-      let sx = 83;
       for (const st of u.statuses.slice(0, 5)) {
         s.set(sx, y, STATUS_LABEL[st.kind], STATUS_INK[st.kind]);
         sx += 2;
       }
-      for (let k = 0; k < u.unmade; k++) {
+      for (let k = 0; k < u.unmade && sx < 96; k++) {
         s.set(sx, y, 'U', UNMADE_INK);
         sx += 1;
       }
@@ -107,11 +108,17 @@ export function drawPartyWindow(s: Screen, battle: Battle, t: number): void {
     let x = 42;
     s.text(x, 52, 'WAITING', INK.dust);
     x += 9;
-    for (const u of waiting) {
-      const label = u.hp > 0 ? `${u.def.short} ${u.hp}/${u.def.stats.hp}` : `${u.def.short} DOWN`;
-      s.text(x, 52, label, u.hp > 0 ? INK.slate : INK.dust);
-      x += label.length + 3;
+    let labels = waiting.map((u) => (u.hp > 0 ? `${u.def.short} ${u.hp}/${u.def.stats.hp}` : `${u.def.short} DOWN`));
+    let gap = 3;
+    // Four waiting do not fit with what each of them could have: then only what they have.
+    if (x + labels.join('   ').length > 96) {
+      labels = waiting.map((u) => `${u.def.short} ${u.hp > 0 ? u.hp : 'DOWN'}`);
+      gap = 2;
     }
+    waiting.forEach((u, i) => {
+      s.text(x, 52, labels[i], u.hp > 0 ? INK.slate : INK.dust);
+      x += labels[i].length + gap;
+    });
   }
   s.hline(42, 53, 53, '-', INK.slate);
   if (weightMult() < 1) s.text(42, 54, `THE WEIGHT: ${weighing()} names held. Everyone moves slower.`, INK.plum);
@@ -175,8 +182,8 @@ export function drawCommandWindow(s: Screen, battle: Battle, hud: HudState, t: n
     s.text(3, 42, battle.active?.side === 'party' ? `${battle.active.def.name} acts.` : 'The dark takes its turn.', INK.ink);
     s.text(3, 45, 'The company is fighting', INK.slate);
     s.text(3, 46, 'on its own.', INK.slate);
-    s.text(3, 49, 'Z as a blow lands: guard.', INK.slate);
-    s.text(3, 52, 'Q or tap AUTO to take over.', Math.sin(t * 3) > -0.3 ? INK.brass : INK.dust);
+    s.text(3, 49, `${touchMenu.on ? 'Touch' : 'Z'} as a blow lands: guard.`, INK.slate);
+    s.text(3, 52, touchMenu.on ? 'Tap AUTO to take over.' : 'Q or tap AUTO to take over.', Math.sin(t * 3) > -0.3 ? INK.brass : INK.dust);
     commandHits.push({ x0: 1, x1: 37, y0: 38, y1: 57, idx: -2, ok: true });
     return;
   }
@@ -184,8 +191,8 @@ export function drawCommandWindow(s: Screen, battle: Battle, hud: HudState, t: n
     s.text(3, 42, 'The dark takes its turn.', INK.slate);
     s.text(3, 44, battle.active && battle.active.hp > 0 ? battle.active.def.name : 'The veil moves.', INK.ink);
     s.text(3, 47, 'Watch for the tell.', INK.dust);
-    s.text(3, 49, 'Z as it lands: guard.', INK.slate);
-    s.text(3, 55, 'C  codex     F  stillness', INK.dust);
+    s.text(3, 49, `${touchMenu.on ? 'Touch' : 'Z'} as it lands: guard.`, INK.slate);
+    if (!touchMenu.on) s.text(3, 55, 'C  codex     F  stillness', INK.dust);
     return;
   }
   const y0 = 42;
@@ -236,9 +243,13 @@ export function drawCommandWindow(s: Screen, battle: Battle, hud: HudState, t: n
       const selected = idx === hud.sel;
       s.fill(x0, y - 1, 16, 3, selected ? INK.ink : INK.bone);
       const ink = !row.ok ? INK.dust : selected ? INK.paper : idx < 0 ? INK.brass : INK.ink;
-      const room = row.note ? 11 : 15;
-      s.text(x0 + 1, y, row.label.slice(0, room), ink);
-      if (row.note) s.text(x0 + 15 - Math.min(3, row.note.length), y, row.note.slice(0, 3), row.ok ? (selected ? INK.bone : INK.slate) : INK.dust);
+      // A long name goes over two or three lines of its tile. Its cost is beside the first; a longer note (health, `burnt`) is at the foot.
+      const note = row.note ?? '';
+      const foot = note.length > 3;
+      const lines = tileLines(row.label, note && !foot ? 13 - note.length : 15, foot ? 14 - note.length : 15);
+      const top = lines.length > 2 ? y - 1 : y;
+      lines.forEach((line, k) => s.text(x0 + 1, top + k, line, ink));
+      if (note) s.text(x0 + 15 - note.length, foot ? y + 1 : top, note, row.ok ? (selected ? INK.bone : INK.slate) : INK.dust);
       commandHits.push({ x0: x0 - 1, x1: x0 + 16, y0: y - 2, y1: y + 1, idx, ok: row.ok });
     });
     s.text(3, 56, 'touch to choose', INK.dust);
@@ -246,8 +257,8 @@ export function drawCommandWindow(s: Screen, battle: Battle, hud: HudState, t: n
   }
 
   if (hud.menu !== 'target') {
-    // A long list (a full pack) is set tighter so it fits the window.
-    const step = rows.length > 5 ? 1 : 2;
+    // A long list (a full pack) is set tighter so it fits the window, and leaves room to say what the choice does.
+    const step = rows.length > 4 ? 1 : 2;
     // A long list (a hero with many skills) scrolls: eight rows at a time, following the choice.
     const first = rows.length > 8 ? Math.max(0, Math.min(hud.sel - 6, rows.length - 8)) : 0;
     if (first > 0) s.text(33, y0 - 1, '^', INK.gold);
@@ -275,17 +286,36 @@ export function drawCommandWindow(s: Screen, battle: Battle, hud: HudState, t: n
     s.text(5, 47, affinityNote(u), INK.plum);
     if (u.side === 'foes') s.text(5, 49, battle.lit(u) ? 'IN THE LIGHT' : 'IN THE DARK · may miss', battle.lit(u) ? INK.brass : INK.dust);
     // What is being aimed, so it can be read before it is let go.
-    if (hud.hint && hud.hint !== 'Choose a target.') s.wrap(hud.hint, 33).slice(0, 3).forEach((line, i) => s.text(3, 51 + i, line, INK.slate));
+    if (hud.hint && hud.hint !== 'Choose a target.') {
+      const lines = s.wrap(hud.hint, 33).slice(0, 5);
+      lines.forEach((line, i) => s.text(3, (lines.length > 4 ? 50 : 51) + i, line, INK.slate));
+    }
   } else if (hud.hint && !touchMenu.on) {
     // Under the list: room for a longer account when the list is short or set tight.
-    const step = rows.length > 5 ? 1 : 2;
-    const top = Math.max(y0 + Math.min(8, rows.length) * step + 1, rows.length > 5 ? 0 : 51);
-    const gap = rows.length > 5 ? 1 : 2;
+    const step = rows.length > 4 ? 1 : 2;
+    const top = Math.max(y0 + Math.min(8, rows.length) * step + 1, rows.length > 4 ? 0 : 51);
+    const said = s.wrap(hud.hint, 32);
+    // On every other line where it fits so; on every line where it does not.
+    const gap = rows.length > 4 || said.length > Math.floor((54 - top) / 2) + 1 ? 1 : 2;
     const room = Math.max(1, Math.floor((54 - top) / gap) + 1);
-    const lines = s.wrap(hud.hint, 32).slice(0, Math.min(room, 6));
+    const lines = said.slice(0, Math.min(room, 6));
     lines.forEach((line, i) => s.text(3, top + i * gap, line, INK.slate));
   }
   s.text(3, 55, touchMenu.on && hud.menu === 'target' ? 'touch a target · touch here: back' : 'Z  confirm     X  back', INK.dust);
+}
+
+/** A tile's label in lines: the first as long as `first`, those after it as long as `rest`. */
+function tileLines(label: string, first: number, rest: number): string[] {
+  const out: string[] = [];
+  let line = '';
+  for (const word of label.split(' ')) {
+    if (line && line.length + 1 + word.length > (out.length ? rest : first)) {
+      out.push(line.trimEnd());
+      line = word;
+    } else line = line ? `${line} ${word}` : word;
+  }
+  if (line) out.push(line);
+  return out.slice(0, 3);
 }
 
 function affinityNote(u: Unit): string {
@@ -363,12 +393,15 @@ export function drawBossLabel(s: Screen, battle: Battle): void {
 
 export function drawFooter(s: Screen): void {
   s.fill(0, 58, 160, 2, INK.ink);
-  s.text(2, 59, 'ARROWS  move', INK.dust);
-  s.text(20, 59, 'Z  confirm', INK.dust);
-  s.text(34, 59, 'X  back', INK.dust);
-  s.text(45, 59, 'C  codex', INK.dust);
-  s.text(57, 59, 'F  stillness', INK.dust);
-  s.text(71, 59, 'E  expand', INK.dust);
+  // (On a phone there are no keys in a fight, only the page.)
+  if (!touchMenu.on) {
+    s.text(2, 59, 'ARROWS  move', INK.dust);
+    s.text(20, 59, 'Z  confirm', INK.dust);
+    s.text(34, 59, 'X  back', INK.dust);
+    s.text(45, 59, 'C  codex', INK.dust);
+    s.text(57, 59, 'F  stillness', INK.dust);
+    s.text(71, 59, 'E  expand', INK.dust);
+  }
   // One click: the company fights on its own.
   s.fill(autoHit.x0, 59, autoHit.x1 - autoHit.x0 + 1, 1, autoBattle.on ? INK.gold : INK.ink);
   s.text(autoHit.x0 + 1, 59, autoBattle.on ? 'Q  AUTO  ON' : 'Q  AUTO', autoBattle.on ? INK.ink : INK.brass);

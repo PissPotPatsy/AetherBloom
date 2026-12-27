@@ -1,7 +1,88 @@
 {
- "back": [
-  "back_1.ogg",
-  "back_2.ogg"
+ "air_baby": [
+  "air_baby_0.ogg"
+ ],
+ "air_bell": [
+  "air_bell_0.ogg",
+  "air_bell_1.ogg"
+ ],
+ "air_bird": [
+  "air_bird_0.ogg",
+  "air_bird_1.ogg"
+ ],
+ "air_breath": [
+  "air_breath_0.ogg",
+  "air_breath_1.ogg"
+ ],
+ "air_broom": [
+  "air_broom_0.ogg",
+  "air_broom_1.ogg"
+ ],
+ "air_chain": [
+  "air_chain_0.ogg",
+  "air_chain_1.ogg"
+ ],
+ "air_coin": [
+  "air_coin_0.ogg"
+ ],
+ "air_cough": [
+  "air_cough_0.ogg"
+ ],
+ "air_crow": [
+  "air_crow_0.ogg"
+ ],
+ "air_drip": [
+  "air_drip_0.ogg",
+  "air_drip_1.ogg",
+  "air_drip_2.ogg"
+ ],
+ "air_ember": [
+  "air_ember_0.ogg",
+  "air_ember_1.ogg"
+ ],
+ "air_four": [
+  "air_four_0.ogg"
+ ],
+ "air_glass": [
+  "air_glass_0.ogg",
+  "air_glass_1.ogg"
+ ],
+ "air_groan": [
+  "air_groan_0.ogg",
+  "air_groan_1.ogg"
+ ],
+ "air_gull": [
+  "air_gull_0.ogg"
+ ],
+ "air_knock": [
+  "air_knock_0.ogg",
+  "air_knock_1.ogg"
+ ],
+ "air_lid": [
+  "air_lid_0.ogg"
+ ],
+ "air_plank": [
+  "air_plank_0.ogg",
+  "air_plank_1.ogg",
+  "air_plank_2.ogg"
+ ],
+ "air_pump": [
+  "air_pump_0.ogg"
+ ],
+ "air_step": [
+  "air_step_0.ogg",
+  "air_step_1.ogg"
+ ],
+ "air_tick": [
+  "air_tick_0.ogg"
+ ],
+ "air_under": [
+  "air_under_0.ogg",
+  "air_under_1.ogg"
+ ],
+ "air_whisper": [
+  "air_whisper_0.ogg",
+  "air_whisper_1.ogg"
  ],
  "blade": [
   "blade_1.ogg",
@@ -22,14 +103,6 @@
   "cloth_2.ogg",
   "cloth_3.ogg",
   "cloth_4.ogg"
- ],
- "coins": [
-  "coins_1.ogg",
-  "coins_2.ogg"
- ],
- "confirm": [
-  "confirm_1.ogg",
-  "confirm_2.ogg"
  ],
  "crit_flesh": [
   "crit_flesh_1.ogg",
@@ -73,24 +146,35 @@
   "crit_wood_4.ogg",
   "crit_wood_5.ogg"
  ],
- "deny": [
-  "deny_1.ogg",
-  "deny_2.ogg"
+ "cry_1": [
+  "cry_1_1.ogg"
  ],
- "door": [
-  "door_1.ogg",
-  "door_2.ogg"
+ "cry_10": [
+  "cry_10_1.ogg"
  ],
- "doorShut": [
-  "doorShut_1.ogg",
-  "doorShut_2.ogg",
-  "doorShut_3.ogg",
-  "doorShut_4.ogg"
+ "cry_2": [
+  "cry_2_1.ogg"
  ],
- "draw": [
-  "draw_1.ogg",
-  "draw_2.ogg",
-  "draw_3.ogg"
+ "cry_3": [
+  "cry_3_1.ogg"
+ ],
+ "cry_4": [
+  "cry_4_1.ogg"
+ ],
+ "cry_5": [
+  "cry_5_1.ogg"
+ ],
+ "cry_6": [
+  "cry_6_1.ogg"
+ ],
+ "cry_7": [
+  "cry_7_1.ogg"
+ ],
+ "cry_8": [
+  "cry_8_1.ogg"
+ ],
+ "cry_9": [
+  "cry_9_1.ogg"
  ],
  "equip": [
   "equip_1.ogg",
@@ -100,6 +184,15 @@
   "equip_5.ogg",
   "equip_6.ogg",
   "equip_7.ogg"
+ ],
+ "foley_low": [
+  "foley_low.ogg"
+ ],
+ "foley_small": [
+  "foley_small.ogg"
+ ],
+ "foley_steps": [
+  "foley_steps.ogg"
  ],
  "hit_bell": [
   "hit_bell_1.ogg",
@@ -183,11 +276,191 @@
   "lantern_1.ogg",
   "lantern_2.ogg"
  ],
- "move": [
-  "move_1.ogg",
-  "move_2.ogg",
-  "move_3.ogg",
-  "move_4.ogg"
+ "lastbreath": [
+  "lastbreath_1.ogg"
+ ],
+ "m_bite": [
+  "m_bite_1.ogg",
+  "m_bite_2.ogg",
+  "m_bite_3.ogg"
+ ],
+ "m_brick": [
+  "m_brick_1.ogg"
+ ],
+ "m_bronze": [
+  "m_bronze_1.ogg"
+ ],
+ "m_chain": [
+  "m_chain_1.ogg"
+ ],
+ "m_chant": [
+  "m_chant_1.ogg"
+ ],
+ "m_choir": [
+  "m_choir_1.ogg",
+  "m_choir_2.ogg"
+ ],
+ "m_coal": [
+  "m_coal_1.ogg",
+  "m_coal_2.ogg"
+ ],
+ "m_cork": [
+  "m_cork_1.ogg"
+ ],
+ "m_cough": [
+  "m_cough_1.ogg",
+  "m_cough_2.ogg"
+ ],
+ "m_creak": [
+  "m_creak_1.ogg",
+  "m_creak_2.ogg"
+ ],
+ "m_cut": [
+  "m_cut_1.ogg",
+  "m_cut_2.ogg",
+  "m_cut_3.ogg"
+ ],
+ "m_drain": [
+  "m_drain_1.ogg",
+  "m_drain_2.ogg"
+ ],
+ "m_drop": [
+  "m_drop_1.ogg",
+  "m_drop_2.ogg"
+ ],
+ "m_drum": [
+  "m_drum_1.ogg"
+ ],
+ "m_fall": [
+  "m_fall_1.ogg",
+  "m_fall_2.ogg"
+ ],
+ "m_flame": [
+  "m_flame_1.ogg"
+ ],
+ "m_gong": [
+  "m_gong_1.ogg"
+ ],
+ "m_grit": [
+  "m_grit_1.ogg",
+  "m_grit_2.ogg"
+ ],
+ "m_groan": [
+  "m_groan_1.ogg",
+  "m_groan_2.ogg"
+ ],
+ "m_gulp": [
+  "m_gulp_1.ogg",
+  "m_gulp_2.ogg"
+ ],
+ "m_inhale": [
+  "m_inhale_1.ogg",
+  "m_inhale_2.ogg"
+ ],
+ "m_leaves": [
+  "m_leaves_1.ogg"
+ ],
+ "m_match": [
+  "m_match_1.ogg"
+ ],
+ "m_nib": [
+  "m_nib_1.ogg",
+  "m_nib_2.ogg"
+ ],
+ "m_pour": [
+  "m_pour_1.ogg"
+ ],
+ "m_press": [
+  "m_press_1.ogg"
+ ],
+ "m_puff": [
+  "m_puff_1.ogg"
+ ],
+ "m_rim": [
+  "m_rim_1.ogg"
+ ],
+ "m_rip": [
+  "m_rip_1.ogg",
+  "m_rip_2.ogg",
+  "m_rip_3.ogg"
+ ],
+ "m_rope": [
+  "m_rope_1.ogg",
+  "m_rope_2.ogg"
+ ],
+ "m_rub": [
+  "m_rub_1.ogg",
+  "m_rub_2.ogg"
+ ],
+ "m_salt": [
+  "m_salt_1.ogg",
+  "m_salt_2.ogg"
+ ],
+ "m_shard": [
+  "m_shard_1.ogg",
+  "m_shard_2.ogg"
+ ],
+ "m_sheet": [
+  "m_sheet_1.ogg",
+  "m_sheet_2.ogg"
+ ],
+ "m_shingle": [
+  "m_shingle_1.ogg"
+ ],
+ "m_sigh": [
+  "m_sigh_1.ogg",
+  "m_sigh_2.ogg",
+  "m_sigh_3.ogg"
+ ],
+ "m_sizzle": [
+  "m_sizzle_1.ogg"
+ ],
+ "m_slab": [
+  "m_slab_1.ogg",
+  "m_slab_2.ogg",
+  "m_slab_3.ogg"
+ ],
+ "m_snap": [
+  "m_snap_1.ogg",
+  "m_snap_2.ogg"
+ ],
+ "m_swing": [
+  "m_swing_1.ogg",
+  "m_swing_2.ogg"
+ ],
+ "m_teeth": [
+  "m_teeth_1.ogg"
+ ],
+ "m_thunder": [
+  "m_thunder_1.ogg",
+  "m_thunder_2.ogg"
+ ],
+ "m_torch": [
+  "m_torch_1.ogg",
+  "m_torch_2.ogg"
+ ],
+ "m_under": [
+  "m_under_1.ogg"
+ ],
+ "m_wave": [
+  "m_wave_1.ogg",
+  "m_wave_2.ogg",
+  "m_wave_3.ogg"
+ ],
+ "m_wet": [
+  "m_wet_1.ogg"
+ ],
+ "m_whip": [
+  "m_whip_1.ogg",
+  "m_whip_2.ogg"
+ ],
+ "m_whisper": [
+  "m_whisper_1.ogg",
+  "m_whisper_2.ogg"
+ ],
+ "m_wind": [
+  "m_wind_1.ogg",
+  "m_wind_2.ogg"
  ],
  "pageTurn": [
   "pageTurn_1.ogg",
@@ -209,6 +482,9 @@
   "pen_3.ogg",
   "pen_4.ogg"
  ],
+ "say": [
+  "say_1.ogg"
+ ],
  "step_stone": [
   "step_stone_1.ogg",
   "step_stone_2.ogg",
@@ -225,10 +501,6 @@
   "step_stone_13.ogg",
   "step_stone_14.ogg",
   "step_stone_15.ogg"
- ],
- "step_wet": [
-  "step_wet_1.ogg",
-  "step_wet_2.ogg"
  ],
  "step_wood": [
   "step_wood_1.ogg",

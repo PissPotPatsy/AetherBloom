@@ -228,7 +228,7 @@ export type MarkStyle = 'light' | 'salt' | 'ink' | 'ember' | 'frost' | 'dash' | 
 
 const STYLE: Record<MarkStyle, { chars: string; inks: number[]; vy: number; spread: number }> = {
   light: { chars: '\'`,.', inks: [INK.gold, INK.bone, INK.brass], vy: -2.2, spread: 1.2 },
-  dash: { chars: '—-', inks: [INK.bone, INK.dust], vy: -1.2, spread: 0.8 },
+  dash: { chars: '-', inks: [INK.bone, INK.dust], vy: -1.2, spread: 0.8 },
   salt: { chars: '.:\'·', inks: [INK.paper, INK.bone, INK.frost], vy: 3.0, spread: 1.5 },
   ink: { chars: 'aeilnorstu', inks: [INK.lilac, INK.dust], vy: 2.4, spread: 0.6 },
   ember: { chars: '\'`.*', inks: [INK.ember, INK.gold, INK.rose], vy: -3.0, spread: 1.4 },

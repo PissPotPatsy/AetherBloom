@@ -149,7 +149,7 @@ const GIFT_DOES: Record<Goal, Record<Gift, string>> = {
   },
   shield: {
     light: 'turns the lantern up',
-    guard: 'whoever guards draws every blow',
+    guard: 'makes whoever guards draw every blow',
     mend: 'mends a little each turn',
     fire: 'burns whoever strikes',
     word: 'clears silence',
@@ -169,8 +169,8 @@ const GIFT_DOES: Record<Goal, Record<Gift, string>> = {
     word: 'silences them',
   },
   light: {
-    light: 'twice the oil',
-    guard: 'the light holds steady (no burn this round)',
+    light: 'gives twice the oil',
+    guard: 'holds the light steady (no burn this round)',
     mend: 'mends the party in it',
     fire: 'scalds what lives in the dark',
     word: 'reads every name on the field',
@@ -189,6 +189,6 @@ const GOAL_BASE: Record<Goal, string> = {
 export function teamDesc(goal: Goal, a: HeroKey, b: HeroKey): string {
   const ga = GIFT[a].gift;
   const gb = GIFT[b].gift;
-  const adds = ga === gb ? [GIFT_DOES[goal][ga]] : [GIFT_DOES[goal][ga], GIFT_DOES[goal][gb]];
+  const adds = [...new Set([GIFT_DOES[goal][ga], GIFT_DOES[goal][gb]])];
   return `${GOAL_BASE[goal]} It ${adds.join('; it ')}.`;
 }

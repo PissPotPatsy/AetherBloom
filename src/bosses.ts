@@ -62,6 +62,8 @@ export interface BossDef {
   round?(api: BossApi, me: Unit): void;
   /** A blow landing on it: change what it does, or how much the blow does. Returns the damage to take. */
   struck?(api: BossApi, me: Unit, by: Unit, amount: number, element: Element): number;
+  /** It has just fallen, to anything (a blow, a burn, an answered blow, lightning). */
+  felled?(api: BossApi, me: Unit): void;
   /** A name said to it: true if it was the right one (and the boss has handled the ending). */
   named?(api: BossApi, me: Unit, id: string, by: Unit): boolean;
   /** A short line for the boss's label: its count, its phase. */
@@ -894,13 +896,13 @@ export const BOSSES: Record<string, BossDef> = {
           }
         }
       }
-      // What it grew was grown off it: when the roots let go, the shardlings walking on them break where they stand.
-      if (amount >= me.hp) {
-        const grown = api.b.living('foes').filter((f) => f.def.id === 'shardling');
-        for (const f of grown) api.kill(f);
-        if (grown.length) api.log(grown.length > 1 ? 'Its shardlings break where they stand.' : 'Its shardling breaks where it stands.', 'frost');
-      }
       return amount;
+    },
+    felled(api) {
+      // What it grew was grown off it: when the roots let go, the shardlings walking on them break where they stand.
+      const grown = api.b.living('foes').filter((f) => f.def.id === 'shardling');
+      for (const f of grown) api.kill(f);
+      if (grown.length) api.log(grown.length > 1 ? 'Its shardlings break where they stand.' : 'Its shardling breaks where it stands.', 'frost');
     },
   },
   sentrychoir: {

@@ -4,7 +4,7 @@
 // Nothing here steps. What a pose or a boss's state asks for goes on a spring kept with the person (keep), and a
 // rhythm that changes speed is wound on by its own clock (wind), so a change of pace never skips the beat.
 
-import { MAT, P3, RGB } from './gl';
+import { MAT, Mesh, P3, RGB } from './gl';
 import { C, Fig, POSE as P, PoseRow, Skin, joint, mix3, mixc, moving, mul, posed, spring } from './body';
 import type { Act, Body, Poses } from './cast';
 
@@ -15,13 +15,13 @@ export const smooth = (v: number): number => v * v * (3 - 2 * v);
 export const ramp = (a: number, b: number, v: number): number => smooth(clamp((v - a) / (b - a)));
 export const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 export const add = (a: P3, b: P3, k = 1): P3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
-const sub = (a: P3, b: P3): P3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const cross = (a: P3, b: P3): P3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const unit = (a: P3): P3 => {
+export const sub = (a: P3, b: P3): P3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+export const cross = (a: P3, b: P3): P3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const unit = (a: P3): P3 => {
   const l = Math.hypot(a[0], a[1], a[2]) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
 };
-const dir = (deg: number, s = 0): P3 => {
+export const dir = (deg: number, s = 0): P3 => {
   const r = (deg * Math.PI) / 180;
   const c = Math.sqrt(1 - s * s);
   return [cos(r) * c, sin(r) * c, s];
@@ -31,8 +31,8 @@ export const frac = (v: number): number => v - Math.floor(v);
 export const rnd = (i: number, k: number): number => frac(sin(i * 127.1 + k * 311.7) * 43758.5453);
 /** A life that begins and ends at nothing, so it can start over unseen. */
 export const bloom = (life: number): number => sin(Math.PI * clamp(life));
-const breath = (a: Act): number => sin(a.t * 1.7 + a.seed) * 0.008;
-const chest = (r: PoseRow, y: number): P3 => [r[P.lean] * (y / 1.4) ** 1.5, y - r[P.drop] * min(1, y), 0];
+export const breath = (a: Act): number => sin(a.t * 1.7 + a.seed) * 0.008;
+export const chest = (r: PoseRow, y: number): P3 => [r[P.lean] * (y / 1.4) ** 1.5, y - r[P.drop] * min(1, y), 0];
 
 // ---------------------------------------------------------------- what is kept between frames
 
@@ -107,6 +107,19 @@ interface Cloth {
   rim?: number;
   g?: number;
 }
+/** A model that is finished: its arrays cut to what is in them, since it is kept for as long as the game is open. */
+export function snug(m: Mesh): Mesh {
+  m.v = m.v.slice(0, m.nv * 16);
+  m.i = m.i.slice(0, m.ni);
+  return m;
+}
+/** From one place to another. */
+export const apart = (a: P3, b: P3): number => {
+  const x = a[0] - b[0];
+  const y = a[1] - b[1];
+  const z = a[2] - b[2];
+  return Math.sqrt(x * x + y * y + z * z);
+};
 /** A surface with an edge. u runs round (toward us as it grows from straight ahead), v runs down. */
 export function sheet(g: Fig, at: (u: number, v: number) => P3, nu: number, nv: number, s: Cloth): void {
   const o = g.out([0, 0, 0]);
@@ -115,20 +128,45 @@ export function sheet(g: Fig, at: (u: number, v: number) => P3, nu: number, nv: 
   for (let i = 0; i <= nv; i++) for (let j = 0; j <= nu; j++) pt.push(at(j / nu, i / nv));
   let wide = 0;
   const mr = (nv >> 1) * W;
-  for (let j = 1; j <= nu; j++) wide += Math.hypot(...sub(pt[mr + j], pt[mr + j - 1]));
+  for (let j = 1; j <= nu; j++) wide += apart(pt[mr + j], pt[mr + j - 1]);
   let down = 0;
   const mid = nu >> 1;
-  let first = 0;
+  const k = g.k;
+  const gs = g.gs * (s.g ?? 1) * k;
+  const glow = s.glow ?? 0;
+  const rim = s.rim ?? 1;
+  const n: P3 = [0, 0, 0];
+  const first = g.m.nv;
   for (let i = 0; i <= nv; i++) {
-    if (i) down += Math.hypot(...sub(pt[i * W + mid], pt[(i - 1) * W + mid]));
+    if (i) down += apart(pt[i * W + mid], pt[(i - 1) * W + mid]);
     for (let j = 0; j <= nu; j++) {
-      const du = sub(pt[i * W + min(nu, j + 1)], pt[i * W + max(0, j - 1)]);
-      const dv = sub(pt[min(nv, i + 1) * W + j], pt[max(0, i - 1) * W + j]);
-      const n = unit(sub(g.out(unit(cross(du, dv))), o));
+      // Which way it looks: across the lines to its neighbours, turned as the body is. (No arrays: this is most of a boss.)
+      const r = pt[i * W + min(nu, j + 1)];
+      const l = pt[i * W + max(0, j - 1)];
+      const d = pt[min(nv, i + 1) * W + j];
+      const u = pt[max(0, i - 1) * W + j];
+      const ax = r[0] - l[0];
+      const ay = r[1] - l[1];
+      const az = r[2] - l[2];
+      const bx = d[0] - u[0];
+      const by = d[1] - u[1];
+      const bz = d[2] - u[2];
+      const cx = ay * bz - az * by;
+      const cy = az * bx - ax * bz;
+      const cz = ax * by - ay * bx;
+      const cl = Math.sqrt(cx * cx + cy * cy + cz * cz) || 1;
+      n[0] = cx / cl;
+      n[1] = cy / cl;
+      n[2] = cz / cl;
+      const q = g.out(n);
+      const nx = q[0] - o[0];
+      const ny = q[1] - o[1];
+      const nz = q[2] - o[2];
+      const nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
       let c = typeof s.c === 'function' ? s.c(j / nu, i / nv) : s.c;
       if (g.hurt > 0) c = mixc(c, [1.6, 1.5, 1.4], min(0.75, g.hurt));
-      const ix = g.m.vert(g.out(pt[i * W + j]), n, (j / nu - 0.5) * wide * g.k, down * g.k, c, s.glow ?? 0, s.mat, g.gs * (s.g ?? 1) * g.k, g.here, s.rim ?? 1);
-      if (!i && !j) first = ix;
+      const p = g.out(pt[i * W + j]);
+      g.m.put(p[0], p[1], p[2], nx / nl, ny / nl, nz / nl, (j / nu - 0.5) * wide * k, down * k, c[0], c[1], c[2], glow, s.mat, gs, g.here, rim);
     }
   }
   for (let i = 0; i < nv; i++)
@@ -223,7 +261,7 @@ export function smoke(g: Fig, o: P3, t: number, L: number, w: number, c0: RGB, c
 interface Gown {
   at: (v: number) => { c: P3; f: number; s: number };
 }
-function gown(g: Fig, a: Act, r: PoseRow, o: { top: number; hem: number; sh: [number, number]; waist: [number, number]; foot: [number, number]; c: (u: number, v: number) => RGB; mat: number; fold?: number; folds?: number; belt?: number; sway?: number; rows?: number; seg?: number; glow?: number; rim?: number }): Gown {
+export function gown(g: Fig, a: Act, r: PoseRow, o: { top: number; hem: number; sh: [number, number]; waist: [number, number]; foot: [number, number]; c: (u: number, v: number) => RGB; mat: number; fold?: number; folds?: number; belt?: number; sway?: number; rows?: number; seg?: number; glow?: number; rim?: number }): Gown {
   const step = (r[P.ff] + r[P.bf]) * 0.5;
   const b = o.belt ?? 0.38;
   const at = (v: number): { c: P3; f: number; s: number } => {

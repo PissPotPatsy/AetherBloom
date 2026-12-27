@@ -57,11 +57,18 @@ export function habitK(t: number, seed: number, period: number, len: number): nu
   return Math.sin(Math.PI * Math.min(1, u * 1.25)) ** 0.7;
 }
 
+// Room to work in, made once: these run for every figure of every frame.
 const COUNT = new Uint8Array(16);
 const CELL = new Uint8Array(8);
+const INKS = new Uint8Array(8);
+const ROW = new Uint8Array(FW);
+const HELD = new Uint32Array(FW * FH);
+const CROSS: number[] = [];
 
 export class Fine {
   readonly dots = new Uint8Array(FW * FH).fill(EMPTY);
+  /** The same dots two at a time: a cell is four of these, one under another. */
+  private readonly pairs = new Uint16Array(this.dots.buffer);
   private x0 = FW;
   private y0 = FH;
   private x1 = -1;
@@ -96,38 +103,88 @@ export class Fine {
     this.plot(x, y, typeof p === 'number' ? p : p(x, y));
   }
 
+  /** The dots from xa to xb of one row, all whole numbers. */
+  private span(xa: number, xb: number, y: number, p: Paint): void {
+    if (y < 0 || y >= FH) return;
+    const a = Math.max(0, xa);
+    const b = Math.min(FW - 1, xb);
+    if (!(a <= b)) return;
+    const { dots } = this;
+    const o = y * FW;
+    let first = -1;
+    let last = -1;
+    if (typeof p === 'number') {
+      if (p === EMPTY) return;
+      for (let x = a; x <= b; x++) dots[o + x] = p;
+      first = a;
+      last = b;
+    } else {
+      for (let x = a; x <= b; x++) {
+        const ink = p(x, y);
+        if (ink === EMPTY) continue;
+        dots[o + x] = ink;
+        if (first < 0) first = x;
+        last = x;
+      }
+      if (first < 0) return;
+    }
+    this.touch(first, y);
+    this.touch(last, y);
+  }
+
   rect(x: number, y: number, w: number, h: number, p: Paint): void {
+    if (Number.isInteger(x) && Number.isInteger(y)) {
+      const xb = Math.ceil(x + w) - 1;
+      for (let yy = y; yy < y + h; yy++) this.span(x, xb, yy, p);
+      return;
+    }
     for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) this.paint(xx, yy, p);
   }
 
   /** Dots are 3px wide and 2px apart in height, so pass rx and ry in dots, not pixels. */
   ellipse(cx: number, cy: number, rx: number, ry: number, p: Paint): void {
+    const xa = Math.floor(cx - rx);
+    const xb = Math.ceil(cx + rx);
     for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
-      for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
-        const dx = (x - cx) / rx;
-        const dy = (y - cy) / ry;
-        if (dx * dx + dy * dy <= 1) this.paint(x, y, p);
-      }
+      const dy = (y - cy) / ry;
+      // One run of dots to a row: in from either end to the rim.
+      let a = xa;
+      let b = xb;
+      while (a <= b && !(((a - cx) / rx) * ((a - cx) / rx) + dy * dy <= 1)) a++;
+      while (b > a && !(((b - cx) / rx) * ((b - cx) / rx) + dy * dy <= 1)) b--;
+      if (a <= b) this.span(a, b, y, p);
     }
   }
 
   /** Even-odd scanline fill of a closed polygon. */
   poly(pts: Array<[number, number]>, p: Paint): void {
-    const ys = pts.map((q) => q[1]);
-    const top = Math.floor(Math.min(...ys));
-    const bot = Math.ceil(Math.max(...ys));
+    let top = Infinity;
+    let bot = -Infinity;
+    for (const q of pts) {
+      top = Math.min(top, q[1]);
+      bot = Math.max(bot, q[1]);
+    }
+    top = Math.max(0, Math.floor(top));
+    bot = Math.min(FH - 1, Math.ceil(bot));
+    const xs = CROSS;
     for (let y = top; y <= bot; y++) {
       const sy = y + 0.5;
-      const xs: number[] = [];
+      let n = 0;
       for (let i = 0; i < pts.length; i++) {
-        const [ax, ay] = pts[i];
-        const [bx, by] = pts[(i + 1) % pts.length];
-        if ((ay <= sy && by > sy) || (by <= sy && ay > sy)) xs.push(ax + ((sy - ay) / (by - ay)) * (bx - ax));
+        const a = pts[i];
+        const b = pts[i + 1 < pts.length ? i + 1 : 0];
+        if ((a[1] <= sy && b[1] > sy) || (b[1] <= sy && a[1] > sy)) {
+          // Where the edge crosses this row, put in its place from left to right.
+          const x = a[0] + ((sy - a[1]) / (b[1] - a[1])) * (b[0] - a[0]);
+          let k = n++;
+          while (k > 0 && xs[k - 1] > x) {
+            xs[k] = xs[k - 1];
+            k--;
+          }
+          xs[k] = x;
+        }
       }
-      xs.sort((a, b) => a - b);
-      for (let k = 0; k + 1 < xs.length; k += 2) {
-        for (let x = Math.ceil(xs[k] - 0.5); x <= Math.floor(xs[k + 1] - 0.5); x++) this.paint(x, y, p);
-      }
+      for (let k = 0; k + 1 < n; k += 2) this.span(Math.ceil(xs[k] - 0.5), Math.floor(xs[k + 1] - 0.5), y, p);
     }
   }
 
@@ -182,18 +239,19 @@ export class Fine {
     const ya = Math.max(0, this.y0 - 1);
     const xb = Math.min(FW - 1, this.x1 + 1);
     const yb = Math.min(FH - 1, this.y1 + 1);
-    const rim: number[] = [];
+    const { dots } = this;
+    let n = 0;
     for (let y = ya; y <= yb; y++) {
       for (let x = xa; x <= xb; x++) {
         const i = y * FW + x;
-        const { dots } = this;
         if (dots[i] !== EMPTY) continue;
         if ((x > 0 && dots[i - 1] !== EMPTY) || (x < FW - 1 && dots[i + 1] !== EMPTY) || (y > 0 && dots[i - FW] !== EMPTY) || (y < FH - 1 && dots[i + FW] !== EMPTY)) {
-          rim.push(x, y);
+          HELD[n++] = i;
+          this.touch(x, y);
         }
       }
     }
-    for (let i = 0; i < rim.length; i += 2) this.plot(rim[i], rim[i + 1], ink);
+    for (let k = 0; k < n; k++) dots[HELD[k]] = ink;
   }
 
   /**
@@ -204,12 +262,13 @@ export class Fine {
   warp(fn: (x: number, y: number, ink: number, b: { x0: number; y0: number; x1: number; y1: number }) => [number, number] | null): void {
     if (this.x1 < 0) return;
     const b = { x0: this.x0, y0: this.y0, x1: this.x1, y1: this.y1 };
-    const dots: number[] = [];
+    let n = 0;
     for (let y = b.y0; y <= b.y1; y++) {
       for (let x = b.x0; x <= b.x1; x++) {
         const i = y * FW + x;
-        if (this.dots[i] === EMPTY) continue;
-        dots.push(x, y, this.dots[i]);
+        const ink = this.dots[i];
+        if (ink === EMPTY) continue;
+        HELD[n++] = (i << 8) | ink;
         this.dots[i] = EMPTY;
       }
     }
@@ -217,9 +276,11 @@ export class Fine {
     this.y0 = FH;
     this.x1 = -1;
     this.y1 = -1;
-    for (let i = 0; i < dots.length; i += 3) {
-      const to = fn(dots[i], dots[i + 1], dots[i + 2], b);
-      if (to) this.plot(to[0], to[1], dots[i + 2]);
+    for (let k = 0; k < n; k++) {
+      const i = HELD[k] >>> 8;
+      const ink = HELD[k] & 255;
+      const to = fn(i % FW, Math.floor(i / FW), ink, b);
+      if (to) this.plot(to[0], to[1], ink);
     }
   }
 
@@ -253,13 +314,36 @@ export class Fine {
     if (!breath && !lean && !glance) return;
     const chest = b.y0 + Math.round(hgt * 0.42);
     const neck = b.y0 + Math.round(hgt * 0.24);
-    this.warp((x, y) => {
-      if (y > chest) return [x, y];
+    // Whole rows move, each by its own amount, so they are moved as rows, from the top down.
+    const { dots } = this;
+    const dy = breath && k >= 0.5 ? -1 : 0;
+    this.x0 = FW;
+    this.y0 = FH;
+    this.x1 = -1;
+    this.y1 = -1;
+    for (let y = b.y0; y <= b.y1; y++) {
+      const o = y * FW;
       const up = (y - b.y0) / Math.max(1, chest - b.y0);
-      const dx = Math.round(lean * (1 - up) * 0.9 + (y < neck ? glance : 0) * 1);
-      const dy = breath && k >= 0.5 ? -1 : 0;
-      return [x + dx, y + dy];
-    });
+      const dx = y > chest ? 0 : Math.round(lean * (1 - up) * 0.9 + (y < neck ? glance : 0));
+      const ty = y > chest ? y : y + dy;
+      if (dx || ty !== y) {
+        for (let x = b.x0; x <= b.x1; x++) {
+          ROW[x] = dots[o + x];
+          dots[o + x] = EMPTY;
+        }
+        if (ty < 0) continue;
+        for (let x = Math.max(b.x0, -dx); x <= Math.min(b.x1, FW - 1 - dx); x++) if (ROW[x] !== EMPTY) dots[ty * FW + x + dx] = ROW[x];
+      }
+      // The bounds again, from what is there now.
+      let xa = Math.max(0, b.x0 + dx);
+      let xb = Math.min(FW - 1, b.x1 + dx);
+      const at = ty * FW;
+      while (xa <= xb && dots[at + xa] === EMPTY) xa++;
+      while (xb >= xa && dots[at + xb] === EMPTY) xb--;
+      if (xa > xb) continue;
+      this.touch(xa, ty);
+      this.touch(xb, ty);
+    }
     // Fill the line the breath opened at the chest.
     if (breath && k >= 0.5) {
       for (let x = b.x0 - 2; x <= b.x1 + 2; x++) {
@@ -297,44 +381,48 @@ export class Fine {
     const cy0 = Math.floor(this.y0 / 4);
     const cx1 = Math.min(COLS - 1, Math.floor(this.x1 / 2));
     const cy1 = Math.min(ROWS - 1, Math.floor(this.y1 / 4));
-    const { dots } = this;
+    const { dots, pairs } = this;
     const count = COUNT;
     const cell = CELL;
     for (let cy = cy0; cy <= cy1; cy++) {
       for (let cx = cx0; cx <= cx1; cx++) {
         // The bounds are inside the page, so the eight dots of a cell always are.
-        const at = cy * 4 * FW + cx * 2;
-        const first = dots[at];
-        let covered = 0;
-        let plain = true;
-        for (let k = 0; k < 8; k++) {
-          const v = dots[at + (k >> 1) * FW + (k & 1)];
-          cell[k] = v;
-          if (v !== first) plain = false;
-          if (v !== EMPTY) covered++;
+        const at = cy * 4 * COLS + cx;
+        const two = pairs[at];
+        if (two === pairs[at + COLS] && two === pairs[at + COLS * 2] && two === pairs[at + COLS * 3]) {
+          if (two === 0xffff) continue;
+          const first = two & 255;
+          if (first === two >> 8 && first < 15) {
+            // Eight of the same: the commonest cell there is, and nothing to choose.
+            const i = cy * COLS + cx;
+            s.g[i] = 0;
+            s.bg[i] = first;
+            continue;
+          }
         }
-        if (!covered) continue;
-        if (plain && first < 15) {
-          // Eight of the same: the commonest cell there is, and nothing to choose.
-          const i = cy * COLS + cx;
-          s.g[i] = 0;
-          s.bg[i] = first;
-          continue;
+        // The inks there are, and how many dots of each.
+        let covered = 0;
+        let inks = 0;
+        for (let k = 0; k < 8; k++) {
+          const v = dots[at * 2 + (k >> 1) * FW + (k & 1)];
+          cell[k] = v;
+          if (v === EMPTY) continue;
+          covered++;
+          if (count[v & 15]++ === 0) INKS[inks++] = v & 15;
         }
         // The ink there is most of, and the next: of two as common, the darker one.
-        for (let k = 0; k < 8; k++) if (cell[k] !== EMPTY) count[cell[k] & 15]++;
         let a = -1;
         let b = -1;
-        for (let q = 0; q < 15; q++) {
+        for (let j = 0; j < inks; j++) {
+          const q = INKS[j];
           const n = count[q];
-          if (!n) continue;
           if (a < 0 || n > count[a] || (n === count[a] && INK_LUM[q] < INK_LUM[a])) {
             b = a;
             a = q;
           } else if (b < 0 || n > count[b] || (n === count[b] && INK_LUM[q] < INK_LUM[b])) b = q;
         }
         const rim = rimInk >= 0 && count[rimInk] > 0;
-        for (let k = 0; k < 8; k++) if (cell[k] !== EMPTY) count[cell[k] & 15] = 0;
+        for (let j = 0; j < inks; j++) count[INKS[j]] = 0;
         let bg: number;
         let fg: number;
         if (covered === 8) {
@@ -2009,6 +2097,9 @@ export function paintReflections(
 
 // ---------------------------------------------------------------- Vell, the drowned city, for the title
 
+/** Vell's skyline stays where it is; it is worked out once. */
+const skylines = new Map<number, Building[]>();
+
 /** The title's sky in fine dots: ink overhead, through panel, to a slate haze where the city meets the water. */
 export function paintVellSky(f: Fine, horizon: number): void {
   const hy = horizon * 4;
@@ -2032,6 +2123,8 @@ export type Building = { x0: number; x1: number; top: number; roof: 'gable' | 'f
  * and parapets, low under the masthead and taller on either side of it.
  */
 export function vellSkyline(horizon: number): Building[] {
+  const kept = skylines.get(horizon);
+  if (kept) return kept;
   const hy = horizon * 4;
   const out: Building[] = [];
   let x = 0;
@@ -2046,6 +2139,7 @@ export function vellSkyline(horizon: number): Building[] {
     x += w + (hash(i, 3) > 0.75 ? 2 : 0);
     i++;
   }
+  skylines.set(horizon, out);
   return out;
 }
 

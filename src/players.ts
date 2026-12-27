@@ -61,9 +61,10 @@ function nameToSay(b: Battle, foes: Unit[]): Action | null {
       said.add(`${f.uid}:${f.nameId}`);
       return { kind: 'name', id: f.nameId, target: f };
     }
-    // A boss whose label is asking for a name: try each held name on it once.
+    // A boss whose label is asking for a name: each one the fight has given for it, once. (Not every name in the
+    // ledger, a turn apiece: someone who has found twenty would stand there reading them all to it first.)
     if (boss?.named && boss.meter && /SAY|ASKING|NAMES ON IT/.test(boss.meter(f))) {
-      const id = [...held].find((n) => !said.has(`${f.uid}:${n}`));
+      const id = [...held].find((n) => b.gives(n) && !said.has(`${f.uid}:${n}`));
       if (id) {
         said.add(`${f.uid}:${id}`);
         return { kind: 'name', id, target: f };

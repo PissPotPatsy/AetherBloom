@@ -1,4 +1,4 @@
-import { COLS, INK, Screen, grainAt, toScript } from './render';
+import { COLS, INK, ROWS, Screen, grainAt, toScript } from './render';
 import { light, written } from './written';
 import { weather } from './weather';
 
@@ -18,6 +18,8 @@ export interface Hit {
   Y: number;
   Z: number;
 }
+
+const rooms = new Map<string, Hit[]>();
 
 export class Room {
   constructor(
@@ -67,12 +69,24 @@ export class Room {
     return { surf, X: (dx * Z) / this.sx, Y: (-dy * Z) / this.sy, Z };
   }
 
+  /** What every cell of the picture shows, for a room of these measures: a room does not move, so it is worked out once. */
+  private hits(): Hit[] {
+    const key = `${this.vx} ${this.vy} ${this.w} ${this.floor} ${this.ceil} ${this.far} ${this.sx} ${this.sy}`;
+    let all = rooms.get(key);
+    if (!all) {
+      all = [];
+      for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) all.push(this.hit(x, y));
+      rooms.set(key, all);
+    }
+    return all;
+  }
+
   /** Paint every cell of the battle area through a look-up from the surface it shows. */
   paint(s: Screen, look: (h: Hit, x: number, y: number) => [string, number, number] | null, y0 = 3, y1 = 39): void {
+    const hits = this.hits();
     for (let y = y0; y < y1; y++) {
       for (let x = 0; x < COLS; x++) {
-        const h = this.hit(x, y);
-        const c = look(h, x, y);
+        const c = look(hits[y * COLS + x], x, y);
         if (c) s.set(x, y, c[0], c[1], c[2]);
       }
     }

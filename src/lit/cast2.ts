@@ -4,6 +4,7 @@
 import { MAT, P3, RGB } from './gl';
 import { C, Fig, POSE as P, PoseRow, joint, mix3, mixc, mul, posed, wound } from './body';
 import type { Act, Body, Poses } from './cast';
+import { apart } from './cast3';
 import { env } from '../fine';
 
 const TAU = Math.PI * 2;
@@ -39,7 +40,9 @@ function prof(stops: number[][], v: number): number[] {
   const a = stops[i];
   const b = stops[i + 1];
   const k = smooth(clamp((v - a[0]) / (b[0] - a[0] || 1)));
-  return a.slice(1).map((q, j) => lerp(q, b[j + 1], k));
+  const o: number[] = [];
+  for (let j = 1; j < a.length; j++) o.push(lerp(a[j], b[j], k));
+  return o;
 }
 
 interface Cloth {
@@ -53,41 +56,62 @@ interface Cloth {
 /** A surface with an edge: an apron, an open veil, a lobe of a mitre. `at` places each point; u runs round, v runs down. */
 function sheet(g: Fig, at: (u: number, v: number) => P3, nu: number, nv: number, s: Cloth): void {
   const o = g.out([0, 0, 0]);
-  const pt: P3[][] = [];
-  for (let i = 0; i <= nv; i++) {
-    const row: P3[] = [];
-    for (let j = 0; j <= nu; j++) row.push(at(j / nu, i / nv));
-    pt.push(row);
-  }
+  const pt: P3[] = [];
+  const W = nu + 1;
+  for (let i = 0; i <= nv; i++) for (let j = 0; j <= nu; j++) pt.push(at(j / nu, i / nv));
   let wide = 0;
-  for (const row of pt) {
+  for (let i = 0; i <= nv; i++) {
     let w = 0;
-    for (let j = 1; j <= nu; j++) w += Math.hypot(...sub(row[j], row[j - 1]));
+    for (let j = 1; j <= nu; j++) w += apart(pt[i * W + j], pt[i * W + j - 1]);
     wide = Math.max(wide, w);
   }
   let down = 0;
   const mid = nu >> 1;
-  const ix: number[][] = [];
+  const k = g.k;
+  const gs = g.gs * (s.g ?? 1) * k;
+  const flat = typeof s.glow === 'function' ? 0 : s.glow ?? 0;
+  const rim = s.rim ?? 1;
+  const n: P3 = [0, 0, 0];
+  const first = g.m.nv;
   for (let i = 0; i <= nv; i++) {
-    if (i) down += Math.hypot(...sub(pt[i][mid], pt[i - 1][mid]));
-    const row: number[] = [];
+    if (i) down += apart(pt[i * W + mid], pt[(i - 1) * W + mid]);
     for (let j = 0; j <= nu; j++) {
       const u = j / nu;
       const v = i / nv;
-      const du = sub(pt[i][Math.min(nu, j + 1)], pt[i][Math.max(0, j - 1)]);
-      const dv = sub(pt[Math.min(nv, i + 1)][j], pt[Math.max(0, i - 1)][j]);
-      const n = unit(sub(g.out(unit(cross(du, dv))), o));
+      // Which way it looks: across the lines to its neighbours, turned as the body is. (No arrays: there are thousands.)
+      const r = pt[i * W + Math.min(nu, j + 1)];
+      const l = pt[i * W + Math.max(0, j - 1)];
+      const d = pt[Math.min(nv, i + 1) * W + j];
+      const e = pt[Math.max(0, i - 1) * W + j];
+      const ax = r[0] - l[0];
+      const ay = r[1] - l[1];
+      const az = r[2] - l[2];
+      const bx = d[0] - e[0];
+      const by = d[1] - e[1];
+      const bz = d[2] - e[2];
+      const cx = ay * bz - az * by;
+      const cy = az * bx - ax * bz;
+      const cz = ax * by - ay * bx;
+      const cl = Math.sqrt(cx * cx + cy * cy + cz * cz) || 1;
+      n[0] = cx / cl;
+      n[1] = cy / cl;
+      n[2] = cz / cl;
+      const q = g.out(n);
+      const nx = q[0] - o[0];
+      const ny = q[1] - o[1];
+      const nz = q[2] - o[2];
+      const nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
       let c = s.c(u, v);
       if (g.hurt > 0) c = mixc(c, [1.6, 1.5, 1.4], Math.min(0.75, g.hurt));
-      const glow = typeof s.glow === 'function' ? s.glow(u, v) : s.glow ?? 0;
-      row.push(g.m.vert(g.out(pt[i][j]), n, (u - 0.5) * wide * g.k, down * g.k, c, glow, s.mat, g.gs * (s.g ?? 1) * g.k, g.here, s.rim ?? 1));
+      const p = g.out(pt[i * W + j]);
+      g.m.put(p[0], p[1], p[2], nx / nl, ny / nl, nz / nl, (u - 0.5) * wide * k, down * k, c[0], c[1], c[2], typeof s.glow === 'function' ? s.glow(u, v) : flat, s.mat, gs, g.here, rim);
     }
-    ix.push(row);
   }
   for (let i = 0; i < nv; i++)
     for (let j = 0; j < nu; j++) {
-      g.m.tri(ix[i][j], ix[i + 1][j], ix[i][j + 1]);
-      g.m.tri(ix[i][j + 1], ix[i + 1][j], ix[i + 1][j + 1]);
+      const a = first + i * W + j;
+      g.m.tri(a, a + W, a + 1);
+      g.m.tri(a + 1, a + W, a + W + 1);
     }
 }
 
@@ -246,7 +270,7 @@ export const wren: Body = (g, a) => {
   const n = chest(r, 1.43);
   g.tube([[n[0], n[1] - 0.015, 0], [n[0] + 0.004, n[1] + 0.045, 0]], [[0.078, 0.092], [0.058, 0.062]], { c: C.lilac, mat: MAT.coat, seg: 12 }, false);
   g.rod([[n[0], n[1], 0], [n[0] + 0.012, n[1] + 0.1, 0]], 0.036, { c: C.bone, mat: MAT.skin });
-  const tip = a.pose === 'idle' ? Math.max(0, Math.sin(a.t * 0.43 + a.seed)) ** 5 : 0;
+  const tip = into(a, 'idle') * Math.max(0, Math.sin(a.t * 0.43 + a.seed)) ** 5;
   const h: P3 = [n[0] + 0.03 + r[P.nod], n[1] + 0.18 + b - tip * 0.012, tip * 0.045];
   const R = 0.093;
   g.ball(h, [R * 0.95, R * 1.24, R * 0.88], { c: mixc(C.bone, C.rose, 0.05), mat: MAT.skin, g: 0.72 });
@@ -274,7 +298,7 @@ export const wren: Body = (g, a) => {
   const side = dir(r[P.wt] - 90);
   const near: P3 = [r[P.nf] + n[0] * 0.5, r[P.ny] + b, r[P.ns]];
   const rest: P3 = [r[P.af] + n[0] * 0.5, r[P.ay] + b, r[P.as]];
-  const far = mix3(add(add(near, d, a.pose === 'strike' || a.pose === 'windup' ? -0.27 : 0.25), [0, 0, -0.012]), rest, cast);
+  const far = mix3(add(add(near, d, 0.25 - 0.52 * (hit + into(a, 'windup'))), [0, 0, -0.012]), rest, cast);
   glassArm(g, a, [n[0], n[1] - 0.085, 0.155], near, [-0.5, -1, 0.35], cast, cast);
   glassArm(g, a, [n[0], n[1] - 0.085, -0.155], far, [-0.5, -0.9, -0.4], 0, 0);
   const grip = mix3(near, rest, cast);
@@ -305,12 +329,13 @@ export const wren: Body = (g, a) => {
   g.rod(ed, 0.0045, { c: mul(C.paper, 1.2), mat: MAT.metal, glow: 0.9 });
 
   // Glass petals, always one or two, and a drift of them when she works.
-  const many = cast > 0.05 ? 12 : hit > 0.05 ? 7 : 3;
-  for (let i = 0; i < many; i++) {
+  // (A few about her, more to a blow, most to a spell: each lot opens as the last one shuts.)
+  for (const [many, k] of [[3, 1 - Math.min(1, cast + hit)], [7, hit], [12, cast]]) for (let i = 0; i < many && k > 0.02; i++) {
     const q = a.t * (1.1 + 0.2 * (i % 3)) + (i / many) * TAU;
-    const rad = cast > 0.05 ? 0.13 + 0.09 * (i % 3) * cast + 0.03 * Math.sin(a.t + i) : 0.36 + 0.05 * Math.sin(a.t * 0.8 + i * 2);
-    const c0: P3 = cast > 0.05 ? add(near, [0.1, 0.1, 0.02]) : [n[0] + 0.05, 1.12, 0];
-    fleck(g, [c0[0] + Math.cos(q) * rad, c0[1] + Math.sin(q * 1.3 + i) * rad * 0.7, c0[2] + Math.sin(q) * rad], 0.032, 0.055, [C.lilac, C.frost, C.rose, C.paper][i % 4], { mat: MAT.glass, glow: 0.9 + cast * 0.6, turn: q * 1.4 + i });
+    const spell = many === 12;
+    const rad = spell ? 0.13 + 0.09 * (i % 3) * cast + 0.03 * Math.sin(a.t + i) : 0.36 + 0.05 * Math.sin(a.t * 0.8 + i * 2);
+    const c0: P3 = spell ? add(near, [0.1, 0.1, 0.02]) : [n[0] + 0.05, 1.12, 0];
+    fleck(g, [c0[0] + Math.cos(q) * rad, c0[1] + Math.sin(q * 1.3 + i) * rad * 0.7, c0[2] + Math.sin(q) * rad], 0.032 * k, 0.055 * k, [C.lilac, C.frost, C.rose, C.paper][i % 4], { mat: MAT.glass, glow: 0.9 + cast * 0.6, turn: q * 1.4 + i });
   }
   if (cast > 0.05) g.light(add(near, [0.14, 0.1, 0.1]), 2.0, mul(mixc(C.frost, C.lilac, 0.4), 1.7 * cast));
 };
@@ -459,12 +484,13 @@ function ringer(g: Fig, a: Act, tollen: boolean): void {
   const kn = U(0.99, 0.09, 0.145);
   g.ball(kn, [0.045, 0.042, 0.035], { c: mixc(C.ember, C.rose, 0.3), mat: MAT.cloth, seg: 8 });
   const wild = 0.35 + Math.abs(a.wind) + 0.8 * (hit + wind * 0.5 + cast * 0.5) + 0.4 * a.going;
+  const flap = wound(1, 2.6 * (0.6 + wild * 0.5), a);
   for (const [i, L, c] of [[0, 0.62, C.ember], [1, 0.46, C.plum]] as Array<[number, number, RGB]>) {
     const pts: P3[] = [];
     for (let j = 0; j <= 9; j++) {
       const v = j / 9;
       // It clears the round of the urn before it falls or flies.
-      pts.push([kn[0] - v * L * Math.min(1, wild) * 1.1 + 0.02 * Math.sin(v * 3), kn[1] - v * L * (1 - 0.62 * Math.min(1, wild)) + Math.sin(a.t * 2.6 * (0.6 + wild * 0.5) - v * 5 + i) * 0.045 * v, kn[2] + 0.05 + 0.24 * Math.sin(Math.min(1, v * 1.5) * 1.57) + i * 0.02 + Math.sin(a.t * 2 - v * 4 + i * 2) * 0.03 * v]);
+      pts.push([kn[0] - v * L * Math.min(1, wild) * 1.1 + 0.02 * Math.sin(v * 3), kn[1] - v * L * (1 - 0.62 * Math.min(1, wild)) + Math.sin(flap - v * 5 + i) * 0.045 * v, kn[2] + 0.05 + 0.24 * Math.sin(Math.min(1, v * 1.5) * 1.57) + i * 0.02 + Math.sin(a.t * 2 - v * 4 + i * 2) * 0.03 * v]);
     }
     g.strip(pts, [0.05, 0.075, 0.085, 0.09, 0.092, 0.092, 0.09, 0.09, 0.09, 0.085], [0.55, 0.6, 0.25], { c: (_u, v) => (v > 0.93 ? C.gold : mixc(c, C.rose, 0.2 + 0.25 * v)), mat: MAT.cloth, glow: 0.28 });
   }

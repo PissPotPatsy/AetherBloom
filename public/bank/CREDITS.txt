@@ -1,0 +1,264 @@
+==== INSTRUMENTS ====
+AETHERBLOOM: the instrument bank (public/bank), without its voices
+
+VSCO 2 Community Edition (Versilian Studios, Sam Gossner and contributors)  https://github.com/sgossner/VSCO-2-CE   CC0 1.0
+VCSL, Versilian Community Sample Library (Versilian Studios and contributors)  https://github.com/sgossner/VCSL   CC0 1.0
+The pipe organ was sampled by Simon Dalzell of Ivy Audio (credit encouraged in the library's note).
+Commits used: VSCO-2-CE 4403009, VCSL c1ea7bc.
+All were cut, tuned, evened, looped and re-encoded for the game by bank_build.py.
+
+Each line: the note as stored (midi), the library, the path in it. Every file listed is CC0 1.0.
+
+violin
+  55  VSCO 2 CE: Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_G3_p.wav
+  60  VSCO 2 CE: Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_C4_p.wav
+  64  VSCO 2 CE: Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_E4_p.wav
+  69  VSCO 2 CE: Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_A4_p.wav
+  74  VSCO 2 CE: Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_E5_p.wav
+  79  VSCO 2 CE: Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_G5_p.wav
+  84  VSCO 2 CE: Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_C6_p.wav
+
+viola
+  48  VSCO 2 CE: Strings/Viola Section/susvib/ViolaEns_susvib_C2_v1_1.wav
+  53  VSCO 2 CE: Strings/Viola Section/susvib/ViolaEns_susvib_E2_v1_1.wav
+  59  VSCO 2 CE: Strings/Viola Section/susvib/ViolaEns_susvib_B2_v1_1.wav
+  65  VSCO 2 CE: Strings/Viola Section/susvib/ViolaEns_susvib_F3_v1_1.wav
+  70  VSCO 2 CE: Strings/Viola Section/susvib/ViolaEns_susvib_A3_v1_1.wav
+  76  VSCO 2 CE: Strings/Viola Section/susvib/ViolaEns_susvib_E4_v1_1.wav
+
+cello
+  36  VSCO 2 CE: Strings/Cello Section/susvib/susvib_C1_v1_1.wav
+  41  VSCO 2 CE: Strings/Cello Section/susvib/susvib_E1_v1_2.wav
+  47  VSCO 2 CE: Strings/Cello Section/susvib/susvib_B1_v1_1.wav
+  52  VSCO 2 CE: Strings/Cello Section/susvib/susvib_F2_v1_1.wav
+  57  VSCO 2 CE: Strings/Cello Section/susvib/susvib_A2_v1_1.wav
+  62  VSCO 2 CE: Strings/Cello Section/susvib/susvib_C3_v1_1.wav
+  67  VSCO 2 CE: Strings/Cello Section/susvib/susvib_G3_v1_1.wav
+  73  VSCO 2 CE: Strings/Cello Section/susvib/susvib_B3_v1_1.wav
+
+bass
+  28  VSCO 2 CE: Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_F#0_v3_rr1.wav
+  33  VSCO 2 CE: Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_A#0_v3_rr1.wav
+  38  VSCO 2 CE: Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_D1_v3_rr1.wav
+  43  VSCO 2 CE: Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_F#1_v3_rr1.wav
+  49  VSCO 2 CE: Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_C#2_v1_rr1.wav
+
+tremhigh
+  57  VSCO 2 CE: Strings/Violin Section/Trem/VlnEns_Trem_A2_v1.wav
+  62  VSCO 2 CE: Strings/Violin Section/Trem/VlnEns_Trem_D3_v1.wav
+  67  VSCO 2 CE: Strings/Violin Section/Trem/VlnEns_Trem_F#3_v1.wav
+  72  VSCO 2 CE: Strings/Violin Section/Trem/VlnEns_Trem_C4_v1.wav
+  78  VSCO 2 CE: Strings/Violin Section/Trem/VlnEns_Trem_G4_v1.wav
+  83  VSCO 2 CE: Strings/Violin Section/Trem/VlnEns_Trem_B4_v1.wav
+
+tremlow
+  36  VSCO 2 CE: Strings/Cello Section/trem/trem_C1_v2_1.wav
+  42  VSCO 2 CE: Strings/Cello Section/trem/trem_G1_v2_1.wav
+  48  VSCO 2 CE: Strings/Viola Section/trem/Violas_trem_C2_v1_rr1.wav
+  55  VSCO 2 CE: Strings/Viola Section/trem/Violas_trem_G2_v1_rr1.wav
+  62  VSCO 2 CE: Strings/Cello Section/trem/trem_E3_v1_1.wav
+
+pizz
+  36  VSCO 2 CE: Strings/Cello Section/pizzT/pizzT_C1_v1_RR1.wav
+  41  VSCO 2 CE: Strings/Cello Section/pizzT/pizzT_E1_v1_RR2.wav
+  47  VSCO 2 CE: Strings/Cello Section/pizzT/pizzT_B1_v1_RR2.wav
+  53  VSCO 2 CE: Strings/Cello Section/pizzT/pizzT_F2_v1_RR1.wav
+  58  VSCO 2 CE: Strings/Cello Section/pizzT/pizzT_A2_v1_RR1.wav
+  64  VSCO 2 CE: Strings/Cello Section/pizzT/pizzT_E3_v1_RR2.wav
+  69  VSCO 2 CE: Strings/Cello Section/pizzT/pizzT_G3_v1_RR1.wav
+  74  VSCO 2 CE: Strings/Viola Section/pizz/ViolaEns_pizz_C4_v1_rr1.wav
+  79  VSCO 2 CE: Strings/Viola Section/pizz/ViolaEns_pizz_G4_v1_rr1.wav
+
+flute
+  60  VSCO 2 CE: Woodwinds/Flute/susvib/LDFlute_susvib_C3_v1_1.wav
+  65  VSCO 2 CE: Woodwinds/Flute/susvib/LDFlute_susvib_E3_v1_1.wav
+  70  VSCO 2 CE: Woodwinds/Flute/susvib/LDFlute_susvib_A3_v1_1.wav
+  76  VSCO 2 CE: Woodwinds/Flute/susvib/LDFlute_susvib_E4_v1_1.wav
+  81  VSCO 2 CE: Woodwinds/Flute/susvib/LDFlute_susvib_A4_v1_1.wav
+  86  VSCO 2 CE: Woodwinds/Flute/susvib/LDFlute_susvib_C5_v1_1.wav
+
+recorder
+  55  VCSL: Aerophones/Edge-blown Aerophones/Baroque Bass Recorder/SusVib/BassRecorder_SusVib_A2_rr1_Main.wav
+  60  VCSL: Aerophones/Edge-blown Aerophones/Baroque Bass Recorder/SusVib/BassRecorder_SusVib_C3_rr1_Main.wav
+  65  VCSL: Aerophones/Edge-blown Aerophones/Baroque Bass Recorder/SusVib/BassRecorder_SusVib_F3_rr1_Main.wav
+  70  VCSL: Aerophones/Edge-blown Aerophones/Baroque Bass Recorder/SusVib/BassRecorder_SusVib_A3_rr1_Main.wav
+  75  VCSL: Aerophones/Edge-blown Aerophones/Baroque Tenor Recorder/SusVib/TenRecorder_SusVib_E4_rr1_Main.wav
+  81  VCSL: Aerophones/Edge-blown Aerophones/Baroque Tenor Recorder/SusVib/TenRecorder_SusVib_A4_rr1_Main.wav
+
+clarinet
+  50  VSCO 2 CE: Woodwinds/Clarinet/susLong/DCClar_susLong_D2_v1_rr1_sum.wav
+  55  VSCO 2 CE: Woodwinds/Clarinet/susLong/DCClar_susLong_F2_v1_rr1_sum.wav
+  60  VSCO 2 CE: Woodwinds/Clarinet/susLong/DCClar_susLong_D3_v1_rr1_sum.wav
+  65  VSCO 2 CE: Woodwinds/Clarinet/susLong/DCClar_susLong_F3_v1_rr1_sum.wav
+  70  VSCO 2 CE: Woodwinds/Clarinet/susLong/DCClar_susLong_A#3_v1_rr1_sum.wav
+  76  VSCO 2 CE: Woodwinds/Clarinet/susLong/DCClar_susLong_F4_v1_rr1_sum.wav
+  82  VSCO 2 CE: Woodwinds/Clarinet/susLong/DCClar_susLong_A#4_v1_rr1_sum.wav
+
+bassoon
+  34  VSCO 2 CE: Woodwinds/Bassoon/sus/PSBassoon_A#0_v1_1.wav
+  39  VSCO 2 CE: Woodwinds/Bassoon/sus/PSBassoon_F1_v1_1.wav
+  45  VSCO 2 CE: Woodwinds/Bassoon/vib/PSBassoon_A1_v1_1.wav
+  50  VSCO 2 CE: Woodwinds/Bassoon/vib/PSBassoon_C2_v1_1.wav
+  55  VSCO 2 CE: Woodwinds/Bassoon/vib/PSBassoon_G2_v1_1.wav
+  60  VSCO 2 CE: Woodwinds/Bassoon/vib/PSBassoon_C3_v1_1.wav
+  66  VSCO 2 CE: Woodwinds/Bassoon/vib/PSBassoon_G3_v1_1.wav
+  71  VSCO 2 CE: Woodwinds/Bassoon/sus/PSBassoon_C4_v1_1.wav
+
+horn
+  40  VSCO 2 CE: Brass/F Horn/sus/MOHorn_sus_D#1_v1_1.wav
+  46  VSCO 2 CE: Brass/F Horn/sus/MOHorn_sus_A#1_v1_1.wav
+  51  VSCO 2 CE: Brass/F Horn/sus/MOHorn_sus_D2_v2_1.wav
+  57  VSCO 2 CE: Brass/F Horn/sus/MOHorn_sus_A2_v2_1.wav
+  62  VSCO 2 CE: Brass/F Horn/sus/MOHorn_sus_C3_v2_1.wav
+  67  VSCO 2 CE: Brass/F Horn/sus/MOHorn_sus_C3_v1_1.wav
+  72  VSCO 2 CE: Brass/F Horn/sus/MOHorn_sus_D4_v1_1.wav
+  77  VSCO 2 CE: Brass/F Horn/sus/MOHorn_sus_F4_v1_1.wav
+
+organ
+  36  VCSL: Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_D#1_rr1.wav
+  42  VCSL: Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_A1_rr1.wav
+  48  VCSL: Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_C2_rr1.wav
+  54  VCSL: Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_F#2_rr1.wav
+  60  VCSL: Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_C3_rr1.wav
+  66  VCSL: Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_F#3_rr1.wav
+  72  VCSL: Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_C4_rr1.wav
+  78  VCSL: Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_F#4_rr1.wav
+
+pedal
+  24  VCSL: Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet Pedal/NT5_PedalQuiet_C1_rr1.wav
+  30  VCSL: Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet Pedal/NT5_PedalQuiet_F#1_rr1.wav
+  36  VCSL: Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet Pedal/NT5_PedalQuiet_C1_rr1.wav
+  42  VCSL: Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet Pedal/NT5_PedalQuiet_F#1_rr1.wav
+  48  VCSL: Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet Pedal/NT5_PedalQuiet_D#2_rr1.wav
+
+piano
+  37  VCSL: Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_C#1.wav
+  43  VCSL: Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_G1.wav
+  49  VCSL: Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_C#2.wav
+  55  VCSL: Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_G2.wav
+  61  VCSL: Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_C#3.wav
+  67  VCSL: Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_G3.wav
+  73  VCSL: Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_C#4.wav
+  79  VCSL: Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_A4.wav
+  85  VCSL: Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_C#5.wav
+
+harp
+  38  VCSL: Chordophones/Composite Chordophones/Concert Harp/KSHarp_D2_mf1.wav
+  43  VCSL: Chordophones/Composite Chordophones/Concert Harp/KSHarp_A2_mf1.wav
+  48  VCSL: Chordophones/Composite Chordophones/Concert Harp/KSHarp_C3_mf3.wav
+  53  VCSL: Chordophones/Composite Chordophones/Concert Harp/KSHarp_E3_mf1.wav
+  59  VCSL: Chordophones/Composite Chordophones/Concert Harp/KSHarp_B3_mf1.wav
+  64  VCSL: Chordophones/Composite Chordophones/Concert Harp/KSHarp_F4_mf1.wav
+  69  VCSL: Chordophones/Composite Chordophones/Concert Harp/KSHarp_A4_mf1.wav
+  74  VCSL: Chordophones/Composite Chordophones/Concert Harp/KSHarp_C5_mf1.wav
+  79  VCSL: Chordophones/Composite Chordophones/Concert Harp/KSHarp_G5_mf1.wav
+  84  VCSL: Chordophones/Composite Chordophones/Concert Harp/KSHarp_B5_mf1.wav
+
+psaltery
+  66  VCSL: Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/BowedPsaltery_A#3_Main_LongBow_rr2.wav
+  71  VCSL: Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/BowedPsaltery_C4_Main_LongBow_rr1.wav
+  76  VCSL: Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/BowedPsaltery_E4_Main_LongBow_rr2.wav
+  81  VCSL: Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/BowedPsaltery_A#4_Main_LongBow_rr2.wav
+  86  VCSL: Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/BowedPsaltery_D5_Main_LongBow_rr2.wav
+
+tubular
+  60  VCSL: Idiophones/Struck Idiophones/Tubular Bells 1/chimes_C3_pp_rr2.wav
+  65  VCSL: Idiophones/Struck Idiophones/Tubular Bells 1/chimes_F#3_p_rr1.wav
+  70  VCSL: Idiophones/Struck Idiophones/Tubular Bells 1/chimes_C4_p_rr1.wav
+  75  VCSL: Idiophones/Struck Idiophones/Tubular Bells 1/chimes_D4_p_rr1.wav
+
+handbell
+  65  VCSL: Idiophones/Struck Idiophones/Hand Bells, Nepalese/HB_1.wav
+  70  VSCO 2 CE: Miscellania Raw/Misc 2/NepaleseBells/fx1_short_r01_main.wav
+  75  VCSL: Idiophones/Struck Idiophones/Hand Bells, Nepalese/HB_1.wav
+  81  VSCO 2 CE: Miscellania Raw/Misc 2/NepaleseBells/fx3_short_r03_main.wav
+
+glass
+  63  VCSL: Idiophones/Friction Idiophones/Wine Glasses/Sustains/Fast/glass1_D#4_Fast_1_main.wav
+  69  VCSL: Idiophones/Friction Idiophones/Wine Glasses/Sustains/Fast/glass2_F#4_Fast_1_Main.wav
+  75  VCSL: Idiophones/Friction Idiophones/Wine Glasses/Sustains/Fast/glass1_D#4_Fast_1_main.wav
+  80  VCSL: Idiophones/Friction Idiophones/Wine Glasses/Sustains/Fast/glass3_A#4_Fast_1_Main.wav
+  86  VCSL: Idiophones/Friction Idiophones/Wine Glasses/Sustains/Fast/glass4_D5_Fast_1_Main.wav
+
+vibes
+  60  VCSL: Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_E3_rr1_Main.wav
+  66  VCSL: Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_G3_rr1_Main.wav
+  72  VCSL: Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_D4_rr1_Main.wav
+  78  VCSL: Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_A4_rr1_Main.wav
+  84  VCSL: Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_A4_rr1_Main.wav
+
+musicbox
+  67  VCSL: Idiophones/Struck Idiophones/Glockenspiel/glock_soft_G4_01.wav
+  72  VCSL: Idiophones/Struck Idiophones/Glockenspiel/glock_soft_C5_02.wav
+  77  VCSL: Idiophones/Struck Idiophones/Glockenspiel/glock_soft_C5_02.wav
+  82  VCSL: Idiophones/Struck Idiophones/Glockenspiel/glock_soft_G5_01.wav
+  88  VCSL: Idiophones/Struck Idiophones/Glockenspiel/glock_soft_C6_01.wav
+
+marimba
+  41  VCSL: Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_F1_med_01.wav
+  47  VCSL: Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_C2_med_01.wav
+  53  VCSL: Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_G2_med_01.wav
+  59  VCSL: Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_B2_med_01.wav
+  65  VCSL: Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_F3_med_01.wav
+  71  VCSL: Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_C4_med_01.wav
+  77  VCSL: Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_G4_med_01.wav
+
+timpani
+  38  VCSL: Membranophones/Struck Membranophones/Timpani 1/Hit/Timpani1_Hit_v3_rr3_Sum.wav
+  42  VCSL: Membranophones/Struck Membranophones/Timpani 1/Hit/Timpani1_Hit_v3_rr4_Sum.wav
+  47  VCSL: Membranophones/Struck Membranophones/Timpani 1/Hit/Timpani2_Hit_v2_rr1_Sum.wav
+  51  VCSL: Membranophones/Struck Membranophones/Timpani 1/Hit/Timpani4_Hit_v2_rr2_Sum.wav
+  55  VCSL: Membranophones/Struck Membranophones/Timpani 1/Hit/Timpani5_Hit_v3_rr2_Sum.wav
+
+drum
+  60  VCSL: Membranophones/Struck Membranophones/Bass Drum 2/bassdrum_hit_mp1.wav
+  60  VCSL: Membranophones/Struck Membranophones/Bass Drum 1/BDrumNew_hit_v3_rr1_Sum.wav
+  61  VCSL: Membranophones/Struck Membranophones/Bass Drum 2/bassdrum_hit_mp2.wav
+  61  VCSL: Membranophones/Struck Membranophones/Bass Drum 1/BDrumNew_hit_v3_rr2_Sum.wav
+  62  VCSL: Membranophones/Struck Membranophones/Bass Drum 2/bassdrum_hit_mf2.wav
+  62  VCSL: Membranophones/Struck Membranophones/Bass Drum 1/BDrumNew_hit_v2_rr1_Sum.wav
+
+frame
+  60  VCSL: Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v3_rr1_Sum.wav
+  61  VCSL: Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v3_rr2_Sum.wav
+  62  VCSL: Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v2_rr2_Sum.wav
+
+gong
+  60  VCSL: Idiophones/Struck Idiophones/Gong 1/gong_p.wav
+  61  VCSL: Idiophones/Struck Idiophones/Gong 1/gong_2_mp.wav
+  62  VCSL: Idiophones/Struck Idiophones/Gong 1/gong_mf.wav
+
+swell
+  60  VCSL: Idiophones/Struck Idiophones/Suspended Cymbal 1/susCymb1_cresc_4s.wav
+  61  VCSL: Idiophones/Struck Idiophones/Suspended Cymbal 2/susCymb2_cresc_4s.wav
+  62  VCSL: Idiophones/Struck Idiophones/Suspended Cymbal 2/susCymb2_cresc_2.5s2.wav
+
+anvil
+  60  VCSL: Idiophones/Struck Idiophones/Anvil/Anvil_Hit1_v2_rr1_Mid.wav
+  61  VCSL: Idiophones/Struck Idiophones/Anvil/Anvil_Hit2_v2_rr1_Mid.wav
+  62  VCSL: Idiophones/Struck Idiophones/Anvil/Anvil_Hit3_v2_rr1_Mid.wav
+==== END OF INSTRUMENTS ====
+
+The voices: choir, men, hum, voice, child
+Made for this game. No recording of a singer is played in them and no AI model made them: every singer is computed by our own code
+(a glottal pulse and breath noise through a modelled throat; thirteen women, twelve men, fourteen hummers, one woman, one child),
+public domain (CC0 1.0). The throats were fitted to, and the drift of pitch and of the overtones was measured from, these CC0 1.0
+recordings on Freesound (by way of FSD50K):
+  211628  "Aaahh"  maurolupo
+  213259  "Girl sings "Laa""  maurolupo
+  213202  "Michael"  maurolupo
+  211961  "Ahohe"  maurolupo
+  211629  "Uuuhh"  maurolupo
+  213260  "Man sings "Lololo""  maurolupo
+  213258  "Man Sings "Looo""  maurolupo
+  388683  "Singing 01.wav"  totalcult
+  48171  "ahh.wav"  hy96
+  156553  "Singing one note"  davidkyoku
+  156554  "Singing one note II"  davidkyoku
+  151923  "Chanting_02.aif"  carroll27
+  151924  "Chanting_01.aif"  carroll27
+  84913  "test.aif"  emilpetersen
+  183565  "woman humming"  PSsoundproject
+  371307  "C5_mother singing.mp3"  Iamgiorgio
+  371355  "c major scale child"  goldkelchen
+(end of the voices)

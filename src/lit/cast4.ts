@@ -8,12 +8,12 @@ import { TAU, add, bez, bloom, clamp, fleck, frac, hoop, keep, lerp, moves, prof
 
 const { sin, cos, max, min, abs } = Math;
 /** Points along a line of something, from a function of how far along it is. */
-const line = (n: number, at: (v: number) => P3): P3[] => Array.from({ length: n + 1 }, (_, i) => at(i / n));
+export const line = (n: number, at: (v: number) => P3): P3[] => Array.from({ length: n + 1 }, (_, i) => at(i / n));
 /** Weed, hanging and moving as weed does. */
-function weed(g: Fig, a: Act, p: P3, L: number, i: number, c: RGB): void {
+export function weed(g: Fig, a: Act, p: P3, L: number, i: number, c: RGB): void {
   g.strip(line(4, (v) => [p[0] + sin(a.t * 1.1 + i * 2.1 - v * 2.4) * 0.05 * v - a.wind * 0.07 * v * v, max(0.01, p[1] - L * v), p[2] + cos(a.t * 0.9 + i * 1.3 - v * 2) * 0.03 * v]), [0.022, 0.034, 0.03, 0.02, 0.003], [1, 0, 0.2], { c: (_u, v) => mul(c, 1 - 0.4 * v), mat: MAT.leaf, rim: 0.4 });
 }
-const barnacle = (g: Fig, p: P3, r: number, up: P3 = [0, 1, 0]): void => g.tube([p, add(p, up, r * 1.1)], [r, r * 0.45], { c: (_u, v) => (v > 0.9 ? mul(C.slate, 0.5) : mul(C.bone, 0.75)), mat: MAT.stone, seg: 6, rim: 0.6 });
+export const barnacle = (g: Fig, p: P3, r: number, up: P3 = [0, 1, 0]): void => g.tube([p, add(p, up, r * 1.1)], [r, r * 0.45], { c: (_u, v) => (v > 0.9 ? mul(C.slate, 0.5) : mul(C.bone, 0.75)), mat: MAT.stone, seg: 6, rim: 0.6 });
 
 // ---------------------------------------------------------------- the Sill-watcher
 

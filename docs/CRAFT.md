@@ -93,7 +93,7 @@ Before any beat ships, answer:
 ## Sources
 
 - Fumito Ueda on design by subtraction and the sorrow of the kill: [Game Developer](https://gamedeveloper.com/design/fumito-ueda-on-weaving-empathy-into-victory-in-i-shadow-of-the-colossus-i-), [Blake Crosley](https://blakecrosley.com/blog/design-philosophy-fumito-ueda)
-- Brothers' controls and its ending: [Cambridge, A Touching Gesture](https://good-death.english.cam.ac.uk/reflections/a-touching-gesture-hand-movements-and-loss-in-videogames), [The Ringer](https://www.theringer.com/2018/04/16/video-games/a-way-out-ending-merits-of-interactive-storytelling), [Giant Bomb interview](https://giantbomb.com/articles/a-tale-of-one-game)
+- Brothers' controls and its ending: [A Touching Gesture (first on Cambridge's A Good Death, copied at Safe In Our World)](https://safeinourworld.org/news/a-touching-gesture-hand-movements-and-loss-in-videogames/), [The Ringer](https://www.theringer.com/2018/04/16/video-games/a-way-out-ending-merits-of-interactive-storytelling), [Giant Bomb interview](https://giantbomb.com/articles/a-tale-of-one-game)
 - NieR: Automata's Ending E: [Siliconera interview](https://www.siliconera.com/yoko-taro-speaks-varied-endings-meanings-nier-automata/)
 - What Remains of Edith Finch, Lewis: [Slant](https://www.slantmagazine.com/games/what-remains-of-edith-finch)
 - Spiritfarer: [GamesRadar](https://www.gamesradar.com/spiritfarer-takes-you-on-a-deeply-moving-journey-that-reminds-you-those-who-leave-us-are-never-really-gone), [Vice](https://vice.com/en/article/spiritfarer-a-game-of-hugging-and-letting-go-is-perfect-for-right-now)

@@ -1,6 +1,7 @@
 import { lookOf } from './looks';
+import { Marks, bareVoice, voiceOf } from './magic';
 import { MarkStyle, bleed, chip, drawFlyers, drawMarks, light, reveal as revealPage, sceneSnap, shed, spell, tickMarks, written } from './written';
-import { MapNode, deathOf, drawBackdrop, drawFoe, drawVesperaTurn, drawFolk, drawHero, drawQuay, drawTitlePlate, drawVellMap, foeArt, heroArt, Sprite } from './art';
+import { MapNode, deathOf, drawBackdrop, drawFoe, drawVesperaTurn, drawFolk, FOLK_H, FOLK_W, drawHero, drawQuay, drawTitlePlate, drawTitleWords, drawVellMap, foeArt, heroArt, Sprite } from './art';
 import { OUTER_PAY, UNDER_LEVEL, WATERS, WaterId } from './waters';
 import { KIN, KIN_TUNE, KIN_TUNE_ID, kinSize, registerKin } from './kin';
 import { BOSSES, BOSS_ORDER, BOSS_TUNE, BOSS_TUNE_ID, bossState, registerBosses } from './bosses';
@@ -33,7 +34,11 @@ import { bookAt, drawReadingBook } from './book';
 import { drawInsert, namePlate } from './portraits';
 import { aubelGoesOut, tollhouseHall, tollhouseBenedek, tollhouseLedger, tollhouseSeedling, shoalSeedling, courtOffers, maudAtHerWindow, nightArm, nightGlass, nightKnot, nightStew, nightTallies, nightWithLinnet, nightBell, lastHourClimb, lastHourVision, lastHourChime } from './scenes';
 import type { SceneSpec } from './walk';
-import { Explore, UnderState, restoreUnderSeen, underSeen } from './explore';
+import { Explore, UnderState, restoreUnderSeen, underSeen, zoneOf } from './explore';
+import { cellRoom, underRoom } from './acoustics';
+import { cellFloor, roofed } from './cues';
+import { AirOf, cellAir, streetAir, underAir } from './ambience';
+import { TRACKS } from './score';
 import { Dive, DiveKind, Relight, THE_ROW } from './dive';
 import { BOOK_PAGES, NAMES, fateOf, learn, ledgerSnapshot, restoreLedger, returnedCount, setFate, setTraced } from './ledger';
 import { BOOK_ORDER, TRACES, countryOf, diveable, pageName, traceCells } from './returned';
@@ -43,14 +48,19 @@ import { ENCOUNTER_PLACE, PLACES, WORLD_H, WORLD_W, cellAt, climateOf, world } f
 import { Vista, drawFooting, drawVista } from './backdrops';
 import { INDOORS } from './world';
 import { LitFrame, Stand, lit } from './lit';
-import { litStage, openSky } from './lit/stage';
+import { cityModel } from './lit/city';
+import { litPage, litStage, openSky } from './lit/stage';
+import { stallModel } from './lit/stall';
+import type { Thing } from './lit/things';
+import { Home, homeOf } from './pictures';
 import { atlas, atlasKey, drawAtlas } from './atlas';
 import { BarkKind, MAP_TALK, NARRATOR, PERSONAS, bark } from './personality';
-import { ACT_ONE_STOCK, TAMSIN_STOCK, GEAR, REWARD, canWear, diff, equipPiece, equippedDef, gaps, gear, inv, lightBy, owns, setInventory, traitText, unwear } from './shop';
+import { ACT_ONE_STOCK, TAMSIN_STOCK, REWARD, canWear, diff, equipPiece, equippedDef, gaps, gear, inv, lightBy, owns, setInventory, traitText, unwear } from './shop';
 import type { HeroKey as Hero } from './data';
 import { ITEMS as ALL_ITEMS } from './data';
-import { Material, Room, Surface, TrackId, Weapon, audio, trackShapes } from './audio';
-import { AUTO, SLOTS, SaveData, WalkSnap, latestSlot, readSlot, slotLabel, writeSlot } from './save';
+import { Material, Reel, Room, Surface, TrackId, Weapon, audio, trackShapes } from './audio';
+import { Moment, voiceFaults } from './creatures';
+import { AUTO, SLOTS, SaveData, WalkSnap, latestSlot, peekSlot, readSlot, slotLabel, writeSlot } from './save';
 import type { FolkStyle, PoseBlend } from './fine';
 import { env, wrenGlass } from './fine';
 import { COLS, INK, NO_BG, PALETTE_HEX, ROWS, Screen, bayerAt, toScript } from './render';
@@ -92,6 +102,8 @@ let scene: Scene = 'title';
 let codexPrev: Scene = 'title';
 let battle = new Battle();
 let walk = new Walk();
+/** Under-Vell opened from the address is a visit: the player's own road is not written over until a game is begun or loaded. */
+let visiting = ['dry', 'drowned'].includes(new URLSearchParams(location.search).get('under') ?? '');
 let storyFlags = new Set<string>();
 /** The party on the road, wherever they last stopped. */
 let journey = new Journey();
@@ -237,7 +249,7 @@ function lookForTrace(x: number, y: number): string {
   if (!id || TRACES[id].region === 'sea') return '';
   if (storyFlags.has(`trace:${id}`)) return `Where it was found: ${TRACES[id].thing}`;
   foundTrace(id);
-  audio.sfx('save');
+  audio.sfx('trace');
   return `Something someone lost: ${TRACES[id].thing} Sera reads it. ${pageName(id)} goes into the ledger; met in a fight, they will know their name sooner.`;
 }
 
@@ -258,7 +270,7 @@ function foundInWater(id: WaterId): void {
     inv.pack.push(find.loot);
     journey.note = `In the pack: ${gear(find.loot)?.name ?? 'something of somebody’s'}.`;
   }
-  audio.sfx('save');
+  audio.sfx(find.loot.startsWith('tome:') ? 'tome' : 'trace');
   syncWorld();
   autosave();
 }
@@ -287,6 +299,20 @@ function vellStreets(): Array<[number, number]> {
   return streetsCache;
 }
 const relightOpen = (): boolean => storyFlags.has('ch15') && storyFlags.has('found:linnet') && storyFlags.has('knife');
+/** How much of the lantern's own flame is heard, 0 to 1: hers, wherever she has it, by the oil in it; a small lamp by a page; nothing where there is none. */
+function flameFor(to: Scene): number {
+  if (roomFor(to) === 'void' || to === 'defeat') return 0;
+  const held = 0.15 + (inv.light / 100) * 0.75;
+  if (to === 'walk') return walk.lantern ? held : 0;
+  // (Out is out. Under twenty of oil it starts to fail, as the page says it does.)
+  if (to === 'battle' || to === 'results') return battle.flame <= 0 || battle.oil <= 0 ? 0 : battle.oil < 20 ? 0.06 + battle.oil / 100 : 0.3 + battle.flame * 0.2;
+  if (to === 'explore' && explore) return 0.05 + (explore.oil / 100) * 0.85;
+  if (to === 'dive' && dive) return dive.light;
+  if (to === 'gallery' || to === 'journey') return held;
+  // After the Bloom there is no lantern.
+  const page = nextPlate?.kind ?? plate;
+  return to === 'plate' && (page === 'bloom' || page === 'credits') ? 0 : 0.3;
+}
 const streetLit = (x: number, y: number): number => [3, 2, 1].find((n) => storyFlags.has(`relit:${x},${y}:${n}`)) ?? 0;
 const streetsLit = (): number => vellStreets().filter(([x, y]) => streetLit(x, y) >= 3).length;
 const LAMP_FIRST = ['Ada', 'Bel', 'Cass', 'Edda', 'Fen', 'Garret', 'Hal', 'Isolde', 'Jory', 'Kit', 'Lark', 'Maren', 'Nell', 'Orrin', 'Perrin', 'Quin', 'Rosa', 'Saul', 'Tilda', 'Ulf', 'Vida', 'Wat', 'Yara', 'Zell'];
@@ -336,7 +362,7 @@ function finishDive(): void {
       inv.marks += dive.marks;
       storyFlags.add(`dive:${journey.x},${journey.y}`);
     }
-    audio.sfx('save');
+    audio.sfx('trace');
     journey.note = 'Back aboard, with Aubel’s Shade across her knees. Linnet reads every name on the guard aloud, the whole Row. (In the pack: Aubel’s Shade.)';
   } else if (dive.questUp && diveQuest === 'jar') {
     storyFlags.add('tamsin:jar');
@@ -543,6 +569,8 @@ function isTouch(): boolean {
   return document.body.classList.contains('touch');
 }
 function setTouch(on: boolean): void {
+  // (The way back from 1:1 is on the bar, which a phone does not show.)
+  if (on && oneToOne) setOne(false);
   document.body.classList.toggle('touch', on);
   touchMenu.on = on;
   setOrientation();
@@ -586,7 +614,8 @@ padEl?.querySelectorAll<HTMLButtonElement>('button[data-key]').forEach((btn) => 
       return;
     }
     if (key === 'full') {
-      void toggleExpand();
+      // (If the page was not full, this same touch has already asked for it: goFull.)
+      if (document.fullscreenElement || !document.fullscreenEnabled) void toggleExpand();
       return;
     }
     if (arrow) held[key as 'left'] = true;
@@ -624,6 +653,11 @@ function pageCell(e: PointerEvent): { x: number; y: number } {
 /** In battle the page is the control: touch an action to take it, a foe or a friend to aim at them,
  *  anywhere else to guard or go on. The header opens the codex. */
 function battleTap(c: { x: number; y: number }): void {
+  // Held still, a touch lets everything go on again.
+  if (still) {
+    keys.push('still');
+    return;
+  }
   if (overlay || tr) {
     keys.push(overlay?.kind === 'lesson' && c.x >= autoHit.x0 && c.x <= autoHit.x1 && c.y >= autoHit.y0 ? 'auto' : 'confirm');
     return;
@@ -649,9 +683,16 @@ function battleTap(c: { x: number; y: number }): void {
   }
   if (menu === 'target') {
     const list = targetList();
-    const hit = list.findIndex((u) => {
+    // Where two of them overlap, the one whose middle is nearer the finger.
+    let hit = -1;
+    let near = Infinity;
+    list.forEach((u, i) => {
       const a = spriteFor(u);
-      return c.x >= u.x - 2 && c.x <= u.x + a.w + 2 && c.y >= u.y - 3 && c.y <= u.y + a.h + 1;
+      if (c.x < u.x - 2 || c.x > u.x + a.w + 2 || c.y < u.y - 3 || c.y > u.y + a.h + 1) return;
+      const d = Math.hypot((c.x - u.x - a.w / 2) / a.w, (c.y - u.y - a.h / 2) / a.h);
+      if (d >= near) return;
+      near = d;
+      hit = i;
     });
     if (hit >= 0) {
       targetIdx = hit;
@@ -678,7 +719,8 @@ function battleTap(c: { x: number; y: number }): void {
 
 canvas.addEventListener('pointerdown', (e) => {
   // A card over the page: a click anywhere goes on (on AUTO it also switches Auto), with a mouse as with a finger.
-  if (!isTouch() && overlay?.kind === 'lesson') {
+  if (overlay?.kind === 'lesson') {
+    if (isTouch()) e.preventDefault();
     const c = pageCell(e);
     keys.push(scene === 'battle' && c.x >= autoHit.x0 && c.x <= autoHit.x1 && c.y >= autoHit.y0 ? 'auto' : 'confirm');
     return;
@@ -744,6 +786,8 @@ window.addEventListener('keydown', (e) => {
   }
   // Let Tab/Enter work on the view controls; clicks return focus to the page.
   if (document.activeElement instanceof HTMLButtonElement) return;
+  // Ctrl+C, Ctrl+D and the rest belong to the browser.
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   const a = mapKey(e.key);
   if (!a) return;
   if (a === 'left' || a === 'right' || a === 'up' || a === 'down') held[a] = true;
@@ -764,14 +808,19 @@ function fit(): void {
     const portrait = window.innerHeight > window.innerWidth;
     const fighting = document.body.classList.contains('inbattle');
     const gutter = portrait || fighting ? 0 : LANDSCAPE_GUTTER;
-    const w = portrait ? window.innerWidth : Math.min(window.innerWidth - gutter * 2, (window.innerHeight * 960) / 540);
+    // What the phone keeps at its edges (a notch, a home bar) is the stage's padding (style.css): the page fits inside it.
+    const edge = getComputedStyle(stage);
+    const above = parseFloat(edge.paddingTop) || 0;
+    const wide = window.innerWidth - (parseFloat(edge.paddingLeft) || 0) - (parseFloat(edge.paddingRight) || 0);
+    const tall = window.innerHeight - above - (parseFloat(edge.paddingBottom) || 0);
+    const w = portrait ? wide : Math.min(wide - gutter * 2, (tall * 960) / 540);
     const h = (w * 540) / 960;
-    const room = window.innerHeight - (portrait && !fighting ? PORTRAIT_PAD : 0);
+    const room = tall - (portrait && !fighting ? PORTRAIT_PAD : 0);
     const top = Math.max(portrait ? 12 : 0, Math.round((room - h) / 2));
     canvas.style.width = `${Math.round(w)}px`;
     canvas.style.height = `${Math.round(h)}px`;
     canvas.style.marginTop = `${top}px`;
-    turnHint.style.top = `${Math.round(top + h + 14)}px`;
+    turnHint.style.top = `${Math.round(above + top + h + 14)}px`;
     return;
   }
   const pad = 16;
@@ -862,6 +911,11 @@ async function toggleExpand(): Promise<void> {
     toast('Fullscreen. Press Esc or E to return.');
   } catch {
     oneBeforeFull = false;
+    // On a phone the page fills the window already, and at 1:1 it could be neither scrolled nor put back.
+    if (isTouch()) {
+      toast('Fullscreen is blocked here.');
+      return;
+    }
     if (!oneToOne) setOne(true);
     toast('Fullscreen is blocked here. 1:1 is on — or use NEW TAB.');
   }
@@ -927,7 +981,7 @@ if (lit.on) window.setTimeout(() => {
 }, 900);
 lit.gaveUp = () => {
   syncLit();
-  toast('The lit look is too heavy for this device, so the page is back to print. The LIT button brings it back.');
+  toast(`The lit look is too heavy for this device, so the page is back to print.${isTouch() ? '' : ' The LIT button brings it back.'}`);
 };
 litBtn?.addEventListener('click', () => {
   lit.toggle();
@@ -1059,19 +1113,150 @@ function newBattle(): void {
 
 /** The music for each scene; the walking scenes and the Court choose their own as they play. */
 /** Each country's own music on the road: the hymn in that country's voice, with the same dread under it. */
-const REGION_TRACK: Partial<Record<string, TrackId>> = { reedways: 'reedways', wilds: 'wilds', downs: 'downs', saltmere: 'saltmere', orchard: 'orchard', quire: 'quire', bellwold: 'bellwold' };
-const roadMusic = (): TrackId => journey.mode === 'memory' ? 'letting' : REGION_TRACK[journey.cell.region] ?? 'map';
+const REGION_TRACK: Partial<Record<string, TrackId>> = { reedways: 'reedways', wilds: 'wilds', downs: 'downs', saltmere: 'saltmere', orchard: 'orchard', quire: 'quire', bellwold: 'bellwold', mouth: 'mouth', sea: 'sea', inksea: 'inksea', edge: 'inksea' };
+/** Aboard the Quiet: the sea, and far down in it whatever country it took. Off the Drowned Choir, and out by the Ink Sea and the edge, their own. */
+const SEA_OVER: Partial<Record<string, TrackId>> = { vell: 'sea_vell', reedways: 'sea_reedways', downs: 'sea_downs', saltmere: 'sea_saltmere', quire: 'sea_quire', bellwold: 'sea_bellwold' };
+const seaMusic = (): TrackId => Math.hypot(journey.x - PLACES.choir.x, journey.y - PLACES.choir.y) <= 3 ? 'mouth' : journey.x >= 59 ? 'inksea' : SEA_OVER[journey.cell.region] ?? 'sea';
+const roadMusic = (): TrackId => journey.mode === 'memory' ? 'letting' : journey.quiet ? seaMusic() : REGION_TRACK[journey.cell.region] ?? 'map';
+
+/** A boss's own piece: those a name can end, those that count, and the ones that are more like weather. The rest are 'boss'. */
+const BOSS_TRACK: Partial<Record<string, TrackId>> = {
+  wickmother: 'mourned', register: 'mourned_ink', voices: 'mourned_voices', hesk: 'hesk', hesk2: 'hesk',
+  hourkeeper: 'engine', censor: 'engine', concordance: 'engine', sentrychoir: 'engine',
+  leviathan: 'deep', firstname: 'deep', everkept: 'everkept',
+};
+/** Foes who are sorry, or are asking for something: a fight with a company that is mostly them is slower, and has no edge on it. */
+const SORRY = new Set(['brined', 'grafted', 'thedeaf', 'drowned', 'smoothface', 'hearthsitter', 'sitter', 'lowing']);
+/** Which piece a fight is fought to: by the boss, then by who is there, then by whether the world is under water. */
+function fightMusic(): TrackId {
+  if (encounter === 'court') return battle.phase === 1 ? 'boss' : 'court';
+  if (encounter === 'row') return 'row_fight';
+  if (encounter === 'oil') return 'mourned';
+  if (encounter === 'guild') return 'boss';
+  if (encounter === 'boss') return BOSS_TRACK[bossSetup.id] ?? 'boss';
+  if (battle.foes.filter((f) => SORRY.has(f.def.id)).length * 2 >= battle.foes.length) return 'battle_low';
+  return storyFlags.has('ch15') || (encounter === 'under' && explore?.state === 'drowned') ? 'battle2' : 'battle';
+}
+
+/** How the fight stands, for the music: 0 going well, 1 nearly lost. It is only read off the fight, and changes nothing in it. */
+let strain = 0;
+/** How long since a fight was on the screen: its music is let finish leaving before it is told to be calm. */
+let sinceFight = 0;
+/** The Court changes its music as Vespera steps out, and stops it as she stops singing: how far that has got, and for which fight. */
+let courtAt = 0;
+let courtOf: Battle | null = null;
+
+function fightStrain(): number {
+  let worst = 1;
+  let sum = 0;
+  let n = 0;
+  let up = 0;
+  const count = (u: Unit): void => {
+    const k = Math.max(0, Math.min(1, u.hp / u.def.stats.hp));
+    n += 1;
+    sum += k;
+    if (k <= 0) return;
+    up += 1;
+    if (k < worst) worst = k;
+  };
+  for (const u of battle.party) count(u);
+  if (battle.ward) count(battle.ward);
+  if (!n) return 0;
+  const down = (n - up) / n;
+  const party = up ? Math.min(1, 0.55 * (1 - worst) + 0.35 * (1 - sum / n) + 0.9 * down + (down > 0 ? 0.1 : 0)) : 1;
+  // How much of the boss is gone, all its parts together.
+  let hp = 0;
+  let whole = 0;
+  for (const f of battle.foes) if (BOSSES[f.def.id] || f.def.id === 'warden' || f.def.id.startsWith('vespera')) {
+    hp += Math.max(0, f.hp);
+    whole += f.def.stats.hp;
+    // The First Name draws breath: everything goes still for a round.
+    if (f.def.id === 'firstname' && f.hp > 0 && bossState(f).breath) return Math.max(party, 0.9);
+  }
+  if (!whole) return party;
+  const lost = 1 - hp / whole;
+  const piece = fightMusic();
+  // The Everkept's music is its layers; and a fight that a name can end empties as the end comes near.
+  if (piece === 'everkept') return party > 0.8 ? party : lost * 0.98;
+  if (piece === 'deep' || piece.startsWith('mourned')) return Math.max(party, lost * 0.98);
+  // Any other boss leans in as it goes down, but only the company can bring it to the quiet.
+  return Math.max(party, Math.min(0.78, party + 0.4 * lost * (1 - party)));
+}
+
+/** Once a frame: tell the music how the fight stands, quicker to worry than to be comforted. */
+function hearFight(dt: number): void {
+  if (scene !== 'battle') {
+    if (scene === 'codex' || !strain) return;
+    sinceFight += dt;
+    if (sinceFight > 3.4) audio.tension((strain = 0));
+    return;
+  }
+  sinceFight = 0;
+  hearFoes();
+  const want = fightStrain();
+  strain += (want - strain) * (1 - Math.exp(-dt / (want > strain ? 1.1 : 2.6)));
+  audio.tension(strain);
+  if (encounter !== 'court') return;
+  if (courtOf !== battle) {
+    courtOf = battle;
+    courtAt = battle.phase;
+  }
+  const at = battle.glimpse > 0 ? 4 : battle.phase;
+  if (at <= courtAt) return;
+  courtAt = at;
+  audio.music(at === 4 ? null : fightMusic());
+}
+
+/** Vell from above: with its lamps out, a glass and black water, and one held note for every street that has its light back; once the Court has, its own piece. */
+const vellMusic = (): TrackId => (saved.has('court') ? 'map' : 'vell_dark');
+/** How many of its streets are lit. */
+const lampsLit = (): number => DISTRICTS.filter((d) => districtState(d.id) === 'lit').length;
+
+/** Each kind of page has its own music, or its own silence. Undefined: what is playing is let finish. */
+function pageMusic(kind: PlateKind): TrackId | null | undefined {
+  switch (kind) {
+    case 'actEnd':
+      return 'act1_end';
+    case 'act2End':
+      return 'act2_end';
+    case 'act3End':
+      return 'act3_end';
+    case 'release':
+      return null;
+    case 'hold':
+      return 'hold_loop';
+    case 'bloom':
+      return undefined;
+    case 'credits':
+      // (Release's lullaby comes by itself, after seven seconds of nothing: plateThing.)
+      return creditsOf === 'hold' ? 'hold_loop' : creditsOf === 'release' ? (creditsT < 0 ? 'lullaby' : null) : undefined;
+    default:
+      return vellMusic();
+  }
+}
+
+/** How far the piece a place is playing leans, where no fight is saying (see `under`, `lethe` and `vell_dark` in score/story.ts). */
+function placeLean(): number {
+  if (scene === 'walk') return walk.lean;
+  // Hesper's choice: nothing chosen, the lines cut, the lines kept.
+  if (scene === 'explore') return storyFlags.has('under:let') || storyFlags.has('under:latelet') ? 0.35 : storyFlags.has('under:held') ? 1 : 0;
+  // At the overlook, once, the wall is not there.
+  if (scene === 'gallery') return gallery?.scene ? 1 : 0;
+  if (scene === 'map' || scene === 'shop' || scene === 'plate') return lampsLit() / 5;
+  return 0;
+}
 
 function sceneMusic(to: Scene): TrackId | null | undefined {
   if (to === 'title') return 'title';
-  if (to === 'prologue') return 'title';
-  if (to === 'map') return 'map';
-  if (to === 'shop') return shopBack === 'walk' ? undefined : 'map';
+  // A city has just died. Nothing is played over the telling of it.
+  if (to === 'prologue') return null;
+  if (to === 'map') return vellMusic();
+  if (to === 'shop') return shopBack === 'walk' ? undefined : vellMusic();
   if (to === 'atlas') return 'map';
-  if (to === 'plate') return 'map';
-  if (to === 'battle') return encounter === 'court' || encounter === 'guild' || encounter === 'boss' || encounter === 'oil' ? 'boss' : 'battle';
-  if (to === 'explore') return 'map';
-  if (to === 'gallery') return 'map';
+  if (to === 'plate') return pageMusic(nextPlate?.kind ?? plate);
+  if (to === 'battle') return fightMusic();
+  if (to === 'explore') return 'under';
+  if (to === 'gallery') return 'lethe';
   if (to === 'journey') return roadMusic();
   if (to === 'results') return battle.endedByName ? 'given' : 'victory';
   if (to === 'defeat') return 'defeat';
@@ -1086,7 +1271,7 @@ const debugCell = (() => {
   try {
     const q = new URLSearchParams(location.search);
     const c = q.get('cell');
-    if (q.get('light')) world.light = q.get('light') as typeof world.light;
+    if (['dusk', 'dawn', 'day', 'night'].includes(q.get('light') ?? '')) world.light = q.get('light') as typeof world.light;
     if (q.get('act')) world.act = Number(q.get('act')) || 1;
     if (q.get('story') && q.get('story')! in PRESETS) world.story = q.get('story') as typeof world.story;
     if (!c) return null;
@@ -1154,10 +1339,11 @@ function placeBattle(): void {
   }
   if (encounter === 'road') {
     const cell = journey.cell;
-    const wx = climateOf(cell, world.story);
+    const wx = journey.air(cell);
     battleVista = { cell, light: journey.light, outside: wx, act: world.act };
     weather.climate(wx, true);
-    battle.setGround(hazardFor(cell.terrain, cell.landmark, wx, world.act));
+    // A storm going over is for the eyes and ears: the ground is the country's own.
+    battle.setGround(hazardFor(cell.terrain, cell.landmark, climateOf(cell, world.story), world.act));
     return;
   }
   const place = PLACES[ENCOUNTER_PLACE[encounter] ?? 'steps'];
@@ -1174,38 +1360,158 @@ function placeBattle(): void {
   battle.setGround(walkFightOn && walk.kilnCold ? null : hazardFor(cell.terrain, cell.landmark, wx, world.act));
 }
 
-/** How the place the company is in sounds. */
+/** A hall of Old Lethe: the cavern with the city hanging in it, but for the sealed room behind its last door. */
+const hallRoom = (): Room => (gallery?.hall.grand && gallery.x <= 1380 ? 'vast' : 'hall');
+/** How the place the company is in sounds. (The rooms, and which place is which: acoustics.ts.) */
 function roomFor(to: Scene): Room {
-  if (to === 'gallery') return gallery?.hall.grand ? 'vast' : 'hall';
-  if (to === 'explore') return 'tunnel';
-  if (to === 'journey') return 'open';
-  if (to === 'walk' || to === 'map' || to === 'shop') return 'street';
+  if (to === 'walk') return walk.room;
   if (to === 'battle') {
-    if (battleHall) return gallery?.hall.grand ? 'vast' : 'hall';
-    if (battle.encounter === 'under' || battle.encounter === 'guild') return 'tunnel';
-    if (battle.encounter === 'court') return 'cathedral';
-    if (battle.encounter === 'clock' || (battle.encounter === 'boss' && bossSetup.back === 'walk')) return 'hall';
-    if (battle.encounter === 'road' || battle.encounter === 'boss') return 'open';
-    return 'street';
+    if (battleHall) return hallRoom();
+    if ((battle.encounter === 'under' || battle.encounter === 'guild') && explore) return underRoom(zoneOf(explore.x, explore.y));
+    // Hesk, and the Kiln itself, are met in the Kiln's mouth.
+    if (walkFightOn) return battle.encounter === 'boss' && (bossSetup.id === 'hesk' || bossSetup.id === 'overfedkiln') ? 'kiln' : walk.room;
+    return battleVista ? cellRoom(battleVista.cell, battleVista.act, true) : 'street';
   }
-  return 'street';
+  if (to === 'gallery') return hallRoom();
+  if (to === 'explore') return explore ? underRoom(zoneOf(explore.x, explore.y)) : 'tunnel';
+  if (to === 'dive') return dive && dive.depth >= 0.03 ? 'underwater' : 'sea';
+  if (to === 'journey') return journey.mode === 'memory' || journey.cell.terrain === 'edge' ? 'void' : journey.quiet ? 'sea' : cellRoom(journey.cell, world.act);
+  if (to === 'title') return 'drowned';
+  if (to === 'shop') return shopKeeper === 'nan' ? 'hall' : 'cabin';
+  // The two endings nothing comes after.
+  if (to === 'plate' && ((k) => k === 'release' || k === 'hold' || (k === 'credits' && creditsOf !== 'bloom'))(nextPlate?.kind ?? plate)) return 'void';
+  // A page, under a small lamp.
+  return 'parlour';
+}
+/** What is underfoot there. */
+function floorFor(to: Scene): Surface {
+  if (to === 'walk' || (to === 'battle' && walkFightOn)) return walk.floor;
+  if (explore && (to === 'explore' || (to === 'battle' && !battleHall && (battle.encounter === 'under' || battle.encounter === 'guild')))) return explore.floor;
+  if (to === 'battle' && !battleHall && battleVista) return cellFloor(battleVista.cell.terrain);
+  if (to === 'journey') return journey.quiet ? 'wood' : cellFloor(journey.cell.terrain);
+  return 'stone';
+}
+/** Every frame: a walk goes from street to street, and from the pans down into the Brine-House, without changing scene. */
+function listen(to: Scene): void {
+  // (The codex has the sound test in it, which chooses rooms and floors of its own.)
+  if (to === 'codex') return;
+  const room = roomFor(to);
+  audio.setRoom(room);
+  audio.indoors(to === 'walk' || (to === 'battle' && walkFightOn) ? walk.indoors : to !== 'map' && to !== 'atlas' && roofed(room));
+  audio.surface = floorFor(to);
+}
+
+/** Whatever is through the next door, or over the next edge: asked a few times a second, so that its echo is there before they are. */
+let nearAt = 0;
+function listenAhead(): void {
+  if (tr || t - nearAt < 0.25) return;
+  nearAt = t;
+  for (const room of roomsNear()) if (!audio.near(room)) return;
+}
+function roomsNear(): Room[] {
+  if (scene === 'walk') return walk.roomsNear();
+  // A fight is always followed by the page that says how it went, and then by where it was.
+  if (scene === 'battle') return ['parlour'];
+  if (scene === 'explore' && explore) return [[6, 0], [-6, 0], [0, 5], [0, -5]].map(([dx, dy]) => underRoom(zoneOf(explore!.x + dx, explore!.y + dy)));
+  if (scene === 'gallery') return gallery?.hall.grand && Math.abs(gallery.x - 1380) < 90 ? ['vast', 'hall'] : [];
+  if (scene === 'dive') return ['underwater', 'sea'];
+  if (scene === 'journey' && !journey.quiet && journey.mode !== 'memory') {
+    return [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [journey.x + dx, journey.y + dy]).filter(([x, y]) => x >= 0 && y >= 0 && x < WORLD_W && y < WORLD_H).map(([x, y]) => cellRoom(cellAt(x, y, world.act), world.act));
+  }
+  return [];
+}
+
+/** The air of where the company is (ambience.ts), told every frame. One record, filled in again each time. */
+/** What it was doing outside when the company came in out of it: in there the same weather goes on, through the wall. */
+const sky = { wind: 0, rain: 0, known: false };
+const airNow: AirOf = { place: 'title', wind: 0, rain: 0, fog: 0, indoors: false, hour: 'night', fight: false, paused: false, hush: false, stir: 0 };
+function airFor(to: Scene): string | null {
+  if (to === 'title') return 'title';
+  if (to === 'map' || to === 'atlas') return 'height';
+  if (to === 'shop') return shopKeeper === 'nan' ? 'stall' : 'jars';
+  if (to === 'walk') return streetAir(walk.street, walk.room, walk.x, walk.floor === 'shallow', walk.kilnCold);
+  if (to === 'gallery') return hallRoom() === 'vast' ? 'lethevast' : 'lethe';
+  if (to === 'explore' && explore) return underAir(zoneOf(explore.x, explore.y), explore.state === 'drowned');
+  if (to === 'dive') return dive && dive.depth >= 0.03 ? 'under' : 'sea';
+  if (to === 'journey') return journey.mode === 'memory' ? 'page' : journey.quiet && journey.cell.terrain !== 'inksea' && journey.cell.terrain !== 'edge' ? 'sea' : cellAir(journey.cell, world.act);
+  if (to === 'battle' || to === 'results' || to === 'defeat') {
+    if (battleHall) return hallRoom() === 'vast' ? 'lethevast' : 'lethe';
+    if ((battle.encounter === 'under' || battle.encounter === 'guild') && explore) return underAir(zoneOf(explore.x, explore.y), explore.state === 'drowned');
+    if (walkFightOn) return roomFor('battle') === 'kiln' ? 'kiln' : airFor('walk');
+    return battleVista ? cellAir(battleVista.cell, battleVista.act, true) : 'row';
+  }
+  // The two endings nothing comes after have no air in them either.
+  return roomFor(to) === 'void' ? null : 'page';
+}
+function breatheAir(to: Scene): void {
+  const a = airNow;
+  const walking = to === 'walk' || (to === 'battle' && walkFightOn);
+  const room = roomFor(to);
+  a.place = airFor(to);
+  // (A canal under glass is a street to its music, and a roof to the rain.)
+  a.indoors = room === 'arcade' || (walking ? walk.indoors : to !== 'title' && to !== 'map' && to !== 'atlas' && roofed(room));
+  // Under a roof the page draws no weather; it is still going on outside.
+  if (!walking) sky.known = false;
+  else if (!a.indoors) {
+    sky.wind = weather.wind;
+    sky.rain = weather.rain;
+    sky.known = true;
+  }
+  const out = !a.indoors ? null : sky.known ? sky : PRESETS[world.story];
+  a.wind = out ? out.wind : weather.gusting;
+  a.rain = out ? out.rain : weather.rain;
+  a.fog = a.indoors ? 0 : weather.fog;
+  a.hour = walking ? walk.light : to === 'journey' ? journey.light : world.light;
+  a.fight = to === 'battle';
+  a.paused = overlay !== null && overlay.kind !== 'lesson' && to !== 'title';
+  a.hush = walking && walk.hushed;
+  a.stir = walking ? walk.stirring : 0;
+  audio.air(a);
+}
+
+/** What a walk was playing when it was left (silence is a thing to be playing), and the last piece a scene put on by itself. */
+let carried: { walk: Walk; id: TrackId | null } | null = null;
+let sceneAsked: TrackId | null = null;
+const leaveTune = (): void => {
+  const id = audio.tune();
+  carried = { walk, id: id && TRACKS[id].loop ? id : null };
+};
+/**
+ * Back on that walk: its piece again, after a while and under everything, the way the country would come back to somebody
+ * sitting on a kerb. Unless the walk has asked for something else on the way in.
+ */
+function giveBack(): void {
+  if (carried?.walk !== walk) return;
+  if (audio.asked === sceneAsked) audio.music(carried.id, { late: 4.5, over: 6 });
+  carried = null;
 }
 
 /** The pages that close an act. */
 const ACT_ENDS = new Set<PlateKind>(['actEnd', 'act2End', 'act3End']);
 
+/** What was playing as the codex was opened, for a scene that has no piece of its own to come back to (its sound test plays others). */
+let tuneUnder: { id: TrackId | null; asked: TrackId | null } = { id: null, asked: null };
+
 function applyScene(to: Scene): void {
+  const from = scene;
+  // The map is cloth, and has to be opened out; the atlas is folded up again after.
+  if (to === 'atlas' || ((to === 'map' || to === 'journey') && ['title', 'walk', 'plate', 'explore', 'prologue'].includes(scene))) audio.sfx('mapOpen');
+  else if (scene === 'atlas') audio.sfx('mapShut');
+  if (scene === 'codex' && to !== 'codex') audio.sfx('bookClose');
+  if (scene === 'walk' && to !== 'walk') leaveTune();
   scene = to;
   syncWorld();
   // Back on the road or the map: the game keeps a save of its own, so a closed tab loses nothing past the last chapter.
   // And at the end of an act, whose next chapter starts from its page.
   if (to === 'journey' || to === 'map' || (to === 'plate' && nextPlate && ACT_ENDS.has(nextPlate.kind))) autosave();
-  audio.setRoom(roomFor(to));
-  audio.surface = to === 'explore' ? 'wet' : 'stone';
+
   // The company draws as the fight opens (a beat in, once the screen has turned).
   const fresh = to === 'battle' && placedFor !== battle;
-  if (fresh) window.setTimeout(() => audio.sfx('draw'), 260);
+  // (Hesk, asking, has put the brand down. Nobody draws on that.)
+  if (fresh && !(encounter === 'boss' && bossSetup.asking)) window.setTimeout(() => audio.sfx('draw'), 260);
   document.body.classList.toggle('inbattle', to === 'battle');
+  // Stillness is a key on the pad, and there is no pad in a fight: nobody goes into one stopped, with no way to go on.
+  if (to === 'battle' && isTouch()) still = false;
   if (isTouch()) fitSoon();
   if (fresh) {
     placedFor = battle;
@@ -1223,7 +1529,18 @@ function applyScene(to: Scene): void {
   else if (to === 'title' || to === 'atlas' || to === 'prologue') weather.climate(PRESETS.clear, true);
   keys.length = 0;
   const m = sceneMusic(to);
-  if (m !== undefined) audio.music(m);
+  // (Its players have to know how things stand before they come in.)
+  if (to !== 'battle' && to !== 'walk' && !strain) audio.tension(placeLean());
+  if (to === 'codex' && sceneMusic(from) === undefined) tuneUnder = { id: audio.tune(), asked: audio.asked };
+  if (from === 'codex' && m === undefined) {
+    if (to !== 'walk' && audio.asked !== tuneUnder.asked) audio.music((sceneAsked = tuneUnder.id));
+  } else if (from === 'codex' && m && !TRACKS[m].loop) {
+    // A win, a loss, the end of an act: it has been played, and is not played again for shutting a book.
+    if (audio.asked !== m) audio.music((sceneAsked = null));
+  } else if (m !== undefined) {
+    audio.music(m);
+    sceneAsked = m;
+  }
   if (to === 'journey') {
     setRoadCompany(rosterNow());
     setRoadMorning(storyFlags.has('ch8'));
@@ -1233,6 +1550,7 @@ function applyScene(to: Scene): void {
     if (nextWalk) walk = nextWalk;
     nextWalk = null;
     keepWalk = false;
+    giveBack();
   } else if (to === 'walk') {
     walk = restoreWalk ? Walk.restore(restoreWalk) : new Walk();
     restoreWalk = null;
@@ -1253,7 +1571,8 @@ function applyScene(to: Scene): void {
     }
     mapSel = 0;
   }
-  if (to === 'prologue') {
+  // (Back from the codex, it is open where it was.)
+  if (to === 'prologue' && from !== 'codex') {
     prologueIdx = 0;
     reveal = 0;
   }
@@ -1262,10 +1581,14 @@ function applyScene(to: Scene): void {
     plateId = nextPlate.id;
     nextPlate = null;
     plateReveal = 0;
+    // A street is lit again: somebody's wick, taking.
+    if (plate === 'rowEnd' || plate === 'oilEnd') audio.sfx('lampLit');
   }
   if (to === 'codex') {
     codexIdx = 0;
   }
+  // The first page opens on its first line, whatever was chosen there last.
+  if (to === 'title' && from !== 'codex' && from !== 'atlas') titleSel = 0;
   if (to === 'results' || to === 'defeat') {
     optSel = 0;
   }
@@ -1275,6 +1598,7 @@ function applyScene(to: Scene): void {
     pendingSkill = null;
     pendingItem = null;
   }
+  listen(to);
 }
 
 function openPlate(kind: PlateKind, id: EncounterId): void {
@@ -2122,6 +2446,7 @@ function plateLines(): { title: string[]; body: string[]; total: number } {
 function openCodex(): void {
   if (scene === 'codex' || tr) return;
   codexPrev = scene;
+  audio.sfx('bookOpen');
   go('codex');
 }
 
@@ -2135,6 +2460,7 @@ function prologueLines(): { title: string[]; body: string[]; total: number } {
 // ------------------------------------------------------------------ update
 
 function update(dt: number): void {
+  hearFight(dt);
   // A blow landing holds the fight still for a moment (input still counts: a guard can be pressed).
   if (hitStop > 0) {
     hitStop = Math.max(0, hitStop - dt);
@@ -2144,8 +2470,8 @@ function update(dt: number): void {
   if (tr) {
     tr.t += dt;
     if (!tr.swapped && tr.t >= 0.2) {
-      applyScene(tr.to);
       tr.swapped = true;
+      applyScene(tr.to);
       if (nextHall) {
         nextHall();
         nextHall = null;
@@ -2203,7 +2529,7 @@ function update(dt: number): void {
     handleKey(k);
   }
 
-  if (scene === 'walk') walk.update(still || overlay ? 0 : dt, overlay ? { left: false, right: false } : held);
+  if (scene === 'walk' && !tr) walk.update(still || overlay ? 0 : dt, overlay ? { left: false, right: false } : held);
   if (scene === 'walk' && walk.request && !tr) {
     // Chapter 8 asks for things the walk can't draw itself: Tamsin's stall, and the inside of the Tollhouse.
     const req = walk.request;
@@ -2215,7 +2541,7 @@ function update(dt: number): void {
       // A Waystone in the Choir: mana back, and the lamp as full as it can be.
       inv.mana = {};
       inv.light = Math.max(inv.light, gaps.cap);
-      audio.sfx('heal');
+      audio.sfx('rest');
     } else if (req === 'dive') {
       // Chapter 19: down the deep side of the rock for the crown of the bell, and back to the rock.
       diveBack = walk;
@@ -2223,8 +2549,10 @@ function update(dt: number): void {
       go('dive');
     } else {
       const back = walk;
+      leaveTune();
       playScene(tollhouseHall(!storyFlags.has('offer_odalys')), () => {
         back.afterTollhouse();
+        sceneAsked = audio.asked;
         nextWalk = back;
         go('walk');
       });
@@ -2256,6 +2584,8 @@ function update(dt: number): void {
       // An asking pays nothing. A boss of the sea pays by the level it stood at.
       if (walk.fight.asking) REWARD.boss = 0;
       else if (walk.fight.sea && walk.fight.level) REWARD.boss = Math.round(8 * (10 + 1.5 * walk.fight.level));
+      // A chapter's boss on land pays nothing: not what the last one at sea paid, if another save has been loaded since.
+      else REWARD.boss = 0;
       encounter = 'boss';
     } else encounter = walk.mode === 'tower' ? 'clock' : walk.mode === 'downs' ? 'downs' : walk.mode === 'salt' ? 'salt' : walk.mode === 'glass' ? 'glass' : walk.mode === 'quire' ? 'quire' : walk.mode === 'bell' ? 'bell' : walk.mode === 'old' ? 'old' : 'wake';
     // Marks by the level fought at, like the road's; an Old Place pays half again, for the grind it asks.
@@ -2344,6 +2674,8 @@ function update(dt: number): void {
         autoT = 0;
         // If the plain choice cannot be made (a word cut from the menus), a blow always can.
         if (!battle.submit(plainTurn(battle, battle.active)) && !battle.submit({ kind: 'defend' })) battle.submit({ kind: 'attack', target: battle.living('foes')[0] });
+        // Whatever menu was open under its hand is shut, as a turn chosen by the player shuts it.
+        shutMenu();
       }
     } else autoT = 0;
     if (battle.awaiting && !wasAwaiting) {
@@ -2354,8 +2686,10 @@ function update(dt: number): void {
     }
     wasAwaiting = battle.awaiting;
     if (battle.outcome && !battle.runner) {
+      if (!outcomeT && battle.outcome !== 'win') audio.sfx('lost');
       outcomeT += dt;
-      if (outcomeT > 1.5) {
+      // (Hesk's name takes as long to burn as it takes.)
+      if (outcomeT > (burnt === battle ? 4.4 : 1.5)) {
         if (battle.outcome === 'win') commitWin();
         else inv.light = lightBefore;
         go(battle.outcome === 'win' ? 'results' : 'defeat');
@@ -2384,7 +2718,22 @@ function update(dt: number): void {
   if (scene === 'map') mapTalkT += still ? 0 : dt;
 
   for (const ev of battle.fx) handleFx(ev);
+  if (scene === 'battle') markSounds();
   battle.fx.length = 0;
+}
+
+/** What a press on the road or the water made happen: a step or the pole, a landing, a night's rest, the lantern covered while something goes by. */
+function roadSound(was: number[], tired: boolean, said: string, landed: boolean): void {
+  if (journey.x !== was[0] || journey.y !== was[1]) {
+    if (journey.quiet) audio.sfx('pole');
+    else audio.step(1);
+  }
+  if (landed) audio.sfx('landing');
+  else if (tired && !Object.keys(inv.mana).length) audio.sfx('rest');
+  if (journey.note !== said && journey.note.startsWith('Sera puts her coat')) {
+    audio.sfx('cloth');
+    audio.sfx('lampDown');
+  }
 }
 
 function handleKey(k: string): void {
@@ -2396,11 +2745,20 @@ function handleKey(k: string): void {
       if (atlasKey(k) === 'leave') go(atlas.back as Scene);
       break;
     case 'dive':
-      dive?.key(k);
+      {
+        const cut = dive?.cut ?? 0;
+        dive?.key(k);
+        if (dive && dive.cut > cut) audio.sfx('nameKept');
+      }
       break;
     case 'journey': {
       const was = [journey.x, journey.y];
+      const tired = Object.keys(inv.mana).length > 0;
+      const said = journey.note;
       const out = journey.key(k);
+      roadSound(was, tired, said, out?.kind === 'land');
+      // Every step is kept: whatever comes next (a fight, a chapter, the codex), a closed tab loses none of the road.
+      if (journey.x !== was[0] || journey.y !== was[1]) autosave();
       // Crossing into another country changes the music.
       audio.music(roadMusic());
       // Stepping onto an Old Place goes in (it asks first, if the company is far below it).
@@ -2444,7 +2802,10 @@ function handleKey(k: string): void {
         startSaltmere();
         break;
       }
-      if (out?.kind === 'leave') overlay = { kind: 'pause', sel: 0 };
+      if (out?.kind === 'leave') {
+        overlay = { kind: 'pause', sel: 0 };
+        audio.sfx('packDown');
+      }
       else if (out?.kind === 'shop') openShop(out.keeper, 'journey');
       else if (out?.kind === 'dive') startDive();
       else if (out?.kind === 'land' && out.isle === 'reef') startReef();
@@ -2512,7 +2873,7 @@ function handleKey(k: string): void {
       if (!gallery) break;
       if (k === 'cancel' && !gallery.busy) {
         overlay = { kind: 'pause', sel: 0 };
-        audio.sfx('confirm');
+        audio.sfx('packDown');
         break;
       }
       gallery.key(k);
@@ -2521,7 +2882,7 @@ function handleKey(k: string): void {
       if (!explore) break;
       if (k === 'cancel' && !explore.busy && !explore.ledgerOpen) {
         overlay = { kind: 'pause', sel: 0 };
-        audio.sfx('confirm');
+        audio.sfx('packDown');
         break;
       }
       explore.key(k);
@@ -2529,7 +2890,7 @@ function handleKey(k: string): void {
     case 'walk':
       if (k === 'cancel' && !walk.busy) {
         overlay = { kind: 'pause', sel: 0 };
-        audio.sfx('confirm');
+        audio.sfx('packDown');
         break;
       }
       walk.key(k);
@@ -2564,7 +2925,10 @@ function handleKey(k: string): void {
         }
         openPlate(d.id === 'court' ? 'court' : 'district', d.id);
       }
-      if (k === 'cancel') overlay = { kind: 'pause', sel: 0 };
+      if (k === 'cancel') {
+        overlay = { kind: 'pause', sel: 0 };
+        audio.sfx('packDown');
+      }
       break;
     }
     case 'plate':
@@ -2592,10 +2956,9 @@ function handleKey(k: string): void {
         } else if (plate === 'act3End') {
           go('journey');
         } else if (plate === 'release' || plate === 'hold' || plate === 'bloom') {
-          // Credits: after Release, silence and then a lullaby; after Hold, silence all the way; after Bloom, the
-          // lullaby is already playing, from the trimmed wick on.
+          // Credits: after Release, silence and then a lullaby; after Hold, the same loop, until the player leaves it;
+          // after Bloom, nothing. The hymn has been sung, and nothing goes after it.
           creditsOf = plate;
-          if (plate !== 'bloom') audio.music(null);
           creditsT = plate === 'release' ? t : -1;
           openPlate('credits', 'court');
         } else if (plate === 'credits') {
@@ -2761,6 +3124,7 @@ function titleConfirm(): void {
 }
 
 function beginAnew(): void {
+  visiting = false;
   restoreWalk = null;
   go('walk');
 }
@@ -2800,7 +3164,8 @@ function overlayKey(k: string): void {
   if (!overlay) return;
   if (overlay.kind === 'lesson') {
     // A moment's grace, so a key already on its way (a guard, a confirm) does not close it unread.
-    if ((k === 'confirm' || k === 'cancel' || k === 'auto') && t - overlay.at > 0.35) {
+    // (Held still, the clock it is counted by is not going.)
+    if ((k === 'confirm' || k === 'cancel' || k === 'auto') && (still || t - overlay.at > 0.35)) {
       tips.done(overlay.id);
       overlay = null;
       cardClosedAt = t;
@@ -2820,7 +3185,7 @@ function overlayKey(k: string): void {
     if (k === 'up' || k === 'down') audio.sfx('move');
     if (k === 'cancel') {
       overlay = null;
-      audio.sfx('back');
+      audio.sfx('packUp');
       return;
     }
     if (k !== 'confirm') return;
@@ -2830,7 +3195,7 @@ function overlayKey(k: string): void {
       toast('You can save on the road, on the map, and while walking freely.');
       return;
     }
-    audio.sfx('confirm');
+    audio.sfx(pick.label === 'RESUME' ? 'packUp' : 'confirm');
     if (pick.label === 'RESUME') overlay = null;
     else if (pick.label.startsWith('NAN')) {
       overlay = null;
@@ -2851,6 +3216,8 @@ function overlayKey(k: string): void {
     } else if (pick.label.startsWith('TIPS')) toast(tips.toggle() ? 'Tips will show the first time each thing comes up.' : 'No more tips. The guide is in the codex (C).');
     else {
       overlay = null;
+      // Put away mid-road, as when the page is: CONTINUE goes back to where the company stood.
+      if (scene === 'journey' || scene === 'map') autosave();
       go('title');
     }
     return;
@@ -2894,6 +3261,7 @@ function overlayKey(k: string): void {
 
 /** The game's own save, written quietly; never over a player's slot. */
 function autosave(): void {
+  if (visiting) return;
   if (!storyFlags.size && !saved.size) return;
   writeSlot(AUTO, currentSave());
 }
@@ -2917,6 +3285,7 @@ function currentSave(): SaveData {
 function loadSlot(slot: number): void {
   const d = readSlot(slot);
   if (!d) return;
+  visiting = false;
   overlay = null;
   saved.clear();
   for (const id of d.saved) saved.add(id);
@@ -2927,7 +3296,9 @@ function loadSlot(slot: number): void {
   restoreUnderSeen(d.underSeen);
   explore = null;
   gallery = null;
-  audio.sfx('save');
+  mapSel = 0;
+  cinderRoundAt = -Infinity;
+  audio.sfx('load');
   if (d.chapter === 'prologue' && d.walk) {
     restoreWalk = d.walk;
     go('walk');
@@ -2948,7 +3319,14 @@ function drawOverlay(): void {
     return;
   }
   // Dim the page beneath to a dark print of itself.
+  const from = litField === ROWS ? 0 : 3;
   for (let i = 0; i < COLS * ROWS; i++) {
+    // (A lit scene under the page is turned down instead: its cells stay clear.)
+    const row = Math.floor(i / COLS);
+    if (row >= from && row < litField && screen.bg[i] === NO_BG) {
+      screen.g[i] = 0;
+      continue;
+    }
     screen.bg[i] = INK.ink;
     screen.fg[i] = INK.panel;
   }
@@ -2970,7 +3348,7 @@ function drawOverlay(): void {
   if (overlay.kind === 'begin') {
     screen.window(38, 16, 84, 21, 'THE LAST ROAD');
     screen.paragraph(42, 19, 76, 'The road you were on is in the lantern, and every slot is full. Begin again, and the first lamp you light burns over it.', INK.slate, 3);
-    const auto = readSlot(AUTO);
+    const auto = peekSlot(AUTO);
     if (auto) screen.paragraph(42, 23, 76, slotLabel(auto).replace(/ {2,}/g, '   '), INK.brass, 2);
     const beginSel = overlay.sel;
     ['Not yet', 'Begin again, and let it go'].forEach((label, i) => {
@@ -2991,7 +3369,7 @@ function drawOverlay(): void {
   for (let i = 0; i < rows; i++) {
     const y = 21 + i * 4;
     const on = i === overlay.sel;
-    const d = readSlot(i);
+    const d = peekSlot(i);
     if (on) {
       screen.fill(21, y - 1, 118, 3, INK.ink);
       screen.set(20, y, Math.sin(t * 7) > -0.4 ? '>' : ' ', INK.gold);
@@ -3023,10 +3401,10 @@ function handleBattleKey(k: string): void {
     const how = battle.parry();
     if (how === 'good') {
       parryNote = { text: 'GUARD!', at: t, ink: INK.gold };
-      audio.sfx('buff');
+      if (!audio.state('guard', true, 112)) audio.sfx('guard');
     } else if (how === 'early') {
       parryNote = { text: 'too soon', at: t, ink: INK.dust };
-      audio.sfx('deny');
+      audio.sfx('early');
     }
     return;
   }
@@ -3127,7 +3505,9 @@ function handleBattleKey(k: string): void {
       return;
     }
     if (k === 'confirm') {
-      audio.sfx('lantern');
+      // Her own hand on it is heard as she does it, and not a second time when it takes (markSounds).
+      audio.sfx((['lampUp', 'lampDown', 'lampFeed'] as const)[sel]);
+      lampAsked = t;
       submit({ kind: 'lantern', op: (['up', 'down', 'feed'] as const)[sel] });
     }
     return;
@@ -3297,7 +3677,11 @@ function partners(): Unit[] {
 }
 
 function submit(action: Action): void {
-  if (!battle.submit(action)) return;
+  if (battle.submit(action)) shutMenu();
+}
+
+/** Back to the first list of commands, with nothing half chosen. */
+function shutMenu(): void {
   pendingSkill = null;
   pendingItem = null;
   pendingPartner = null;
@@ -3341,29 +3725,168 @@ const MATERIAL: Record<string, Material> = {
   lineleech: 'soft', reedwraith: 'soft', mudmourner: 'soft', drowned: 'soft', brined: 'soft', saltwight: 'soft', weireel: 'soft',
   brineeel: 'soft', hedgeecho: 'soft', ferryghost: 'soft', heronthing: 'soft', nameburnt: 'soft', gutterlost: 'soft',
   shadecutter: 'soft', smoothface: 'soft', smokewife: 'soft', lampmoth: 'soft', voices: 'soft', wickmother: 'soft',
+  // Walls and stones that walk; ash, smoke and veils; and those who are still people under it, wax in their ears or not.
+  footing: 'stone', ringstone: 'stone', faretaker: 'wood',
+  ashwind: 'soft', hearthsitter: 'soft', scatterer: 'soft', ashhound: 'soft', embercrow: 'soft', duskvoice: 'soft', pruner: 'soft',
+  hesk: 'flesh', hesk2: 'flesh', thedeaf: 'flesh', tollbandit: 'flesh',
   leviathan: 'soft', firstname: 'soft', brood: 'soft', echo: 'soft', wickman: 'soft', vespera1: 'soft', vespera2: 'soft',
 };
 /** The heroes whose weapons make a sound of their own as they land. */
-const WEAPON_SOUND: Partial<Record<string, Weapon>> = { sera: 'blade', bryn: 'hook', linnet: 'pen' };
+const WEAPON_SOUND: Partial<Record<string, Weapon>> = { sera: 'blade', bryn: 'hook', linnet: 'pen', odalys: 'brand', ilm: 'book', wren: 'shears', tollen: 'bell' };
+
+/** A move heard (magic.ts): it goes out from whoever makes it, and lands on whoever it is for. False: it has no voice of its own. */
+let spokeAt = -9;
+function moveSound(ev: FxEvent, phase: 'go' | 'land'): boolean {
+  const who = ev.unit ?? battle.active;
+  const at = phase === 'go' ? ev.unit : ev.target;
+  if (!at) return false;
+  const b = bounds(at);
+  const key = ev.spell && lookOf(ev.spell) ? ev.spell : ev.fx ?? '';
+  const lk = lookOf(key);
+  if (!lk && phase === 'go') return false;
+  const power = lk?.big ? 3 : !lk || (who && (BOSSES[who.def.id] || (ev.spell && bigSpell(who, ev.spell)))) ? 2 : 1;
+  const voice = lk ? voiceOf(key, lk, ev.element ?? 'none', who?.def.id ?? '', who?.side !== 'foes', phase === 'go' ? ev.lead : 0) : bareVoice(ev.element ?? 'none', who?.side === 'party' ? who.def.id : '');
+  if (!audio.spell(voice, phase, power, b.x + b.w / 2)) return false;
+  if (phase === 'land') spokeAt = t;
+  return true;
+}
+
+/** What has been laid on people, and lifted, since this was last asked: each thing heard once, wherever it came from. */
+let marks = new Marks();
+let marksOf: Battle | null = null;
+/** When Sera last put a hand to the lantern in a fight. */
+let lampAsked = -9;
+/** The fight in which Hesk's name was burned into a stone. */
+let burnt: Battle | null = null;
+function markSounds(only?: Unit): boolean {
+  if (marksOf !== battle) {
+    marks = new Marks();
+    marksOf = battle;
+  }
+  let any = false;
+  for (const c of marks.changes(only ? [only] : [...battle.party, ...battle.foes])) any = audio.state(c.what, c.on, c.u.x + spriteFor(c.u).w / 2) || any;
+  if (!only)
+    for (const c of marks.fieldChanges(battle.flame, battle.oil, battle.erased.size, battle.houses)) {
+      // It has gone out by itself, in the middle of it.
+      if (c.what === 'lamp' && !battle.flame && battle.oil <= 0) audio.sfx('lampGutter');
+      else if ((c.what === 'lamp' || c.what === 'oil') && t - lampAsked < 2.5) lampAsked = -9;
+      else if (!audio.state(c.what, c.on, c.what === 'house' ? 6 + ((battle.houses - 1) % 6) * 10 : 112) && c.what === 'word' && c.on) audio.sfx('cutOut');
+    }
+  return any;
+}
+
+/** What foes are heard to say. */
+let criesOf: Battle | null = null;
+let criesAt = 0;
+let criedAt = -9;
+let struckSince = 0;
+let arrivals: Unit[] = [];
+/** The last thing somebody said out loud in this fight (a line in the log with quotation marks in it), and until when it is being read. */
+let lineHeard: object | null = null;
+let lineUntil = -9;
+
+/** Once a frame in a fight: whoever leads the foes is heard to be there, and one more who is not the same as them. */
+function hearFoes(): void {
+  if (criesOf !== battle) {
+    criesOf = battle;
+    criesAt = t;
+    struckSince = 0;
+    lineHeard = null;
+    lineUntil = -9;
+    const lead = battle.foes.filter((f) => f.hp > 0).sort((a, b) => Number(!!BOSSES[b.def.id]) - Number(!!BOSSES[a.def.id]) || b.def.stats.hp - a.def.stats.hp);
+    const other = lead.find((f) => f.def.id !== lead[0]?.def.id);
+    arrivals = lead.length ? [lead[0], ...(other ? [other] : [])] : [];
+  }
+  for (let i = battle.log.length - 1; i >= 0; i--) {
+    const l = battle.log[i];
+    if (l === lineHeard) break;
+    if (!/["\u201c]/.test(l.text)) continue;
+    lineHeard = l;
+    lineUntil = t + Math.min(4, 1.2 + l.text.length * 0.03);
+    break;
+  }
+  if (arrivals.length && t - criesAt > 0.75) {
+    const u = arrivals.shift()!;
+    criesAt = t + 0.5;
+    if (u.hp > 0) foeCry(u, 'appear');
+  }
+}
+
+/** A foe is heard, if this is a moment for it: never over a line somebody is saying, nor in the hush of the Court's glimpse. */
+function foeCry(u: Unit | undefined, moment: Moment): boolean {
+  if (!u || u.side !== 'foes' || battle.glimpse > 0) return false;
+  hearFoes();
+  if (t < lineUntil) return false;
+  const b = bounds(u);
+  if (!audio.cry(u.def.id, moment, b.x + b.w / 2)) return false;
+  criedAt = t;
+  return true;
+}
+
+/** A blow has landed: one foe in three cries out at it, one boss in two, and any of them at a hard one; not on top of each other. */
+function foeHurt(u: Unit, hard: boolean): void {
+  struckSince += 1;
+  if (u.hp <= 0 || t - criedAt < 0.7) return;
+  if (!hard && struckSince < (BOSSES[u.def.id] ? 2 : 3)) return;
+  struckSince = 0;
+  foeCry(u, 'hurt');
+}
 
 function battleSound(ev: FxEvent): void {
+  // The wind-up is always heard (it is what a guard answers), a blow of theirs one time in three, and each one's going.
+  if (ev.kind === 'tell' && foeCry(ev.unit, 'windup')) return;
+  if (ev.kind === 'cast' && ev.swing && ev.unit?.side === 'foes' && Math.random() < 0.34) foeCry(ev.unit, 'strike');
+  if (ev.kind === 'hit' && ev.target?.side === 'foes') foeHurt(ev.target, !!ev.crit || (ev.amount ?? 0) > ev.target.def.stats.hp * 0.2);
+  if (ev.kind === 'spawn' && foeCry(ev.unit, 'appear')) return;
+  // Hesk asked for hers: six strokes of a brand on stone, and her breath. Nobody else is told theirs that way.
+  if (ev.kind === 'release' && ev.unit?.def.id === 'hesk2') {
+    burnt = battle;
+    audio.scene('branded', 6);
+    return;
+  }
+  if (ev.kind === 'release') foeCry(ev.unit, 'named');
+  // (Two going at once are heard as one.)
+  if (ev.kind === 'death' && t - criedAt > 0.2) foeCry(ev.unit, 'gone');
   const el = ev.element ?? 'none';
+  const on = ev.target ?? ev.unit;
+  const ox = on ? on.x + spriteFor(on).w / 2 : 80;
+  if (ev.kind === 'cast' && !ev.swing) {
+    moveSound(ev, 'go');
+    return;
+  }
+  // Something goes out of the pack. (A bandit's hand has its own.)
+  if (ev.kind === 'impact' && ev.spell?.split('_')[1] === 'steal' && lookOf(ev.spell)?.m !== 'steal') audio.sfx('stolen');
+  if (ev.kind === 'impact' && moveSound(ev, 'land')) return;
+  // The burn's bite at the start of a turn; the mend's.
+  if (ev.kind === 'hit' && !ev.target && el === 'ember' && audio.state('spit', true, ox)) return;
+  if (ev.kind === 'heal' && audio.state(ev.target ? 'heal' : 'drop', true, ox)) return;
+  if ((ev.kind === 'buff' || ev.kind === 'dissolve') && on) {
+    if (markSounds(on)) return;
+    // Laid on again where it already was, or the lantern (which is heard when the field is).
+    if (ev.kind === 'dissolve' ? audio.state('dissolve', true, ox) : audio.state('again', el !== 'umbral', ox)) return;
+  }
+  if (ev.kind === 'telegraph' && el === 'radiant' && audio.state('read', true, ox)) return;
+  if (ev.kind === 'together' && audio.state('together', true, ox)) return;
   if (ev.kind === 'impact' && (el === 'ember' || el === 'frost' || el === 'storm' || el === 'radiant' || el === 'umbral')) audio.sfx(el);
   else if (ev.kind === 'hit') {
     const target = ev.target ?? ev.unit;
     const mat = target && target.side !== 'party' ? MATERIAL[target.def.id] ?? MATERIAL[target.def.sprite] ?? 'flesh' : 'flesh';
     const by = ev.by && ev.by.side === 'party' && el === 'none' ? WEAPON_SOUND[ev.by.def.id] ?? null : null;
-    audio.blow(mat, !!ev.crit, by, el !== 'none');
+    audio.blow(mat, !!ev.crit, by, el !== 'none' || t - spokeAt < 0.05);
   }
   else if (ev.kind === 'heal') audio.sfx('heal');
-  else if (ev.kind === 'buff') audio.sfx('buff');
-  else if (ev.kind === 'death') audio.fall(ev.unit && ev.unit.side !== 'party' ? MATERIAL[ev.unit.def.id] ?? MATERIAL[ev.unit.def.sprite] ?? 'flesh' : 'flesh');
-  else if (ev.kind === 'spawn') audio.sfx(ev.unit?.side === 'party' ? 'switch' : 'umbral');
+  else if (ev.kind === 'buff') audio.sfx(el === 'umbral' ? 'ill' : 'buff');
+  else if (ev.kind === 'death' && ev.unit?.side === 'party') audio.fallen(ev.unit.def.id);
+  else if (ev.kind === 'death') audio.fall(ev.unit ? MATERIAL[ev.unit.def.id] ?? MATERIAL[ev.unit.def.sprite] ?? 'flesh' : 'flesh');
+  else if (ev.kind === 'spawn') {
+    // (A foe not heard to come, because somebody is speaking, comes without a sound.)
+    if (ev.unit?.side === 'party') audio.sfx('switch');
+  }
   else if (ev.kind === 'dissolve' || ev.kind === 'telegraph') audio.sfx('umbral');
   else if (ev.kind === 'resist') audio.sfx('ward');
-  else if (ev.kind === 'tell') audio.sfx('move');
+  else if (ev.kind === 'tell') audio.sfx('tell');
   else if (ev.kind === 'parry') audio.sfx('parry');
-  else if (ev.kind === 'release') audio.sfx('name');
+  else if (ev.kind === 'release') audio.sfx('nameGiven');
   else if (ev.kind === 'together') audio.sfx('radiant');
 }
 
@@ -3425,7 +3948,6 @@ function deathMarks(u: Unit, b: { x: number; y: number; w: number; h: number }):
       many(18, () => fx.mote(cx + (R() - 0.5) * 6, cy, (R() - 0.5) * 24, -8 - R() * 10, 1.1, R() > 0.5 ? '/' : '\\', INK.brass, 22));
       fx.ring(cx, cy - 4, INK.brass, 4, 18, 'o');
       fx.ring(cx, cy - 4, INK.dust, 8, 24, '.');
-      audio.sfx('name');
       break;
     case 'wickman':
       many(12, () => fx.mote(cx + (R() - 0.5) * b.w, cy, 0, 2 + R() * 4, 1.3, '.', INK.bone, 10));
@@ -3459,7 +3981,6 @@ function deathMarks(u: Unit, b: { x: number; y: number; w: number; h: number }):
       fx.ring(cx, cy - 2, INK.gold, 3, 16, 'o');
       fx.ring(cx, cy - 2, INK.dust, 7, 22, '.');
       many(6, () => fx.mote(cx + (R() - 0.5) * 8, cy, (R() - 0.5) * 6, 3 + R() * 2, 1.4, "'", INK.brass, 10));
-      audio.sfx('name');
       break;
     case 'wren':
       // Glass: a fall of bright splinters and a few petals turning down after them.
@@ -3489,6 +4010,8 @@ function weaponAura(u: Unit): number | undefined {
 
 /** Ilm's book, out of his hands and open, while he finds the page a spell is on. */
 let bookCast: { uid: string; t0: number; spell: string; page: number; big: boolean; ink: number } | null = null;
+/** The fight Ilm was last heard to look something up in. */
+let bookHeard: Battle | null = null;
 
 /** Where each of Ilm's spells comes from: his hand, the sky, or the ground under the foe. */
 const ILM_ORIGIN: Record<string, 'hand' | 'sky' | 'below'> = {
@@ -3637,12 +4160,17 @@ function handleFx(ev: FxEvent): void {
     // spell it shuts.
     const turns = 3 + (page % 4);
     const at = (sec: number, sfx: Parameters<typeof audio.sfx>[0]): number => window.setTimeout(() => audio.sfx(sfx), sec * 1000);
+    // (All of them the first time in a fight; after that he knows where it is.)
+    const heard = bookHeard === battle ? 2 : turns;
+    bookHeard = battle;
     at(0.12, 'cloth');
     at(0.32, 'bookOpen');
-    for (let k = 0; k < turns; k++) {
-      const f = 1 - Math.sqrt(1 - (k + 0.5) / turns);
+    for (let k = 0; k < heard; k++) {
+      const f = 1 - Math.sqrt(1 - (k + 0.5) / heard);
       at(0.44 + f * (ILM_BOOK - 0.18 - 0.44), 'pageTurn');
     }
+    // And his voice under them, reading, up to the word.
+    audio.state('reads', true, ev.unit.x);
     at(ILM_BOOK + 0.95, 'bookClose');
     return;
   }
@@ -3765,6 +4293,7 @@ function handleFx(ev: FxEvent): void {
       if (target.side === 'party' && target.hp > 0) {
         if (target.hp / target.def.stats.hp < 0.3 && !lowSaid.has(target.uid)) {
           lowSaid.add(target.uid);
+          audio.sfx('heart');
           sayBark(target, 'low', 1, true);
         } else if (ev.crit || (ev.amount ?? 0) > target.def.stats.hp * 0.2) sayBark(target, 'hurt', 0.6);
       }
@@ -3886,6 +4415,8 @@ function render(): void {
     screen.present();
     return;
   }
+  litPage.want = !written.on && scene !== 'walk' && scene !== 'battle' && lit.ready(canvas);
+  litPage.rows = 0;
   if (scene === 'title') drawTitle();
   else if (scene === 'walk') {
     litStage.used = false;
@@ -3915,16 +4446,29 @@ function render(): void {
   else if (scene === 'results') drawResults(true);
   else if (scene === 'defeat') drawResults(false);
   else if (scene === 'codex') drawCodex();
+  if (litPage.rows) litField = litPage.rows;
   drawOverlay();
   if (tr) drawWipe();
   screen.glass = litField;
+  screen.glassTop = litField === ROWS ? 0 : 3;
   screen.present();
   if (lit.on || lit.gl) lit.show(litField > 0, canvas);
+  document.body.classList.toggle('litdim', litField > 0 && !!overlay && overlay.kind !== 'lesson');
 }
 
+let titleAt = 0;
 function drawTitle(): void {
   const options = titleOptions();
   titleSel = Math.min(titleSel, options.length - 1);
+  if (!written.on && lit.ready(canvas)) {
+    // It comes up out of the dark, once: after that the page is simply there.
+    if (!titleAt) titleAt = t || 0.001;
+    lit.start();
+    lit.title({ t, wind: 0.22 + 0.16 * Math.sin(t * 0.31) + 0.1 * Math.sin(t * 0.83 + 1), up: Math.min(1, (t - titleAt) / 1.6) });
+    litField = ROWS;
+    if (t - titleAt > 0.7) drawTitleWords(screen, t, { options, sel: titleSel });
+    return;
+  }
   drawTitlePlate(screen, t, { options, sel: titleSel });
 }
 
@@ -3946,8 +4490,24 @@ function drawWipe(): void {
   }
 }
 
+/** The prologue's four pictures: Vell at dusk with nobody in it, the reading, Sera, and the two the song never reached. */
+const PROLOGUE_HOMES: Home[] = [
+  { v: { cell: cellAt(PLACES.steps.x, PLACES.steps.y, 1), light: 'dusk', outside: PRESETS.clear, act: 1 }, indoor: false, sunk: 0 },
+  { v: { cell: cellAt(PLACES.court.x, PLACES.court.y, 1), light: 'night', outside: PRESETS.mist, act: 1 }, indoor: false, sunk: 0 },
+  { v: { cell: cellAt(PLACES.steps.x, PLACES.steps.y, 1), light: 'night', outside: PRESETS.mist, act: 1 }, indoor: false, sunk: 0 },
+  { v: { cell: cellAt(PLACES.saltmere.x, PLACES.saltmere.y, 1), light: 'dusk', outside: PRESETS.mist, act: 1 }, indoor: false, sunk: 0 },
+];
 function drawPrologue(): void {
-  drawBackdrop(screen, t, true);
+  if (litPage.want && prologueIdx === 0) {
+    // The whole city lit at once, from above, on the last evening that it was.
+    lit.start();
+    lit.model({ ...cityModel({ t, wind: weather.gusting, rain: 0, nodes: mapNodes().map((n) => ({ ...n, state: 'lit' as const, selected: false })), paths: [] }), x: 918 });
+    litPage.rows = ROWS;
+    screen.hole(0, 0, COLS, ROWS);
+  } else if (litPage.want) {
+    litPicture(PROLOGUE_HOMES[prologueIdx], 123, 41, prologueIdx === 1 ? [{ key: 'vespera1', x: 123, foot: 40, tall: 25, wide: 34, pose: 'cast' }] : prologueIdx === 2 ? [{ key: 'sera', x: 123, foot: 40, tall: 23 }] : [{ key: 'bryn', x: 115, foot: 40, tall: 20.5 }, { key: 'linnet', x: 132, foot: 39.4, tall: 22.5, flip: true }]);
+    screen.hole(0, 0, COLS, ROWS);
+  } else drawBackdrop(screen, t, true);
   const card = PROLOGUE[prologueIdx];
   screen.window(12, 10, 136, 36);
   screen.text(18, 12, `PLATE ${['I', 'II', 'III', 'IV'][prologueIdx]}`, INK.brass);
@@ -3965,12 +4525,14 @@ function drawPrologue(): void {
   });
 
   // The printed vignette, on its own block of ink.
-  screen.fill(103, 13, 40, 29, INK.ink);
+  pictureAt(103, 13, 40, 29);
   screen.set(103, 13, ',', INK.dust);
   screen.set(142, 13, '.', INK.dust);
   screen.set(103, 41, '`', INK.dust);
   screen.set(142, 41, "'", INK.dust);
-  if (prologueIdx === 0) {
+  if (litPage.rows) {
+    // The people are under the page.
+  } else if (prologueIdx === 0) {
     for (let c = 106; c < 141; c++) screen.set(c, 34, '-', INK.slate);
     const skyline: Array<[number, number, number]> = [
       [106, 6, 12],
@@ -4428,7 +4990,8 @@ function drawBattle(): void {
       const open = now >= battle.tell.open;
       screen.set(cx, u.y - 3, '!', open ? INK.gold : INK.ember);
       if (open) {
-        screen.text(cx - 4, u.y - 4, 'Z  GUARD', Math.sin(t * 20) > 0 ? INK.paper : INK.gold);
+        const call = isTouch() ? 'TOUCH  GUARD' : 'Z  GUARD';
+        screen.text(cx - call.length / 2, u.y - 4, call, Math.sin(t * 20) > 0 ? INK.paper : INK.gold);
         for (let i = -3; i <= 3; i++) screen.set(cx + i, u.y - 2, i === 0 ? 'v' : '-', INK.gold);
       }
     }
@@ -4550,7 +5113,7 @@ function hudState(): HudState {
     hint = pendingSkill ? `${pendingSkill.name.toUpperCase()}  ${pendingSkill.desc}` : pendingItem ? pendingItem.desc : 'Choose a target.';
   } else if (menu === 'switch') {
     const w = battle.waiting()[sel];
-    hint = w ? `${w.def.name}, ${w.def.role.toLowerCase()}. Steps in and acts now.` : 'Back to the commands.';
+    hint = w ? `${w.def.name}, ${w.def.role.toLowerCase().replace('quire', 'Quire')}. Steps in and acts now.` : 'Back to the commands.';
   } else if (menu === 'command' && sel === 4) {
     hint = battle.waiting().length ? 'Trade places with someone waiting.' : 'No one is waiting.';
   } else if (menu === 'command' && sel === 5) {
@@ -4602,9 +5165,21 @@ function hudState(): HudState {
   return { menu, sel, active, target, skills, items, hint, reserves, rows };
 }
 
+/** A place as the header has it, in capitals, said in a sentence: FERROW GREEN, Ferrow Green. */
+const placeSaid = (place: string): string =>
+  place.toLowerCase().replace(/(^|[ -])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase()).replace(/ (Of|The|And|In|On|At|By|Under|Over|To|Where)(?= )/g, (w) => w.toLowerCase());
+
 function drawResults(win: boolean): void {
-  drawBackdrop(screen, t * 0.4);
-  screen.fill(0, 0, 160, 60, INK.ink);
+  const lp = litPage.want ? litPlace() : null;
+  if (lp && battleVista) {
+    // The place it happened in, and whoever is still on their feet in it, either side of the page.
+    const up = battle.party.filter((p) => p.hp > 0).slice(0, 4);
+    litPicture({ v: battleVista, indoor: lp.place.indoor, sunk: 0, key: lp.key }, 80, 55, up.map((p, i) => ({ key: p.def.sprite as string, x: [12, 148, 4, 156][i], foot: i < 2 ? 55 : 51, tall: heroArt(p.def.sprite as HeroKey).h * 1.15, flip: i % 2 === 0, unmade: p.unmade })));
+    screen.hole(0, 0, COLS, ROWS);
+  } else {
+    drawBackdrop(screen, t * 0.4);
+    screen.fill(0, 0, 160, 60, INK.ink);
+  }
   screen.window(24, 8, 112, 44);
   screen.text(30, 10, win ? (battle.endedByName ? 'GIVEN BACK' : 'THE PAGE TURNS') : 'THE PAGE CLOSES', INK.brass);
   screen.hline(30, 12, 100, '-', INK.dust);
@@ -4634,7 +5209,7 @@ function drawResults(win: boolean): void {
         road && afloat
           ? 'Pell takes up the pole again.'
           : road || old
-          ? `${battle.place.charAt(0)}${battle.place.slice(1).toLowerCase()} is quiet again.`
+          ? `${placeSaid(battle.place)} is quiet again.`
           : downs
             ? 'The ash settles on the Downs.'
             : salt
@@ -4702,8 +5277,8 @@ function drawResults(win: boolean): void {
                 ? 'It goes down the way it came up. In a little while there is nothing on the water but the lamp.'
                 : 'Whatever it was, it was someone once. The road does not say who.'
             : (district?.saved ?? '').split('. ')[0].replace(/\.?$/, '.');
-    // One line only: the rest of the street's page follows the fight, where there is one.
-    screen.paragraph(30, 32, 100, line, INK.slate, 1);
+    // The rest of the street's page follows the fight, where there is one.
+    screen.paragraph(30, 32, 100, line, INK.slate, 2);
     drawGrowth(30, 34);
   } else {
     screen.tracked(30, 16, 'THE LANTERN GUTTERS', INK.ember, 1);
@@ -4736,7 +5311,8 @@ function drawResults(win: boolean): void {
   }
 
   // A chapter's fight has nowhere to go but up again; an Old Place and the road can be left.
-  const options = win ? ['CONTINUE', 'CODEX'] : old || battle.encounter === 'road' ? ['RETRY', afloat ? 'BACK TO THE BOAT' : 'BACK TO THE ROAD'] : fromWalk() ? ['STAND AGAIN'] : ['RETRY', below() ? 'BACK TO THE LAMP' : 'MAP'];
+  const onRoad = old || battle.encounter === 'road' || (battle.encounter === 'boss' && bossSetup.back === 'road');
+  const options = win ? ['CONTINUE', 'CODEX'] : rehearsing ? ['RETRY', 'BACK TO THE CODEX'] : onRoad ? ['RETRY', afloat ? 'BACK TO THE BOAT' : 'BACK TO THE ROAD'] : fromWalk() ? ['STAND AGAIN'] : ['RETRY', below() ? 'BACK TO THE LAMP' : 'MAP'];
   options.forEach((label, i) => {
     const y = 46 + i * 2;
     const active = i === optSel;
@@ -4746,7 +5322,7 @@ function drawResults(win: boolean): void {
     }
     screen.text(31, y, label, active ? INK.paper : INK.slate);
   });
-  screen.text(56, 48, win ? 'Z  choose     X  map' : old || battle.encounter === 'road' ? (afloat ? 'Z  choose     X  the boat' : 'Z  choose     X  the road') : fromWalk() ? 'Z  stand again' : 'Z  choose     X  map     R  retry', INK.dust);
+  screen.text(56, 48, win ? 'Z  choose     X  go on' : rehearsing ? 'Z  choose     X  the codex     R  retry' : onRoad ? (afloat ? 'Z  choose     X  the boat' : 'Z  choose     X  the road') : fromWalk() ? 'Z  stand again' : 'Z  choose     X  map     R  retry', INK.dust);
   screen.text(105, 48, 'fifteen inks · one page', INK.dust);
 }
 
@@ -4795,7 +5371,7 @@ function commitWin(): void {
   }
   // Only whoever stood in the light during the fight learns from it.
   growth = rehearsing || battle.asking ? [] : award(inv.levels, battle.foes.map((f) => f.def.id), [...battle.fought] as Hero[], COMPANY.filter((h) => battle.party.concat(battle.reserve).some((u) => u.def.id === h)), (battle.released ? 1.25 : 1) * (battle.old ? 2 : 1) * (battle.encounter === 'road' ? roadSetup.pay ?? 1 : 1), battle.foeLevel);
-  if (growth.some((g) => g.to > g.from)) audio.sfx('confirm');
+  if (growth.some((g) => g.to > g.from)) audio.sfx('level');
   // A street saved, a boss ended: the Lantern burns stronger for it.
   if (!rehearsing) {
     if (battle.encounter === 'oil' || battle.encounter === 'ferry' || battle.encounter === 'row' || battle.encounter === 'court') lightBy(12);
@@ -4918,7 +5494,7 @@ function shopKey(k: string): void {
       }
       inv.marks -= tome.price;
       inv.spells[h] = [...(inv.spells[h] ?? []), tome.id];
-      audio.sfx('name');
+      audio.sfx('tome');
       shopLine = `${h.charAt(0).toUpperCase()}${h.slice(1)} knows ${tome.skill.name} now. It doesn't come out again, mind.`;
       shopPick = null;
     }
@@ -4946,8 +5522,8 @@ function shopKey(k: string): void {
     shopSel = 0;
     return;
   }
-  if (k === 'up') shopSel = (shopSel + rows.length - 1) % rows.length;
-  if (k === 'down') shopSel = (shopSel + 1) % rows.length;
+  if (k === 'up' && rows.length) shopSel = (shopSel + rows.length - 1) % rows.length;
+  if (k === 'down' && rows.length) shopSel = (shopSel + 1) % rows.length;
   if (k === 'cancel') {
     if (shopKeeper === 'nan') audio.sfx('doorShut');
     go(shopBack);
@@ -4955,6 +5531,11 @@ function shopKey(k: string): void {
   }
   if (k !== 'confirm') return;
   const row = rows[shopSel];
+  // (Tamsin's weapons are Ilm's and Wren's: with neither aboard there is nothing on that page.)
+  if (!row && shopTab !== TAB_SPELLS) {
+    audio.sfx('deny');
+    return;
+  }
   if (shopTab === TAB_SPELLS) {
     if (!row || !tomeLearners(row.id).length) {
       audio.sfx('deny');
@@ -5021,6 +5602,11 @@ function statLine(h: Hero): string {
   return `HP ${d.hp}  MP ${d.mp}  ATK ${d.atk}  DEF ${d.def}  MAG ${d.mag}  RES ${d.res}  SPD ${d.spd}`;
 }
 
+let stallAt = 0;
+let stallSeen = -9;
+/** What the keeper said last, and when: their mouth goes with it. */
+let stallLine = '';
+let stallSaid = -9;
 function drawShop(): void {
   screen.fill(0, 0, COLS, ROWS, INK.ink);
   const nan = shopKeeper === 'nan';
@@ -5034,12 +5620,27 @@ function drawShop(): void {
 
   // The stall: shelves of jars and coats in the drowned hall, and Nan behind her counter.
   screen.window(2, 4, 40, 52);
-  for (let r = 7; r < 30; r += 6) {
+  if (litPage.want) {
+    if (t - stallSeen > 0.5) stallAt = t;
+    if (stallLine !== shopLine) {
+      stallLine = shopLine;
+      stallSaid = t;
+    }
+    stallSeen = t;
+    lit.start();
+    lit.model(stallModel(nan ? 'nan' : crate ? 'crate' : 'boat', {
+      t, wind: weather.gusting * 0.5 + 0.1, up: Math.min(1, (t - stallAt) / 0.5), said: t - stallSaid,
+    }));
+    litPage.rows = ROWS;
+    screen.hole(3, 5, 38, 34);
+  } else for (let r = 7; r < 30; r += 6) {
     screen.hline(4, r, 36, '_', INK.brass);
     for (let c = 6; c < 38; c += 4) screen.set(c, r - 1, ['o', 'U', '0', '8', 'o', 'u', '0', '8'][(c + r) % 8], [INK.ember, INK.teal, INK.gold, INK.lilac][(c + r) % 4]);
   }
-  drawFolk(screen, 16, 22, t, nan ? NAN : TAMSIN, false, nan ? 'NAN TOLLY' : 'TAMSIN QUILL');
-  screen.fill(4, 38, 36, 1, INK.brass);
+  if (!litPage.rows) {
+    drawFolk(screen, 16, 22, t, nan ? NAN : TAMSIN, false, nan ? 'NAN TOLLY' : 'TAMSIN QUILL');
+    screen.fill(4, 38, 36, 1, INK.brass);
+  }
   screen.text(5, 41, nan ? 'NAN TOLLY' : 'TAMSIN QUILL', INK.brass);
   screen.paragraph(5, 43, 34, `"${shopLine}"`, INK.ink, 8);
 
@@ -5126,7 +5727,7 @@ function drawShop(): void {
       screen.text(109, y, g.name, INK.brass);
       traitText(g)
         .slice(0, 4)
-        .forEach((line, i) => screen.text(109, y + 1 + i, line, INK.plum));
+        .forEach((line, i) => screen.text(Math.min(109, 157 - line.length), y + 1 + i, line, INK.plum));
     });
     const spare = inv.pack.map((id) => gear(id)?.name).filter(Boolean);
     screen.text(109, 27, 'IN THE PACK', INK.gold);
@@ -5136,11 +5737,11 @@ function drawShop(): void {
   const g = gear(shopPick ? shopPick.id : row?.id ?? null);
   if (!g) return;
   screen.text(109, 8, g.name, INK.ink);
-  screen.paragraph(109, 10, 46, g.desc, INK.slate, 3);
+  screen.paragraph(109, 10, 46, g.desc, INK.slate, 4);
   // What it does beyond the numbers.
   traitText(g)
     .slice(0, 4)
-    .forEach((line, i) => screen.text(109, 14 + i, line, INK.plum));
+    .forEach((line, i) => screen.text(Math.min(109, 157 - line.length), 14 + i, line, INK.plum));
   screen.text(109, 19, shopPick ? 'WHO WEARS IT' : 'FOR EACH OF THEM', INK.gold);
   shopParty().forEach((h, i) => {
     const y = 21 + i * shopGap();
@@ -5174,25 +5775,32 @@ function drawShop(): void {
     }
     screen.text(109, y, 'KEEP IT IN THE PACK', on ? INK.paper : INK.slate);
   }
-  void GEAR;
 }
 
 function drawMap(): void {
   screen.fill(0, 0, COLS, ROWS, INK.ink);
   screen.text(2, 1, 'ACT I', INK.gold);
   screen.text(9, 1, 'THE LANTERN CITY', INK.bone);
-  const lit = (['ferry', 'row', 'oil'] as EncounterId[]).filter((id) => saved.has(id)).length;
-  const count = `STREETS LIT ${lit}/3`;
-  screen.text(157 - count.length, 1, count, lit === 3 ? INK.gold : INK.dust);
+  const kept = (['ferry', 'row', 'oil'] as EncounterId[]).filter((id) => saved.has(id)).length;
+  const count = `STREETS LIT ${kept}/3`;
+  screen.text(157 - count.length, 1, count, kept === 3 ? INK.gold : INK.dust);
   screen.hline(0, 2, COLS, '-', INK.slate);
 
   // Lampwrights' Row to the Oil Market, the market to the Ferry Steps, the Steps to the Clock Tower, the tower to the Court.
-  drawVellMap(screen, t, mapNodes(), [
+  const roads: Array<[number, number]> = [
     [1, 2],
     [2, 0],
     [0, 3],
     [3, 4],
-  ]);
+  ];
+  const built = litPage.want;
+  if (built) {
+    // Built, and seen from over it: only the names are printed.
+    lit.start();
+    lit.model(cityModel({ t, wind: weather.gusting, rain: weather.rain, nodes: mapNodes(), paths: roads }));
+    litPage.rows = ROWS;
+  }
+  drawVellMap(screen, t, mapNodes(), roads, built);
 
   const d = DISTRICTS[mapSel];
   const state = districtState(d.id);
@@ -5244,15 +5852,88 @@ function drawMap(): void {
   const spoken = Math.floor(age * 60 * (who?.pace ?? 1));
   if (spoken < ln[1].length && spoken > mapTalkSpoken) audio.voice(who?.voice ?? NARRATOR);
   mapTalkSpoken = spoken;
-  screen.text(106, 54, "B  Nan Tolly's stall", INK.brass);
+  // (There is no B on a phone's pad: it is on the page X opens.)
+  screen.text(106, 54, `${isTouch() ? 'X' : 'B'}  Nan Tolly's stall`, INK.brass);
   screen.text(106, 56, `THE LANTERN ${inv.light}`, inv.light < 25 ? INK.ember : INK.gold);
   screen.text(131, 54, 'G  the atlas', INK.dust);
   screen.text(131, 56, roadOpen() ? 'J  the road' : 'J  (the Steps first)', roadOpen() ? INK.gold : INK.dust);
   // The weather over Vell tonight falls on the map too.
-  weather.drawFront(screen, 3, 58, [57, 58], false, 102);
+  if (!built) weather.drawFront(screen, 3, 58, [57, 58], false, 102);
   const purse = `${inv.marks} MARKS`;
   screen.text(155 - purse.length, 46, purse, INK.brass);
 }
+
+// ------------------------------------------------------------------ pictures, in the lit look
+
+interface Sitter {
+  key: string;
+  /** Page cells: the middle of them, and the row under their feet. */
+  x: number;
+  foot: number;
+  /** Rows tall, and no more than this many cells wide. */
+  tall: number;
+  wide?: number;
+  pose?: Stand['pose'];
+  flip?: boolean;
+  lantern?: boolean;
+  unmade?: number;
+  palms?: number;
+  state?: Record<string, number>;
+  style?: FolkStyle;
+}
+/** Which place is up behind the page, which is wanted, and since when: the light goes down between one and the next. */
+const pic = { key: '', want: '', wantAt: 0, at: 0, last: 0, home: null as Home | null };
+
+/**
+ * People in a place, under the whole page; the page is then printed over it, with `screen.hole` wherever they are to
+ * be seen. `x` is the page's cell that the middle of the place stands at, `foot` the row it is stood on.
+ */
+function litPicture(home: Home, x: number, foot: number, who: Sitter[], what?: Thing): void {
+  const v = home.v;
+  const key = home.key ?? `pic:${v.cell.x},${v.cell.y},${v.act},${v.light},${home.indoor}`;
+  if (t - pic.last > 0.5) pic.key = '';
+  pic.last = t;
+  if (key !== pic.want) {
+    pic.want = key;
+    pic.wantAt = t;
+  }
+  // Turning quickly through a list, only the place stopped at is built.
+  if (key !== pic.key && (!pic.key || t - pic.wantAt > 0.18)) {
+    pic.key = key;
+    pic.home = home;
+    pic.at = t;
+  }
+  const up = key === pic.key ? Math.min(1, (t - pic.at) / 0.4) : Math.max(0, 1 - (t - pic.wantAt) / 0.16);
+  const h = pic.home!;
+  const stands = who.map((o, i): Stand => {
+    const hero = o.key in HERO_SPRITES;
+    const a = o.style ? { w: FOLK_W, h: FOLK_H } : hero ? heroArt(o.key as HeroKey) : foeArt(o.key);
+    const k = Math.min(o.tall / a.h, (o.wide ?? 99) / a.w);
+    const w = a.w * k;
+    const tall = a.h * k;
+    return {
+      uid: `pic-${i}-${o.key}`, key: o.key, side: hero || o.style ? 'party' : 'foes', x: o.x - w / 2, y: o.foot - tall - (KIN[o.key]?.hover ? 2 : 0), w, h: tall, pose: o.pose ?? 'idle', from: null, k: 1, hurt: 0, dying: 0, dark: false,
+      unmade: o.unmade ?? 0, palms: o.palms ?? 0, weapon: hero ? inv.equip[o.key as Hero]?.weapon ?? '' : '', flip: o.flip, flame: o.lantern === false ? 0 : 1, sunk: h.sunk || undefined, state: o.state, hp: 1, style: o.style,
+    };
+  });
+  lit.start();
+  lit.battle({
+    t, place: { terrain: h.v.cell.terrain, region: h.v.cell.region, landmark: h.v.cell.landmark, seed: h.v.cell.seed, light: h.v.light as LitFrame['place']['light'], rain: 0, fog: h.v.outside.fog, act: h.v.act, indoor: h.indoor || (!!h.v.cell.landmark && INDOORS.includes(h.v.cell.landmark)) },
+    placeKey: pic.key, stands, wind: weather.gusting * 0.6 + 0.12, rain: 0, flame: 3, edge: null, flash: 0, flashInk: INK.paper, houses: [], fx: noFx,
+    matte: (s) => drawVista(s, h.v, t), page: { x: x * 6, foot: foot * 9 - 2 }, up,
+    // Somebody holds a lamp for the picture, just off the edge of it.
+    thing: what && { what, x: x * 6, foot: foot * 9 - 12 },
+    lamps: who.slice(0, 7).map((o) => ({ x: (o.x - 5) * 6, foot: o.foot * 9 - 2 })),
+  });
+  litPage.rows = ROWS;
+}
+const noFx = new Fx();
+const HERO_SPRITES: Record<string, true> = { sera: true, bryn: true, linnet: true, odalys: true, ilm: true, wren: true, tollen: true };
+/** A creature in its picture moves the way it does in a fight: stands, gathers itself, strikes, stands, does its other thing. */
+const shownPose = (): Pose => {
+  const q = t % 9;
+  return q > 7.6 ? 'cast' : q > 4.4 && q < 5 ? 'windup' : q >= 5 && q < 5.4 ? 'strike' : 'idle';
+};
 
 /** The place a story page is about: where the next fight is, or, at the end of Act I, the Ferry Steps at dawn. */
 let pasteVignette: () => void = () => undefined;
@@ -5270,13 +5951,48 @@ function plateVista(): Vista {
   return { cell: cellAt(place.x, place.y, world.act), light: world.light, outside: PRESETS[world.story], act: world.act };
 }
 
+/** The delta, a year after: reeds and open sky, early. */
+const DELTA: Home = { v: { cell: cellAt(13, 24, 1), light: 'dawn', outside: PRESETS.clear, act: 1 }, indoor: false, sunk: 0 };
+function plateThing(): Thing | undefined {
+  if (plate === 'credits' && creditsOf === 'release' && creditsT >= 0 && t - creditsT > 7) {
+    creditsT = -1;
+    audio.music('lullaby');
+  }
+  return plate === 'oilEnd' ? 'shade' : plate === 'bloom' ? 'flowers' : plate === 'credits' ? (creditsOf === 'release' ? 'lamp' : 'lamplit') : undefined;
+}
+/** Who a story page is about, for the lit look to stand there. Nobody, where the picture is of a thing (plateThing). */
+function platePeople(): Sitter[] {
+  const one = (key: string, tall = 23, o: Partial<Sitter> = {}): Sitter[] => [{ key, x: 123, foot: 40, tall, wide: 34, ...o }];
+  if (plate === 'district' && plateId === 'ferry') return one('odalys', 21.5, { pose: t % 7 > 5.6 ? 'cast' : 'idle' });
+  if ((plate === 'district' && plateId === 'row') || plate === 'rowEnd') return one('ilm', 23, { pose: 'cast' });
+  if (plate === 'district') return one('wickman', 21);
+  if (plate === 'court') return one('vespera1', 25);
+  if (plate === 'release') return one('sera', 23, { lantern: false, unmade: 1 });
+  if (plate === 'hold' || plate === 'act2End') return one('sera', 23, { unmade: 1 });
+  if (plate === 'act3End') return [{ key: 'sera', x: 115, foot: 40, tall: 22, unmade: 1 }, { key: 'bryn', x: 132, foot: 39.4, tall: 20, flip: true }];
+  if (plate === 'actEnd') return [{ key: 'sera', x: 115, foot: 40, tall: 22, unmade: 1 }, { key: 'ilm', x: 132, foot: 39.4, tall: 21.5, flip: true }];
+  return [];
+}
+function plateCaption(): string {
+  if (plate === 'district') return plateId === 'ferry' ? 'ODALYS FENN' : plateId === 'row' ? 'AN OLD MAN, READING' : 'A WICK-MAN';
+  if (plate === 'credits') return creditsOf === 'hold' ? 'VELL, KEPT' : creditsOf === 'bloom' ? 'A NEW LAMP' : 'A LAMP, ON THE SEA WALL';
+  return ({ oilEnd: 'THE LAMPWRIGHT\'S KNIFE', bloom: 'THE DELTA, A YEAR ON', rowEnd: 'ILM, READING THE ROW', court: 'VESPERA', release: 'A STRANGER', hold: 'THE FERRY STEPS', act2End: 'SERA', act3End: 'SERA AND BRYN', actEnd: 'SERA AND ILM' } as Record<string, string>)[plate] ?? '';
+}
+
 function drawPlate(): void {
   // The page lies over the place it is about; its picture is a window onto that place.
   const pv = plateVista();
-  drawVista(screen, pv, t);
-  drawFooting(screen, pv, t);
-  weather.drawFogBack(screen, 16, 38);
-  weather.drawFront(screen, 3, 38, [33, 37], written.on);
+  const who = litPage.want ? platePeople() : null;
+  if (who) {
+    const what = plateThing();
+    litPicture(what === 'flowers' ? DELTA : { v: pv, indoor: false, sunk: 0 }, 123, 41, who, what);
+    screen.hole(0, 0, COLS, ROWS);
+  } else {
+    drawVista(screen, pv, t);
+    drawFooting(screen, pv, t);
+    weather.drawFogBack(screen, 16, 38);
+    weather.drawFront(screen, 3, 38, [33, 37], written.on);
+  }
   const VW = 40;
   const VH = 29;
   const sx0 = 56;
@@ -5316,13 +6032,16 @@ function drawPlate(): void {
   });
 
   // The vignette: who this page is about, standing in the place.
-  pasteVignette();
+  if (!who) pasteVignette();
   screen.set(103, 13, ',', INK.dust);
   screen.set(142, 13, '.', INK.dust);
   screen.set(103, 41, '`', INK.dust);
   screen.set(142, 41, "'", INK.dust);
   let caption = '';
-  if (plate === 'district' && plateId === 'ferry') {
+  if (who) screen.hole(104, 14, 38, 27);
+  if (who) {
+    caption = plateCaption();
+  } else if (plate === 'district' && plateId === 'ferry') {
     const art = heroArt('odalys');
     drawHero(screen, 'odalys', 103 + Math.floor((40 - art.w) / 2) - 2, 14 + Math.floor((28 - art.h) / 2), t * 0.7, 'cast');
     caption = 'ODALYS FENN';
@@ -5425,7 +6144,10 @@ function drawPlate(): void {
 }
 
 function drawCodex(): void {
-  drawBackdrop(screen, t * 0.3);
+  if (litPage.want) {
+    litCodex();
+    screen.hole(0, 0, COLS, ROWS);
+  } else drawBackdrop(screen, t * 0.3);
   screen.window(5, 3, 150, 53);
   screen.text(8, 5, 'APPENDIX · AETHERBLOOM', INK.brass);
   screen.hline(8, 7, 144, '-', INK.dust);
@@ -5449,6 +6171,30 @@ function drawCodex(): void {
   else drawCodexPlates();
 
   if (codexTab !== 2) screen.text(8, 52, codexTab === 3 ? 'ARROWS  select      Z  rehearse the fight      LEFT / RIGHT  tabs      X  close' : codexTab === 4 ? 'ARROWS  select      Z  play it      LEFT / RIGHT  tabs      X  close' : codexTab === GUIDE_TAB || codexTab === TESTIMONY_TAB || codexTab === BOOK_TAB ? 'ARROWS  select      LEFT / RIGHT  tabs      X  close' : 'ARROWS  select      LEFT / RIGHT  plates      X  close', INK.dust);
+}
+
+/** Whoever the page in front of us is about, standing where they come from, under it. */
+function litCodex(): void {
+  if (codexTab === 0) {
+    const key = CODEX_HEROES[Math.min(codexIdx, CODEX_HEROES.length - 1)].key;
+    const gone = !!gaps.ilm && key === 'ilm';
+    litPicture(homeOf(key), 54, 40, gone ? [] : [{ key, x: 54, foot: 39.6, tall: heroArt(key).h * 1.3, wide: 27 }]);
+  } else if (codexTab === 1) {
+    const id = CREATURE_IDS[Math.min(codexIdx, CREATURE_IDS.length - 1)];
+    const a = foeArt(id);
+    litPicture(homeOf(id), 56, 41.5, [{ key: id, x: 53.5, foot: 41.2, tall: Math.min(26, a.h * 1.35), wide: 31, pose: shownPose() }]);
+  } else if (codexTab === 3) {
+    const { id } = BOSS_ORDER[Math.min(codexIdx, BOSS_ORDER.length - 1)];
+    const a = foeArt(id);
+    litPicture(homeOf(id), 59, 41.5, [{ key: id, x: 57, foot: 41.2, tall: Math.min(26.5, a.h * 1.3), wide: 38, pose: shownPose(), state: { chime: Math.floor(t) % 3, tones: Math.floor(t / 2) % 6, phase: Math.floor(t / 3) % 6, part: 0, known: 1 } }]);
+  } else if (codexTab === 2) litPicture(homeOf('sera'), 80, 53, STUDY.map((key, i) => ({ key, x: 18 + i * 21, foot: 53, tall: heroArt(key).h * 0.94, wide: 20 })));
+  else litPicture(homeOf('sera'), 80, 53, []);
+}
+const STUDY: HeroKey[] = ['sera', 'bryn', 'linnet', 'odalys', 'ilm', 'wren', 'tollen'];
+/** A picture's place on the page: clear glass in the lit look, a block of ink in print. */
+function pictureAt(x: number, y: number, w: number, h: number): void {
+  if (litPage.rows) screen.hole(x, y, w, h);
+  else screen.fill(x, y, w, h, INK.ink);
 }
 
 const CODEX_TABS = ['PARTY', 'BESTIARY', 'PLATES', 'BOSSES', 'SOUND', 'HOW TO PLAY', 'TESTIMONIES', 'THE BOOK'];
@@ -5522,7 +6268,7 @@ function drawReturnedBook(): void {
   const lostToSea = at && !diveable(at[0], at[1]);
   y += screen.paragraph(60, y, 90, found ? TRACES[id].thing : TRACES[id].region === 'sea' ? `Not found. It lies somewhere under the sea: look for § on the map, and dive there.` : `Not found. It lies somewhere in ${countryOf(id)}: look for § on the map and look around there${lostToSea ? '. The sea took that country whole; after the Flood it is gone with it.' : ', or dive for it after the Flood.'}`, found ? INK.ink : INK.dust) + 1;
   screen.paragraph(60, y, 90, fateOf(id) === 'given' ? 'Given back. They heard their own name, put down what they were, and walked out of the light.' : found ? 'Found. In a fight their name shows as soon as the light reaches them, and can be said sooner.' : 'Not yet given back.', fateOf(id) === 'given' ? INK.gold : INK.dust);
-  screen.paragraph(8, 50, 140, '§ what they lost has been found      * given back. Ten pages teach Given Back, eighteen Remembered, and twenty-four, the whole book, First Light.', INK.dust, 1);
+  screen.paragraph(8, 50, 145, '§ what they lost has been found      * given back. Ten pages teach Given Back, eighteen Remembered, and twenty-four, the whole book, First Light.', INK.dust, 1);
 }
 
 /** The guide in the codex: every lesson, in the order a player meets them, to read again. */
@@ -5646,23 +6392,52 @@ function drawLesson(o: { id: string; extra?: string }): void {
   screen.text(x + w - 44, y + h - 2, 'tips can be turned off in the pause menu', INK.dust);
 }
 
+/** The sound test's names for things: every room there is, every piece of music, every floor. (All of them: a missing one does not compile.) */
+const ROOM_NAMES: Record<Room, string> = {
+  open: 'the open road', moor: 'the High Moor, and the salt pans', shore: 'a shore with a cliff behind',
+  sea: 'the deck of the Quiet', reeds: 'in the reeds', woods: 'among the trees',
+  street: 'a street in Vell', court: 'a yard, or a ring of stones', arcade: 'Ledger Canal, under its glass',
+  glass: 'the Violet Rows', cupboard: 'a glass case, a cell', cabin: 'the Tollhouse, a boat’s cabin',
+  parlour: 'a room somebody lives in', cellar: 'the Brine-House', kiln: 'the mouth of the Great Kiln',
+  tunnel: 'the tunnels under Vell', stair: 'the foot of a tower', bell: 'a loft with its bell',
+  library: 'the Registry and the Stacks', hall: 'a carved gallery', cathedral: 'the Court of Names',
+  drowned: 'the Court, with the sea in it', vast: 'the Sounding Hall', underwater: 'down the rope',
+  void: 'the edge of the world',
+};
+const TRACK_NAMES: Record<TrackId, string> = {
+  title: 'the title', dusk: 'Vell, the last evening', reading: 'the Reading', backwards: 'the Reading, from its end', run: 'the run',
+  vell_dark: 'Vell with its lamps out', map: 'the map', sera: 'Sera', ilm: 'Ilm', vespera: 'Vespera',
+  reedways: 'the Reedways', wilds: 'the Wilds', downs: 'the Ember Downs', saltmere: 'Saltmere', orchard: 'the Glass Orchard',
+  quire: 'Quire', bellwold: 'the Bellwold', oldplace: 'the Old Places', letting: 'the song of letting go', scattering: 'the Scattering',
+  still: 'the Still', sea: 'the sea', sea_vell: 'over Vell', sea_reedways: 'over the Reedways', sea_downs: 'over the Downs',
+  sea_saltmere: 'over Saltmere', sea_quire: 'over Quire', sea_bellwold: 'over the Bellwold', mouth: 'the river’s mouth', inksea: 'the Ink Sea',
+  under: 'Under-Vell', lethe: 'Old Lethe', grove: 'the oldest grove', theft: 'the lantern taken', hesk: 'Hesk Fenn',
+  tollen: 'Tollen', tollen_cracked: 'Tollen, cracked', battle: 'a fight', battle2: 'a fight, after the Flood', battle_low: 'a fight nobody wants',
+  row_fight: 'a fight, and Ilm reading', boss: 'something large', court: 'the Drowned Court', mourned: 'one a name can end', mourned_ink: 'the same, in ink',
+  mourned_voices: 'the same, in three voices', engine: 'one that counts', deep: 'one like weather', everkept: 'the Everkept', victory: 'won',
+  given: 'a name given back', defeat: 'lost', night_linnet: 'a night: Linnet', night_bryn: 'a night: Bryn', night_odalys: 'a night: Odalys',
+  night_ilm: 'a night: Ilm', night_wren: 'a night: Wren', night_tollen: 'a night: Tollen', flood1: 'the Flood, one', flood2: 'the Flood, two',
+  flood3: 'the Flood, three', flood4: 'the Flood, four', under_water: 'under it', ilm_last: 'the last pages', ilm_held: 'the last of them, held',
+  ves: 'the first sound', per: 'the second', a_: 'the third', act1_end: 'the end of Act I', act2_end: 'the end of Act II',
+  act3_end: 'the end of Act III', hold_loop: 'holding', unloved: 'forgetting', lullaby: 'a lullaby', hymn: 'the hymn, whole',
+};
+const FLOOR_NAMES: Record<Surface, string> = {
+  stone: 'stone', wood: 'boards', wet: 'wet stone', shallow: 'water to the ankle', mud: 'mud', gravel: 'gravel, or loose type',
+  grass: 'grass and heather', ash: 'ash', salt: 'salt crust', metal: 'bronze', glass: 'glass',
+};
+const named = <K extends string>(r: Record<K, string>): Array<[K, string]> => Object.entries(r) as Array<[K, string]>;
+
 /**
- * The sound test: every sound the game makes, and every room it can sound in, to listen to one by one.
- * Rooms are listed first: choosing one makes every sound after it echo the way it would there.
+ * The sound test: every sound the game makes, every piece of music, and every room they can be heard in, to listen to one by one.
+ * Rooms are listed first: choosing one makes everything after it echo the way it would there.
  */
 const SOUND_TEST: Array<
-  { kind: 'room'; id: Room; label: string } | { kind: 'sfx'; id: Parameters<typeof audio.sfx>[0]; label: string } | { kind: 'cast'; label: string } | { kind: 'step'; id: Surface; label: string } | { kind: 'blow'; id: Material; weapon?: Weapon; label: string }
+  { kind: 'room'; id: Room; label: string } | { kind: 'music'; id: TrackId; label: string } | { kind: 'sfx'; id: Parameters<typeof audio.sfx>[0]; label: string } | { kind: 'cast'; label: string } | { kind: 'step'; id: Surface; label: string } | { kind: 'blow'; id: Material; weapon?: Weapon; label: string }
 > = [
-  { kind: 'room', id: 'open', label: 'ROOM  the open road' },
-  { kind: 'room', id: 'street', label: 'ROOM  a street in Vell' },
-  { kind: 'room', id: 'tunnel', label: 'ROOM  the tunnels under Vell' },
-  { kind: 'room', id: 'hall', label: 'ROOM  a carved gallery' },
-  { kind: 'room', id: 'cathedral', label: 'ROOM  the drowned court' },
-  { kind: 'room', id: 'vast', label: 'ROOM  the Sounding Hall' },
+  ...named(ROOM_NAMES).map(([id, n]) => ({ kind: 'room' as const, id, label: `ROOM  ${n}` })),
+  ...named(TRACK_NAMES).map(([id, n]) => ({ kind: 'music' as const, id, label: `MUSIC ${n}` })),
+  ...named(FLOOR_NAMES).map(([id, n]) => ({ kind: 'step' as const, id, label: `STEPS on ${n}` })),
   { kind: 'cast', label: 'ILM   the book, a whole cast' },
-  { kind: 'step', id: 'stone', label: 'STEPS on stone' },
-  { kind: 'step', id: 'wood', label: 'STEPS on boards' },
-  { kind: 'step', id: 'wet', label: 'STEPS in the wet drains' },
   { kind: 'blow', id: 'flesh', weapon: 'blade', label: 'BLOW  Sera’s blade' },
   { kind: 'blow', id: 'flesh', weapon: 'hook', label: 'BLOW  Bryn’s hook' },
   { kind: 'blow', id: 'flesh', weapon: 'pen', label: 'BLOW  Linnet’s pen' },
@@ -5673,21 +6448,37 @@ const SOUND_TEST: Array<
   { kind: 'blow', id: 'glass', label: 'BLOW  on glass (the Orchard)' },
   { kind: 'blow', id: 'bell', label: 'BLOW  on a bell' },
   { kind: 'blow', id: 'tin', label: 'BLOW  on brass tags' },
-  ...(['cloth', 'lantern', 'pageTurn', 'bookOpen', 'bookClose', 'stoneDoor', 'door', 'doorShut', 'coins', 'equip', 'draw', 'hit', 'crit', 'parry', 'ward', 'death', 'heal', 'buff', 'ember', 'frost', 'storm', 'radiant', 'umbral', 'name', 'lampOut', 'switch', 'save', 'move', 'confirm', 'back', 'deny', 'text'] as const).map((id) => ({ kind: 'sfx' as const, id, label: `SOUND ${id}` })),
+  ...(['cloth', 'lantern', 'pageTurn', 'bookOpen', 'bookClose', 'stoneDoor', 'door', 'doorShut', 'coins', 'equip', 'draw', 'hit', 'crit', 'parry', 'ward', 'death', 'heal', 'buff', 'ember', 'frost', 'storm', 'radiant', 'umbral', 'nameLit', 'nameRead', 'nameKept', 'nameLet', 'nameGiven', 'lampUp', 'lampDown', 'lampFeed', 'lampLit', 'lampFlare', 'lampGutter', 'lampOut', 'wick', 'rest', 'trace', 'tome', 'level', 'mapOpen', 'mapShut', 'packDown', 'packUp', 'load', 'ironDoor', 'valve', 'pole', 'landing', 'guard', 'early', 'heart', 'stolen', 'cutOut', 'lost', 'switch', 'save', 'move', 'confirm', 'back', 'deny', 'text'] as const).map((id) => ({ kind: 'sfx' as const, id, label: `SOUND ${id}` })),
 ];
 
+let testLean = 0;
 function playSoundTest(i: number): void {
   const e = SOUND_TEST[i];
   audio.unlock();
   if (e.kind === 'room') {
     audio.setRoom(e.id);
-    toast(`Sounds now echo as they would in ${e.label.slice(6)}.`);
+    audio.indoors(roofed(e.id));
+    toast(`Now heard from here: ${e.label.slice(6)}.`);
+  } else if (e.kind === 'music') {
+    // Once: as it begins. Again, if it is one that leans: as it is when things go badly. Again: it stops.
+    const leans = TRACKS[e.id].parts.some((p) => p.above !== undefined || p.below !== undefined);
+    const on = audio.tune() === e.id;
+    testLean = on && leans && !testLean ? 1 : 0;
+    audio.tension(testLean);
+    const next = on && !testLean ? null : e.id;
+    audio.music(next);
+    // (Whatever the codex was opened over is to come back when it is shut: giveBack.)
+    sceneAsked = next;
+    if (testLean) toast('The same, as it is when things go badly.');
   } else if (e.kind === 'cast') {
     const at = (sec: number, sfx: Parameters<typeof audio.sfx>[0]): number => window.setTimeout(() => audio.sfx(sfx), sec * 1000);
     at(0.12, 'cloth');
     at(0.32, 'bookOpen');
     for (let k = 0; k < 5; k++) at(0.44 + (1 - Math.sqrt(1 - (k + 0.5) / 5)) * (ILM_BOOK - 0.62), 'pageTurn');
-    at(ILM_BOOK, 'storm');
+    audio.state('reads', true, 112);
+    // The storm in it, going out and landing as it does in a fight.
+    window.setTimeout(() => audio.spell('shock/book/@/4/0', 'go', 2, 112), ILM_BOOK * 1000);
+    window.setTimeout(() => audio.spell('shock/book/@/4/0', 'land', 2, 48), (ILM_BOOK + 0.52) * 1000);
     at(ILM_BOOK + 0.95, 'bookClose');
   } else if (e.kind === 'blow') {
     // A blow, the same blow as a critical, and (for what foes are made of) how it falls.
@@ -5706,40 +6497,47 @@ function playSoundTest(i: number): void {
   else audio.sfx(e.id);
 }
 
+/** Which sounds have recordings: asked twice a second while the page is up, for those still coming in. */
+let rec = new Set<string>();
+let recAt = -Infinity;
 function drawSoundTest(): void {
-  const rec = new Set(audio.recorded());
+  if (performance.now() - recAt > 500) {
+    rec = new Set(audio.recorded());
+    recAt = performance.now();
+  }
+  const playing = audio.tune();
   const first = Math.max(0, Math.min(SOUND_TEST.length - 18, codexIdx - 9));
   SOUND_TEST.slice(first, first + 18).forEach((e, j) => {
     const i = first + j;
     const y = 14 + j * 2;
     const on = i === codexIdx;
     if (on) screen.fill(8, y - 1, 60, 2, INK.ink);
-    screen.text(10, y, e.label, on ? INK.paper : e.kind === 'room' ? INK.teal : e.kind === 'step' || e.kind === 'cast' || e.kind === 'blow' ? INK.brass : INK.slate);
+    screen.text(10, y, e.label, on ? INK.paper : e.kind === 'room' ? INK.teal : e.kind === 'music' ? INK.lilac : e.kind === 'step' || e.kind === 'cast' || e.kind === 'blow' ? INK.brass : INK.slate);
     if (e.kind === 'sfx' || e.kind === 'step' || e.kind === 'blow') {
       const has =
         e.id === 'stoneDoor' || e.id === 'death' ? rec.has('hit_stone') :
-        e.kind === 'step' ? rec.has(`step_${e.id}`) : e.kind === 'blow' ? rec.has(`hit_${e.id}`) : rec.has(e.id) || ((e.id === 'hit' || e.id === 'crit') && rec.has('hit_flesh')) || (e.id === 'parry' && rec.has('crit_metal'));
+        e.kind === 'step' ? rec.has(`step_${e.id}`) || rec.has('foley_steps') : e.kind === 'blow' ? rec.has(`hit_${e.id}`) : rec.has(e.id) || ((e.id === 'hit' || e.id === 'crit') && rec.has('hit_flesh')) || (e.id === 'parry' && rec.has('crit_metal'));
       screen.text(52, y, has ? 'recorded' : 'drawn', has ? INK.gold : INK.dust);
-    }
+    } else if (e.kind === 'music' && playing === e.id) screen.text(52, y, testLean ? 'playing, badly' : 'playing', INK.gold);
   });
   const lines = [
-    'Every sound in the game, to listen to one at a time.',
+    'Every room, piece and sound in the game, one at a time.',
     '',
-    'Pick a room first: the same sound hangs in the air for',
+    'Pick a room first: the same step hangs in the air for',
     'a breath on the road and for seconds in the Sounding',
-    'Hall. Then play any sound after it.',
+    'Hall. Then play anything after it.',
+    '',
+    'MUSIC plays a piece until it is picked again. Some lean',
+    'on how things stand, in a fight or in the story: the',
+    'second time, those play as they do when it goes badly.',
     '',
     '"recorded" sounds come from recordings shipped with the',
-    'game; "drawn" ones are made by the game itself. Magic is',
-    'always drawn, layered over anything recorded.',
+    'game; "drawn" ones are made by the game itself.',
     '',
     'A blow sounds like what it lands on: a golem like',
     'stone, a sentry like metal, the Orchard like glass.',
     'BLOW plays one, a critical, then how it falls.',
-    '',
-    'Footsteps change with the ground underfoot: stone in',
-    'the streets and the halls, boards in the Court of Names,',
-    'grit and water in the drains under Vell.',
+    'Footsteps change with the ground underfoot.',
   ];
   lines.forEach((l, i) => screen.text(78, 14 + i * 2, l, INK.slate));
 }
@@ -5748,15 +6546,14 @@ function drawSoundTest(): void {
 function drawCodexBosses(): void {
   drawList(BOSS_ORDER.map((b) => `${b.act}  ${b.title.toUpperCase()}`));
   const entry = BOSS_ORDER[Math.min(codexIdx, BOSS_ORDER.length - 1)];
-  screen.fill(39, 13, 40, 30, INK.ink);
+  pictureAt(39, 13, 40, 30);
   const art = foeArt(entry.id);
   const bx = 39 + Math.max(0, Math.floor((40 - art.w) / 2));
   const by = 14 + Math.max(0, Math.floor((28 - art.h) / 2));
   const fake = { chime: Math.floor(t) % 3, tones: Math.floor(t / 2) % 6, phase: Math.floor(t / 3) % 6, part: 0, known: 1 };
-  drawFoe(screen, entry.id, bx, by, t, Math.sin(t * 0.7) > 0.8 ? 'windup' : 'idle', false, 0, fake);
-  const bottom = drawEntry(bestiaryEntry(entry.id), 82, 68);
+  if (!litPage.rows) drawFoe(screen, entry.id, bx, by, t, Math.sin(t * 0.7) > 0.8 ? 'windup' : 'idle', false, 0, fake);
+  drawEntry(bestiaryEntry(entry.id), 82, 68);
   if (storyFlags.has(`boss:${entry.id}`)) screen.text(39, 45, 'BEATEN IN THE STORY', INK.sage);
-  void bottom;
 }
 
 /** One foe's page in the codex: who, where, how much of it, what it is and why, what it does. Returns the last row used. */
@@ -5765,8 +6562,7 @@ function drawEntry(e: Entry, x: number, w: number): number {
   screen.text(x, y, e.name.toUpperCase(), INK.ink);
   y += 1;
   y += screen.paragraph(x, y, w, e.role.toUpperCase(), INK.brass);
-  screen.text(x, y, e.where.toUpperCase(), INK.dust);
-  y += 1;
+  y += screen.paragraph(x, y, w, e.where.toUpperCase(), INK.dust);
   screen.hline(x, y, w, '-', INK.slate);
   y += 1;
   screen.text(x, y, `LV ${e.level}`, INK.gold);
@@ -5880,20 +6676,20 @@ function drawCodexParty(): void {
   drawList(CODEX_HEROES.map((h) => (gaps.ilm && h.key === 'ilm' ? 'I\u2014' : h.title.split(' · ')[0])));
   const entry = CODEX_HEROES[Math.min(codexIdx, CODEX_HEROES.length - 1)];
   if (gaps.ilm && entry.key === 'ilm') {
-    screen.fill(39, 13, 30, 28, INK.ink);
+    pictureAt(39, 13, 30, 28);
     screen.text(74, 13, 'I\u2014', INK.ink);
     screen.paragraph(74, 17, 52, 'There was someone who read. The name stops there, like a page torn down the fold.', INK.slate, 4);
     return;
   }
   const def = equippedDef(entry.key);
   const rec = inv.levels[entry.key];
-  screen.fill(39, 13, 30, 28, INK.ink);
+  pictureAt(39, 13, 30, 28);
   screen.set(39, 13, ',', INK.dust);
   screen.set(68, 13, '.', INK.dust);
   screen.set(39, 40, '`', INK.dust);
   screen.set(68, 40, "'", INK.dust);
   const art = heroArt(entry.key);
-  drawHero(screen, entry.key, 39 + Math.floor((30 - art.w) / 2), 14 + Math.floor((26 - art.h) / 2), t, 'idle');
+  if (!litPage.rows) drawHero(screen, entry.key, 39 + Math.floor((30 - art.w) / 2), 14 + Math.floor((26 - art.h) / 2), t, 'idle');
 
   const x = 74;
   screen.text(x, 13, entry.title.split(' · ')[0], INK.ink);
@@ -5930,14 +6726,14 @@ function drawCodexParty(): void {
 function drawCodexBestiary(): void {
   drawList(CREATURE_IDS.map((id) => (KIN[id]?.name ?? FOES[id].name).toUpperCase()));
   const id = CREATURE_IDS[Math.min(codexIdx, CREATURE_IDS.length - 1)];
-  screen.fill(39, 13, 34, 30, INK.ink);
+  pictureAt(39, 13, 34, 30);
   screen.set(39, 13, ',', INK.dust);
   screen.set(72, 13, '.', INK.dust);
   screen.set(39, 42, '`', INK.dust);
   screen.set(72, 42, "'", INK.dust);
   const art = foeArt(id);
   const pose: Pose = (t % 6) > 5.2 ? 'windup' : (t % 6) > 4.8 ? 'strike' : 'idle';
-  drawFoe(screen, id, 39 + Math.floor((34 - art.w) / 2), 14 + Math.floor((28 - art.h) / 2), t, pose);
+  if (!litPage.rows) drawFoe(screen, id, 39 + Math.floor((34 - art.w) / 2), 14 + Math.floor((28 - art.h) / 2), t, pose);
   drawEntry(bestiaryEntry(id), 78, 72);
 }
 
@@ -5965,9 +6761,8 @@ function drawCodexPlates(): void {
   }
 
   screen.text(10, 35, 'MOTION STUDY · IDLE · THE PARTY ON PAPER', INK.dust);
-  screen.fill(8, 36, 144, 18, INK.ink);
-  const study: HeroKey[] = ['sera', 'bryn', 'linnet', 'odalys', 'ilm', 'wren', 'tollen'];
-  study.forEach((key, i) => {
+  pictureAt(8, 36, 144, 18);
+  if (!litPage.rows) STUDY.forEach((key, i) => {
     const art = heroArt(key);
     drawHero(screen, key, 10 + i * 21 + Math.floor((16 - art.w) / 2), 54 - art.h, t, 'idle');
   });
@@ -5980,7 +6775,14 @@ function frame(now: number): void {
   const raw = (now - last) / 1000;
   const dt = Number.isFinite(raw) ? Math.max(0, Math.min(0.05, raw)) : 0;
   last = now;
+  // Asked for first: if anything below ever throws, a frame is lost and not the game.
+  requestAnimationFrame(frame);
   update(dt);
+  listen(scene);
+  listenAhead();
+  breatheAir(scene);
+  audio.lantern(flameFor(scene));
+  if (scene !== 'battle' && scene !== 'codex' && !strain) audio.tension(placeLean());
   if (!tr) {
     wrenJoining();
     quireSplit();
@@ -5990,7 +6792,6 @@ function frame(now: number): void {
   // How far the glass has climbed Wren's arms, by what was chosen in the Glass Orchard (and, in it, as it is chosen).
   env.glass = wrenGlass({ has: (k: string) => storyFlags.has(k) || (scene === 'walk' && walk.mode === 'glass' && walk.flags.has(k)) });
   render();
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
@@ -6021,8 +6822,27 @@ if (debugHook) {
     recorded: () => audio.recorded(),
     audioTap: () => audio.tap(),
     playing: () => audio.playing(),
+    /** The room, the ground underfoot, and whether there is a roof (test_cues.py). */
+    where: () => audio.where(),
     trackShapes: () => trackShapes(),
     music: (id: TrackId | null) => audio.music(id),
+    tension: (v: number) => audio.tension(v),
+    instruments: () => audio.instruments(),
+    /** A reel rendered faster than it plays (scripts/tools/score_render.py): sixteen-bit stereo, as base64. */
+    render: async (r: Reel) => {
+      const { rate, left, right } = await audio.render(r);
+      const out = new Int16Array(left.length * 2);
+      let over = 0;
+      for (let i = 0; i < left.length; i++) for (let c = 0; c < 2; c++) {
+        const v = (c ? right : left)[i];
+        if (Math.abs(v) > 1) over++;
+        out[i * 2 + c] = Math.max(-1, Math.min(1, v)) * 32767;
+      }
+      const u = new Uint8Array(out.buffer);
+      let b = '';
+      for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode(...u.subarray(i, i + 0x8000));
+      return { rate, over, pcm: btoa(b) };
+    },
     sfx: (id: Parameters<typeof audio.sfx>[0], surface?: Surface) => {
       if (surface) audio.surface = surface;
       audio.sfx(id);
@@ -6035,6 +6855,10 @@ if (debugHook) {
     blow: (m: Material, crit = false, w: Weapon | null = null) => audio.blow(m, crit, w),
     fall: (m: Material) => audio.fall(m),
     stoneDoor: () => audio.stoneDoor(),
+    /** Every foe there is, and what is wrong with their voices (nothing, it is to be hoped). */
+    foeIds: () => [...new Set([...Object.keys(FOES), ...Object.keys(KIN), ...Object.keys(BOSSES)])],
+    voiceFaults: () => voiceFaults([...new Set([...Object.keys(FOES), ...Object.keys(KIN), ...Object.keys(BOSSES)])]),
+    cry: (id: string, m: Moment, x?: number) => audio.cry(id, m, x),
     soundTestLabels: () => SOUND_TEST.map((e) => e.label),
     fight: (enc: EncounterId) => {
       encounter = enc;
@@ -6157,6 +6981,21 @@ if (debugHook) {
       return u;
     },
     bench: (what: 'creatures' | 'bosses' | 'story' | 'countries', runs?: number, only?: string[]) => (what === 'story' ? benchStory(runs) : what === 'bosses' ? benchBosses(runs, only) : what === 'countries' ? benchCountries(runs, only) : benchCreatures(runs, only)),
+    /** The stall, and a story page or a leaf of the prologue, for a look at them. */
+    shopAt: (keeper: 'nan' | 'tamsin') => {
+      openShop(keeper, 'map');
+    },
+    plateAt: (kind: PlateKind, id = '') => {
+      plate = kind;
+      plateId = id as typeof plateId;
+      plateReveal = 9999;
+      applyScene('plate');
+    },
+    leafAt: (i: number) => {
+      applyScene('prologue');
+      prologueIdx = i;
+      reveal = 9999;
+    },
     codexAt: (tab: number, idx: number) => {
       codexTab = tab;
       codexIdx = idx;

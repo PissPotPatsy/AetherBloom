@@ -1,16 +1,21 @@
+import { lit } from './lit/index';
+import { litPage } from './lit/stage';
+import { countryCell, countryModel } from './lit/country';
 import { BOOK_PAGES, returnedCount } from './ledger';
+import { litView } from './lit/view';
 import { drawHero } from './art';
 import { DayLight, drawFooting, drawVista } from './backdrops';
 import type { HeroKey } from './data';
 import { KIN } from './kin';
-import { NAMES, knows, learn } from './ledger';
+import { NAMES, learn } from './ledger';
 import { COLS, INK, ROWS, Screen } from './render';
 import { gaps, inv, lightBy, manaShare } from './shop';
 import { REGION_LEVEL, TIER_LEVEL } from './levels';
 import { OLD_PLACES, oldPlaceAt } from './oldplaces';
 import { FIND_AFTER, LEADS, SIGNS, WATERS, Water, WaterId, packSize, waterAt } from './waters';
-import { HAMLETS, PLACES, Region, Terrain, WORLD_H, WORLD_W, cellAt, climateOf, world } from './world';
-import { PRESETS, weather } from './weather';
+import { overhead, stormAt, stormTurn } from './storms';
+import { Cell, HAMLETS, PLACES, Region, Terrain, WORLD_H, WORLD_W, cellAt, climateOf, world } from './world';
+import { WeatherSet, weather } from './weather';
 
 /**
  * The journey: the party walking the river country cell by cell on the world map. Every step the
@@ -74,7 +79,7 @@ const SIGHTS: Record<string, string> = {
   brinehouses: 'The Brine-Houses. Saltmere keeps its elders in tanks of green water and visits them on feast days. Some of them still nod.',
   saltmere: 'Saltmere: pans of salt to the edge of sight, white enough to hurt. Salt keeps. That is the whole of what they believe.',
   motherpane: "The Mother Pane, the first glass tree, grafted with the orchard's first dead. Stand close and you can see their faces in the facets. They can see you.",
-  orchard: 'The Glass Orchard. The dead are grafted into crystal trees here and kept for ever. The gardeners turn to glass from the fingertips in.',
+  orchard: 'The Glass Orchard. The dead are grafted into crystal trees here and kept forever. The gardeners turn to glass from the fingertips in.',
   quire: 'Quire, the city of scribes, built over a glass canal. Every name in the world is written down here, in ink: the weakest hold of all.',
   stacks: 'The Stacks: the register of every name, shelf on shelf. The ink is fading from the bottom rows, where the damp gets in.',
   lanternroom: "The Lantern Room. The scribes read by a lamp that has burned since Quire was founded. The name on its shade is the city's own.",
@@ -113,7 +118,7 @@ const hamlet = (name: string): { x: number; y: number } => {
 
 export const ERRANDS: Errand[] = [
   {
-    id: 'ferrowlamp', who: 'A BARGE-WOMAN', regions: ['vell', 'reedways'],
+    id: 'ferrowlamp', who: 'A BARGEWOMAN', regions: ['vell', 'reedways'],
     says: ['There is a lamp still lit in Ferrow Green, in a house where everyone has gone.', 'Nobody is feeding it. Nobody knows whose it is. I row past it every night and I cannot stand it.'],
     rumour: 'A lamp lit in an empty house at Ferrow Green.', at: hamlet('Ferrow Green'), place: 'FERROW GREEN',
     arrive: ['The house is empty, the door off its hinges. On the sill a lamp burns with no oil in it.', 'The name on the shade is PIP LISLE. Five years old. His mother still trims it, wherever she is.'],
@@ -426,8 +431,9 @@ export class Journey {
     inv.marks += e.marks;
     lightBy(5);
     if (e.item) inv.items[e.item] = (inv.items[e.item] ?? 0) + 1;
-    if (e.name && !knows(e.name)) learn(e.name);
-    const got = `+${e.marks} marks${e.item ? `, and a ${e.item === 'oil' ? 'flask of lamp oil' : e.item === 'tonic' ? 'Lantern Tonic' : e.item === 'draught' ? 'Tallow Draught' : e.item}` : ''}${e.name ? `. ${NAMES[e.name]?.name ?? ''} goes into the ledger` : ''}.`;
+    // (Tam Garrow is read, and may be given back, in the fight that ends his errand: he is in the ledger already then.)
+    const fresh = !!e.name && learn(e.name);
+    const got = `+${e.marks} marks${e.item ? `, and a ${e.item === 'oil' ? 'flask of lamp oil' : e.item === 'tonic' ? 'Lantern Tonic' : e.item === 'draught' ? 'Tallow Draught' : e.item}` : ''}${fresh ? `. ${NAMES[e.name!]?.name ?? ''} goes into the ledger` : ''}.`;
     this.say([['', e.done], ['', got]]);
   }
 
@@ -586,9 +592,36 @@ export class Journey {
     this.x = nx;
     this.y = ny;
     this.steps += 1;
-    weather.climate(climateOf(to, world.story));
-    this.note = to.terrain === 'shallows' ? `${to.name}, a long way under the keel. Z  dive.` : this.deep && to.terrain === 'sea' ? 'Open water, and the Quiet can go down through it. Z  dive.' : '';
+    weather.climate(this.air(to));
+    this.note = this.storm(to) || (to.terrain === 'shallows' ? `${to.name}, a long way under the keel. Z  dive.` : this.deep && to.terrain === 'sea' ? 'Open water, and the Quiet can go down through it. Z  dive.' : '');
     return null;
+  }
+
+  /** The weather over a cell of the road, now. */
+  air(c: Cell): WeatherSet {
+    return overhead(climateOf(c, world.story), c, this.steps);
+  }
+
+  private dark = 0;
+  private darkT = -9;
+  /** How far a storm has closed over the map: it comes on and goes off a little behind the steps. */
+  private gloom(t: number): number {
+    const to = this.air(this.cell).storm ? stormAt(this.steps) : 0;
+    const dt = t - this.darkT;
+    this.darkT = t;
+    if (dt < 0 || dt > 1) this.dark = to;
+    else this.dark += Math.max(-dt * 0.4, Math.min(dt * 0.4, to - this.dark));
+    return this.dark;
+  }
+
+  /** A storm heard, or come overhead, on this step: its first stroke, and what is said of it. */
+  private storm(to: Cell): string {
+    const turn = stormTurn(climateOf(to, world.story), to, this.steps);
+    if (!turn) return '';
+    weather.bolt(turn === 'heard' ? 1 : 0.1);
+    const water = to.terrain === 'sea' || to.terrain === 'shallows';
+    if (turn === 'heard') return water ? 'Thunder, a long way off over the water.' : 'Thunder, a long way off.';
+    return water ? 'The storm is over the boat.' : 'The storm is overhead.';
   }
 
   private step(dx: number, dy: number): JourneyOut {
@@ -619,8 +652,8 @@ export class Journey {
     this.x = nx;
     this.y = ny;
     this.steps += 1;
-    this.note = '';
-    weather.climate(climateOf(to, world.story));
+    this.note = this.storm(to);
+    weather.climate(this.air(to));
     // A Waystone: every hamlet and every named place keeps a lamp lit for travellers. Resting at it
     // gives back the mana spent on the road.
     if ((to.terrain === 'hamlet' || to.landmark) && Object.keys(inv.mana).length) {
@@ -660,6 +693,9 @@ export class Journey {
     // An Old Place is not the road: stepping onto its cell goes in (main.ts), and nothing of the road's happens there
     // first. (A fight rolled on that step used to leave the company standing on the place without having entered it.)
     if (oldPlaceAt(nx, ny, PLACES)) return null;
+    // Nor is the place where the next chapter waits, though the company may have seen it before: the chapter begins on this
+    // step (main.ts), and a fight rolled on it took the chapter's place.
+    if (this.wants.some(([x, y]) => x === nx && y === ny)) return null;
     // Otherwise, now and then, something on the road.
     const quiet = to.terrain === 'road' ? 0.07 : to.terrain === 'hamlet' ? 0.05 : to.landmark ? 0.03 : 0.12;
     if (this.rng() > quiet + (this.light === 'night' ? 0.04 : 0)) return null;
@@ -806,8 +842,28 @@ export class Journey {
     s.hline(0, 2, COLS, '-', INK.slate);
     const OX = 2;
     const OY = 4;
+    const L = litPage.want;
+    // Where a cell of the country is on the page: in its own row, or over the carved land it stands on.
+    const spot = (x: number, y: number, dx = 0): [number, number] => {
+      if (!L) return [OX + x * 2 + dx, OY + y];
+      const [mx, my] = countryCell(x, y, world.act);
+      return [mx - 1 + dx, my];
+    };
+    if (L) {
+      lit.start();
+      lit.model(countryModel({ t, act: world.act, wind: weather.gusting, who: this.quiet ? 'boat' : 'foot', at: [this.x, this.y], light: this.light, storm: this.gloom(t) }));
+      litPage.rows = ROWS;
+      s.hole(0, 3, 131, this.note ? 38 : 39);
+      for (const p of Object.values(PLACES)) {
+        const c = cellAt(p.x, p.y, world.act);
+        if (!c.landmark || !SIGHTS[c.landmark]) continue;
+        const been = this.seen.has(c.landmark);
+        const [mx, my] = spot(p.x, p.y, 1);
+        s.set(mx, my, been ? '@' : '?', been ? INK.gold : INK.bone, INK.ink);
+      }
+    }
     // The map, seen from the south and a little above: further north is further off and a shade dimmer.
-    for (let y = 0; y < WORLD_H; y++) {
+    if (!L) for (let y = 0; y < WORLD_H; y++) {
       for (let x = 0; x < WORLD_W; x++) {
         const c = cellAt(x, y, world.act);
         const [ch, fg, bg] = MARK[c.terrain] ?? ['.', INK.slate, INK.ink];
@@ -821,26 +877,26 @@ export class Journey {
       }
     }
     // The Old Places, once heard of or found: lilac, and a '?' until someone has been in.
+    // (After the Flood neither they nor an errand can be come to: what was only heard of is not marked on the sea.)
     for (const o of Object.values(OLD_PLACES)) {
       const p = PLACES[o.place];
       const found = this.seen.has(o.place);
-      if (!p || (!found && !this.heard.has(`old:${o.id}`))) continue;
-      if (found || Math.sin(t * 3) > -0.3) s.set(OX + p.x * 2 + 1, OY + p.y, found ? 'O' : '?', INK.paper, INK.plum);
+      if (!p || (!found && (this.quiet || !this.heard.has(`old:${o.id}`)))) continue;
+      if (found || Math.sin(t * 3) > -0.3) s.set(...spot(p.x, p.y, 1), found ? 'O' : '?', INK.paper, INK.plum);
     }
     // Errands heard and not done, marked where they lead.
     for (const e of ERRANDS) {
-      if (!this.heard.has(e.id) || this.done.has(e.id)) continue;
-      if (Math.sin(t * 4) > -0.2) s.set(OX + e.at.x * 2, OY + e.at.y, '!', INK.ember, INK.ink);
+      if (this.quiet || !this.heard.has(e.id) || this.done.has(e.id)) continue;
+      if (Math.sin(t * 4) > -0.2) s.set(...spot(e.at.x, e.at.y), '!', INK.ember, INK.ink);
     }
     // The Book of Returned Names: something someone lost, still lying where it was left.
-    for (const [wx, wy, found] of this.traces) s.set(OX + wx * 2 + 1, OY + wy, '§', found ? INK.gold : INK.bone, found ? undefined : INK.plum);
+    for (const [wx, wy, found] of this.traces) s.set(...spot(wx, wy, 1), '§', found ? INK.gold : INK.bone, found ? (L ? INK.ink : undefined) : INK.plum);
     // Relighting Vell: a dead lamp for every street Linnet has names for, lit as its lamps are cut.
-    for (const [wx, wy, lit] of this.streets) s.set(OX + wx * 2 + 1, OY + wy, 'i', lit >= 3 ? INK.gold : lit ? INK.brass : INK.dust, lit >= 3 ? INK.plum : undefined);
-    for (const [wx, wy] of this.wants) if (Math.sin(t * 4) > -0.2) s.set(OX + wx * 2, OY + wy, '!', INK.ember, INK.ink);
+    for (const [wx, wy, on] of this.streets) s.set(...spot(wx, wy, 1), 'i', on >= 3 ? INK.gold : on ? INK.brass : INK.dust, on >= 3 ? INK.plum : L ? INK.ink : undefined);
+    for (const [wx, wy] of this.wants) if (Math.sin(t * 4) > -0.2) s.set(...spot(wx, wy), '!', INK.ember, INK.ink);
     // The party: the lantern, and its light round them.
-    const px = OX + this.x * 2;
-    const py = OY + this.y;
-    for (let dy = -2; dy <= 2; dy++) {
+    const [px, py] = spot(this.x, this.y);
+    if (!L) for (let dy = -2; dy <= 2; dy++) {
       for (let dx = -4; dx <= 5; dx++) {
         if (dx * dx / 16 + (dy * dy) / 4 > 1) continue;
         const i = (py + dy) * COLS + px + dx;
@@ -850,10 +906,16 @@ export class Journey {
     }
     // The party itself: a lit block that pulses, so it can always be found.
     const on = Math.sin(t * 5) > -0.2;
-    s.set(px, py, '@', INK.ink, on ? INK.gold : INK.brass);
-    s.set(px + 1, py, '*', on ? INK.paper : INK.gold, on ? INK.ember : INK.plum);
-    s.set(px - 1, py, '[', INK.paper);
-    s.set(px + 2, py, ']', INK.paper);
+    if (L) {
+      // Themselves, with the lantern: only the brackets are the page's.
+      s.set(px - 1, py, '[', on ? INK.paper : INK.gold);
+      s.set(px + 3, py, ']', on ? INK.paper : INK.gold);
+    } else {
+      s.set(px, py, '@', INK.ink, on ? INK.gold : INK.brass);
+      s.set(px + 1, py, '*', on ? INK.paper : INK.gold, on ? INK.ember : INK.plum);
+      s.set(px - 1, py, '[', INK.paper);
+      s.set(px + 2, py, ']', INK.paper);
+    }
 
     // The panel: where they are, what they have heard.
     const c = this.cell;
@@ -878,8 +940,8 @@ export class Journey {
     if (mana < 1) s.text(134, 17, this.quiet ? 'm rests at any shore' : 'm rests at a Waystone', INK.dust);
     s.text(134, 18, 'RUMOURS', INK.gold);
     let y = 20;
-    const open = ERRANDS.filter((e) => this.heard.has(e.id) && !this.done.has(e.id));
-    const olds = Object.values(OLD_PLACES).filter((o) => this.heard.has(`old:${o.id}`) && !this.seen.has(o.place));
+    const open = this.quiet ? [] : ERRANDS.filter((e) => this.heard.has(e.id) && !this.done.has(e.id));
+    const olds = this.quiet ? [] : Object.values(OLD_PLACES).filter((o) => this.heard.has(`old:${o.id}`) && !this.seen.has(o.place));
     const lies = water?.find && !this.finds.has(water.id) ? water : null;
     if (lies) {
       const n = this.wins[lies.id] ?? 0;
@@ -903,7 +965,8 @@ export class Journey {
     // The Book of Returned Names: a page for every foe given its own name back.
     const book = returnedCount();
     if (book) s.text(134, 38, `names returned ${Math.min(book, BOOK_PAGES)}/${BOOK_PAGES}`, book >= BOOK_PAGES ? INK.gold : INK.brass);
-    if (this.note) s.paragraph(2, 41, 128, this.note, INK.dust, 1);
+    // (Two rows, and past the panel's foot: what a dive brought up can take more than one.)
+    if (this.note) s.paragraph(2, 41, 154, this.note, INK.dust, 2);
     const lost = this.traces.length ? '    § something lost' : '';
     s.text(2, 43, this.quiet ? `@ the Quiet    ? not yet seen    @ seen    ~ shallows    o islands    * the reef${this.streets.length ? `    i a street of Vell (${this.streets.filter((v) => v[2] >= 3).length}/41)` : ''}${lost}` : `@ the party    ? a place not yet seen    @ seen    ! an errand    O an old place    ~ water    " moor    & woods    m hamlets    : roads${lost}`, INK.dust);
     if (this.mode === 'map') {
@@ -932,16 +995,18 @@ export class Journey {
   /** The view from here: the cell's own vista, going back into the distance. */
   private drawView(s: Screen, t: number): void {
     const c = this.cell;
-    const v = { cell: c, light: this.light, outside: climateOf(c, world.story) ?? PRESETS.clear, act: world.act };
-    drawVista(s, v, t);
-    drawFooting(s, v, t);
-    weather.drawFogBack(s, 16, 38);
-    if (this.mode === 'look') {
-      drawHero(s, 'sera', 104, 17, t, 'idle');
-      drawHero(s, 'bryn', 122, 18, t + 0.3, 'idle');
-      drawHero(s, 'linnet', 140, 19, t + 0.6, 'idle');
+    const v = { cell: c, light: this.light, outside: this.air(c), act: world.act };
+    if (!litView(s, v, t, this.mode === 'look')) {
+      drawVista(s, v, t);
+      drawFooting(s, v, t);
+      weather.drawFogBack(s, 16, 38);
+      if (this.mode === 'look') {
+        drawHero(s, 'sera', 104, 17, t, 'idle');
+        drawHero(s, 'bryn', 122, 18, t + 0.3, 'idle');
+        drawHero(s, 'linnet', 140, 19, t + 0.6, 'idle');
+      }
+      weather.drawFront(s, 3, 38, [33, 37], false);
     }
-    weather.drawFront(s, 3, 38, [33, 37], false);
     s.fill(0, 0, COLS, 3, INK.ink);
     s.text(2, 1, c.name.toUpperCase(), INK.gold);
     s.text(4 + c.name.length, 1, `${c.region} · ${c.terrain}`, INK.dust);

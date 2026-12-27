@@ -105,3 +105,10 @@ export const litStage = {
     return true;
   },
 };
+
+/**
+ * A page with a lit scene of its own under it (the city from above, the atlas, a picture in the codex). Whoever draws
+ * the page looks at `want`; if it is set they draw their scene (lit.start(), then lit.model or lit.battle), leave the
+ * page's cells clear where it should show (screen.hole), and put the whole page's rows in `rows`.
+ */
+export const litPage = { want: false, rows: 0 };

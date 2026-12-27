@@ -241,7 +241,7 @@ export function nightWithLinnet(): SceneSpec {
     facing: 1,
     party: ['linnet'],
     title: 'A NIGHT AT THE WAYSTONE',
-    music: 'sera',
+    music: 'night_linnet',
     figures: [
       { kind: 'fire', x: 168 },
       { kind: 'sleeper', x: 176, ink: INK.brass },
@@ -302,7 +302,7 @@ export function nightKnot(company: HeroKey[]): SceneSpec {
     facing: -1,
     party: ['bryn', 'linnet'],
     title: 'A NIGHT AT THE WAYSTONE',
-    music: 'sera',
+    music: 'night_bryn',
     figures: camp(120, sleeping, 2),
     lines: [
       { quiet: true },
@@ -331,7 +331,7 @@ export function nightArm(company: HeroKey[]): SceneSpec {
     facing: -1,
     party: [who],
     title: 'A NIGHT AT THE WAYSTONE',
-    music: 'sera',
+    music: odalys ? 'night_odalys' : 'night_ilm',
     figures: camp(96, sleeping),
     lines: odalys
       ? [
@@ -366,7 +366,7 @@ export function nightStew(company: HeroKey[]): SceneSpec {
     facing: -1,
     party: ['bryn', 'linnet'],
     title: 'A NIGHT AT THE WAYSTONE',
-    music: 'sera',
+    music: 'night_bryn',
     figures: camp(132, sleeping, 2),
     lines: [
       { quiet: true },
@@ -392,7 +392,7 @@ export function nightGlass(company: HeroKey[], kept: boolean): SceneSpec {
     facing: -1,
     party: ['wren'],
     title: 'A NIGHT AT THE WAYSTONE',
-    music: 'sera',
+    music: 'night_wren',
     figures: camp(120, sleeping),
     lines: [
       { quiet: true },
@@ -418,7 +418,7 @@ export function nightTallies(company: HeroKey[]): SceneSpec {
     facing: -1,
     party: ['linnet'],
     title: 'A NIGHT AT THE WAYSTONE',
-    music: 'sera',
+    music: 'night_linnet',
     figures: camp(60, sleeping),
     lines: [
       { quiet: true },
@@ -443,7 +443,7 @@ export function nightBell(company: HeroKey[]): SceneSpec {
     facing: -1,
     party: ['tollen'],
     title: 'A NIGHT AT THE WAYSTONE',
-    music: null,
+    music: 'night_tollen',
     figures: camp(140, sleeping),
     lines: [
       { quiet: true },
@@ -499,6 +499,8 @@ export function lastHourVision(): SceneSpec {
     party: [],
     title: 'THE HOUR VELL FELL',
     music: 'reading',
+    // Heard as the clock heard it: from outside, and from under the water it comes up out of.
+    room: 'underwater',
     lines: [
       { quiet: true },
       { text: 'The hour comes up out of the water the way it went down. The Court of Names at dusk, the evening of the Reading, with every family’s lamp lit on its walls.' },

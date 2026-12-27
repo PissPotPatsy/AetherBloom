@@ -104,6 +104,27 @@ found and left, with the reason. The left list is the to-do list for the next po
 - A lit street fought again does not play its story again. Tomes are sold only to whoever is there. The Keeper's door
   always offers Tobin's name once it has been read.
 
+### After the second full check (26 December 2026)
+
+Every file read again, a simulated player sent through all twenty-six walks sixty times each, a monkey at the keys, and
+tens of thousands of random fights.
+
+- **The game could stop for good.** Any one thrown error ended it, since the next frame was asked for last. It is asked for
+  first now. Two ways to do it are gone as well: Z on Tamsin's empty WEAPONS page, and Auto taking a turn with a menu open.
+- **The road lost its steps.** TITLE from the pause page, or a tab closed in a fight, went back to where the road was last
+  entered. Every step is kept now. A damaged save is mended as it is read, and whatever is whole in it is kept.
+- **A fight could take a chapter's place**: one rolled on the very step into it. None is rolled there now.
+- **The Bloom ending** never said what became of Linnet, Wren and Tollen a year later. It does.
+- **People in the wrong place**: Wren in two places on the reef, Effie in the cellar while up on the pans, Ilm speaking at
+  the Blank Parish before he had joined, and in the carved halls after he was lost.
+- **Fights**: a boss felled by three guards at once died three times; a foe felled by an answered blow still stole, or stood
+  up again; the Overgraft's shardlings outlived it; Auto read every name it held to a boss before striking.
+- **On a phone**: the page sits inside the notch and the home bar; the full-screen key no longer leaves it cut off with no
+  way back; stillness no longer freezes a fight; long names and costs fit their tiles.
+- **Figures that jumped** in a single frame (the Wick-mother's blow, Ilm's hands in every spell, Odalys's scarf, and seven
+  others) move there instead.
+- **Offline**: an update cut off half way used to leave the game shut until the next time online. The last whole version opens.
+
 ## Found and left
 
 These change how the game plays or looks, or are bigger than a fix. Each wants a decision.
@@ -123,10 +144,9 @@ These change how the game plays or looks, or are bigger than a fix. Each wants a
   look of their own.
 
 **Text**
-- A few bestiary tags (a magic move tagged PHYS, "It mends
-  18", the Old Places' creatures' blank "where" line).
-- Save labels count lit streets wrong and say ACT I in Act II.
-- No tome can be learned by Wren or Tollen.
+- "It mends 18" on a bestiary page is the move's power, not what it gives back. (Its two neighbours here, a magic move
+  tagged PHYS and the Old Places' creatures' blank "where" line, are fixed.)
+- No tome can be learned by Tollen.
 
 **Dead code** (about 600 lines, safe to remove in one pass): 21 unreachable cases in `Fx.cast`, `drawProps` in
 backdrops.ts, the open-book drawing in book.ts, `REGION_TALK`, and the smaller items each reviewer listed.

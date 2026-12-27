@@ -533,6 +533,8 @@ function drawBackdropWritten(s: Screen, t: number, warm: boolean): void {
   if (warm) light.add(118, 34, 22, 0.6);
 }
 
+let vellSky: { g: Uint16Array; fg: Uint8Array; bg: Uint8Array } | null = null;
+
 export function drawBackdrop(s: Screen, t: number, warm = false, title = false): void {
   if (written.on && !title) {
     drawBackdropWritten(s, t, warm);
@@ -545,7 +547,7 @@ export function drawBackdrop(s: Screen, t: number, warm = false, title = false):
     [15, 26, INK.panel, INK.slate],
     [26, HORIZON, INK.slate, INK.ink],
   ];
-  for (const [from, to, a, b] of bands) {
+  if (!vell) for (const [from, to, a, b] of bands) {
     for (let r = from; r < to; r++) {
       const p = (r - from) / Math.max(1, to - from);
       const ratio = p * 0.5;
@@ -556,8 +558,16 @@ export function drawBackdrop(s: Screen, t: number, warm = false, title = false):
   }
   if (vell) {
     // The title in fine print: a smooth sky instead of the cell dither, and no grey strip at the waterline.
-    paintVellSky(fine, HORIZON);
-    fine.resolve(s, -1);
+    // It never changes, so it is painted once and laid down whole after that.
+    if (!vellSky) {
+      paintVellSky(fine, HORIZON);
+      fine.resolve(s, -1);
+      vellSky = { g: s.g.slice(0, HORIZON * COLS), fg: s.fg.slice(0, HORIZON * COLS), bg: s.bg.slice(0, HORIZON * COLS) };
+    } else {
+      s.g.set(vellSky.g);
+      s.fg.set(vellSky.fg);
+      s.bg.set(vellSky.bg);
+    }
   } else {
     for (let c = 0; c < COLS; c++) {
       if (hash(c, 77) > 0.35) s.bg[(HORIZON - 1) * COLS + c] = INK.dust;
@@ -1416,6 +1426,13 @@ function drawTitleFine(s: Screen, t: number, menu?: TitleMenu): void {
   titleCard(s, t, menu);
 }
 
+/** The words of the title alone, for the lit scene that has the rest of it built. */
+export function drawTitleWords(s: Screen, t: number, menu?: TitleMenu): void {
+  s.center('a chronicle in small print', 21, INK.bone);
+  s.center('the drowned court', 23, INK.lilac);
+  titleCard(s, t, menu);
+}
+
 export interface TitleMenu {
   options: string[];
   sel: number;
@@ -1485,7 +1502,19 @@ const riverRow = (c: number): number => 8 + c * 0.42 + Math.sin(c / 9) * 4;
  * Vell as a night chart: the Lethe-Vell crossing the city, streets as blocks of houses, lamps where
  * streets are still lit, dotted roads between the districts, and the drowned ones gone grey.
  */
-export function drawVellMap(s: Screen, t: number, nodes: MapNode[], paths: Array<[number, number]>): void {
+export function drawVellMap(s: Screen, t: number, nodes: MapNode[], paths: Array<[number, number]>, built = false): void {
+  if (built) {
+    // The lit look has built the city itself, under the page (lit/city.ts): it is left clear, but for the names.
+    s.hole(0, 3, 102, ROWS - 3);
+    for (const n of nodes) {
+      const lx = Math.max(2, Math.min(99 - n.name.length, n.x - Math.floor(n.name.length / 2)));
+      const bg = n.selected ? INK.gold : INK.ink;
+      s.fill(lx - (n.selected ? 3 : 1), n.y + 2, n.name.length + (n.selected ? 4 : 2), 1, bg);
+      s.text(lx, n.y + 2, n.name, n.selected ? INK.ink : n.state === 'lost' ? INK.dust : n.state === 'locked' ? INK.lilac : n.state === 'lit' ? INK.gold : INK.bone);
+      if (n.selected) s.set(lx - 2, n.y + 2, Math.sin(t * 6) > -0.3 ? '>' : ' ', INK.ink);
+    }
+    return;
+  }
   s.fill(1, 4, 100, 53, INK.ink);
 
   // Streets, seen from above and to the south: each block of houses has a roof (two rows, the ridge

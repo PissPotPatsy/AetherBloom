@@ -1,81 +1,128 @@
-// Aetherbloom's offline keeper: the page itself is fetched fresh when there is a network (so a new
-// version is never stuck behind an old one), and everything else is kept once seen, so the game
-// still opens on a phone with no signal.
-const CACHE = 'aetherbloom-v1';
+// Aetherbloom's offline keeper. The page is asked for fresh whenever there is a network, so a new version is never
+// stuck behind an old one. Everything else is kept under its name and a fingerprint of what is in it, so a file is
+// fetched once and again only when it has changed, and one version's page is never put with another's files.
+
+// Every file of this version and its fingerprint. Filled in when the game is built (vite.config.ts).
+const FILES = {};
+const CACHE = 'aetherbloom-v2';
+/** The keeper before this one kept files by name alone. */
+const OLD = 'aetherbloom-v1';
+/** How long a page waits on a poor signal before the kept one is opened. */
+const PATIENCE = 5000;
 const HOME = new URL('./', location.href).pathname;
+const PAGE = `${HOME}?v=${FILES['index.html']}`;
+const key = (path) => `${HOME}${path}?v=${FILES[path]}`;
+/** What the game cannot open without: everything but the recordings. */
+const SHELL = Object.keys(FILES).filter((p) => p !== 'index.html' && !p.endsWith('.ogg'));
+
+/** The page being shown is newer than this keeper (its own is on the way): nothing kept here is right for it. */
+let ahead = false;
+const newer = (html) => [...html.matchAll(/(?:src|href)="\.\/(assets\/[^"]+)"/g)].some((m) => !FILES[m[1]]);
+
+async function get(path) {
+  const res = await fetch(HOME + path, { cache: 'no-cache' });
+  if (!res.ok) throw new Error(`${path}: ${res.status}`);
+  return res;
+}
+
+/** Put by only if it came whole and is this version's: half a file, or an old copy from somewhere on the way, is not. */
+async function keep(c, path, res) {
+  const body = await res.arrayBuffer();
+  const sum = new Uint8Array(await crypto.subtle.digest('SHA-256', body));
+  const print = [...sum.subarray(0, 6)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  if (print !== FILES[path]) return false;
+  await c.put(key(path), new Response(body, { headers: { 'content-type': res.headers.get('content-type') ?? '' } }));
+  return true;
+}
+
+// All of the new version's page or none of it: if any part fails, the old keeper stays with its own, and this is tried
+// again at the next visit.
 self.addEventListener('install', (e) => {
   self.skipWaiting();
   e.waitUntil(
     (async () => {
       const c = await caches.open(CACHE);
-      const res = await fetch('./', { cache: 'no-cache' });
-      if (!res.ok) return;
-      const html = await res.clone().text();
-      await c.put('./', res);
-      // Everything the page itself names (the bundle, the stylesheet, the manifest, the icons), so the game
-      // opens offline after one visit, not two.
-      const urls = [...new Set([...html.matchAll(/(?:src|href)="(\.\/[^"]+)"/g)].map((m) => m[1]))];
-      await Promise.all(['./manifest.webmanifest', './icons/icon-192.png', ...urls].map((u) => c.add(u).catch(() => undefined)));
-    })().catch(() => undefined),
+      const page = await get('');
+      if (newer(await page.clone().text())) throw new Error('the page has moved on');
+      await Promise.all(
+        SHELL.map(async (p) => {
+          if (!(await c.match(key(p))) && !(await keep(c, p, await get(p)))) throw new Error(`${p}: not this version's`);
+        }),
+      );
+      await c.put(PAGE, page);
+    })(),
   );
 });
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+
+async function page(req) {
+  const kept = await caches.match(PAGE);
+  const fresh = fetch(req, { cache: 'no-cache' }).then(async (res) => [res, res.ok && newer(await res.clone().text())]);
+  // Whichever is first: the page as it stands now, no network at all, or patience running out.
+  const own = [kept, false];
+  const out = new Promise((done) => setTimeout(() => done(own), PATIENCE));
+  const [shown, isNewer] = await (kept ? Promise.race([fresh.catch(() => own), out]) : fresh);
+  ahead = isNewer;
+  return shown;
+}
+
+/** What the game is waiting for now. */
+const coming = new Set();
+async function file(e, path) {
+  const c = await caches.open(CACHE);
+  const hit = await c.match(key(path));
+  if (hit) return hit;
+  coming.add(path);
+  const res = fetch(e.request, { cache: 'no-cache' });
+  e.waitUntil(
+    res
+      .then((r) => (r.ok ? keep(c, path, r.clone()) : false))
+      .catch(() => undefined)
+      .then(() => coming.delete(path)),
+  );
+  return res;
+}
+
+/** Once each time the keeper wakes: throw out what other versions left, then have the rest of the sound by for a day with no signal. */
+let tidied;
+async function tidy() {
+  const c = await caches.open(CACHE);
+  const mine = new Set([PAGE, ...Object.keys(FILES).map(key)]);
+  for (const r of await c.keys()) {
+    const u = new URL(r.url);
+    if (!mine.has(u.pathname + u.search)) await c.delete(r);
+  }
+  if (await caches.has(OLD)) {
+    const old = await caches.open(OLD);
+    for (const r of await old.keys()) {
+      const p = new URL(r.url).pathname.slice(HOME.length);
+      if (p.endsWith('.ogg') && FILES[p] && !(await c.match(key(p)))) await keep(c, p, await old.match(r));
+    }
+    await caches.delete(OLD);
+  }
+  // Not on a phone's own data: there, only what is played is kept.
+  const link = navigator.connection;
+  if (link?.saveData || link?.type === 'cellular') return;
+  for (const p of Object.keys(FILES)) {
+    if (!p.endsWith('.ogg')) continue;
+    // One at a time, and never while the game is waiting for something itself.
+    await new Promise((done) => setTimeout(done, 50));
+    while (coming.size) await new Promise((done) => setTimeout(done, 500));
+    if (ahead) return;
+    if (!(await c.match(key(p)))) await keep(c, p, await get(p));
+  }
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  const same = url.origin === location.origin;
-  // Lists that change between versions (the sound manifest) are fetched fresh too, and kept for offline.
-  if (req.url.endsWith('.json') && same) {
-    e.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          if (res.ok) caches.open(CACHE).then((c) => c.put(req, copy));
-          return res;
-        })
-        .catch(() => caches.match(req)),
-    );
-    return;
-  }
+  if (req.method !== 'GET' || url.origin !== location.origin || !url.pathname.startsWith(HOME)) return;
+  const path = url.pathname.slice(HOME.length);
   if (req.mode === 'navigate') {
-    e.respondWith(
-      fetch(req)
-        .then((res) => {
-          // Only the game's own page, and only a good answer, is kept as the start page.
-          if (res.ok && (url.pathname === HOME || url.pathname === HOME + 'index.html')) {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put('./', copy));
-          }
-          return res;
-        })
-        .catch(() => caches.match('./')),
-    );
+    if (path === '' || path === 'index.html') e.respondWith(page(req));
     return;
   }
-  // Built files carry a hash in their name and never change; when a new one is kept, the old ones go.
-  // Everything else (recorded sound, icons) is served from the cache and quietly checked for a newer copy.
-  const hashed = url.pathname.includes('/assets/');
-  const refresh = () =>
-    fetch(req).then((res) => {
-      if (res.ok && same) {
-        const copy = res.clone();
-        caches.open(CACHE).then(async (c) => {
-          await c.put(req, copy);
-          if (!hashed) return;
-          const ext = url.pathname.slice(url.pathname.lastIndexOf('.'));
-          for (const k of await c.keys()) {
-            const p = new URL(k.url).pathname;
-            if (p.includes('/assets/') && p.endsWith(ext) && p !== url.pathname) await c.delete(k);
-          }
-        });
-      }
-      return res;
-    });
-  e.respondWith(
-    caches.match(req).then((hit) => {
-      if (hit && same && !hashed) e.waitUntil(refresh().catch(() => undefined));
-      return hit || refresh();
-    }),
-  );
+  if (ahead || !FILES[path] || path === 'index.html') return;
+  e.respondWith(file(e, path));
+  e.waitUntil((tidied ??= tidy().catch(() => undefined)));
 });

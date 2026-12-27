@@ -197,6 +197,9 @@ export const PERSONAS: Record<string, Persona> = {
 /** The voice that prints narration. */
 export const NARRATOR: Voice = { wave: 'triangle', pitch: 760, spread: 60, len: 0.03 };
 
+/** Ilm with nobody left round him: his pace, and no voice in it (walk.ts, the drowned Registry; creatures.ts knows him by it). */
+export const UNBODIED: Voice = { wave: 'sine', pitch: 330, spread: 20, len: 0.07 };
+
 /** Speaker labels in the dialogue, to who they are. */
 export const SPEAKER: Record<string, string> = {
   '—': 'sera',
@@ -204,6 +207,8 @@ export const SPEAKER: Record<string, string> = {
   'MOTHER AUBEL': 'aubel',
   'DACE ROOK': 'dace',
   DACE: 'dace',
+  // His Echo, on the great stair of the Choir: it says what he said, as he said it.
+  'AN ECHO': 'dace',
   LINNET: 'linnet',
   'TAMSIN QUILL': 'tamsin',
   'HOB SALLOW': 'sallow',
@@ -228,11 +233,37 @@ export const SPEAKER: Record<string, string> = {
   'CORIN ASH': 'corin',
   'A VOICE': 'hesper',
   'A VOICE ON THE WATER': 'vespera',
+  'A VOICE ON THE STAIR': 'vespera',
+  'A VOICE IN THE WATER': 'vespera',
+  'A VOICE FROM THE SEA WALL': 'vespera',
 };
 
 export function personaOf(who?: string): Persona | undefined {
   if (!who) return undefined;
   return PERSONAS[SPEAKER[who] ?? who.toLowerCase()];
+}
+
+/** People met once, who talk as people of their kind do. */
+export const STRANGERS: Record<'woman' | 'man' | 'child' | 'oldwoman' | 'oldman' | 'clerk', Voice> = {
+  woman: { wave: 'triangle', pitch: 500, spread: 40, len: 0.04 },
+  man: { wave: 'triangle', pitch: 340, spread: 30, len: 0.045 },
+  child: { wave: 'sine', pitch: 680, spread: 80, len: 0.03 },
+  oldwoman: { wave: 'sine', pitch: 440, spread: 25, len: 0.055 },
+  oldman: { wave: 'sine', pitch: 250, spread: 15, len: 0.065 },
+  clerk: { wave: 'triangle', pitch: 600, spread: 50, len: 0.03 },
+};
+const MET: Record<string, keyof typeof STRANGERS> = {
+  'CORWIN HALE': 'man', 'TAM IVERS': 'man', ASHBINDER: 'woman', 'AN ASHBINDER': 'man', 'A RAIDER': 'man', 'A FERRYMAN': 'oldman', 'A KILN-KEEPER': 'man', 'A KILN-TRADER': 'man',
+  'A GRAFTER': 'oldman', 'A SCRIBE': 'clerk', 'A JUNIOR CLERK': 'clerk', 'A DOOR-CLERK': 'clerk', 'AN APPRENTICE': 'child', 'A GIRL': 'child', 'A WARDEN OF THE BELL': 'man', 'A NAMEBURNT': 'man',
+  AMA: 'oldwoman', ANSELMA: 'oldwoman', 'AN ELDER': 'oldman', 'A BRINED ELDER': 'oldman',
+};
+/** The voice a line is heard in: theirs, or somebody's like them, or (with nobody speaking) the page's own. */
+export function voiceOfSpeaker(who?: string): Voice {
+  if (!who) return NARRATOR;
+  const p = personaOf(who);
+  if (p) return p.voice;
+  if (who === 'THE REGISTER') return PERSONAS.ottilie.voice;
+  return STRANGERS[MET[who] ?? (/\bCHILD\b/.test(who) ? 'child' : /\bMAN\b/.test(who) ? 'man' : 'woman')];
 }
 
 /** A line of theirs for the moment, or nothing. */
