@@ -2,7 +2,7 @@
 // are metres; see body.ts for the parts and cast.ts for the rest of the cast.
 
 import { MAT, P3, RGB } from './gl';
-import { C, Fig, POSE as P, PoseRow, joint, mix3, mixc, mul, posed, wound } from './body';
+import { C, Fig, POSE as P, PoseRow, joint, mix3, mixc, moving, mul, newRig, posed, wound } from './body';
 import type { Act, Body, Poses } from './cast';
 import { apart } from './cast3';
 import { env } from '../fine';
@@ -1037,6 +1037,47 @@ export const vesperaChoir: Body = (g, a) => {
   }
 };
 
+/** The Choir's own way of moving, while the Veil still has hers. */
+let choirRig = newRig();
+/**
+ * The Veil coming down: her cloth goes from the hem up and sinks round her, and the three of them come up out of it.
+ * `state.turn` is how far it has gone, 0 to 1; it may go back.
+ */
+const vesperaTurn: Body = (g, a) => {
+  const k = a.state?.turn ?? 0;
+  const drop = clamp((k - 0.08) / 0.5);
+  const grow = clamp((k - 0.2) / 0.62);
+  const dip = drop * drop * (3 - 2 * drop);
+  const up = 1 - (1 - grow) ** 2.4;
+  const still: Act = { ...a, pose: 'idle', from: null, k: 1 };
+  const as = (here: number): Fig => {
+    const f = new Fig(g.m, g.lights, g.at, g.k, g.face, 0, g.gs, here, g.hurt);
+    f.bend = g.bend;
+    f.lay = g.lay;
+    f.air = g.air;
+    f.spin = g.spin;
+    return f;
+  };
+  if (drop < 1) {
+    const veil = as(1 - drop ** 1.6);
+    veil.tall = 1 - 0.5 * dip;
+    veil.wide = 1 + 0.38 * dip;
+    vesperaVeil(veil, still);
+  }
+  if (grow > 0) {
+    const mine = moving.rig;
+    if (grow < 0.02) choirRig = newRig();
+    moving.rig = mine ? choirRig : null;
+    const choir = as(clamp(0.2 + 1.7 * grow));
+    choir.tall = 0.42 + 0.58 * up;
+    choir.wide = 0.72 + 0.28 * up;
+    vesperaChoir(choir, still);
+    moving.rig = mine;
+  }
+  // What it was held together with, let go.
+  if (drop > 0 && drop < 1) g.light([0.3, 1.2, 0.5], 2.4, mul(C.ember, 1.6 * Math.sin(Math.PI * drop)));
+};
+
 /** By sprite key: how tall they are in metres, and how to draw them. */
 export const BODIES2: Record<string, { h: number; draw: Body }> = {
   wren: { h: 1.74, draw: wren },
@@ -1046,4 +1087,5 @@ export const BODIES2: Record<string, { h: number; draw: Body }> = {
   warden: { h: 2.55, draw: warden },
   vespera1: { h: 2.92, draw: vesperaVeil },
   vespera2: { h: 2.92, draw: vesperaChoir },
+  vesperaturn: { h: 2.92, draw: vesperaTurn },
 };

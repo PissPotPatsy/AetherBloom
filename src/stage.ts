@@ -1,6 +1,6 @@
 import { COLS, INK, Screen, grainAt, toScript } from './render';
 import { Room, fillPoly, shade } from './rooms';
-import { inscribe, light, written } from './written';
+import { inscribe } from './inks';
 
 /**
  * The story's places, outdoors, in depth. A camera matched to the view behind them: X across (in
@@ -66,7 +66,6 @@ export class Cam {
         const ch = win(k + (hw > H / 2 ? 4 : 0));
         const [wx, wy] = this.p(inner, z, hw);
         put(s, Math.round(wx), Math.round(wy), ch ?? ' ', INK.gold, ch ? INK.brass : INK.ink);
-        if (ch && night && written.on) light.add(Math.round(wx), Math.round(wy) + 1, 3, 0.3);
       }
     }
     this.face(s, X0, X1, Z0, 0, H, ' ', line, wall);
@@ -112,7 +111,6 @@ function fire(s: Screen, x: number, y: number, w: number, t: number, size = 1): 
     const fy = y - Math.floor(grainAt(i, 5) * 4 * size + Math.sin(t * 7 + i) * 1.4);
     put(s, Math.round(fx), fy, ['^', '*', '`', "'"][i % 4], [INK.gold, INK.ember, INK.rose, INK.paper][(i + Math.floor(t * 6)) % 4]);
   }
-  if (written.on) light.add(x, y - 2, 14 + w, 0.95, 0.1 * Math.sin(t * 8));
 }
 
 const hh = (a: number, b: number): number => grainAt(a * 7 + 3, b * 13 + 5);
@@ -176,7 +174,6 @@ export function market(s: Screen, c: Cam, t: number, night: boolean): void {
       c.courses(s, x0, x1, z, z, 0, 40, 12, '=', fog(z, [INK.brass, INK.dust, INK.slate]));
       const [vx, vy] = c.p((x0 + x1) / 2, z, 42);
       put(s, Math.round(vx), Math.round(vy), 'o', night ? INK.ember : INK.slate);
-      if (night && written.on && z < 4) light.add(Math.round(vx), Math.round(vy) + 1, 4, 0.4);
     }
     const [a, py] = c.p(-1.25, z + 0.25, 50);
     const [b] = c.p(0.8, z + 0.25, 50);
@@ -224,7 +221,6 @@ export function bridge(s: Screen, c: Cam, t: number, night: boolean): void {
   c.pole(s, 0, z, 44, '|', INK.brass);
   const [lx, ly] = c.p(0, z, 46);
   put(s, Math.round(lx), Math.round(ly), 'o', night ? (Math.sin(t * 7) > -0.5 ? INK.gold : INK.ember) : INK.slate);
-  if (night && written.on) light.add(Math.round(lx), Math.round(ly) + 2, 12, 0.7);
 }
 
 /**
@@ -272,7 +268,6 @@ export function reedways(s: Screen, c: Cam, t: number, night: boolean): void {
       if (lit) {
         const [qx, qy] = c.p(inner * 0.8, z + 0.4, -2);
         if (Math.sin(t * 2 + z) > -0.4) put(s, Math.round(qx), Math.round(qy), '~', INK.brass);
-        if (written.on) light.add(Math.round(wx), Math.round(wy) + 1, 4, 0.35);
       }
     }
   }
@@ -465,7 +460,6 @@ export function quire(s: Screen, t: number, night: boolean, drowned = false): vo
       }
     }
   }
-  if (written.on) light.add(74, 30, 30, 0.4);
   void inscribe;
 }
 

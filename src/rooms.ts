@@ -1,5 +1,4 @@
 import { COLS, INK, ROWS, Screen, grainAt, toScript } from './render';
-import { light, written } from './written';
 import { weather } from './weather';
 
 /**
@@ -163,7 +162,6 @@ export function drawHall(s: Screen, t: number, flooded: number): void {
       const lit = Math.round(z * 4) % 7 === 0;
       s.set(Math.round(x), Math.round(y), 'J', INK.brass);
       s.set(Math.round(x), Math.round(y) + 1, 'o', lit ? (Math.sin(t * 7 + z) > -0.5 ? INK.gold : INK.ember) : INK.slate);
-      if (lit && written.on) light.add(Math.round(x), Math.round(y) + 2, 8, 0.6);
     }
   }
   // Chairs adrift.
@@ -251,7 +249,6 @@ export function drawTollRoom(s: Screen, t: number): void {
   r.quad(s, [[-0.5, -0.4, 4.2], [0.5, -0.4, 4.2], [0.5, -1, 4.2], [-0.5, -1, 4.2]], ' ', INK.brass, INK.plum);
   const [lx, ly] = r.proj(0.3, -0.3, 4.4);
   s.set(Math.round(lx), Math.round(ly), 'o', Math.sin(t * 6) > -0.5 ? INK.gold : INK.ember, INK.brass);
-  if (written.on) light.add(Math.round(lx), Math.round(ly) + 2, 10, 0.7);
   const [bx, by] = r.proj(-0.15, -0.38, 4.4);
   s.set(Math.round(bx), Math.round(by), '[', INK.bone);
   s.set(Math.round(bx) + 1, Math.round(by), ']', INK.bone);
@@ -280,7 +277,6 @@ export function drawLanternRoom(s: Screen, t: number): void {
   for (let y = 3; y < Math.round(cy) - 8; y++) s.set(Math.round(cx), y, '|', INK.brass);
   s.set(Math.round(cx), Math.round(cy), 'o', Math.sin(t * 8) > -0.4 ? INK.gold : INK.ember, INK.ember);
   s.set(Math.round(cx) - 1, Math.round(cy) - 1, '^', INK.gold, INK.brass);
-  if (written.on) light.add(Math.round(cx), Math.round(cy) + 2, 22, 0.9);
 }
 
 /** The Stacks: shelves floor to ceiling down both sides, a ladder, pages adrift, a tall window. */

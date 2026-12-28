@@ -15,10 +15,10 @@ const ALONG: Record<string, { of: Prop[]; gap: number }> = {
   tower: { of: ['gear', 'crate', 'gear', 'pipes'], gap: 2.8 },
   reedways: { of: ['post', 'trap', 'nets', 'bucket', 'planks', 'pot'], gap: 2.4 },
   tollhouse: { of: ['books', 'crate', 'sacks'], gap: 2.8 },
-  kilnhold: { of: ['brick', 'pot', 'stone', 'brick', 'sacks'], gap: 2.4 },
-  moor: { of: ['stone', 'stone', 'fence'], gap: 3.4 },
-  parish: { of: ['stone', 'fence', 'stone', 'brick'], gap: 3 },
-  ring: { of: ['stone'], gap: 4.5 },
+  kilnhold: { of: ['brick', 'pot', 'sacks', 'brick', 'pot'], gap: 2.9 },
+  // (The moor, the Parish and the Ring have their stones from land.ts.)
+  moor: { of: ['fence'], gap: 7 },
+  parish: { of: ['fence'], gap: 6 },
   pans: { of: ['salt', 'planks', 'bucket', 'salt', 'post'], gap: 2.6 },
   cellars: { of: ['barrel', 'barrel', 'sacks', 'salt'], gap: 1.8 },
   orchard: { of: ['glass', 'fence', 'bucket', 'glass'], gap: 3 },
@@ -40,7 +40,7 @@ const ALONG: Record<string, { of: Prop[]; gap: number }> = {
   delta: { of: ['sheaf', 'fence'], gap: 4 },
 };
 
-export function streetProps(street: string, cells: number, wet: number): { mesh: Mesh; lamps: Array<PointLight & { seed: number }> } {
+export function streetProps(street: string, cells: number, wet: number, clear?: (x: number) => boolean): { mesh: Mesh; lamps: Array<PointLight & { seed: number }> } {
   const mesh = new Mesh();
   const lamps: Array<PointLight & { seed: number }> = [];
   const spec = ALONG[street];
@@ -63,6 +63,9 @@ export function streetProps(street: string, cells: number, wet: number): { mesh:
   for (let x = lo + r() * spec.gap; x < hi; x += spec.gap * (0.65 + r() * 0.8)) {
     const z = -1.62 - r() * 0.5;
     const kind = spec.of[i++ % spec.of.length];
+    // Nothing is left standing in a doorway: it goes to the wall beside it.
+    for (let k = 0; clear && k < 12 && !clear(x); k++) x += 0.12;
+    if (clear && !clear(x)) continue;
     const g = new Fig(mesh, none, [x, 0, z], 1, r() > 0.5 ? 1 : -1, (r() - 0.5) * 0.7, 0.062);
     if (kind === 'sheaf' || kind === 'nets') {
       g.hang = kind === 'nets' ? 0.92 : 0;
@@ -126,7 +129,7 @@ function put(g: Fig, kind: Prop, r: () => number, wet: number): void {
     }
     case 'salt': {
       const h = 0.36 + r() * 0.3;
-      g.tube([[0, h, 0], [0, h * 0.55, 0], [0, 0, 0]], [0.03, h * 0.52, h * 0.95], { c: mul(C.paper, 0.9), mat: MAT.earth, seg: 14, fold: 0.05, folds: 5 });
+      g.tube([[0, h, 0], [0, h * 0.55, 0], [0, 0, 0]], [0.03, h * 0.52, h * 0.95], { c: mul(C.paper, 0.6), mat: MAT.earth, seg: 14, fold: 0.05, folds: 5 });
       if (r() > 0.5) g.rod([[h * 0.5, 0, 0.1], [h * 0.2, h * 1.9, 0]], 0.017, { c: wood(r), mat: MAT.wood });
       return;
     }

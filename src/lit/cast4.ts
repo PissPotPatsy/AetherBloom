@@ -32,14 +32,14 @@ const casement: Body = (g, a) => {
   const lit = 0.75 + 0.05 * sin(t * 7.1) * sin(t * 3.3) + 0.6 * m.cast - 0.18 * m.up;
   // The room it was a window of: a back wall with the paper still on, warm where the lamp is.
   const L: P3 = at(-0.25, y0 + 0.36, -0.12);
-  sheet(g, (u, v) => at(lerp(-W, W, u), lerp(y1, y0, v), -0.26), 14, 14, {
+  sheet(g, (u, v) => at(lerp(-W, W, u), lerp(y1, y0 - 0.14, v), -0.26), 14, 14, {
     c: (u, v) => {
       const d = Math.hypot((u - 0.25) * 1.0, (v - 0.68) * 1.25);
       const stripe = sin(u * 44) > 0.2 ? 1 : 0.72;
       return mul(mixc(C.gold, mixc(C.ember, C.plum, 0.55), clamp(d * 1.25)), stripe * lerp(1.15, 0.34, clamp(d * 1.1)) * lit);
     }, mat: MAT.paper, glow: 0.62 * lit, rim: 0,
   });
-  for (const s of [-1, 1]) sheet(g, (u, v) => at(s * W, lerp(y1, y0, v), lerp(-0.26, 0.02, s > 0 ? 1 - u : u)), 2, 6, { c: mul(mixc(C.brass, C.ember, 0.4), 0.5 * lit), mat: MAT.wood, glow: 0.25 * lit, rim: 0 });
+  for (const s of [-1, 1]) sheet(g, (u, v) => at(s * W, lerp(y1, y0 - 0.14, v), lerp(-0.26, 0.02, s > 0 ? 1 - u : u)), 2, 6, { c: mul(mixc(C.brass, C.ember, 0.4), 0.5 * lit), mat: MAT.wood, glow: 0.25 * lit, rim: 0 });
   // Whoever sat up at it. A shape against the light, with its forehead near the glass.
   const lean = 0.03 * sin(t * 0.7) + 0.05 * m.up;
   const dark = mixc(mul(C.plum, 0.32), C.panel, 0.4);
@@ -199,10 +199,10 @@ const pageray: Body = (g, a) => {
     const text = sin(v * 58) > 0.1 && sin(u * 140 + Math.floor(v * 9.2) * 5) > -0.35 && e < 0.86;
     const stain = sin(u * 13 + 2) * sin(v * 9 + u * 5);
     const c = mixc(mixc(C.paper, C.bone, 0.4), C.lilac, clamp(e * 0.7 + 0.2 * stain));
-    return mul(text ? mixc(c, C.panel, 0.72) : c, 0.92 - 0.25 * v);
+    return mul(text ? mixc(c, C.slate, 0.62) : c, 1.12 - 0.22 * v);
   };
   // Three thicknesses of it: the loose top leaf, the mass, and the inky underside.
-  sheet(g, (u, v) => wing(u, v, 0.012), 30, 14, { c: ruled, mat: MAT.script, glow: 0.12, rim: 1.1 });
+  sheet(g, (u, v) => wing(u, v, 0.012), 30, 14, { c: ruled, mat: MAT.script, glow: 0.26, rim: 1.1 });
   sheet(g, (u, v) => wing(1 - u, v * 1.04 - 0.02, -0.022), 24, 8, { c: (u, v) => mul(mixc(C.dust, C.plum, 0.4 + 0.3 * sin(u * 30) * sin(v * 24)), 0.6), mat: MAT.script, glow: 0.06, rim: 0.6 });
   // The leaves it is made of, each lifting a little at its loose edge: further, when it is about to turn.
   for (let i = 0; i < 26; i++) {
@@ -211,7 +211,7 @@ const pageray: Body = (g, a) => {
     const w = 0.055 + 0.03 * rnd(i, 3);
     const lift = (0.02 + 0.05 * (0.5 + 0.5 * sin(t * 1.7 + i * 1.9)) + 0.14 * m.up) * (0.5 + 0.5 * rnd(i, 4));
     const tw = (rnd(i, 5) - 0.5) * 0.12;
-    sheet(g, (p, q) => wing(clamp(u + (p - 0.5) * w * 1.7 + tw * q), clamp(v + q * 0.17), 0.02 + lift * q * q), 2, 3, { c: (p, q) => (sin(q * 17) > 0.2 && p > 0.1 && p < 0.9 ? mixc(C.bone, C.slate, 0.5) : mul(C.paper, 0.98)), mat: MAT.paper, glow: 0.14, rim: 0.4 });
+    sheet(g, (p, q) => wing(clamp(u + (p - 0.5) * w * 1.7 + tw * q), clamp(v + q * 0.17), 0.02 + lift * q * q), 2, 3, { c: (p, q) => (sin(q * 17) > 0.2 && p > 0.1 && p < 0.9 ? mixc(C.bone, C.slate, 0.5) : mul(C.paper, 1.1)), mat: MAT.paper, glow: 0.34, rim: 0.4 });
   }
   // The rim, thumbed grey.
   g.tube(line(34, (v) => wing(v, 0, 0)), [0.014], { c: mixc(C.lilac, C.paper, 0.4), mat: MAT.paper, seg: 5, glow: 0.2 }, false);

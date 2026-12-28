@@ -5,7 +5,7 @@ import { drawVista } from '../backdrops';
 import type { Vista } from '../backdrops';
 import { Fx } from '../fx';
 import { COLS, INK, Screen } from '../render';
-import { INDOORS } from '../world';
+import { indoorsAt } from '../world';
 import { weather } from '../weather';
 import { heroArt } from '../art';
 import { LitFrame, Stand, lit } from './index';
@@ -16,7 +16,7 @@ const still = new Fx();
 export function litView(s: Screen, v: Vista, t: number, company: boolean): boolean {
   if (!litPage.want) return false;
   const c = v.cell;
-  const indoor = !!c.landmark && INDOORS.includes(c.landmark);
+  const indoor = indoorsAt(c);
   const who: Array<['sera' | 'bryn' | 'linnet', number, number]> = company ? [['sera', 104, 17], ['bryn', 122, 18], ['linnet', 140, 19]] : [];
   const stands = who.map(([key, x, y], i): Stand => {
     const a = heroArt(key);

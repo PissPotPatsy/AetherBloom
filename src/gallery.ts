@@ -1,10 +1,15 @@
 import { COLS, INK, ROWS, Screen, bayerAt, toScript } from './render';
-import { drawHero } from './art';
+import { drawHero, foeArt, heroArt } from './art';
 import { bookAt, drawReadingBook } from './book';
 import type { HeroKey } from './data';
 import { audio } from './audio';
 import { personaOf, voiceOfSpeaker } from './personality';
 import { equippedDef, inv } from './shop';
+import { hallModel } from './lit/hall';
+import type { Chisel, HallPlan } from './lit/hallstone';
+import { lit } from './lit/index';
+import type { Stand } from './lit/index';
+import { litPage } from './lit/stage';
 
 /**
  * Galleries: the grand places under the world, walked side-on like the streets of Vell, where the
@@ -19,7 +24,10 @@ import { equippedDef, inv } from './shop';
  */
 
 /** Where a carving can be drawn: a cell, and whether it is a line (0) or a letter or a light in it (1). */
-type Carve = (x: number, y: number, ch: string, tone?: number) => void;
+type Carve = ((x: number, y: number, ch: string, tone?: number) => void) & {
+  /** On the lit page a drawing is cut, not printed: people, lines, rings and stairs whole, as shapes. */
+  cut?: Chisel;
+};
 
 interface Panel {
   /** Left edge, in hall cells. */
@@ -92,6 +100,7 @@ const SPEED = 24;
 // ------------------------------------------------------------------ carving helpers
 
 function line(c: Carve, x0: number, y0: number, x1: number, y1: number, tone = 0): void {
+  if (c.cut) return c.cut.line(x0, y0, x1, y1, tone);
   const dx = x1 - x0;
   const dy = y1 - y0;
   const n = Math.max(Math.abs(dx), Math.abs(dy), 1);
@@ -101,6 +110,7 @@ function line(c: Carve, x0: number, y0: number, x1: number, y1: number, tone = 0
 
 /** An oval, wide as cells are narrow. */
 function ring(c: Carve, cx: number, cy: number, r: number, tone = 0, ch?: string): void {
+  if (c.cut) return c.cut.ring(cx, cy, r, tone, ch);
   const n = Math.max(12, Math.round(r * 7));
   for (let k = 0; k < n; k++) {
     const a = (k / n) * Math.PI * 2;
@@ -115,6 +125,11 @@ type Pose = 'stand' | 'sing' | 'kneel' | 'lie' | 'step' | 'hold' | 'faint';
 
 /** A carved person, eight rows tall, feet on row y. Lethe carved its people without faces. */
 function person(c: Carve, x: number, y: number, pose: Pose, tone = 0): void {
+  if (c.cut) {
+    c.cut.person(x, y, pose, tone);
+    if (pose === 'hold') c(x + 1, y - 4, '*', 1);
+    return;
+  }
   const rows = (art: string[], dy0: number, t = tone): void =>
     art.forEach((r, j) => {
       for (let k = 0; k < r.length; k++) if (r[k] !== ' ') c(x - Math.floor(r.length / 2) + k, y + dy0 + j, r[k], t);
@@ -140,6 +155,7 @@ function person(c: Carve, x: number, y: number, pose: Pose, tone = 0): void {
 
 /** A stair of carved steps from (x0, y0) going right and up by `n` steps. */
 function stair(c: Carve, x0: number, y0: number, n: number, run = 4, up = -2): void {
+  if (c.cut) return c.cut.stair(x0, y0, n, run, up);
   for (let k = 0; k < n; k++) {
     const x = x0 + k * run;
     const y = y0 + k * up;
@@ -702,9 +718,6 @@ function drawFieldBook(s: Screen, sx: number, fy: number, e: number, _t: number)
   drawReadingBook(s, sx + 12, fy + 4, st, -1);
 }
 
-/** The pages a gallery gives Ilm: what Linnet copies off the last wall. */
-export const WALL_PAGES = 'ilm_wall';
-
 
 export class Gallery {
   readonly hall: Hall;
@@ -1246,6 +1259,120 @@ export class Gallery {
     Object.assign(this, keep);
   }
 
+  /** The hall as the lit page wants it: where things are, and nothing about how they look. */
+  get plan(): HallPlan {
+    if (this.planned) return this.planned;
+    const h = this.hall;
+    const over = this.features('overlook')[0];
+    const tier = this.features('tiers')[0];
+    const bridge = this.features('bridge')[0];
+    return (this.planned = {
+      id: h.id, grand: !!h.grand, length: h.length, panels: h.panels.map((p) => ({ x: p.x, w: p.w })), wells: h.wells, bowls: h.bowls, lens: h.lens, floorAt: (wx) => this.floorAt(wx),
+      tiers: tier && [tier.x0, tier.x1], overlook: over && [over.x0, over.x1], bridge: bridge && [bridge.x0, bridge.x1], upfall: this.features('upfall')[0]?.x, door: this.features('door')[0]?.x,
+    });
+  }
+  private planned: HallPlan | null = null;
+
+  /** How far Ilm has stepped out past her at a door, 0 to 1. */
+  private out = 0;
+  private outAt = 0;
+
+  /** The company and whoever is in their way, each on the stone they really stand on. */
+  private standing(t: number): Stand[] {
+    const none = { from: null, k: 1, hurt: 0, dying: 0, dark: false, unmade: 0, palms: 0, weapon: '' };
+    const out: Stand[] = [];
+    const put = (uid: string, key: string, x: number, w: number, h: number, more: Partial<Stand>): void => {
+      const sx = x - this.camX;
+      if (sx < -20 || sx > COLS + 4) return;
+      const at = lit.along(sx + w / 2, this.camX);
+      // The floor under their feet, a step taken over a pace or so.
+      let rise = 0;
+      for (let k = -2; k <= 2; k++) rise += this.floorAt(Math.max(0, Math.min(this.hall.length, Math.round(at.cell + k)))) / 5;
+      out.push({ ...none, uid, key, side: 'party', x: sx, y: FEET - rise - h, w, h, pose: 'idle', at: at.on(rise), ...more });
+    };
+    const flip = this.facing > 0;
+    const sera = heroArt('sera');
+    // Standing still, she lifts the lantern to the wall.
+    put('hall-sera', 'sera', this.x, sera.w, sera.h, { walker: true, flip, flame: 1, pose: this.moving ? 'walk' : this.still > 0.25 && !this.stand ? 'cast' : 'idle' });
+    // At a door he comes past her, nearer to us, so that nobody stands inside anybody.
+    const dt = Math.max(0, Math.min(0.1, t - this.outAt));
+    this.outAt = t;
+    const past = !!this.stand && this.team[0] === 'ilm' && this.features('door').some((d) => this.stand![0] === d.x - 32);
+    this.out += ((past ? 1 : 0) - this.out) * (1 - Math.exp(-dt * 2.2));
+    this.team.forEach((key, k) => {
+      const a = heroArt(key);
+      const want = this.stand ? this.stand[k] : this.x - this.facing * 11 * (k + 1);
+      const reading = key === 'ilm' && this.reading >= 0;
+      const walking = Math.abs(this.follow[k] - want) > 0.6 || this.moving;
+      const n = out.length;
+      const by = key === 'ilm' && this.out > 0.01 ? this.out * Math.max(0, this.x + 9 - this.follow[k]) : 0;
+      put(`hall-${key}`, key, this.follow[k] + by, a.w, a.h, { walker: true, flip, flame: 0, pose: reading ? 'cast' : walking ? 'walk' : 'idle', palms: reading ? (this.t - this.reading > 1.1 ? 1 : -1) : 0 });
+      if (key === 'ilm' && out[n]?.at) out[n].at![2] += 0.55 * this.out;
+    });
+    for (const f of this.features('kept')) {
+      if (this.keptDown(f.id)) continue;
+      const a = foeArt('kept');
+      // Those on the bridge stand in the way; those at the door sit with their backs to it, lower, until they get up.
+      f.foes.forEach((_, j) => put(`hall-kept-${f.id}-${j}`, 'kept', f.x + j * 14 - (f.foes.length - 1) * 4 - 3, a.w, f.id === 'door' ? a.h * 0.8 : a.h, { side: 'foes', flip: true, state: undefined }));
+    }
+    return out;
+  }
+
+  /** The hall on the lit page, under rows 3 to 46: its own stone, its own light, and everyone in it. */
+  private drawLit(s: Screen, t: number): void {
+    const cam = this.cam();
+    const cold: Array<{ x: number; k: number; aside: boolean; n: number }> = [];
+    for (let k = 0; k < 4; k++) {
+      const span = this.hall.length;
+      const hx = ((k * 173 + t * (k % 2 ? 3.5 : -2.8)) % span + span) % span;
+      const sx = Math.round(hx - cam);
+      if (sx < 0 || sx > COLS - 3 || this.floorAt(Math.round(hx)) > 0) continue;
+      const L = this.lightAt(sx, FEET - 4);
+      const warm = this.warm[(FEET - 4) * COLS + sx];
+      const v = Math.min(1, (L - 0.2) * 2) * Math.max(0, 1 - warm / Math.max(0.01, L * 0.6));
+      if (v > 0.05) cold.push({ x: hx, k: v, aside: Math.abs(sx - (this.x - cam + 7)) < 10, n: k });
+    }
+    lit.start();
+    lit.model(hallModel({
+      t, plan: this.plan, cam: this.camX, radiant: this.radiant, awe: this.awe, light: (x, y) => this.lightAt(x, y),
+      play: (k) => this.play[k],
+      cut: (k, c) => {
+        const p = this.hall.panels[k];
+        const carve: Carve = (x, y, ch, tone = 0) => c.mark(x, y, ch, tone);
+        carve.cut = c;
+        p.draw(carve, p.w, this.play[k]);
+      },
+      shown: (k) => this.shown(k),
+      words: (k) => {
+        const p = this.hall.panels[k];
+        return { title: p.title, read: this.read[k] >= 999, lines: s.wrap(p.words, p.w - 2).slice(0, 3), upTo: this.read[k] };
+      },
+      script: toScript,
+      woke: (k) => this.woke(k),
+      word: this.reading >= 0 ? Math.min(1, (this.t - this.reading) / 2.2) : this.features('door').some((d) => this.opened(d.id)) ? 1 : 0,
+      open: this.features('door').some((d) => this.opened(d.id)),
+      stands: this.standing(t), folk: cold,
+    }));
+    litPage.rows = FEET + 5;
+    s.fill(0, 0, COLS, 3, INK.ink);
+    s.hole(0, 3, COLS, FEET + 2);
+    // A bowl she could wake, once she is under it.
+    this.hall.bowls.forEach((b, k) => {
+      const bx = Math.round(b.x - cam);
+      if (!this.woke(k) && Math.abs(this.x + 7 - b.x) < 12 && Math.sin(t * 4) > 0) s.set(bx, b.y - 3, '?', INK.bone);
+    });
+    this.drawHead(s);
+    this.drawBox(s, t);
+  }
+
+  /** Where we are. */
+  private drawHead(s: Screen): void {
+    s.text(1, 0, `${this.hall.place}  ${this.hall.name}`, INK.dust);
+    const n = this.readCount();
+    const of = this.hall.panels.filter((_, k) => this.shown(k)).length;
+    s.text(COLS - 1 - `${n}/${of} READ`.length, 0, `${n}/${of} READ`, n === of ? INK.gold : INK.dust);
+  }
+
   /** Drawing the hall behind a fight. */
   private behindFight = false;
 
@@ -1253,6 +1380,10 @@ export class Gallery {
     this.behindFight = behindFight;
     const cam = this.cam();
     this.relight(cam, t);
+    if (!behindFight) {
+      this.drawLit(s, t);
+      return;
+    }
     if (behindFight) {
       // A fight is lit all round: the lantern is in the middle of it, and the foes are in its light.
       for (let i = 0; i < this.L.length; i++) {
@@ -1486,11 +1617,7 @@ export class Gallery {
     this.drawLens(s, cam, t);
     this.drawBloom(s, cam, t);
 
-    // Where we are.
-    s.text(1, 0, `${this.hall.place}  ${this.hall.name}`, INK.dust);
-    const n = this.readCount();
-    const of = this.hall.panels.filter((_, k) => this.shown(k)).length;
-    s.text(COLS - 1 - `${n}/${of} READ`.length, 0, `${n}/${of} READ`, n === of ? INK.gold : INK.dust);
+    this.drawHead(s);
 
     this.drawBox(s, t);
   }
@@ -1851,7 +1978,8 @@ export class Gallery {
   }
 
   private drawBox(s: Screen, t: number): void {
-    s.fill(0, FEET + 4, COLS, ROWS - FEET - 4, INK.ink);
+    const top = FEET + 5;
+    s.fill(0, top, COLS, ROWS - top, INK.ink);
     const head = this.wait > 0 ? undefined : this.queue[0];
     const line = head && (head.kind === 'say' || head.kind === 'choice') ? head : null;
     s.window(2, 48, 156, 11, line?.who ? line.who : undefined);

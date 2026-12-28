@@ -1,6 +1,6 @@
 # The Aetherbloom bestiary
 
-Every foe in the game: what it is, why it is like that, every attack it has, its health and armour, and a moving picture of each (idle, wind-up, strike, cast, hurt, and its own death).
+Every foe in the game: what it is, why it is like that, every attack it has, its health and armour, and a moving picture of each (idle, wind-up, strike and cast).
 
 The same pages are in the game: open the codex with **C**, then the BESTIARY and BOSSES tabs. Everything here is generated from the game’s own data, so the numbers are the ones the fights use.
 
@@ -34,7 +34,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Hollow Sentry
 
-![Hollow Sentry: idle, wind-up, strike, cast, hurt, death](media/bestiary/sentry.gif)
+![Hollow Sentry: idle, wind-up, strike, cast](media/bestiary/sentry.webp)
 
 *Bell-headed automaton.* Vell and the Bellwold.
 
@@ -55,7 +55,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Wick-man
 
-![Wick-man: idle, wind-up, strike, cast, hurt, death](media/bestiary/wickman.gif)
+![Wick-man: idle, wind-up, strike, cast](media/bestiary/wickman.webp)
 
 *A Lamplighter whose name went out.* Vell, the Oil Market.
 
@@ -76,7 +76,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Echo
 
-![Echo: idle, wind-up, strike, cast, hurt, death](media/bestiary/echo.gif)
+![Echo: idle, wind-up, strike, cast](media/bestiary/echo.webp)
 
 *A borrowed voice.* Wherever the Choir sings.
 
@@ -98,7 +98,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### The Pruner
 
-![The Pruner: idle, wind-up, strike, cast, hurt, death](media/bestiary/pruner.gif)
+![The Pruner: idle, wind-up, strike, cast](media/bestiary/pruner.webp)
 
 *A Choir Warden with shears.* The Glass Orchard, if Vespera is stopped.
 
@@ -123,7 +123,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Smoothface
 
-![Smoothface: idle, wind-up, strike, cast, hurt, death](media/bestiary/smoothface.gif)
+![Smoothface: idle, wind-up, strike, cast](media/bestiary/smoothface.webp)
 
 *A citizen whose name went out with their lamp.* Vell.
 
@@ -146,7 +146,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Lamp-moth
 
-![Lamp-moth: idle, wind-up, strike, cast, hurt, death](media/bestiary/lampmoth.gif)
+![Lamp-moth: idle, wind-up, strike, cast](media/bestiary/lampmoth.webp)
 
 *Drawn to held names.* Vell, Under-Vell.
 
@@ -167,7 +167,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Gutterlost
 
-![Gutterlost: idle, wind-up, strike, cast, hurt, death](media/bestiary/gutterlost.gif)
+![Gutterlost: idle, wind-up, strike, cast](media/bestiary/gutterlost.webp)
 
 *Names washed into the drains.* Vell, Under-Vell, at sea, drowned Vell (level 22).
 
@@ -188,7 +188,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Outrunner
 
-![Outrunner: idle, wind-up, strike, cast, hurt, death](media/bestiary/bellhound.gif)
+![Outrunner: idle, wind-up, strike, cast](media/bestiary/bellhound.webp)
 
 *A small Sentry that runs ahead of the others.* Vell, the Bellwold.
 
@@ -209,7 +209,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Shade-cutter
 
-![Shade-cutter: idle, wind-up, strike, cast, hurt, death](media/bestiary/shadecutter.gif)
+![Shade-cutter: idle, wind-up, strike, cast](media/bestiary/shadecutter.webp)
 
 *A lampwright's apprentice gone to wick.* Vell.
 
@@ -232,7 +232,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### The Kept
 
-![The Kept: idle, wind-up, strike, cast, hurt, death](media/bestiary/kept.gif)
+![The Kept: idle, wind-up, strike, cast](media/bestiary/kept.webp)
 
 *A soft shape of Lethe, hardened under held names.* Under-Vell.
 
@@ -253,7 +253,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Line-leech
 
-![Line-leech: idle, wind-up, strike, cast, hurt, death](media/bestiary/lineleech.gif)
+![Line-leech: idle, wind-up, strike, cast](media/bestiary/lineleech.webp)
 
 *Drinks oil and memory.* Under-Vell.
 
@@ -274,7 +274,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Valve-wight
 
-![Valve-wight: idle, wind-up, strike, cast, hurt, death](media/bestiary/valvewight.gif)
+![Valve-wight: idle, wind-up, strike, cast](media/bestiary/valvewight.webp)
 
 *A lamplighter fused to a valve wheel.* Under-Vell.
 
@@ -297,7 +297,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Tag-swarm
 
-![Tag-swarm: idle, wind-up, strike, cast, hurt, death](media/bestiary/tagswarm.gif)
+![Tag-swarm: idle, wind-up, strike, cast](media/bestiary/tagswarm.webp)
 
 *Loose brass tags, rattling names.* Under-Vell.
 
@@ -318,7 +318,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Fare-taker
 
-![Fare-taker: idle, wind-up, strike, cast, hurt, death](media/bestiary/faretaker.gif)
+![Fare-taker: idle, wind-up, strike, cast](media/bestiary/faretaker.webp)
 
 *Stilt-folk who take a name as toll.* The Reedways.
 
@@ -341,7 +341,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Reed-wraith
 
-![Reed-wraith: idle, wind-up, strike, cast, hurt, death](media/bestiary/reedwraith.gif)
+![Reed-wraith: idle, wind-up, strike, cast](media/bestiary/reedwraith.webp)
 
 *A drowned ferryman's shape, woven of reeds.* The Reedways, the river country, at sea, the Low Water, over Low Sedge (level 47).
 
@@ -362,7 +362,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Eel of the Weir
 
-![Eel of the Weir: idle, wind-up, strike, cast, hurt, death](media/bestiary/weireel.gif)
+![Eel of the Weir: idle, wind-up, strike, cast](media/bestiary/weireel.webp)
 
 *Long, pale, ringed with tags it swallowed.* The Reedways, at sea, the river country, under the sea (level 24).
 
@@ -383,7 +383,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Mud-mourner
 
-![Mud-mourner: idle, wind-up, strike, cast, hurt, death](media/bestiary/mudmourner.gif)
+![Mud-mourner: idle, wind-up, strike, cast](media/bestiary/mudmourner.webp)
 
 *River silt that weeps and keeps you.* The Reedways, the river country, at sea, the still water behind the Still (level 40).
 
@@ -404,7 +404,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Nameburnt
 
-![Nameburnt: idle, wind-up, strike, cast, hurt, death](media/bestiary/nameburnt.gif)
+![Nameburnt: idle, wind-up, strike, cast](media/bestiary/nameburnt.webp)
 
 *Cinder's people, who burned their own names.* The Ember Downs, at sea, the drowned Downs (level 26).
 
@@ -427,7 +427,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Ash-hound
 
-![Ash-hound: idle, wind-up, strike, cast, hurt, death](media/bestiary/ashhound.gif)
+![Ash-hound: idle, wind-up, strike, cast](media/bestiary/ashhound.webp)
 
 *Dogs of cinder that follow the wind.* The Ember Downs.
 
@@ -448,7 +448,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Claystack
 
-![Claystack: idle, wind-up, strike, cast, hurt, death](media/bestiary/kilngolem.gif)
+![Claystack: idle, wind-up, strike, cast](media/bestiary/kilngolem.webp)
 
 *Name tablets of fired clay, walking.* The Ember Downs, at sea, the drowned Downs (level 26).
 
@@ -469,7 +469,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Smokewife
 
-![Smokewife: idle, wind-up, strike, cast, hurt, death](media/bestiary/smokewife.gif)
+![Smokewife: idle, wind-up, strike, cast](media/bestiary/smokewife.webp)
 
 *The Kiln's smoke, carrying last words.* The Ember Downs.
 
@@ -490,7 +490,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Ember-crow
 
-![Ember-crow: idle, wind-up, strike, cast, hurt, death](media/bestiary/embercrow.gif)
+![Ember-crow: idle, wind-up, strike, cast](media/bestiary/embercrow.webp)
 
 *Birds that steal lit things.* The Ember Downs, the river country.
 
@@ -511,7 +511,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### The Brined
 
-![The Brined: idle, wind-up, strike, cast, hurt, death](media/bestiary/brined.gif)
+![The Brined: idle, wind-up, strike, cast](media/bestiary/brined.webp)
 
 *Preserved elders, asking to be put back.* Saltmere, at sea, Saltmere water (level 28).
 
@@ -535,7 +535,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Pan-stander
 
-![Pan-stander: idle, wind-up, strike, cast, hurt, death](media/bestiary/saltwight.gif)
+![Pan-stander: idle, wind-up, strike, cast](media/bestiary/saltwight.webp)
 
 *Someone who stood too long on the pans.* Saltmere.
 
@@ -558,7 +558,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Tank-lamprey
 
-![Tank-lamprey: idle, wind-up, strike, cast, hurt, death](media/bestiary/brineeel.gif)
+![Tank-lamprey: idle, wind-up, strike, cast](media/bestiary/brineeel.webp)
 
 *Guards the elders in their tanks.* Saltmere, at sea, Saltmere water (level 28).
 
@@ -579,7 +579,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Crystal-crab
 
-![Crystal-crab: idle, wind-up, strike, cast, hurt, death](media/bestiary/saltcrab.gif)
+![Crystal-crab: idle, wind-up, strike, cast](media/bestiary/saltcrab.webp)
 
 *Grows its shell out of salt and names.* Saltmere, at sea, Saltmere water (level 28).
 
@@ -600,7 +600,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### The Grafted
 
-![The Grafted: idle, wind-up, strike, cast, hurt, death](media/bestiary/grafted.gif)
+![The Grafted: idle, wind-up, strike, cast](media/bestiary/grafted.webp)
 
 *Gardeners half turned to glass.* The Glass Orchard.
 
@@ -623,7 +623,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Prism-wing
 
-![Prism-wing: idle, wind-up, strike, cast, hurt, death](media/bestiary/prismmoth.gif)
+![Prism-wing: idle, wind-up, strike, cast](media/bestiary/prismmoth.webp)
 
 *Splits light into seven colours, and one that hurts.* The Glass Orchard, at sea, the water round the reef (level 30).
 
@@ -644,7 +644,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Shardling
 
-![Shardling: idle, wind-up, strike, cast, hurt, death](media/bestiary/shardling.gif)
+![Shardling: idle, wind-up, strike, cast](media/bestiary/shardling.webp)
 
 *Glass seedlings that walk.* The Glass Orchard.
 
@@ -665,7 +665,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Glass-fox
 
-![Glass-fox: idle, wind-up, strike, cast, hurt, death](media/bestiary/glassfox.gif)
+![Glass-fox: idle, wind-up, strike, cast](media/bestiary/glassfox.webp)
 
 *Clear as water; seen only by what it reflects.* The Glass Orchard.
 
@@ -686,7 +686,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Shelfback
 
-![Shelfback: idle, wind-up, strike, cast, hurt, death](media/bestiary/shelfgolem.gif)
+![Shelfback: idle, wind-up, strike, cast](media/bestiary/shelfgolem.webp)
 
 *A bookcase, walking.* Quire.
 
@@ -707,7 +707,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Ink-scribe
 
-![Ink-scribe: idle, wind-up, strike, cast, hurt, death](media/bestiary/inkscribe.gif)
+![Ink-scribe: idle, wind-up, strike, cast](media/bestiary/inkscribe.webp)
 
 *Ottilie's clerks, writing you into the register.* Quire, at sea, the water over Quire (level 30).
 
@@ -730,7 +730,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Censorling
 
-![Censorling: idle, wind-up, strike, cast, hurt, death](media/bestiary/censorling.gif)
+![Censorling: idle, wind-up, strike, cast](media/bestiary/censorling.webp)
 
 *A small blot with shears, cutting words out of the menu.* Quire.
 
@@ -751,7 +751,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Index-crawler
 
-![Index-crawler: idle, wind-up, strike, cast, hurt, death](media/bestiary/indexcrawler.gif)
+![Index-crawler: idle, wind-up, strike, cast](media/bestiary/indexcrawler.webp)
 
 *Card files that find you by your name.* Quire.
 
@@ -772,7 +772,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Margin-ghost
 
-![Margin-ghost: idle, wind-up, strike, cast, hurt, death](media/bestiary/marginghost.gif)
+![Margin-ghost: idle, wind-up, strike, cast](media/bestiary/marginghost.webp)
 
 *A note in a book's margin, still arguing.* Quire, at sea, the shallows of the Ink Sea (level 64).
 
@@ -793,7 +793,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Clapperjaw
 
-![Clapperjaw: idle, wind-up, strike, cast, hurt, death](media/bestiary/clapperhound.gif)
+![Clapperjaw: idle, wind-up, strike, cast](media/bestiary/clapperhound.webp)
 
 *Iron clappers on legs, ringing as they run.* The Bellwold.
 
@@ -814,7 +814,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### The Deaf
 
-![The Deaf: idle, wind-up, strike, cast, hurt, death](media/bestiary/thedeaf.gif)
+![The Deaf: idle, wind-up, strike, cast](media/bestiary/thedeaf.webp)
 
 *Wax-eared folk who can't hear their names.* The Bellwold, at sea, the drowned steeples of the southern Bellwold (level 55).
 
@@ -837,7 +837,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Belfry-bat
 
-![Belfry-bat: idle, wind-up, strike, cast, hurt, death](media/bestiary/belfrybat.gif)
+![Belfry-bat: idle, wind-up, strike, cast](media/bestiary/belfrybat.webp)
 
 *Shrieks on the hour.* The Bellwold, at sea, the lee of the Shoal (level 22).
 
@@ -858,7 +858,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Weightglass
 
-![Weightglass: idle, wind-up, strike, cast, hurt, death](media/bestiary/weightgolem.gif)
+![Weightglass: idle, wind-up, strike, cast](media/bestiary/weightgolem.webp)
 
 *The weight of remembering, grown a shape.* The Bellwold.
 
@@ -879,7 +879,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Heron-thing
 
-![Heron-thing: idle, wind-up, strike, cast, hurt, death](media/bestiary/heronthing.gif)
+![Heron-thing: idle, wind-up, strike, cast](media/bestiary/heronthing.webp)
 
 *Too tall, in a fisherman's coat.* The river country, the Reedways.
 
@@ -902,7 +902,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Empty Boat
 
-![Empty Boat: idle, wind-up, strike, cast, hurt, death](media/bestiary/ferryghost.gif)
+![Empty Boat: idle, wind-up, strike, cast](media/bestiary/ferryghost.webp)
 
 *A boat with no one in it, asking a fare.* The river country, the Reedways, the river mouth, at sea, the Grey Water, where the river used to end (level 34).
 
@@ -923,7 +923,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Hedge-mimic
 
-![Hedge-mimic: idle, wind-up, strike, cast, hurt, death](media/bestiary/hedgeecho.gif)
+![Hedge-mimic: idle, wind-up, strike, cast](media/bestiary/hedgeecho.webp)
 
 *The last thing someone said on this road.* The river country, the Still, the Ember Downs.
 
@@ -944,7 +944,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Toll-bandit
 
-![Toll-bandit: idle, wind-up, strike, cast, hurt, death](media/bestiary/tollbandit.gif)
+![Toll-bandit: idle, wind-up, strike, cast](media/bestiary/tollbandit.webp)
 
 *Living people who rob names for the Registry.* The river country, the Still, Saltmere.
 
@@ -967,7 +967,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### The Sunken
 
-![The Sunken: idle, wind-up, strike, cast, hurt, death](media/bestiary/drowned.gif)
+![The Sunken: idle, wind-up, strike, cast](media/bestiary/drowned.webp)
 
 *Smoothfaces and Brined under the sea.* The river mouth, at sea, the Grey Water, where the river used to end (level 34).
 
@@ -990,7 +990,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Letterkin
 
-![Letterkin: idle, wind-up, strike, cast, hurt, death](media/bestiary/letterkin.gif)
+![Letterkin: idle, wind-up, strike, cast](media/bestiary/letterkin.webp)
 
 *Loose letters crawling into half-words.* The shallows of the Ink Sea (level 64).
 
@@ -1011,7 +1011,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Bell-shard
 
-![Bell-shard: idle, wind-up, strike, cast, hurt, death](media/bestiary/bellshard.gif)
+![Bell-shard: idle, wind-up, strike, cast](media/bestiary/bellshard.webp)
 
 *A broken piece of bell, still ringing.* The Bellwold, at sea, the lee of the Shoal (level 22).
 
@@ -1032,7 +1032,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Coral-sewn
 
-![Coral-sewn: idle, wind-up, strike, cast, hurt, death](media/bestiary/reefgrafted.gif)
+![Coral-sewn: idle, wind-up, strike, cast](media/bestiary/reefgrafted.webp)
 
 *The orchard's gardeners, now coral.* The water round the reef (level 30).
 
@@ -1055,7 +1055,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Unwritten
 
-![Unwritten: idle, wind-up, strike, cast, hurt, death](media/bestiary/unwritten.gif)
+![Unwritten: idle, wind-up, strike, cast](media/bestiary/unwritten.webp)
 
 *An outline with nothing inside.* The Unmade Sea (level 84).
 
@@ -1076,7 +1076,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### The Leviathan's brood
 
-![The Leviathan's brood: idle, wind-up, strike, cast, hurt, death](media/bestiary/brood.gif)
+![The Leviathan's brood: idle, wind-up, strike, cast](media/bestiary/brood.webp)
 
 *Small serpents of unsung names.* The Unsung Water (level 74).
 
@@ -1097,7 +1097,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Hearth-sitter
 
-![Hearth-sitter: idle, wind-up, strike, cast, hurt, death](media/bestiary/hearthsitter.gif)
+![Hearth-sitter: idle, wind-up, strike, cast](media/bestiary/hearthsitter.webp)
 
 *Hearth-ash that sits where a family sat.* The Blank Parish.
 
@@ -1118,7 +1118,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Dusk-voice
 
-![Dusk-voice: idle, wind-up, strike, cast, hurt, death](media/bestiary/duskvoice.gif)
+![Dusk-voice: idle, wind-up, strike, cast](media/bestiary/duskvoice.webp)
 
 *A singer from before the Holding, still singing the dead out.* The Blank Parish.
 
@@ -1139,7 +1139,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Footing
 
-![Footing: idle, wind-up, strike, cast, hurt, death](media/bestiary/footing.gif)
+![Footing: idle, wind-up, strike, cast](media/bestiary/footing.webp)
 
 *The foundations of a house nobody named, walking.* The Blank Parish.
 
@@ -1160,7 +1160,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Windborne
 
-![Windborne: idle, wind-up, strike, cast, hurt, death](media/bestiary/ashwind.gif)
+![Windborne: idle, wind-up, strike, cast](media/bestiary/ashwind.webp)
 
 *The ash of the old Downs dead, given to the wind and never let settle.* The Scattering Ring.
 
@@ -1181,7 +1181,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Ring-stone
 
-![Ring-stone: idle, wind-up, strike, cast, hurt, death](media/bestiary/ringstone.gif)
+![Ring-stone: idle, wind-up, strike, cast](media/bestiary/ringstone.webp)
 
 *A stone of the hilltop ring, smooth, unmarked, walking.* The Scattering Ring.
 
@@ -1202,7 +1202,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Scatterer
 
-![Scatterer: idle, wind-up, strike, cast, hurt, death](media/bestiary/scatterer.gif)
+![Scatterer: idle, wind-up, strike, cast](media/bestiary/scatterer.webp)
 
 *Whoever threw the ash from the ring, still throwing.* The Scattering Ring.
 
@@ -1223,7 +1223,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Sill-watcher
 
-![Sill-watcher: idle, wind-up, strike, cast, hurt, death](media/bestiary/casement.gif)
+![Sill-watcher: idle, wind-up, strike, cast](media/bestiary/casement.webp)
 
 *A window of Vell, and whoever sat up at it.* Drowned Vell (level 22).
 
@@ -1246,7 +1246,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Mooring-wife
 
-![Mooring-wife: idle, wind-up, strike, cast, hurt, death](media/bestiary/mooringwife.gif)
+![Mooring-wife: idle, wind-up, strike, cast](media/bestiary/mooringwife.webp)
 
 *Held a rope until it held her.* The river country, under the sea (level 24).
 
@@ -1269,7 +1269,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Blotting-ray
 
-![Blotting-ray: idle, wind-up, strike, cast, hurt, death](media/bestiary/pageray.gif)
+![Blotting-ray: idle, wind-up, strike, cast](media/bestiary/pageray.webp)
 
 *Wet leaves of the register, stuck together and swimming.* The water over Quire (level 30).
 
@@ -1290,7 +1290,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### The Sitting
 
-![The Sitting: idle, wind-up, strike, cast, hurt, death](media/bestiary/sitter.gif)
+![The Sitting: idle, wind-up, strike, cast](media/bestiary/sitter.webp)
 
 *Someone of the Still, who kept still enough.* The still water behind the Still (level 40).
 
@@ -1314,7 +1314,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### The Lowing
 
-![The Lowing: idle, wind-up, strike, cast, hurt, death](media/bestiary/lowing.gif)
+![The Lowing: idle, wind-up, strike, cast](media/bestiary/lowing.webp)
 
 *One of the Low Sedge herd, still coming when called.* The Low Water, over Low Sedge (level 47).
 
@@ -1337,7 +1337,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Steeple-back
 
-![Steeple-back: idle, wind-up, strike, cast, hurt, death](media/bestiary/steepleback.gif)
+![Steeple-back: idle, wind-up, strike, cast](media/bestiary/steepleback.webp)
 
 *A crab in a drowned church’s spire.* The drowned steeples of the southern Bellwold (level 55).
 
@@ -1359,7 +1359,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### The Lull
 
-![The Lull: idle, wind-up, strike, cast, hurt, death](media/bestiary/lull.gif)
+![The Lull: idle, wind-up, strike, cast](media/bestiary/lull.webp)
 
 *A lullaby with nobody left to sing it to.* The Unsung Water (level 74).
 
@@ -1381,7 +1381,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 ### Not-yet
 
-![Not-yet: idle, wind-up, strike, cast, hurt, death](media/bestiary/notyet.gif)
+![Not-yet: idle, wind-up, strike, cast](media/bestiary/notyet.webp)
 
 *An animal nobody had finished thinking of.* The Unmade Sea (level 84).
 
@@ -1407,7 +1407,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 ### The Wick-mother
 
-![The Wick-mother: idle, wind-up, strike, cast, hurt, death](media/bestiary/wickmother.gif)
+![The Wick-mother: idle, wind-up, strike, cast](media/bestiary/wickmother.webp)
 
 *Mother Aubel, become what she cut.* Act I · The Oil Market.
 
@@ -1433,7 +1433,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 ### The Hour-Keeper
 
-![The Hour-Keeper: idle, wind-up, strike, cast, hurt, death](media/bestiary/hourkeeper.gif)
+![The Hour-Keeper: idle, wind-up, strike, cast](media/bestiary/hourkeeper.webp)
 
 *A Sentry welded to the great bell.* Act I · The Clock Tower.
 
@@ -1459,7 +1459,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 ### Choir Warden
 
-![Choir Warden: idle, wind-up, strike, cast, hurt, death](media/bestiary/warden.gif)
+![Choir Warden: idle, wind-up, strike, cast](media/bestiary/warden.webp)
 
 *Veiled cantor.* Act I · The Drowned Court.
 
@@ -1482,7 +1482,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 ### Vespera, the Veil
 
-![Vespera, the Veil: idle, wind-up, strike, cast, hurt, death](media/bestiary/vespera1.gif)
+![Vespera, the Veil: idle, wind-up, strike, cast](media/bestiary/vespera1.webp)
 
 *The Unmaking, veiled.* Act I · The Drowned Court.
 
@@ -1507,7 +1507,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 ### Hesk Fenn
 
-![Hesk Fenn: idle, wind-up, strike, cast, hurt, death](media/bestiary/hesk.gif)
+![Hesk Fenn: idle, wind-up, strike, cast](media/bestiary/hesk.webp)
 
 *The Kiln-mother, Odalys’s sister.* Act II · The Great Kiln.
 
@@ -1534,7 +1534,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 ### The Censor
 
-![The Censor: idle, wind-up, strike, cast, hurt, death](media/bestiary/censor.gif)
+![The Censor: idle, wind-up, strike, cast](media/bestiary/censor.webp)
 
 *A living blot of ink that erases.* Act II · The Stacks.
 
@@ -1560,7 +1560,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 ### The Concordance
 
-![The Concordance: idle, wind-up, strike, cast, hurt, death](media/bestiary/concordance.gif)
+![The Concordance: idle, wind-up, strike, cast](media/bestiary/concordance.webp)
 
 *Ottilie’s machine, to ring every name at once.* Act II · The Ever-Bell.
 
@@ -1586,7 +1586,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 ### The Overfed Kiln
 
-![The Overfed Kiln: idle, wind-up, strike, cast, hurt, death](media/bestiary/overfedkiln.gif)
+![The Overfed Kiln: idle, wind-up, strike, cast](media/bestiary/overfedkiln.webp)
 
 *A fire fed so many names it grew a shape.* Act III · The Kiln Island.
 
@@ -1612,7 +1612,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 ### The Register
 
-![The Register: idle, wind-up, strike, cast, hurt, death](media/bestiary/register.gif)
+![The Register: idle, wind-up, strike, cast](media/bestiary/register.webp)
 
 *What Ottilie Quaire became.* Act III · The Drowned Registry.
 
@@ -1638,7 +1638,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 ### The Overgraft
 
-![The Overgraft: idle, wind-up, strike, cast, hurt, death](media/bestiary/overgraft.gif)
+![The Overgraft: idle, wind-up, strike, cast](media/bestiary/overgraft.webp)
 
 *Every root in the orchard, knotted into one animal.* Act III · The Glass Reef.
 
@@ -1664,7 +1664,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 ### The Sentry Choir
 
-![The Sentry Choir: idle, wind-up, strike, cast, hurt, death](media/bestiary/sentrychoir.gif)
+![The Sentry Choir: idle, wind-up, strike, cast](media/bestiary/sentrychoir.webp)
 
 *Every Sentry in the sea, ringing over each other.* Act III · The Bell Shards.
 
@@ -1690,7 +1690,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 ### Hesk Fenn, slipping
 
-![Hesk Fenn, slipping: idle, wind-up, strike, cast, hurt, death](media/bestiary/hesk2.gif)
+![Hesk Fenn, slipping: idle, wind-up, strike, cast](media/bestiary/hesk2.webp)
 
 *The Kiln-mother, losing her name.* Act III · The Kiln Island.
 
@@ -1715,7 +1715,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 ### The three voices
 
-![The three voices: idle, wind-up, strike, cast, hurt, death](media/bestiary/voices.gif)
+![The three voices: idle, wind-up, strike, cast](media/bestiary/voices.webp)
 
 *Vespera’s choir-sisters, masks on long throats.* Act IV · The Drowned Choir.
 
@@ -1741,7 +1741,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 ### Vespera, the Choir
 
-![Vespera, the Choir: idle, wind-up, strike, cast, hurt, death](media/bestiary/vespera2.gif)
+![Vespera, the Choir: idle, wind-up, strike, cast](media/bestiary/vespera2.webp)
 
 *The Unmaking, fanned wide.* Act IV · The Drowned Choir.
 
@@ -1765,7 +1765,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 ### The Leviathan
 
-![The Leviathan: idle, wind-up, strike, cast, hurt, death](media/bestiary/leviathan.gif)
+![The Leviathan: idle, wind-up, strike, cast](media/bestiary/leviathan.webp)
 
 *A serpent of every unmade name.* Act IV · The Ink Sea.
 
@@ -1791,7 +1791,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 ### The Everkept
 
-![The Everkept: idle, wind-up, strike, cast, hurt, death](media/bestiary/everkept.gif)
+![The Everkept: idle, wind-up, strike, cast](media/bestiary/everkept.webp)
 
 *The weight itself.* Act IV · The Sea’s Edge.
 
@@ -1816,7 +1816,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 ### The First Name
 
-![The First Name: idle, wind-up, strike, cast, hurt, death](media/bestiary/firstname.gif)
+![The First Name: idle, wind-up, strike, cast](media/bestiary/firstname.webp)
 
 *The first thing ever sung, held ten thousand years.* Act IV · Under the Ink Sea.
 

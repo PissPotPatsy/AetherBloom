@@ -2,8 +2,14 @@
 // choose the ground, what grows on it and what is built along it, its seed lays them out, and the far country is
 // the game's own painting of what lies behind that spot, hung at the horizon in haze.
 
-import { Air, CAM, Ground, MAT, Mesh, P3, PointLight, RGB, VIEW_W, metre } from './gl';
+import { GROUND } from './ground';
+import { graftedTree } from './glass';
+import { Air, CAM, Ground, LitGL, MAT, Mesh, P3, PointLight, RGB, VIEW_W, metre, toPage } from './gl';
+import { HallFight, hallPlace } from './hall';
 import { C, Fig, mixc, mul } from './body';
+import { bell, deepPlace, landmark } from './landmarks';
+
+export { GROUND };
 
 export interface PlaceIn {
   terrain: string;
@@ -15,6 +21,15 @@ export interface PlaceIn {
   fog: number;
   /** After the Flood, low ground is under water. */
   act: number;
+  /** One of the two carved halls: that part of it. */
+  hall?: HallFight;
+  /** A room on a chapter's street, by the street's name: the map only knows the country over it. */
+  room?: string;
+  /** The morning after the Reading: no lamp lit, nobody home, and the river in the street. */
+  gone?: boolean;
+  /** On the floor of the Ink Sea; the Great Kiln, gone out. */
+  deep?: boolean;
+  cold?: boolean;
   /** Indoors: a hall, a tunnel. */
   indoor: boolean;
 }
@@ -28,10 +43,12 @@ export interface Place {
   lamps: Array<PointLight & { seed: number; hang?: number }>;
   /** Where the moon hangs (metres, on the far sheet), if it is up: the clouds near it are lit by it. */
   moon?: P3;
+  /** Where along itself the place is looked at (m), where it has no floor, and what moves in it (hall.ts). */
+  eye?: number;
+  gap?: P3;
+  live?: (g: LitGL, lights: PointLight[], t: number, hid: (px: number, py: number) => boolean) => void;
 }
 
-/** The kinds of ground (gl.ts FS_GROUND). */
-export const GROUND = { setts: 0, earth: 1, boards: 2, water: 3, drift: 4, flags: 5 } as const;
 
 function rng(seed: number): () => number {
   // (Kept in an array of its own: a hillside asks for a hundred thousand of these, and a loose number this big is rubbish each time.)
@@ -99,12 +116,59 @@ KITS.river = { ...KITS.marsh, grass: { n: 60, a: C.teal, b: C.sage, h: 0.55, ree
 KITS.glasscanal = { ground: { kind: 0, a: stone, b: stoneB, wet: 0.7 }, build: ['houses'] };
 KITS.shallows = { ...KITS.sea, build: ['posts', 'houses'] };
 KITS.island = KITS.shore;
+/** Under the streets after the Flood: over the ankles in it. */
+const DROWNED: Kit = { ...KITS.tunnel, ground: { ...KITS.tunnel.ground, wet: 1 } };
+
+/** A mass of leaves: uneven all round, dark underneath, and the light on its top. */
+function leaves(g: Fig, at: P3, size: number, k: number): void {
+  const c = mixc(C.teal, C.sage, k);
+  const lit = mul(mixc(c, C.gold, 0.12), 1.05);
+  const deep = mul(c, 0.32);
+  g.ball(at, [size, size * 0.62, size * 0.8], { c: (u, v) => mixc(lit, deep, Math.min(1, Math.max(0, v * 1.5 - 0.25 + 0.16 * Math.sin(u * 31 + k * 40)))), mat: MAT.leaf, seg: 6 }, undefined, (n) => {
+    const q = 1 + 0.2 * Math.sin(n[0] * 6 + k * 30) * Math.sin(n[1] * 7 + k * 17) + 0.14 * Math.sin(n[2] * 9 + n[0] * 5 + k * 50);
+    return [n[0] * q, n[1] * q, n[2] * q];
+  });
+}
+
+/** A tree: `h` high, leaning `b` by the top of it. */
+function plant(g: Fig, h: number, b: number, r: () => number): void {
+  const c = mixc(mul(C.brass, 0.5), C.slate, 0.4);
+  g.hang = 0;
+  g.give = 0.05;
+  g.tube([[0, -0.1, 0], [b * 0.2, h * 0.4, 0], [b, h, 0]], [0.2, 0.13, 0.04], { c, mat: MAT.wood, seg: 9 });
+  for (let j = 0; j < 9; j++) {
+    const v = 0.36 + r() * 0.55;
+    const q = r() * 6.28;
+    const L = (1.5 - v) * (0.9 + r());
+    const p: P3 = [b * v, h * v, 0];
+    const e: P3 = [p[0] + Math.cos(q) * L, p[1] + L * 0.55, Math.sin(q) * L * 0.7];
+    g.tube([p, [(p[0] + e[0]) / 2, (p[1] + e[1]) / 2 - 0.06, e[2] / 2], e], [0.05, 0.03, 0.01], { c, mat: MAT.wood, seg: 5 });
+    leaves(g, e, 0.44 + r() * 0.24, r());
+  }
+  // And the crown over them.
+  for (let j = 0; j < 3; j++) leaves(g, [b + (j - 1) * 0.45, h - 0.1 + 0.28 * (j % 2), (r() - 0.5) * 0.5], 0.5 + r() * 0.2, r());
+}
 
 /** Nothing tall may stand in front of anyone: things go behind the line they fight on. */
 const BACK = -3.1;
+/** Where the reeds stop and the river starts. */
+const BANK = -5.4;
+
+/** The rooms that are not what the cell they are in is: what each is built of. */
+const ROOM: Record<string, { terrain: string; landmark?: string }> = {
+  tower: { terrain: 'tower' }, clock: { terrain: 'tower' }, evertower: { terrain: 'tower' }, court: { terrain: 'cathedral' },
+  stacks: { terrain: 'stacks', landmark: 'stacks' }, registry: { terrain: 'stacks', landmark: 'stacks' }, lanternroom: { terrain: 'stacks', landmark: 'lanternroom' },
+  tollhouse: { terrain: 'stilts', landmark: 'tollhouse' }, cellars: { terrain: 'cellar' },
+};
 
 export function buildPlace(o: PlaceIn): Place {
-  const kit = o.indoor && !['cathedral', 'tower', 'stacks'].includes(o.terrain) ? KITS.tunnel : KITS[o.terrain] ?? KITS.street;
+  if (o.hall) return hallPlace(o.hall);
+  if (o.deep) return deepPlace(rng(7));
+  if (o.indoor) {
+    const inside = ROOM[o.room ?? ''] ?? (o.terrain === 'shallows' ? ROOM[o.landmark ?? ''] : undefined);
+    if (inside) o = { ...o, landmark: undefined, ...inside };
+  }
+  const kit = o.indoor && !['cathedral', 'tower', 'stacks'].includes(o.terrain) ? (o.act >= 3 ? DROWNED : KITS.tunnel) : KITS[o.terrain] ?? KITS.street;
   const r = rng(Math.floor(o.seed * 99991) + o.terrain.length * 37 + 5);
   const mesh = new Mesh();
   const lamps: Place['lamps'] = [];
@@ -119,9 +183,28 @@ export function buildPlace(o: PlaceIn): Place {
     air.fog = [0.035, 0.045, 0.08];
     air.fogK = 0.10;
   }
+  if (o.region === 'inksea' && !o.indoor) {
+    // The light that gets round the eclipse.
+    air.sun = mixc(base.sun, [0.62, 0.26, 0.13], 0.75);
+    air.amb = mixc(base.amb, [0.15, 0.075, 0.085], 0.7);
+    air.fog = [0.13, 0.05, 0.05];
+  }
   const dim = o.light === 'night' ? 1 : 0.8;
-  const winOn = o.light === 'day' ? 0 : 1;
-  const has = (k: Kit['build'][number]): boolean => kit.build.includes(k);
+  const winOn = o.light === 'day' || o.gone ? 0 : 1;
+  // The Lantern Room is a room of the Stacks with one lamp in it, and that is the one; the great things stand clear.
+  const bare: Partial<Record<string, string[]>> = { lanternroom: ['lamps'], stacks: ['lamps'], everbell: ['bells'], motherpane: ['glass'], shoal: ['boats'], still: ['boats'], greatkiln: ['kilns', 'boats'], cinder: ['stones'], parish: ['stones'] };
+  const named = (o.landmark && bare[o.landmark]) || [];
+  const has = (k: Kit['build'][number]): boolean => kit.build.includes(k) && !named.includes(k);
+
+  // Under Vell after the Flood: the tunnels are full to the roof, and the light comes down through the grates.
+  const drowned = kit === DROWNED && o.terrain !== 'cellar' && !o.landmark?.match(/hall|tollhouse/);
+  if (drowned) {
+    air.amb = [0.075, 0.12, 0.17];
+    air.fog = [0.03, 0.075, 0.11];
+    air.fogK = 0.13;
+    air.tint = [0.93, 1.01, 1.06];
+    for (const x of [-4.6, 0.6, 5.6]) lamps.push({ p: [x, 3.1, BACK - 0.4], r: 4.2, c: [0.55, 1.15, 1.35], seed: x + 9 });
+  }
 
   // The far country's sheet, at the horizon.
   const Z = -46;
@@ -138,8 +221,8 @@ export function buildPlace(o: PlaceIn): Place {
     mesh.tri(q[0], q[2], q[3]);
   }
 
-  // The moon, where its light comes from.
-  if (!o.indoor && o.light === 'night') {
+  // The moon, where its light comes from. (Over the Ink Sea it is behind a red eclipse: far.ts.)
+  if (!o.indoor && o.light === 'night' && o.region !== 'inksea') {
     const mz = -44;
     const mm = metre(mz);
     const p: P3 = [(250 + r() * 130 - 480) * mm, CAM.h + (CAM.hz - 58) * mm, mz];
@@ -161,11 +244,15 @@ export function buildPlace(o: PlaceIn): Place {
     }
   };
 
+  const tree = (g: Fig, h: number, b: number): void => plant(g, h, b, r);
   /** What the first hand put up, for the second to hang things on. */
   const homes: Home[] = [];
   const menhirs: Menhir[] = [];
   if (has('houses')) {
-    // A row of fronts across the back of the street, no two the same height, lit where someone is home.
+    // A row of fronts across the back of the street, no two the same height, lit where someone is home. Where the Flood
+    // has been they stand in it to the upper windows, some further down than others, and nobody is.
+    const sunk = o.terrain === 'shallows';
+    const down = (q: number): number => (sunk ? -1.25 - 1.15 * Math.abs(Math.sin(q * 3.7 + o.seed)) : 0);
     let x = -12.5;
     const z0 = BACK - 3.6;
     while (x < 13) {
@@ -173,17 +260,22 @@ export function buildPlace(o: PlaceIn): Place {
       const h = 2.5 + r() * 2.0;
       const d = 1.6;
       const z = z0 - r() * 0.9;
-      const g = at(x + w / 2, z - d / 2, 1, 1, 0, 0.082);
-      const wall = mul(mixc(mixc(stone, C.slate, r()), mixc(C.plum, C.brass, r()), 0.3), 0.55);
+      const dy = down(x);
+      const g = new Fig(mesh, lights, [x + w / 2, dy, z - d / 2], 1, 1, sunk ? 0.05 * Math.sin(x * 5.1) : 0, 0.082);
+      const wall = mul(mixc(mixc(stone, C.slate, r()), mixc(C.plum, C.brass, r()), 0.3), sunk ? 0.42 : 0.55);
       g.box([0, h / 2, 0], [w / 2, h / 2, d / 2], { c: wall, mat: MAT.stone, rim: 0 });
       // The roof: a pitched one with an overhang, or a stepped parapet.
       if (r() > 0.3) {
         const ry = h + w * 0.42;
         const roof = mixc(C.plum, C.slate, r() * 0.8);
         for (const s of [-1, 1]) g.strip([[s * (w / 2 + 0.16), h - 0.1, 0], [0, ry, 0]], d + 0.36, [0, 0, 1], { c: mul(roof, 0.95), mat: MAT.wood });
-        const t = [mesh.vert([x, h, z], [0, 0, 1], 0, 0, wall, 0, MAT.stone, 0.085, 1, 0), mesh.vert([x + w, h, z], [0, 0, 1], w, 0, wall, 0, MAT.stone, 0.085, 1, 0), mesh.vert([x + w / 2, ry, z], [0, 0, 1], w / 2, w * 0.42, wall, 0, MAT.stone, 0.085, 1, 0)];
+        const t = [[-w / 2, h, 0], [w / 2, h, w], [0, ry, w / 2]].map(([a, b, u]) => mesh.vert(g.out([a, b, d / 2]), [0, 0, 1], u, b - h, wall, 0, MAT.stone, 0.085, 1, 0));
         mesh.tri(t[0], t[1], t[2]);
-        if (r() > 0.4) g.box([w * 0.24, ry - 0.05, -0.2], [0.13, 0.4, 0.13], { c: wall, mat: MAT.stone });
+        if (r() > 0.4) {
+          // (Down to the slates, however steep they are.)
+          const foot = ry - w * 0.24 * 0.88 - 0.12;
+          g.box([w * 0.24, (ry + 0.38 + foot) / 2, -0.2], [0.13, (ry + 0.38 - foot) / 2, 0.13], { c: wall, mat: MAT.stone });
+        }
       }
       // Beams, a door, windows.
       const f = d / 2 + 0.012;
@@ -194,7 +286,7 @@ export function buildPlace(o: PlaceIn): Place {
       for (let fl = 0; fl < Math.floor(h / 1.35); fl++)
         for (const wx of [-w * 0.27, w * 0.27]) {
           if (fl === 0 && Math.abs(wx - dx) < 0.55) continue;
-          const on = winOn > 0 && r() > 0.58;
+          const on = winOn > 0 && r() > 0.58 && !sunk;
           const y = 0.95 + fl * 1.3;
           if (y > h - 0.4) continue;
           g.box([wx, y, f], [0.21, 0.29, 0.015], { c: on ? mul(mixc(C.gold, C.ember, r() * 0.5), 1.0) : [0.03, 0.04, 0.07], mat: on ? MAT.paper : MAT.glass, glow: on ? 0.75 : 0 });
@@ -220,7 +312,8 @@ export function buildPlace(o: PlaceIn): Place {
       if (i < 8 && r() > 0.3) g.rod([[0, h * 0.86, 0], [0.7, h * 0.6, 0], [1.5, h * 0.6, 0], [2.2, h * 0.86, 0]], 0.015, { c: C.brass, mat: MAT.cloth });
     }
   }
-  if (has('boats')) {
+  // (There is not a boat drawn up on every shore.)
+  if (has('boats') && (o.terrain === 'quay' || o.seed % 5 < 3)) {
     const g = at(-5.8 + r() * 2, BACK - 0.4, 1, 1, 0.2, 0.07);
     g.tube([[-1.5, 0.52, 0], [-1.1, 0.3, 0], [0, 0.22, 0], [1.1, 0.3, 0], [1.6, 0.6, 0]], [0.03, [0.22, 0.34], [0.26, 0.44], [0.2, 0.32], 0.03], { c: mul(C.brass, 0.62), mat: MAT.wood, seg: 14 });
     g.rod([[0.2, 0.3, 0], [0.26, 2.3, 0]], 0.03, { c: C.brass, mat: MAT.wood });
@@ -241,43 +334,28 @@ export function buildPlace(o: PlaceIn): Place {
       const x = -10 + i * 2.5 + (r() - 0.5) * 1.3;
       const z = BACK - 0.8 - r() * 4;
       const g = at(x, z, 1, 1, 0, 0.08);
-      g.hang = 0;
-      g.give = 0.05;
-      const h = 3.6 + r() * 2;
-      const c = mixc(mul(C.brass, 0.5), C.slate, 0.4);
-      const b = (r() - 0.5) * 0.8;
-      g.tube([[0, -0.1, 0], [b * 0.2, h * 0.4, 0], [b, h, 0]], [0.2, 0.13, 0.04], { c, mat: MAT.wood, seg: 9 });
-      for (let j = 0; j < 9; j++) {
-        const v = 0.36 + r() * 0.55;
-        const q = r() * 6.28;
-        const L = (1.5 - v) * (0.9 + r());
-        const p: P3 = [b * v, h * v, 0];
-        const e: P3 = [p[0] + Math.cos(q) * L, p[1] + L * 0.55, Math.sin(q) * L * 0.7];
-        g.tube([p, [(p[0] + e[0]) / 2, (p[1] + e[1]) / 2 - 0.06, e[2] / 2], e], [0.05, 0.03, 0.01], { c, mat: MAT.wood, seg: 5 });
-        g.ball(e, [0.42 + r() * 0.3, 0.26, 0.36], { c: mixc(C.teal, C.sage, r()), mat: MAT.leaf, seg: 8 }, () => r() > 0.35);
-      }
+      tree(g, 3.6 + r() * 2, (r() - 0.5) * 0.8);
     }
   }
   if (has('glass')) {
     for (let i = 0; i < 9; i++) {
       const x = -9.5 + i * 2.4 + (r() - 0.5) * 1.2;
       const z = BACK - 0.6 - r() * 3.6;
-      const g = at(x, z, 1, 1, r(), 0.07);
-      g.hang = 0;
-      g.give = 0.03;
-      const h = 1.8 + r() * 2.2;
-      const c = mixc(C.frost, C.lilac, r());
-      g.tube([[0, -0.1, 0], [0.05, h * 0.5, 0], [(r() - 0.5) * 0.5, h, 0]], [0.13, 0.08, 0.015], { c, mat: MAT.glass, seg: 6, glow: 0.07 });
-      for (let j = 0; j < 8; j++) {
-        const v = 0.35 + r() * 0.6;
-        const q = r() * 6.28;
-        const L = 0.4 + r() * 0.8;
-        g.tube([[0.05, h * v, 0], [Math.cos(q) * L, h * v + L * 0.6, Math.sin(q) * L]], [0.035, 0.006], { c, mat: MAT.glass, seg: 5, glow: 0.10 });
-        g.ball([Math.cos(q) * L, h * v + L * 0.6, Math.sin(q) * L], [0.07, 0.11, 0.07], { c: mul(mixc(C.rose, C.frost, r()), 1.2), mat: MAT.glass, seg: 5, glow: 0.35 });
-      }
+      // (Where the sea has come over the orchard they stand in it to the boughs, and lean.)
+      const deep = o.terrain === 'reef' ? 0.75 + 0.5 * Math.abs(Math.sin(i * 2.3 + o.seed)) : 0;
+      graftedTree(mesh, x, z, -deep, Math.floor(o.seed * 900) + i * 13, 2.7 + r() * 1.5, 15, o.light);
       if (i % 4 === 1) lamps.push({ p: [x, 1.6, z + 0.8], r: 2.4, c: [0.6, 0.7, 1.2], seed: r() * 9 });
     }
   }
+  /** A lamp let down from the roof. (Under the sea they are only the glass.) */
+  const hung = (x: number, z: number): void => {
+    const g = at(x, z);
+    g.hang = 6;
+    g.give = 0.5;
+    g.rod([[0, 6, 0], [0, 2.7, 0]], 0.01, { c: C.brass, mat: MAT.metal });
+    g.ball([0, 2.6, 0], [0.08, 0.12, 0.08], drowned ? { c: [0.05, 0.07, 0.11], mat: MAT.glass, seg: 8 } : { c: mul(C.gold, 2), mat: MAT.wax, glow: 2.2, seg: 8, rim: 0 });
+    if (!drowned) lamps.push({ p: [x, 2.5, z + 0.1], r: 3.2, c: [2.5, 1.5, 0.7], seed: r() * 9, hang: 1.75 });
+  };
   if (has('columns')) {
     for (let i = 0; i < 7; i++) {
       const x = -9.3 + i * 3.1;
@@ -286,22 +364,16 @@ export function buildPlace(o: PlaceIn): Place {
         const c = mixc(stone, C.lilac, 0.25);
         g.tube([[0, 0, 0], [0, 0.25, 0], [0, 0.32, 0], [0, 4.4, 0], [0, 5.2, 0]], [0.5, 0.46, 0.33, 0.29, 0.6], { c, mat: MAT.stone, seg: 14 });
       }
-      if (i % 2 === 1) {
-        const g = at(x - 1.5, BACK - 0.5);
-        g.hang = 6;
-        g.give = 0.5;
-        g.rod([[0, 6, 0], [0, 2.7, 0]], 0.01, { c: C.brass, mat: MAT.metal });
-        g.ball([0, 2.6, 0], [0.08, 0.12, 0.08], { c: mul(C.gold, 2), mat: MAT.wax, glow: 2.2, seg: 8, rim: 0 });
-        lamps.push({ p: [x - 1.5, 2.5, BACK - 0.4], r: 3.2, c: [2.5, 1.5, 0.7], seed: r() * 9, hang: 1.75 });
-      }
+      if (i % 2 === 1) hung(x - 1.5, BACK - 0.5);
     }
     const g = at(0, BACK - 7.5, 1, 1, 0, 0.1);
     g.box([0, 3, 0], [16, 3.4, 0.2], { c: mixc(stone, C.slate, 0.5), mat: MAT.stone });
   }
   if (has('shelves')) {
+    if (o.landmark !== 'lanternroom') for (const x of [-3.2, 3.6]) hung(x, BACK - 0.5);
     for (let i = 0; i < 7; i++) {
       const x = -9.6 + i * 3.2;
-      const g = at(x, BACK - 1.6 - (i % 2) * 1.2, 1, 1, 0, 0.07);
+      const g = at(x, BACK - 1.6 - (i % 2) * 1.2 - (o.landmark === 'lanternroom' ? 5 : 0), 1, 1, 0, 0.07);
       g.box([0, 2.3, -0.2], [1.4, 2.3, 0.1], { c: mul(C.brass, 0.35), mat: MAT.wood });
       for (let s = 0; s < 6; s++) {
         g.box([0, 0.2 + s * 0.78, 0], [1.4, 0.035, 0.26], { c: mul(C.brass, 0.6), mat: MAT.wood });
@@ -347,6 +419,7 @@ export function buildPlace(o: PlaceIn): Place {
     for (let i = 0; i < 16; i++) at(-10 + r() * 20, BACK - r() * 3, 1, 1, r() * 3).ball([0, 0.05, 0], [0.2 + r() * 0.3, 0.12 + r() * 0.2, 0.2 + r() * 0.2], { c: mixc(C.dust, C.brass, r() * 0.5), mat: MAT.stone, seg: 6 });
   }
 
+  if (o.landmark) landmark(o, mesh, lights, lamps, rng(Math.floor(o.seed * 3331) + 9));
   dress({ o, kit, mesh, lights, homes, menhirs, r: rng(Math.floor(o.seed * 77773) + o.terrain.length * 101 + 17) });
 
   if (kit.ground.kind === GROUND.water && !o.indoor) {
@@ -383,6 +456,8 @@ export function buildPlace(o: PlaceIn): Place {
       const z = 1.1 - v ** 1.35 * 15;
       const span = metre(z) * VIEW_W * 0.54;
       const x = (r() * 2 - 1) * span;
+      // Past the bank of the river there is the river.
+      if (o.terrain === 'river' && z < BANK + 0.35 * Math.sin(x * 0.8)) continue;
       // The trodden ground they fight on.
       const lane = z > -2.4 ? Math.min(1, Math.max(0.12, Math.abs(z + 0.4) / 2.1)) : 1;
       if (gr.back && z > -2.6 && r() < gr.back) continue;
@@ -392,7 +467,21 @@ export function buildPlace(o: PlaceIn): Place {
     if (!gr.back && gr.n > 40) for (let i = 0; i < 260; i++) put((r() * 2 - 1) * 5.6, 1.9 + r() * 1.3, 0.75);
   }
   lamps.push(...lights.map((l) => ({ ...l, seed: 1 })));
-  return { mesh, grass: blades.slice(0, nb), ground: { ...kit.ground, wet: Math.min(1, kit.ground.wet + o.rain * 0.45) }, air, lamps, moon };
+  return { mesh, grass: blades.slice(0, nb), ground: { ...kit.ground, wet: o.landmark === 'stacks' || o.gone ? 1 : Math.min(1, kit.ground.wet + o.rain * 0.45) }, air, lamps, moon, live: drowned ? underSea : undefined };
+}
+
+/** The sea in the tunnels: shafts of what light there is, leaning with the swell, and breath going up. */
+function underSea(g: LitGL, _lights: PointLight[], t: number): void {
+  for (const [i, x] of [-4.6, 0.6, 5.6].entries()) {
+    const p = toPage([x, 0, BACK - 0.6]);
+    const lean = 0.16 + 0.03 * Math.sin(t * 0.5 + i);
+    for (let k = -1; k < 2; k++) g.streak(p[0] + 26 * k + 30, 130, 260, 26, Math.PI / 2 - lean, mul(C.teal, 0.05 + 0.02 * Math.sin(t * 0.8 + i * 2 + k)));
+  }
+  for (let i = 0; i < 26; i++) {
+    const a = (i * 0.618) % 1;
+    const e = (t * (0.07 + 0.05 * a) + i * 0.37) % 1;
+    g.letter(40 + ((i * 97) % 880) + 8 * Math.sin(t * 1.3 + i), 300 - e * 270, 5 + 4 * a, 'o', mul(C.frost, 0.6 * Math.sin(Math.PI * e)));
+  }
 }
 
 // ---------------------------------------------------------------- what a place is for
@@ -426,7 +515,14 @@ interface Dress {
  */
 function dress(d: Dress): void {
   const { o, mesh, lights, homes, menhirs, r } = d;
-  const at = (x: number, z: number, yaw = 0, y = 0, gs = 0.075): Fig => new Fig(mesh, lights, [x, y, z], 1, 1, yaw, gs);
+  // Away from the houses, each place is laid out its own way round and a step to one side, so that one field is not
+  // the field before it.
+  const free = !homes.length && !o.indoor && o.terrain !== 'stones';
+  const f = free && r() < 0.5 ? -1 : 1;
+  const step = free ? (r() - 0.5) * 2.2 : 0;
+  const at = (x: number, z: number, yaw = 0, y = 0, gs = 0.075): Fig => new Fig(mesh, lights, [x * f + step, y, z], 1, f, yaw, gs);
+  const tree = (g: Fig, h: number, b: number): void => plant(g, h, b, r);
+  const some = (k: number): boolean => r() < k;
   const wood = mul(C.brass, 0.46);
   const pale = mul(mixc(C.brass, C.dust, 0.6), 0.62);
   const iron = mul(C.slate, 0.55);
@@ -637,6 +733,26 @@ function dress(d: Dress): void {
       c.rod([[-1.9, 1.95, 0.05], [1.9, 1.95, 0.05]], 0.03, { c: iron, mat: MAT.metal });
       return;
     }
+    if (o.terrain === 'cellar') {
+      // Under the Brine-Houses: the elders, each in a tank of green water with a brass lid, and a stool by it for feast days.
+      for (let i = 0; i < 6; i++) {
+        const x = -7.6 + i * 3.05 + (r() - 0.5) * 0.4;
+        const z = -5.4 - (i % 2) * 0.9;
+        const g = at(x, z, 0, 0, 0.08);
+        g.tube([[0, 0, 0], [0, 0.24, 0], [0, 0.3, 0]], [0.78, 0.76, 0.66], { c: mul(C.brass, 0.6), mat: MAT.metal, seg: 16 });
+        g.tube([[0, 0.3, 0], [0, 2.35, 0]], [0.64], { c: (_u, v) => mul(mixc(C.teal, C.sage, v), 0.42), mat: MAT.glass, seg: 18, glow: 0.2 }, false);
+        g.tube([[0, 2.72, 0], [0, 2.6, 0], [0, 2.45, 0], [0, 2.32, 0]], [0.1, 0.42, 0.7, 0.72], { c: mul(C.brass, 0.7), mat: MAT.metal, seg: 16 });
+        for (const y of [0.95, 1.65]) g.tube([[0, y, 0], [0, y + 0.05, 0]], [0.665], { c: mul(C.brass, 0.6), mat: MAT.metal, seg: 16 }, false);
+        // Whoever it is, seen through it: standing, with the head a little down.
+        const n = (r() - 0.5) * 0.12;
+        const c = mul(mixc(C.bone, C.teal, 0.45), 0.42);
+        g.tube([[0, 0.42, 0.655], [0, 1.0, 0.66], [n * 0.5, 1.55, 0.66], [n * 0.6, 1.66, 0.655]], [[0.26, 0.012], [0.22, 0.014], [0.2, 0.014], [0.07, 0.012]], { c, mat: MAT.skin, seg: 8, glow: 0.12 });
+        g.ball([n, 1.84, 0.66], [0.125, 0.155, 0.02], { c: mul(c, 1.25), mat: MAT.skin, seg: 7, glow: 0.14 });
+        if (i % 2) lights.push({ p: [x, 1.4, z + 1.1], r: 2.3, c: [0.35, 0.95, 0.8] });
+        else barrel(x + 1.35, z + 0.5, 0.5, pale);
+      }
+      return;
+    }
     // Under the streets: brick ribs, the oil lines and the wheels that shut them, and what comes through the roof.
     for (let i = 0; i < 6; i++) {
       const x = -7.75 + i * 3.1;
@@ -825,28 +941,37 @@ function dress(d: Dress): void {
         for (let i = 0; i < 4; i++) g.rod([[Math.cos(i * 0.785) * R, y + Math.sin(i * 0.785) * R, 0], [-Math.cos(i * 0.785) * R, y - Math.sin(i * 0.785) * R, 0]], R * 0.045, { c: mul(c, 0.85), mat: MAT.metal });
         g.tube([[0, y, -0.2], [0, y, 0.12]], [R * 0.14], { c: mul(c, 1.2), mat: MAT.metal, seg: 8 });
       };
-      const brass = mul(C.brass, 1.0);
-      wheel(-4.6, 2.5, -9.9, 1.35, 24, brass);
-      wheel(-2.75, 1.35, -9.8, 0.72, 14, mul(brass, 1.15));
-      wheel(4.6, 1.9, -9.9, 1.0, 18, brass);
-      wheel(6.1, 3.3, -9.8, 0.7, 13, mul(brass, 1.1));
-      // The dial, seen from the wrong side: glass, numerals, and the shadow of the hands.
-      const g = at(0.6, -10.25, 0, 0, 0.09);
-      const ring: P3[] = [];
-      for (let i = 0; i <= 28; i++) ring.push([Math.cos((i / 28) * 6.2832) * 1.55, 2.85 + Math.sin((i / 28) * 6.2832) * 1.55, 0.04]);
-      g.tube(ring, [0.09], { c: brass, mat: MAT.metal, seg: 6 }, false);
-      for (let i = 0; i < 12; i++) {
-        const q = (i / 12) * 6.2832;
-        const q2 = ((i + 1) / 12) * 6.2832;
-        for (const [a, b] of [[0.06, 0.78], [0.8, 1.46]]) {
-          const m0: P3 = [Math.cos((q + q2) / 2) * a, 2.85 + Math.sin((q + q2) / 2) * a, 0.02];
-          const m1: P3 = [Math.cos((q + q2) / 2) * b, 2.85 + Math.sin((q + q2) / 2) * b, 0.02];
-          g.strip([m0, m1], [a * 0.5, b * 0.5], [-Math.sin((q + q2) / 2), Math.cos((q + q2) / 2), 0], { c: mul(mixc(C.bone, C.frost, 0.5), 0.3 + 0.08 * (i % 2)), mat: MAT.glass, glow: 0.42 });
+      if (o.room === 'evertower') {
+        // Inside the Ever-Bell's tower: the lip of it, overhead, and slits of the night.
+        bell(at(0.2, -9.0, 0, 0, 0.12), 0, 3.05, 1.7, C.brass);
+        for (const x of [-7.4, -4.2, 4.6, 7.6]) {
+          at(x, -10.28, 0, 0, 0.09).box([0, 2.6, 0], [0.13, 0.85, 0.02], { c: mul(C.lilac, 0.5), mat: MAT.glass, glow: 0.5 });
+          at(x, -10.3, 0, 0, 0.09).box([0, 2.6, 0], [0.24, 1.0, 0.015], { c: mul(wall, 1.3), mat: MAT.stone });
         }
-        g.box([Math.cos(q) * 1.2, 2.85 + Math.sin(q) * 1.2, 0.05], [0.13, 0.022, 0.012], { c: [0.01, 0.012, 0.02], mat: MAT.metal, rim: 0 }, [Math.cos(q), Math.sin(q), 0], [-Math.sin(q), Math.cos(q), 0]);
+      } else {
+        const brass = mul(C.brass, 1.0);
+        wheel(-4.6, 2.5, -9.9, 1.35, 24, brass);
+        wheel(-2.75, 1.35, -9.8, 0.72, 14, mul(brass, 1.15));
+        wheel(4.6, 1.9, -9.9, 1.0, 18, brass);
+        wheel(6.1, 3.3, -9.8, 0.7, 13, mul(brass, 1.1));
+        // The dial, seen from the wrong side: glass, numerals, and the shadow of the hands.
+        const g = at(0.6, -10.25, 0, 0, 0.09);
+        const ring: P3[] = [];
+        for (let i = 0; i <= 28; i++) ring.push([Math.cos((i / 28) * 6.2832) * 1.55, 2.85 + Math.sin((i / 28) * 6.2832) * 1.55, 0.04]);
+        g.tube(ring, [0.09], { c: brass, mat: MAT.metal, seg: 6 }, false);
+        for (let i = 0; i < 12; i++) {
+          const q = (i / 12) * 6.2832;
+          const q2 = ((i + 1) / 12) * 6.2832;
+          for (const [a, b] of [[0.06, 0.78], [0.8, 1.46]]) {
+            const m0: P3 = [Math.cos((q + q2) / 2) * a, 2.85 + Math.sin((q + q2) / 2) * a, 0.02];
+            const m1: P3 = [Math.cos((q + q2) / 2) * b, 2.85 + Math.sin((q + q2) / 2) * b, 0.02];
+            g.strip([m0, m1], [a * 0.5, b * 0.5], [-Math.sin((q + q2) / 2), Math.cos((q + q2) / 2), 0], { c: mul(mixc(C.bone, C.frost, 0.5), 0.3 + 0.08 * (i % 2)), mat: MAT.glass, glow: 0.42 });
+          }
+          g.box([Math.cos(q) * 1.2, 2.85 + Math.sin(q) * 1.2, 0.05], [0.13, 0.022, 0.012], { c: [0.01, 0.012, 0.02], mat: MAT.metal, rim: 0 }, [Math.cos(q), Math.sin(q), 0], [-Math.sin(q), Math.cos(q), 0]);
+        }
+        g.rod([[0, 2.85, 0.06], [-0.55, 3.45, 0.06]], 0.045, { c: [0.01, 0.012, 0.02], mat: MAT.metal });
+        g.rod([[0, 2.85, 0.06], [0.15, 4.05, 0.06]], 0.03, { c: [0.01, 0.012, 0.02], mat: MAT.metal });
       }
-      g.rod([[0, 2.85, 0.06], [-0.55, 3.45, 0.06]], 0.045, { c: [0.01, 0.012, 0.02], mat: MAT.metal });
-      g.rod([[0, 2.85, 0.06], [0.15, 4.05, 0.06]], 0.03, { c: [0.01, 0.012, 0.02], mat: MAT.metal });
       // Beams across, bell-ropes down through them, a ladder to where the ringers stood.
       for (const [z, y] of [[-6.4, 3.75], [-8.6, 3.95]]) at(0, z, 0, 0, 0.085).box([0, y, 0], [12, 0.15, 0.13], { c: mul(wood, 0.9), mat: MAT.wood });
       for (const x of [-6.6, -1.4, 2.9, 7.2]) {
@@ -881,6 +1006,14 @@ function dress(d: Dress): void {
       trap(-6.9, BACK - 1.7);
       trap(7.2, BACK - 1.5);
       if (o.terrain === 'river') {
+        // The Lethe-Vell, going by.
+        const w = at(0, 0, 0, 0, 0.12);
+        for (let i = 0, z = BANK - 0.1; i < 13; i++) {
+          const d = 0.5 * 1.32 ** i;
+          const hw = metre(z - d) * VIEW_W * 0.62;
+          w.strip([[-hw, 0.014, z - d / 2], [-hw * 0.33, 0.014, z - d / 2], [hw * 0.33, 0.014, z - d / 2], [hw, 0.014, z - d / 2]], d * 1.02, [0, 0, 1], { c: mul(o.light === 'day' ? [0.3, 0.4, 0.48] : [0.17, 0.25, 0.38], 1 + 0.22 * Math.sin(i * 2.1)), mat: MAT.water, g: 1 + i * 0.3 });
+          z -= d;
+        }
         hull(0.4, -7.4, 1.5, -0.06, 0.1, 0, mul(C.brass, 0.42));
         at(1.55, -7.4).rod([[0, -0.2, 0], [0.24, 2.5, 0]], 0.03, { c: wood, mat: MAT.wood });
         for (let i = 0; i < 4; i++) withy(-7 + i * 4.4, -9 - r() * 3, 1.0 + r() * 0.5, i % 2 ? 2 : 0);
@@ -982,6 +1115,25 @@ function dress(d: Dress): void {
           g.ball([(r() - 0.5) * 0.05, y + w * 0.36, 0], [w, w * 0.4, w * 0.85], { c: mul(mixc(C.dust, C.bone, r() * 0.4), 0.6), mat: MAT.stone, seg: 6 });
           y += w * 0.66;
         }
+      }
+      if (o.landmark === 'parish') {
+        // The street of it: a row of house-feet, the hearths still in the back walls, and the dusk-stone at the end.
+        const stone = mul(mixc(C.dust, C.bone, 0.45), 0.72);
+        for (const [x, w, k] of [[-7.3, 3.0, 0], [-3.3, 2.5, 1], [0.9, 3.1, 2], [5.4, 2.6, 0]] as Array<[number, number, number]>) {
+          const z = BACK - 1.9 - k * 0.35;
+          drystone(x - w / 2, x - 0.45, z + 1.1, z + 1.1, 0.34 + k * 0.06, stone);
+          drystone(x + 0.45, x + w / 2, z + 1.1, z + 1.1, 0.44, stone);
+          drystone(x - w / 2, x - w / 2 + 0.02, z - 1.1, z + 1.1, 0.62, mul(stone, 0.8));
+          drystone(x + w / 2, x + w / 2 + 0.02, z - 1.1, z + 1.1, 0.55, mul(stone, 0.8));
+          drystone(x - w / 2, x + w / 2, z - 1.1, z - 1.1, 1.0 + k * 0.24, stone);
+          const g = at(x + w * 0.2, z - 0.75, 0);
+          for (const q of [-1, 1]) for (let j = 0; j < 4; j++) g.box([q * 0.42, 0.13 + j * 0.24, 0], [0.13, 0.115, 0.2], { c: mul(stone, 0.9 + r() * 0.4), mat: MAT.stone }, [1, (r() - 0.5) * 0.06, 0]);
+          g.box([0, 1.1, 0], [0.66, 0.11, 0.22], { c: mul(stone, 1.3), mat: MAT.stone });
+          g.box([0, 0.5, -0.12], [0.32, 0.5, 0.04], { c: [0.01, 0.01, 0.016], mat: MAT.stone });
+        }
+        const g = at(8.6, BACK - 1.6, 0);
+        g.tube([[0, -0.1, 0], [0.03, 1.1, 0], [0.1, 2.3, 0], [0.16, 2.9, 0]], [[0.62, 0.3], [0.58, 0.28], [0.42, 0.22], [0.12, 0.08]], { c: mul(stone, 0.95), mat: MAT.stone, seg: 11 });
+        g.ball([0.02, 1.25, 0.27], [0.13, 0.17, 0.05], { c: [0.01, 0.01, 0.016], mat: MAT.stone, seg: 9, rim: 0 });
       }
       if (blank) drystone(-9.5, -3.2, -9.4, -10.2, 0.5, mul(stoneB, 0.6));
       break;
@@ -1095,11 +1247,13 @@ function dress(d: Dress): void {
       break;
     }
     case 'stacks': {
-      const g = at(-3.3, BACK - 1.0, 0);
-      for (const s of [-1, 1]) g.rod([[s * 0.25 - 0.35, 0, 0.42], [s * 0.21 + 0.15, 4.4, -0.4]], 0.028, { c: mul(C.brass, 0.62), mat: MAT.wood });
-      for (let i = 1; i < 12; i++) {
-        const k = (i * 0.36) / 4.4;
-        g.rod([[-0.6 + 0.5 * k + 0.04 * k, i * 0.36, 0.42 - 0.82 * k], [-0.1 + 0.5 * k - 0.04 * k, i * 0.36, 0.42 - 0.82 * k]], 0.018, { c: mul(C.brass, 0.62), mat: MAT.wood, seg: 4 });
+      if (o.landmark !== 'lanternroom') {
+        const g = at(-3.3, BACK - 1.0, 0);
+        for (const s of [-1, 1]) g.rod([[s * 0.25 - 0.35, 0, 0.42], [s * 0.21 + 0.15, 4.4, -0.4]], 0.028, { c: mul(C.brass, 0.62), mat: MAT.wood });
+        for (let i = 1; i < 12; i++) {
+          const k = (i * 0.36) / 4.4;
+          g.rod([[-0.6 + 0.5 * k + 0.04 * k, i * 0.36, 0.42 - 0.82 * k], [-0.1 + 0.5 * k - 0.04 * k, i * 0.36, 0.42 - 0.82 * k]], 0.018, { c: mul(C.brass, 0.62), mat: MAT.wood, seg: 4 });
+        }
       }
       for (const [x, z, n] of [[4.9, -3.5, 6], [-6.9, -3.6, 4], [0.9, -3.9, 3]]) {
         const p = at(x, z, 0, 0, 0.065);
@@ -1129,7 +1283,7 @@ function dress(d: Dress): void {
       break;
     }
     case 'belltower':
-      belfry(at(2.0, -15, 0, 0, 0.14), 5.2, 1.5);
+      if (o.landmark !== 'everbell') belfry(at(2.0, -15, 0, 0, 0.14), 5.2, 1.5);
       belfry(at(-9.0, -18, 0, 0, 0.16), 5.6, 1.7);
       belfry(at(12.4, -21, 0, 0, 0.18), 5.6, 1.8);
       belfry(at(-5.4, -27, 0, 0, 0.21), 5.6, 1.9);
@@ -1138,22 +1292,39 @@ function dress(d: Dress): void {
       break;
     case 'fields': {
       fence(-10, 10.5, -7.6, -8.6, 0.95, pale);
-      // Ricks, with their thatch on, and the field's one resident.
-      for (const [x, z, s] of [[-7.4, -11, 1.3], [-4.6, -12.6, 1.15], [9.1, -11.6, 1.35]]) {
+      // Ricks, with their thatch on, and the field's one resident. Not every field has every one of them.
+      const ricks = some(0.6);
+      const kept = some(0.55);
+      if (ricks) for (const [x, z, s] of [[-7.4, -11, 1.3], [-4.6, -12.6, 1.15], [9.1, -11.6, 1.35]]) {
+        if (some(0.2)) continue;
         const g = at(x, z, 0, 0, 0.1);
         g.tube([[0, s * 1.75, 0], [0, s * 1.25, 0], [0, s * 0.98, 0], [0, s * 0.9, 0], [0, s * 0.4, 0], [0, 0, 0]], [0.05, s * 0.55, s * 0.92, s * 0.78, s * 0.8, s * 0.72], { c: (u, v) => mul(mixc(C.gold, C.brass, 0.5 + 0.3 * Math.sin(u * 50)), v < 0.42 ? 0.42 : 0.5), mat: MAT.leaf, seg: 14 });
         g.rod([[0, s * 1.7, 0], [0, s * 2.0, 0]], 0.03, { c: wood, mat: MAT.wood });
       }
-      const g = at(1.4, -10.6, 0.1, 0, 0.09);
-      const rag = mul(mixc(C.plum, C.slate, 0.5), 0.6);
-      g.rod([[0, 0, 0], [0.04, 1.75, 0]], 0.04, { c: wood, mat: MAT.wood });
-      g.rod([[-0.72, 1.24, 0], [0.74, 1.32, 0]], 0.03, { c: wood, mat: MAT.wood });
-      g.tube([[0.03, 1.42, 0], [0.03, 1.2, 0], [0.02, 0.85, 0], [0, 0.6, 0]], [[0.08, 0.06], [0.24, 0.1], [0.23, 0.11], [0.3, 0.13]], { c: rag, mat: MAT.cloth, seg: 11, fold: 0.15, folds: 5 }, false);
-      for (const s of [-1, 1]) g.strip([[s * 0.2, 1.3, 0], [s * 0.45, 1.24, 0.02], [s * 0.7, 1.12, 0]], [0.2, 0.22, 0.3], [0, 1, 0], { c: rag, mat: MAT.cloth });
-      g.ball([0.05, 1.62, 0], [0.13, 0.16, 0.13], { c: mul(C.bone, 0.45), mat: MAT.cloth, seg: 7 });
-      g.tube([[0.05, 1.96, 0], [0.05, 1.76, 0], [0.05, 1.73, 0]], [0.06, 0.13, 0.27], { c: mul(C.brass, 0.42), mat: MAT.leaf, seg: 10 });
+      if (kept) {
+        const g = at(1.4, -10.6, 0.1, 0, 0.09);
+        const rag = mul(mixc(C.plum, C.slate, 0.5), 0.6);
+        g.rod([[0, 0, 0], [0.04, 1.75, 0]], 0.04, { c: wood, mat: MAT.wood });
+        g.rod([[-0.72, 1.24, 0], [0.74, 1.32, 0]], 0.03, { c: wood, mat: MAT.wood });
+        g.tube([[0.03, 1.42, 0], [0.03, 1.2, 0], [0.02, 0.85, 0], [0, 0.6, 0]], [[0.08, 0.06], [0.24, 0.1], [0.23, 0.11], [0.3, 0.13]], { c: rag, mat: MAT.cloth, seg: 11, fold: 0.15, folds: 5 }, false);
+        for (const s of [-1, 1]) g.strip([[s * 0.2, 1.3, 0], [s * 0.45, 1.24, 0.02], [s * 0.7, 1.12, 0]], [0.2, 0.22, 0.3], [0, 1, 0], { c: rag, mat: MAT.cloth });
+        g.ball([0.05, 1.62, 0], [0.13, 0.16, 0.13], { c: mul(C.bone, 0.45), mat: MAT.cloth, seg: 7 });
+        g.tube([[0.05, 1.96, 0], [0.05, 1.76, 0], [0.05, 1.73, 0]], [0.06, 0.13, 0.27], { c: mul(C.brass, 0.42), mat: MAT.leaf, seg: 10 });
+      }
+      if (!ricks || some(0.3)) tree(at(-6.2 - r() * 2, -9.6 - r() * 2, 0, 0, 0.09), 4.2 + r() * 1.2, (r() - 0.5) * 0.7);
+      if (!kept) {
+        // A plough, left at the end of its furrow, and the furrows.
+        const g = at(0.9, -6.6, 0.25);
+        g.tube([[-1.5, 0.36, 0], [-0.5, 0.42, 0], [0.7, 0.46, 0]], [0.05, 0.06, 0.045], { c: wood, mat: MAT.wood, seg: 7 });
+        for (const q of [-1, 1]) g.rod([[-0.35, 0.4, q * 0.05], [-1.0, 0.7, q * 0.2], [-1.75, 0.98, q * 0.27]], 0.032, { c: wood, mat: MAT.wood });
+        g.strip([[-0.3, 0.38, 0.04], [0.05, 0.14, 0.1], [0.42, 0.02, 0.05]], [0.2, 0.26, 0.05], [0.3, 0.9, 0.3], { c: iron, mat: MAT.metal });
+        const p: P3[] = [];
+        for (let i = 0; i <= 12; i++) p.push([0.72 + Math.cos((i / 12) * 6.283) * 0.24, 0.26 + Math.sin((i / 12) * 6.283) * 0.24, 0.08]);
+        g.tube(p, [0.026], { c: wood, mat: MAT.wood, seg: 5 }, false);
+        for (let i = 0; i < 3; i++) g.rod([p[i * 2], p[i * 2 + 6]], 0.016, { c: wood, mat: MAT.wood, seg: 4 });
+      }
       // Sheaves left standing.
-      for (let i = 0; i < 7; i++) {
+      if (some(0.6)) for (let i = 0; i < 7; i++) {
         const q = at(-9 + i * 2.9 + r(), -9 - r() * 2.4, 0, 0, 0.085);
         q.tube([[0, 0, 0], [0, 0.36, 0], [0, 0.78, 0]], [0.22, 0.09, 0.24], { c: mul(mixc(C.gold, C.brass, 0.4), 0.5), mat: MAT.leaf, seg: 9 });
       }
@@ -1169,6 +1340,17 @@ function dress(d: Dress): void {
         g.rod([[-2.2, 0.36, 0], [-2.42 - r() * 0.12, 0.36 + Math.sin(q) * (0.4 + r() * 0.3), Math.cos(q) * 0.5]], 0.04, { c: bark, mat: MAT.wood, seg: 4 });
       }
       for (const [f, L] of [[0.9, 0.7], [2.0, 0.55]]) g.tube([[f, 0.4, 0], [f + 0.15, 0.4 + L * 0.7, 0.1], [f + 0.4, 0.4 + L, 0.2]], [0.06, 0.04, 0.012], { c: bark, mat: MAT.wood, seg: 5 });
+      if (some(0.45)) pile(3.2, -6.6, 11, 1.7, bark);
+      else if (some(0.55)) {
+        // A charcoal-burner's hut: poles and turf, and nobody in it.
+        const q = at(2.6, -9.2, 0, 0, 0.085);
+        for (let i = 0; i < 13; i++) {
+          const w = (i / 13) * 6.283;
+          q.rod([[Math.cos(w) * 1.25, 0, Math.sin(w) * 0.9], [Math.cos(w) * -0.12, 2.35 + r() * 0.3, Math.sin(w) * -0.1]], 0.05, { c: bark, mat: MAT.wood, seg: 5 });
+        }
+        q.tube([[0, 2.0, 0], [0, 1.2, 0], [0, 0, 0]], [[0.12, 0.1], [0.62, 0.46], [1.2, 0.86]], { c: mul(mixc(C.sage, C.brass, 0.5), 0.34), mat: MAT.earth, seg: 13 });
+        q.strip([[0.05, 1.25, 0.66], [0, 0.02, 0.9]], [0.1, 0.62], [1, 0, 0], { c: [0.012, 0.012, 0.02], mat: MAT.wood, rim: 0 });
+      }
       // Fern and bramble, thickest where the light gets in.
       for (let i = 0; i < 17; i++) {
         const q = at(-9.6 + i * 1.2 + r() * 0.7, BACK - 0.8 - r() * 4.6);
@@ -1216,22 +1398,52 @@ function dress(d: Dress): void {
     case 'shore':
     case 'island': {
       const downs = o.region === 'downs';
-      // Nets on their poles.
-      const g = at(0.1, BACK - 1.3);
-      for (const x of [-1.7, 0, 1.7]) g.rod([[x, 0, 0], [x + 0.05, 1.7, 0]], 0.032, { c: wood, mat: MAT.wood });
-      for (let i = 0; i < 9; i++) {
-        const x = -1.65 + i * 0.41;
-        g.rod([[x, 1.62 - 0.14 * Math.sin(((x + 1.7) % 1.7) / 1.7 * Math.PI), 0.02], [x + 0.2, 1.0, 0.05], [x + 0.05, 0.42 + r() * 0.15, 0.03]], 0.008, { c: pale, mat: MAT.cloth, seg: 3 });
-        g.rod([[x + 0.36, 1.62 - 0.14 * Math.sin(((x + 2.06) % 1.7) / 1.7 * Math.PI), 0.02], [x + 0.16, 1.0, 0.05], [x + 0.3, 0.42 + r() * 0.15, 0.03]], 0.008, { c: pale, mat: MAT.cloth, seg: 3 });
+      // (A named place has its own thing standing here: landmarks.ts.)
+      const great = o.landmark === 'greatkiln' || o.landmark === 'still' || o.landmark === 'shoal';
+      const kind = r();
+      if (great) void 0;
+      else if (o.terrain === 'shore' || kind < 0.3) {
+        // Nets on their poles.
+        const g = at(0.1, BACK - 1.3);
+        for (const x of [-1.7, 0, 1.7]) g.rod([[x, 0, 0], [x + 0.05, 1.7, 0]], 0.032, { c: wood, mat: MAT.wood });
+        for (let i = 0; i < 9; i++) {
+          const x = -1.65 + i * 0.41;
+          g.rod([[x, 1.62 - 0.14 * Math.sin(((x + 1.7) % 1.7) / 1.7 * Math.PI), 0.02], [x + 0.2, 1.0, 0.05], [x + 0.05, 0.42 + r() * 0.15, 0.03]], 0.008, { c: pale, mat: MAT.cloth, seg: 3 });
+          g.rod([[x + 0.36, 1.62 - 0.14 * Math.sin(((x + 2.06) % 1.7) / 1.7 * Math.PI), 0.02], [x + 0.16, 1.0, 0.05], [x + 0.3, 0.42 + r() * 0.15, 0.03]], 0.008, { c: pale, mat: MAT.cloth, seg: 3 });
+        }
+        g.rod([-1.7, -1.13, -0.57, 0, 0.57, 1.13, 1.7].map((x) => [x, 1.62 - 0.14 * Math.sin((((x + 1.7) % 1.7) / 1.7) * Math.PI), 0.02] as P3), 0.014, { c: pale, mat: MAT.cloth, seg: 4 });
+      } else if (kind < 0.62) {
+        // The top of somebody's hill: the hearth of the house that was on it, and the corner it stood in.
+        const g = at(0.9, -7.6, 0.12, 0, 0.09);
+        g.box([0, 1.0, 0], [0.62, 1.05, 0.36], { c: mul(stoneB, 0.62), mat: MAT.stone });
+        g.box([0, 2.7, -0.04], [0.32, 0.75, 0.26], { c: mul(stoneB, 0.56), mat: MAT.stone });
+        g.box([0, 3.48, -0.04], [0.39, 0.06, 0.33], { c: mul(stoneB, 0.7), mat: MAT.stone });
+        g.box([0, 0.42, 0.355], [0.36, 0.42, 0.02], { c: [0.012, 0.012, 0.02], mat: MAT.stone, rim: 0 });
+        g.box([0, 0.9, 0.4], [0.5, 0.06, 0.08], { c: wood, mat: MAT.wood });
+        drystone(-3.4, 0.2, -8.2, -8.0, 1.0, mul(stoneB, 0.6));
+        drystone(-3.5, -3.6, -8.1, -6.4, 0.7, mul(stoneB, 0.6));
+        for (let i = 0; i < 6; i++) at(-2.6 + r() * 5, -6.6 - r(), r()).box([0, 0.08, 0], [0.18 + r() * 0.14, 0.09, 0.13], { c: mul(stoneB, 0.5 + r() * 0.2), mat: MAT.stone });
+      } else {
+        // Bare rock, coming up through the turf, and one tree that had the sense to grow on it.
+        for (const [x, z, k] of [[-0.4, -9.4, 1.5], [1.7, -10.4, 1.15], [-2.3, -10.2, 0.95], [6.3, -11.5, 1.3]]) {
+          const c = mul(mixc(C.dust, C.slate, 0.3 + r() * 0.4), 0.7);
+          const q = r() * 6;
+          at(x, z, 0, -0.15, 0.09).ball([0, k * 0.35, 0], [k * 1.15, k * 0.95, k * 0.8], { c: (_u, v) => mul(c, 1.25 - 0.8 * v), mat: MAT.stone, seg: 7 }, undefined, (n) => {
+            const w = 0.86 + 0.2 * Math.sin(n[0] * 4.3 + q) * Math.sin(n[1] * 5.1 + q * 2) + 0.12 * Math.sin(n[2] * 7 + q);
+            return [n[0] * w, n[1] * w, n[2] * w];
+          });
+        }
+        tree(at(-0.9, -9.0, 0, 0.7, 0.09), 2.6 + r() * 0.6, 1.3);
       }
-      g.rod([-1.7, -1.13, -0.57, 0, 0.57, 1.13, 1.7].map((x) => [x, 1.62 - 0.14 * Math.sin((((x + 1.7) % 1.7) / 1.7) * Math.PI), 0.02] as P3), 0.014, { c: pale, mat: MAT.cloth, seg: 4 });
-      // A wreck's ribs, further down the tideline.
-      const w = at(7.9, -8.6, 0.25, 0, 0.09);
-      w.tube([[-2.4, 0.1, 0], [0, 0.02, 0], [2.6, 0.3, 0]], [0.12, 0.14, 0.09], { c: wood, mat: MAT.wood, seg: 7 });
-      for (let i = 0; i < 8; i++) {
-        const x = -2 + i * 0.56;
-        const h = (1.15 - Math.abs(i - 3.5) * 0.12) * (r() < 0.25 ? 0.5 : 1);
-        for (const s of [-1, 1]) w.tube([[x, 0.05, 0], [x, h * 0.35, s * 0.55], [x + 0.03, h, s * 0.62]], [0.065, 0.055, 0.03], { c: wood, mat: MAT.wood, seg: 5 });
+      if (!great && some(0.5)) {
+        // A wreck's ribs, further down the tideline.
+        const w = at(7.9, -8.6, 0.25, 0, 0.09);
+        w.tube([[-2.4, 0.1, 0], [0, 0.02, 0], [2.6, 0.3, 0]], [0.12, 0.14, 0.09], { c: wood, mat: MAT.wood, seg: 7 });
+        for (let i = 0; i < 8; i++) {
+          const x = -2 + i * 0.56;
+          const h = (1.15 - Math.abs(i - 3.5) * 0.12) * (r() < 0.25 ? 0.5 : 1);
+          for (const s of [-1, 1]) w.tube([[x, 0.05, 0], [x, h * 0.35, s * 0.55], [x + 0.03, h, s * 0.62]], [0.065, 0.055, 0.03], { c: wood, mat: MAT.wood, seg: 5 });
+        }
       }
       for (let i = 0; i < 6; i++) {
         const q = at(-8.6 + i * 3.1 + r(), BACK - 0.7 - r() * 3.4, r() * 3);
@@ -1262,7 +1474,18 @@ function dress(d: Dress): void {
       sandbar(-7.8, -14.5, 2.5, 26, mul(mixc(C.brass, C.dust, 0.6), 0.45));
       if (flood) {
         // What the water came over: a ridge, a chimney, the top of somebody's elm.
-        drownedRoof(1.0, -11.5, 2.3, -0.25, true, 0.12);
+        if (some(0.6)) drownedRoof(1.0, -11.5, 2.3, -0.25, some(0.6), 0.12);
+        else {
+          // A church, as far as it still goes up.
+          const q = at(0.9, -12.5, 0.2, -0.3, 0.1);
+          q.box([0, 0.75, 0], [0.55, 0.95, 0.5], { c: mul(wall, 0.9), mat: MAT.stone });
+          q.box([0, 1.72, 0], [0.64, 0.06, 0.6], { c: mul(wall, 1.15), mat: MAT.stone });
+          q.box([0, 1.2, 0.5], [0.15, 0.24, 0.02], { c: [0.015, 0.02, 0.035], mat: MAT.glass });
+          q.tube([[0, 3.3, 0], [0, 1.78, 0]], [0.03, 0.82], { c: mul(C.plum, 0.5), mat: MAT.wood, seg: 4 });
+          q.rod([[0, 3.25, 0], [0, 3.62, 0]], 0.022, { c: iron, mat: MAT.metal });
+          q.rod([[-0.13, 3.5, 0], [0.13, 3.5, 0]], 0.02, { c: iron, mat: MAT.metal });
+          drownedRoof(2.7, -12.7, 1.5, 0.1, false, -0.05);
+        }
         const g = at(8.8, -11, 0, 0, 0.1);
         g.tube([[0, -0.3, 0], [0.1, 0.7, 0], [0.28, 1.5, 0]], [0.13, 0.09, 0.03], { c: wood, mat: MAT.wood, seg: 6 });
         for (let i = 0; i < 8; i++) {

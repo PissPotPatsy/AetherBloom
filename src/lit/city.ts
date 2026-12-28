@@ -2,12 +2,13 @@
 // it is built, house by house, on a slab of land with the river cut through it, and looked down on. Every district is
 // where the map has always had it, and has its own thing standing in it. The numbers are metres, on the table.
 
+import { atOnce, type Steps } from './shelf';
 import type { MapNode } from '../art';
 import type { Model } from './index';
 import { LitGL, MAT, Mesh, P3, PointLight, RGB, groundAt, toPage } from './gl';
 import { C, Fig, mixc, mul } from './body';
 import { TAU, frac, hoop, lerp, rnd, smooth, snug } from './cast3';
-import { GROUND } from './place';
+import { GROUND } from './ground';
 
 const { sin, cos, max, min, abs, hypot, atan2, sqrt, round, floor, PI } = Math;
 
@@ -68,7 +69,7 @@ interface City {
   smoke: P3[];
 }
 
-function build(nodes: MapNode[], paths: Array<[number, number]>): City {
+function* build(nodes: MapNode[], paths: Array<[number, number]>): Steps<City> {
   const m = new Mesh();
   const none: PointLight[] = [];
   const lamps: City['lamps'] = [];
@@ -93,6 +94,7 @@ function build(nodes: MapNode[], paths: Array<[number, number]>): City {
     m.tri(q0, q2, q3);
   };
 
+  yield;
   // ---------------------------------------------------------------- the land, with the water cut out of it
 
   // Each way goes to a crossing of its own, straight over it, and on. (x: where on the page it crosses.)
@@ -134,10 +136,11 @@ function build(nodes: MapNode[], paths: Array<[number, number]>): City {
       const c = mul(mixc(mixc(stone, C.teal, 0.22 * rnd(floor(px / 40), floor(py / 40))), mixc(C.dust, C.bone, 0.3), 0.75 * worn), (0.42 + 0.16 * rnd(px, py)) * (1 + 0.5 * worn) * (f < 9 ? 1.35 : 1));
       return m.vert([g[0], y, g[2]], [-sx / l, 1 / l, -sz / l], g[0], g[2], c, 0, MAT.stone, 0.062, 1, 0.1);
     };
-    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) F[j * (nx + 1) + i] = shore(PAGE.x0 + i * S, PAGE.y0 + j * S);
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, i > nx && j % 12 === 11 ? yield : 0) F[j * (nx + 1) + i] = shore(PAGE.x0 + i * S, PAGE.y0 + j * S);
     const wall = mul(mixc(C.slate, C.dust, 0.5), 0.8);
     for (let j = 0; j < ny; j++)
       for (let i = 0; i < nx; i++) {
+        if (!i && j % 6 === 5) yield;
         const o = [j * (nx + 1) + i, j * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i];
         const v = o.map((k) => F[k]);
         if (v[0] <= 0 && v[1] <= 0 && v[2] <= 0 && v[3] <= 0) continue;
@@ -175,6 +178,7 @@ function build(nodes: MapNode[], paths: Array<[number, number]>): City {
       }
   }
 
+  yield;
   // ---------------------------------------------------------------- houses
 
   /** One house: walls, a pitched roof with eaves, a chimney, and whatever windows look our way. */
@@ -352,6 +356,7 @@ function build(nodes: MapNode[], paths: Array<[number, number]>): City {
     lamp(P(0.5, -half * 0.95, y(0.5) + 0.04), 0.08, on);
   }
 
+  yield;
   // ---------------------------------------------------------------- the Ferry Steps
 
   {
@@ -383,6 +388,7 @@ function build(nodes: MapNode[], paths: Array<[number, number]>): City {
     for (let i = 0; i < 3; i++) for (const e of [-1, 1]) st.rod([[-0.2 + i * 0.19, -0.03, 0.07 * e], [-0.2 + i * 0.19, 0.11, 0.07 * e]], 0.009, { c: mul(C.brass, 0.6), mat: MAT.wood, seg: 4 });
   }
 
+  yield;
   // ---------------------------------------------------------------- Lampwrights' Row
 
   {
@@ -407,6 +413,7 @@ function build(nodes: MapNode[], paths: Array<[number, number]>): City {
     for (let i = 0; i < 6; i++) if (row[0] - 48 + i * 19 > 4) lamp(spot(row[0] - 48 + i * 19, row[1] + 7), 0.27, on, 1.5);
   }
 
+  yield;
   // ---------------------------------------------------------------- the Oil Market
 
   {
@@ -436,6 +443,7 @@ function build(nodes: MapNode[], paths: Array<[number, number]>): City {
     for (const [dx, dy] of [[-12, -2], [16, -1]]) lamp(spot(oil[0] + dx, oil[1] + dy), 0.19, on, 1.4);
   }
 
+  yield;
   // ---------------------------------------------------------------- the Clock Tower
 
   {
@@ -468,6 +476,7 @@ function build(nodes: MapNode[], paths: Array<[number, number]>): City {
     for (const e of [-15, 15]) lamp(spot(clock[0] + e, clock[1] + 7), 0.17, on, 1.3);
   }
 
+  yield;
   // ---------------------------------------------------------------- the Court of Names
 
   {
@@ -522,6 +531,7 @@ function build(nodes: MapNode[], paths: Array<[number, number]>): City {
     }
   }
 
+  yield;
   // ---------------------------------------------------------------- the old wall, along the north
 
   {
@@ -710,15 +720,17 @@ function live(g: LitGL, lights: PointLight[], f: { t: number; wind: number; rain
 export function cityModel(f: { t: number; wind: number; rain: number; nodes: MapNode[]; paths: Array<[number, number]> }): Model {
   // (The prologue's city has no roads cut in it; with every street lit the map would else be handed that one.)
   const key = `vell:${f.nodes.map((n) => n.state).join(',')}:${f.paths.join(';')}`;
+  const steps = function* (): Steps<City> {
+    const city = yield* build(f.nodes, f.paths);
+    SMOKE.set(key, city.smoke);
+    return city;
+  };
   return {
     key,
     hz: HZ,
     h: EYE,
-    build: () => {
-      const city = build(f.nodes, f.paths);
-      SMOKE.set(key, city.smoke);
-      return city;
-    },
+    build: () => atOnce(steps()),
+    steps,
     live: (g, lights) => live(g, lights, f, key),
     air: { sunDir: [-0.5, 0.62, 0.4], sun: [1.55, 1.78, 2.45], amb: [0.17, 0.2, 0.35], fog: [0.07, 0.1, 0.2], fogK: 0.035, matteK: 1, tint: [1, 1, 1.02] },
     ground: { kind: GROUND.water, a: [0.1, 0.15, 0.24], b: [0.2, 0.3, 0.4], wet: 1 },

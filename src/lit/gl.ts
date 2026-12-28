@@ -6,6 +6,7 @@
 // pool of readable ground, and what stands outside it is only its edge.
 
 import { GLYPHS } from '../font';
+import { BustPass } from './bustpass';
 
 export const VIEW_W = 960;
 /** How much of the page the scene has: the top 38 rows in battle, 47 on a street. The camera's eye line moves with it. */
@@ -161,21 +162,23 @@ layout(location=1) in vec3 aNor;
 layout(location=2) in vec2 aUv;
 layout(location=3) in vec4 aCol;  // rgb, emissive
 layout(location=4) in vec4 aMat;  // material, glyph size (m), presence 0..1, rim
-uniform mat4 uSun;
+uniform mat4 uSun; uniform float uDrop;
 out vec3 vP; out vec3 vN; out vec2 vUv; out vec4 vCol; flat out vec4 vMat; out vec4 vS;
 ${PROJ}
 ${SWAY}
-void main(){ vec3 p=swayed(aPos,aMat.z); vP=p; vN=aNor; vUv=aUv; vCol=aCol; vMat=aMat; vS=uSun*vec4(p,1.); vCl=cloudShade(p.xz); gl_Position=project(p); }
+void main(){ vec3 p=swayed(aPos,aMat.z); p.y-=uDrop; vP=p; vN=aNor; vUv=aUv; vCol=aCol; vMat=aMat; vS=uSun*vec4(p,1.); vCl=cloudShade(p.xz); gl_Position=project(p); }
 `;
 
 const LIGHTING = `
 uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uAmb; uniform vec3 uFog; uniform float uFogK;
 uniform vec4 uL[10]; uniform vec4 uLC[10]; uniform int uLN;
-uniform sampler2DShadow uShadow;
+uniform sampler2DShadow uShadow; uniform vec3 uShK; // one dot of it, how many looks (4, 1, or 0: no shadows), and how much slack
 float shade(vec4 s, float nl){
+  if(uShK.y<.5) return 1.;
   vec3 q = s.xyz*.5+.5; if(q.x<0.||q.x>1.||q.y<0.||q.y>1.||q.z>1.) return 1.;
-  float b = .0016+.003*(1.-nl); float r=0.;
-  for(int i=0;i<4;i++){ vec2 o = vec2(float(i&1)-.5, float(i>>1)-.5)*1.4/1536.; r += texture(uShadow, vec3(q.xy+o, q.z-b)); }
+  float b = (.0016+.003*(1.-nl))*uShK.z; float r=0.;
+  if(uShK.y<2.) return texture(uShadow, vec3(q.xy, q.z-b));
+  for(int i=0;i<4;i++){ vec2 o = vec2(float(i&1)-.5, float(i>>1)-.5)*1.4*uShK.x; r += texture(uShadow, vec3(q.xy+o, q.z-b)); }
   return r*.25;
 }
 vec3 lightAt(vec3 P, vec3 N, float wrap, vec4 s){
@@ -184,12 +187,15 @@ vec3 lightAt(vec3 P, vec3 N, float wrap, vec4 s){
   // A cloud crossing the moon crosses the ground too.
   float cl = CLOUDED(P.xz);
   vec3 L = uAmb*(.55+.45*N.y) + uSunCol*d*cl*shade(s,max(nl,0.));
+  vec3 Q = vec3(0.);
   for(int i=0;i<uLN;i++){
     vec3 v = uL[i].xyz-P; float r=length(v); v/=max(r,.001);
     float a = 1./(1.+ r*r/(uL[i].w*uL[i].w)); a *= a;
-    L += uLC[i].rgb*a*clamp((dot(N,v)+.35)/1.35,0.,1.);
+    Q += uLC[i].rgb*a*clamp((dot(N,v)+.35)/1.35,0.,1.);
   }
-  return L;
+  // Whoever stands at somebody's lantern is lit by it, not burnt out by it.
+  float q = max(Q.r,max(Q.g,Q.b));
+  return L + Q/(1.+max(0.,q-.8)*.75);
 }
 `;
 
@@ -214,15 +220,19 @@ ${SKY}
 in float vCl;
 ${LIGHTING}
 ${GLYPH}
-uniform float uT; uniform sampler2D uMatte; uniform float uFlipF; uniform float uMatteK; uniform float uFlatK;
+uniform float uT; uniform sampler2D uMatte; uniform float uFlipF; uniform float uMatteK; uniform float uFlatK; uniform float uLift;
 void main(){
+#ifndef WHOLE
   if(uFlipF>.5 && vP.y<0.01) discard;
+#endif
   float mat=vMat.x;
   vec2 cell = vUv/vec2(vMat.y*.667, vMat.y);
   vec2 gx=dFdx(cell), gy=dFdy(cell);
   vec2 id=floor(cell);
   // Something fading out of the world loses its letters one at a time.
+#ifndef WHOLE
   if(vMat.z<1. && hash(id+7.)>vMat.z) discard;
+#endif
   vec3 N=normalize(vN);
   vec3 E=normalize(vec3(uCamXF,uCamH,uCamD)-vP);
   vec3 alb=vCol.rgb;
@@ -266,7 +276,7 @@ void main(){
     vec2 cc=vUv*vec2(240.,70.5); float g=glyphAt(cc,dFdx(cc),dFdy(cc),5.,clamp(sqrt(l)*1.05*sqrt(dot(L,vec3(.35))),0.,.999));
     // Pale skies and white walls stay under the lamps: they are paper, not light.
     vec3 mm=m/(1.+.9*l*l);
-    c=mm*(L*uFlatK*(g*1.5+.22)+uMatteK*(g*.45+.16)) + m*warm*(g*1.0+.6);
+    c=mm*(L*uFlatK*(g*1.5+.22)+uMatteK*(g*.45+.16))*mix(uLift,1.,smoothstep(.02,.16,l)) + m*warm*(g*1.0+.6);
     c=mix(c,cl*(g*.8+.55),ca);
     o=vec4(c,1.); return;
   }
@@ -306,10 +316,12 @@ ${SKY}
 ${LIGHTING}
 ${GLYPH}
 uniform float uT; uniform float uCamD; uniform float uKind; uniform float uWet; uniform vec3 uGA; uniform vec3 uGB;
-uniform sampler2D uRefl; uniform float uCamXG; uniform float uCamHG; uniform vec2 uRes; uniform float uRain; uniform vec4 uRip[8];
+uniform sampler2D uRefl; uniform float uCamXG; uniform float uCamHG; uniform vec2 uRes; uniform float uRain; uniform vec4 uRip[8]; uniform vec3 uGap; uniform float uHold;
 #define vn cn
 float fbm(vec2 p){ return vn(p)*.55+vn(p*2.1+3.)*.3+vn(p*4.3+9.)*.15; }
 void main(){
+  // Where there is no floor: between two places along it, and past a far edge.
+  if((vP.x>uGap.x&&vP.x<uGap.y)||vP.z<uGap.z) discard;
   vec2 q=vP.xz; vec3 N=vec3(0,1,0); vec3 alb=uGA; float mat=12.; vec2 guv=q; float gap=1.;
   float gs=.062; float rough=fbm(q*.7);
   if(uKind<.5){ // paving: long worn setts, each with its own lean and its own letters
@@ -349,6 +361,8 @@ void main(){
   vec3 L=lightAt(vP,N,.05,vS);
   float wet=0.;
   if(uKind>2.5&&uKind<3.5) wet=.85; else if(uWet>0.){ float p=fbm(q*vec2(.55,.8)+11.); wet=smoothstep(.60-.24*uWet,.66-.16*uWet,p)*min(1.,.35+uWet); }
+  // (Where nothing is seen in it, a puddle is only a darker stone.)
+  if(uHold<.5&&(uKind<2.5||uKind>3.5)) wet*=.22;
   // Rings: rain on standing water, and footfalls.
   float ring=0.; vec2 rn=vec2(0.);
   if(uRain>0.&&wet>.05){ vec2 rc=q*1.6; vec2 ri=floor(rc), rf=fract(rc)-.5; float ph=fract(uT*.9+hash(ri)); vec2 rr=rf-(vec2(hash(ri+3.+floor(uT*.9+hash(ri))),hash(ri+6.))-.5)*.5;
@@ -365,7 +379,8 @@ void main(){
     vec2 d=vec2(N.x*.075+rn.x*.02,(N.z*.085+rn.y*.03)); d.x+=(hash(floor(cell))-.5)*.004;
     // Standing water draws a light out into a long broken streak, longer the further off it is.
     float len=(open?.030:.014); vec4 r4=vec4(0.);
-    for(int i=0;i<5;i++){ float s=float(i)-1.5; vec2 o2=suv+d+vec2(d.x*.35*s,len*s); r4+=texture(uRefl,vec2(o2.x,min(o2.y,.995)))*(i==1||i==2?.27:.153); }
+    if(uHold<.5) r4=vec4(uFog*.07,0.);
+    else for(int i=0;i<5;i++){ float s=float(i)-1.5; vec2 o2=suv+d+vec2(d.x*.35*s,len*s); r4+=texture(uRefl,vec2(o2.x,min(o2.y,.995)))*(i==1||i==2?.27:.153); }
     vec3 V=normalize(vec3(uCamXG,uCamHG,uCamD)-vP); float fr=.42+.58*pow(1.-clamp(dot(N,V),0.,1.),4.);
     // Where nothing stands over it the water holds the open sky, and the clouds go by underfoot.
     vec3 Rd=reflect(-V,normalize(vec3(N.x*.6,1.,N.z*.6))); float cv=uSky.x>0.&&r4.a<.98?cloudAt(skyPt(vec3(Rd.x,max(Rd.y,.05),Rd.z))):0.;
@@ -423,9 +438,9 @@ void main(){
 `;
 
 const VS_SHADOW = COMMON + `
-layout(location=0) in vec3 aPos; layout(location=4) in vec4 aMat; uniform mat4 uSun;
+layout(location=0) in vec3 aPos; layout(location=4) in vec4 aMat; uniform mat4 uSun; uniform float uDrop;
 ${SWAY}
-void main(){ gl_Position=uSun*vec4(swayed(aPos,aMat.z),1.); }
+void main(){ vec3 p=swayed(aPos,aMat.z); p.y-=uDrop; gl_Position=uSun*vec4(p,1.); }
 `;
 const FS_SHADOW = COMMON + `void main(){}`;
 
@@ -486,10 +501,22 @@ export type RGB = [number, number, number];
 export type P3 = [number, number, number];
 
 export class Mesh {
-  v = new Float32Array(STRIDE * 40000);
-  i = new Uint32Array(180000);
+  v: Float32Array;
+  i: Uint32Array;
+  constructor(corners = 40000, points = 180000) {
+    this.v = new Float32Array(STRIDE * corners);
+    this.i = new Uint32Array(points);
+  }
   nv = 0;
   ni = 0;
+  /** Where the graphics chip keeps it, once it has been handed over; the arrays here are let go then. */
+  pack: Pack | null = null;
+  /** Whoever built it wants the arrays again. */
+  keep = false;
+  /** Handed over, and since let go there too: it has to be built again. */
+  get gone(): boolean {
+    return !!this.pack && !this.pack.live && !this.v.length;
+  }
   reset(): void {
     this.nv = 0;
     this.ni = 0;
@@ -528,6 +555,143 @@ export class Mesh {
     this.i[this.ni++] = c;
   }
 }
+
+/**
+ * A place as the graphics chip keeps it. Its triangles are laid out in slices along the street, near ones first, so that
+ * only what the page (or the light, or the wet ground) can see is asked for.
+ */
+interface Pack {
+  live: boolean;
+  a: WebGLVertexArrayObject;
+  v: WebGLBuffer;
+  i: WebGLBuffer;
+  bytes: number;
+  /** For each slice: where it starts and how many corners it has, and the box round it (low x, y, z, high x, y, z). */
+  n: number;
+  at: Uint32Array;
+  box: Float32Array;
+  /** From this slice on: skies and far sheets, drawn when everything is up. */
+  back: number;
+  /** Some of it is half gone out of the world, and has dots missing. */
+  thin: boolean;
+  /** More corners than two bytes can number. */
+  wide: boolean;
+  grass: Float32Array;
+  sown: { step: number; n: number; wrap: number; from: Uint32Array; far: number[]; b: WebGLBuffer; a: WebGLVertexArrayObject } | null;
+}
+
+/** How a place is cut up: how far off the front of each layer is, and how long its slices are (short things, long things, the rest). */
+const LAYERS = [-1.1, -2.2, -3.4, -5, -8, -13, -22];
+const CUTS = 64;
+function cut(m: Mesh): { i: Uint32Array; n: number; at: Uint32Array; box: Float32Array; back: number; thin: boolean } {
+  const { v, i: ix, nv, ni } = m;
+  let lo = 1e9;
+  let hi = -1e9;
+  let thin = false;
+  for (let k = 0, o = 0; k < nv; k++, o += STRIDE) {
+    if (v[o] < lo) lo = v[o];
+    if (v[o] > hi) hi = v[o];
+    if (v[o + 14] < 1) thin = true;
+  }
+  // (Things a street doesn't have, a sky a mile wide, are left out of the measuring.)
+  lo = Math.max(lo, -40);
+  hi = Math.min(hi, 260);
+  const step = Math.max(2.5, (hi - lo) / CUTS);
+  const L = LAYERS.length + 1;
+  const DEPTHS = 4;
+  // layer, long or short, place along, depth inside the layer; and at the very end what is behind everything.
+  const BINS = L * 3 * CUTS * DEPTHS;
+  const many = new Uint32Array(BINS + 2);
+  const nt = Math.floor(ni / 3);
+  const bin = new Uint32Array(nt);
+  for (let t = 0; t < nt; t++) {
+    const a = ix[t * 3] * STRIDE;
+    const b = ix[t * 3 + 1] * STRIDE;
+    const c = ix[t * 3 + 2] * STRIDE;
+    const mat = v[a + 12];
+    let k = BINS;
+    if (!((mat > 9.5 && mat < 10.5) || mat > 15.5 || (v[a + 11] > 1.2 && v[a + 2] < -30))) {
+      const x0 = Math.min(v[a], v[b], v[c]);
+      const x1 = Math.max(v[a], v[b], v[c]);
+      const z = Math.max(v[a + 2], v[b + 2], v[c + 2]);
+      let l = 0;
+      while (l < L - 1 && z < LAYERS[l]) l++;
+      const near = l ? LAYERS[l - 1] : 1;
+      const deep = l < L - 1 ? near - LAYERS[l] : 30;
+      const d = Math.max(0, Math.min(DEPTHS - 1, Math.floor(((near - z) / deep) * DEPTHS)));
+      const w = x1 - x0;
+      const size = w <= step ? 0 : w <= step * 4 ? 1 : 2;
+      const c1 = size === 2 ? 0 : Math.max(0, Math.min(CUTS - 1, Math.floor(((x0 + x1) / 2 - lo) / (size ? step * 4 : step))));
+      k = (((l * 3 + size) * CUTS) + c1) * DEPTHS + d;
+    }
+    bin[t] = k;
+    many[k + 1]++;
+  }
+  for (let k = 0; k <= BINS; k++) many[k + 1] += many[k];
+  const out = new Uint32Array(nt * 3);
+  const next = many.slice();
+  for (let t = 0; t < nt; t++) {
+    const o = next[bin[t]]++ * 3;
+    out[o] = ix[t * 3];
+    out[o + 1] = ix[t * 3 + 1];
+    out[o + 2] = ix[t * 3 + 2];
+  }
+  const at: number[] = [];
+  const box: number[] = [];
+  let back = 0;
+  for (let k = 0; k <= BINS; k += DEPTHS) {
+    const from = many[k];
+    const to = many[Math.min(BINS + 1, k + DEPTHS)];
+    if (k === BINS) back = at.length / 2;
+    if (to === from) continue;
+    let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
+    for (let q = from * 3; q < to * 3; q++) {
+      const o = out[q] * STRIDE;
+      // What hangs swings: give it the room to.
+      const g = v[o + 14] > 2 ? v[o + 14] - 2 : 0;
+      const x = v[o], y = v[o + 1], z = v[o + 2];
+      if (x - g * 0.6 < x0) x0 = x - g * 0.6;
+      if (x + g * 0.6 > x1) x1 = x + g * 0.6;
+      if (y < y0) y0 = y;
+      if (y + g * 0.2 > y1) y1 = y + g * 0.2;
+      if (z - g * 0.1 < z0) z0 = z - g * 0.1;
+      if (z + g * 0.1 > z1) z1 = z + g * 0.1;
+    }
+    at.push(from * 3, (to - from) * 3);
+    box.push(x0, y0, z0, x1, y1, z1);
+  }
+  return { i: out, n: at.length / 2, at: new Uint32Array(at), box: new Float32Array(box), back, thin };
+}
+
+/**
+ * How much is asked of the machine. The first is everything; each after it asks less, and is still a lit scene: a smaller
+ * page first (its letters are coarser), then thinner grass, softer shadows from a smaller sheet, a rougher sight of
+ * things in the wet, fewer lamps, and at the very last no shadows but the dark itself.
+ */
+export interface Step {
+  /** How many dots across. */
+  w: number;
+  /** How much of the grass. */
+  grass: number;
+  /** The light's own picture: dots across (0 none), and how many looks at it for each dot of the page. */
+  shade: number;
+  looks: number;
+  /** What the wet ground sees: a dot of it for so many of the page's (0 none). */
+  wet: number;
+  lamps: number;
+  /** How wide the glow spreads: how many times it is halved. */
+  glow: number;
+  /** Colours kept in half the room. */
+  small?: boolean;
+}
+export const STEPS: Step[] = [
+  { w: 1920, grass: 1, shade: 1536, looks: 4, wet: 2, lamps: 10, glow: 5 },
+  { w: 1280, grass: 0.6, shade: 1536, looks: 4, wet: 2, lamps: 10, glow: 5 },
+  { w: 960, grass: 0.35, shade: 1024, looks: 4, wet: 2, lamps: 10, glow: 5 },
+  { w: 800, grass: 0.22, shade: 768, looks: 1, wet: 3, lamps: 7, glow: 4, small: true },
+  { w: 640, grass: 0.1, shade: 512, looks: 1, wet: 4, lamps: 5, glow: 4, small: true },
+  { w: 560, grass: 0, shade: 0, looks: 0, wet: 0, lamps: 4, glow: 3, small: true },
+];
 
 export interface PointLight {
   p: P3;
@@ -574,6 +738,12 @@ export interface FrameIn {
   wrap?: number;
   /** How far the sky's light falls on a painted street. */
   flatK?: number;
+  /** How far the darkest inks of a painted street are brought up. */
+  lift?: number;
+  /** No floor between these two x's, nor further off than this z: a place that hangs over the dark. */
+  gap?: P3;
+  /** A street or a room, where people talk: the heads beside their words are drawn over it. */
+  heads?: boolean;
 }
 
 function m4mul(a: Float32Array, b: Float32Array): Float32Array {
@@ -610,13 +780,12 @@ export class LitGL {
   private dynV!: WebGLBuffer;
   private dynI!: WebGLBuffer;
   private dynA!: WebGLVertexArrayObject;
-  private setV!: WebGLBuffer;
-  private setI!: WebGLBuffer;
-  private setA!: WebGLVertexArrayObject;
-  private setN = 0;
+  private set: Pack | null = null;
+  /** What the chip holds, the one longest unused first, and how much of it there may be: two or three places on a phone, a dozen on a desk. */
+  private readonly packs = new Set<Pack>();
+  private readonly room = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4 ? 24e6 : 72e6;
   private groundA!: WebGLVertexArrayObject;
-  private grassA!: WebGLVertexArrayObject;
-  private grassB!: WebGLBuffer;
+  private bladeB!: WebGLBuffer;
   private cellA!: WebGLVertexArrayObject;
   private cellB!: WebGLBuffer;
   private emptyA!: WebGLVertexArrayObject;
@@ -626,25 +795,42 @@ export class LitGL {
   private refl!: Target;
   private w = 0;
   private h = 0;
-  /** 0 everything, 1 a smaller page and thinner grass, 2 smaller again and no grass in the puddles. */
+  /** Which of STEPS is being drawn: 0 everything, and less from there. */
   tier = 0;
+  private get step(): Step {
+    return STEPS[this.tier];
+  }
+  private shadeW = 0;
+  private looks = 0;
   private vh = 0;
+  private heads!: BustPass;
   /** This frame's people and things. */
   readonly dyn = new Mesh();
+  /** The painting hung behind a street this frame: the last thing drawn, where nothing stands in front of it. */
+  readonly sheet = new Mesh(8, 12);
+  private sheetA!: WebGLVertexArrayObject;
+  private sheetV!: WebGLBuffer;
+  private sheetI!: WebGLBuffer;
+  /** How far the whole place has gone down (a room in rising water). */
+  drop = 0;
   /** Loose letters this frame: x, y, size, turn, r, g, b, glyph. */
   private cells = new Float32Array(12 * 9000);
   private nc = 0;
 
-  constructor() {
+  constructor(tier = 0) {
+    this.tier = tier;
     this.canvas = document.createElement('canvas');
     this.canvas.id = 'lit';
     const gl = this.canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
     // (Half floats are all the page is kept in, and some phones can draw to those and no more.)
-    this.ok = !!gl && !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+    const full = !!gl && !!gl.getExtension('EXT_color_buffer_float');
+    this.ok = full || !!gl?.getExtension('EXT_color_buffer_half_float');
+    this.smallOk = full;
     if (!gl || !this.ok) return;
     gl.getExtension('OES_texture_float_linear');
     this.gl = gl;
     this.prog.main = this.make(VS, FS);
+    this.prog.whole = this.make(VS, FS.replace('precision', '#define WHOLE\nprecision'));
     this.prog.ground = this.make(VS, FS_GROUND);
     this.prog.grass = this.make(VS_GRASS, FS_GRASS);
     this.prog.shadow = this.make(VS_SHADOW, FS_SHADOW);
@@ -679,6 +865,7 @@ export class LitGL {
       s ^= s << 5;
       grain[i] = s & 255;
     }
+    this.heads = new BustPass(gl, (v, f) => this.make(v, f), this.atlasTex, this.rampTex, this.atl);
     this.noiseTex = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, this.noiseTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 256, 256, 0, gl.RED, gl.UNSIGNED_BYTE, grain);
@@ -686,30 +873,19 @@ export class LitGL {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     // Buffers.
     [this.dynA, this.dynV, this.dynI] = this.meshArray();
-    [this.setA, this.setV, this.setI] = this.meshArray();
+    [this.sheetA, this.sheetV, this.sheetI] = this.meshArray();
     const floor = new Mesh();
     const up: P3 = [0, 1, 0];
-    const q = ([[-60, 0, 11.5], [60, 0, 11.5], [60, 0, -70], [-60, 0, -70]] as P3[]).map((p) => floor.vert(p, up, p[0], p[2], [1, 1, 1], 0, 5, 0.06, 1, 0));
+    const q = ([[-400, 0, 11.5], [400, 0, 11.5], [400, 0, -70], [-400, 0, -70]] as P3[]).map((p) => floor.vert(p, up, p[0], p[2], [1, 1, 1], 0, 5, 0.06, 1, 0));
     floor.tri(q[0], q[1], q[2]);
     floor.tri(q[0], q[2], q[3]);
     const [ga, gv, gi] = this.meshArray();
     this.groundA = ga;
     this.fill(gv, gi, floor, gl.STATIC_DRAW);
-    this.grassA = gl.createVertexArray()!;
-    gl.bindVertexArray(this.grassA);
     const blade = new Float32Array([-1, 0, 1, 0, -1, 0.35, 1, 0.35, -0.8, 0.68, 0.8, 0.68, -0.6, 0.86, 0.6, 0.86, -0.2, 1, 0.2, 1]);
-    const bb = gl.createBuffer()!;
-    gl.bindBuffer(gl.ARRAY_BUFFER, bb);
+    this.bladeB = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.bladeB);
     gl.bufferData(gl.ARRAY_BUFFER, blade, gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    this.grassB = gl.createBuffer()!;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.grassB);
-    for (const [l, off] of [[1, 0], [2, 16]]) {
-      gl.enableVertexAttribArray(l);
-      gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 32, off);
-      gl.vertexAttribDivisor(l, 1);
-    }
     this.cellA = gl.createVertexArray()!;
     gl.bindVertexArray(this.cellA);
     this.cellB = gl.createBuffer()!;
@@ -723,7 +899,6 @@ export class LitGL {
     // The moon's own view.
     this.shadowT = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, this.shadowT);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, 1536, 1536, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
     for (const [k, v] of [
       [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
       [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
@@ -737,6 +912,7 @@ export class LitGL {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowF);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.shadowT, 0);
     gl.drawBuffers([gl.NONE]);
+    this.shadeSheet();
     this.resize(1920);
   }
 
@@ -769,9 +945,19 @@ export class LitGL {
     return t;
   }
 
-  private target(w: number, h: number, depth: boolean): Target {
+  /** The light's picture, at the size this step has it. */
+  private shadeSheet(): void {
     const gl = this.gl;
-    const t = this.tex(w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, null);
+    const w = this.step.shade || 4;
+    if (w === this.shadeW) return;
+    this.shadeW = w;
+    gl.bindTexture(gl.TEXTURE_2D, this.shadowT);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, w, w, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+  }
+
+  private target(w: number, h: number, depth: boolean, small = false): Target {
+    const gl = this.gl;
+    const t = small ? this.tex(w, h, gl.R11F_G11F_B10F, gl.RGB, gl.HALF_FLOAT, null) : this.tex(w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, null);
     const f = gl.createFramebuffer()!;
     gl.bindFramebuffer(gl.FRAMEBUFFER, f);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
@@ -785,15 +971,18 @@ export class LitGL {
     return { t, f, w, h, d };
   }
 
-  /** The page is drawn at the size it is shown, between a phone's 1280 and a desk's 1920 across. */
+  /** The page is drawn at the size it is shown, and no bigger than this step has it. */
   resize(px: number): void {
     if (this.vh !== VIEW.h) {
       this.vh = VIEW.h;
       this.w = 0;
     }
-    const w = Math.max(960, Math.min([1920, 1280, 960][this.tier], Math.round(px / 2) * 2));
-    if (w === this.w || !this.gl) return;
+    const st = this.step;
+    const w = Math.min(st.w, Math.max(960, Math.round(px / 2) * 2));
+    if ((w === this.w && this.sized === this.tier) || !this.gl) return;
     this.w = w;
+    this.sized = this.tier;
+    this.shadeSheet();
     this.h = Math.round((w * VIEW.h) / VIEW_W);
     this.canvas.width = w;
     this.canvas.height = this.h;
@@ -803,16 +992,20 @@ export class LitGL {
       gl.deleteFramebuffer(r.f);
       gl.deleteRenderbuffer(r.d);
     }
-    this.rt = [this.target(w, this.h, true)];
+    const small = !!st.small && this.smallOk;
+    this.rt = [this.target(w, this.h, true, small)];
     let bw = w;
     let bh = this.h;
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < st.glow; i++) {
       bw = Math.max(4, bw >> 1);
       bh = Math.max(4, bh >> 1);
-      this.rt.push(this.target(bw, bh, false));
+      this.rt.push(this.target(bw, bh, false, small));
     }
-    this.refl = this.target(w >> 1, this.h >> 1, true);
+    this.refl = st.wet ? this.target(Math.floor(w / st.wet), Math.floor(this.h / st.wet), true) : this.target(4, 4, true);
   }
+  private sized = -1;
+  /** Whether it can draw to colours kept in half the room. */
+  private smallOk = false;
 
   private meshArray(): [WebGLVertexArrayObject, WebGLBuffer, WebGLBuffer] {
     const gl = this.gl;
@@ -841,30 +1034,115 @@ export class LitGL {
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.i.subarray(0, m.ni), use);
   }
 
-  /** The place: built once when the fight (or the street) opens. */
+  /**
+   * The place: built once when the fight (or the street) opens, and handed over to the chip, which keeps the last few as
+   * long as there is room. The arrays it was built in are let go: `mesh.gone` says when it has to be built again.
+   */
   setPlace(m: Mesh, grass: Float32Array): void {
-    this.fill(this.setV, this.setI, m, this.gl.STATIC_DRAW);
-    this.setN = m.ni;
-    const gl = this.gl;
-    void gl;
-    this.grass = grass;
-    this.sow();
+    let p = m.pack;
+    if (!p?.live) p = m.pack = this.hand(m);
+    if (p.grass !== grass && (p.grass.length !== grass.length || !p.sown)) {
+      p.grass = grass;
+      this.unsow(p);
+    }
+    this.packs.delete(p);
+    this.packs.add(p);
+    this.set = p;
+    this.drop = 0;
+    let all = 0;
+    for (const q of this.packs) all += q.bytes;
+    for (const q of this.packs) if (all > this.room && q !== p) all -= this.letGo(q);
   }
-  private grass: Float32Array = new Float32Array(0);
-  private grassTier = -1;
-  private sown = 0;
-  /** As much of the grass as this machine can manage, the nearest first. */
-  private sow(): void {
+  /** Get one ready before it is wanted. */
+  prepare(m: Mesh, grass: Float32Array): void {
+    if (m.pack?.live) return;
+    const p = (m.pack = this.hand(m));
+    p.grass = grass;
+    this.packs.add(p);
+  }
+  private hand(m: Mesh): Pack {
     const gl = this.gl;
-    this.grassTier = this.tier;
-    this.sown = Math.floor((this.grass.length / 8) * [1, 0.6, 0.35][this.tier]);
-    const g = this.grass;
-    const order = Array.from({ length: this.sown }, (_, i) => i).sort((a, b) => g[b * 8 + 1] - g[a * 8 + 1]);
-    const out = new Float32Array(this.sown * 8);
-    let o = 0;
-    for (const k of order) for (let q = 0; q < 8; q++) out[o++] = g[k * 8 + q];
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.grassB);
+    const c = cut(m);
+    const [a, v, i] = this.meshArray();
+    gl.bindBuffer(gl.ARRAY_BUFFER, v);
+    gl.bufferData(gl.ARRAY_BUFFER, m.v.subarray(0, m.nv * STRIDE), gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, i);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.nv < 65536 ? new Uint16Array(c.i) : c.i, gl.STATIC_DRAW);
+    const p: Pack = { live: true, a, v, i, bytes: m.nv * STRIDE * 4 + c.i.length * (m.nv < 65536 ? 2 : 4), n: c.n, at: c.at, box: c.box, back: c.back, thin: c.thin, grass: new Float32Array(0), sown: null, wide: m.nv >= 65536 };
+    if (!m.keep) {
+      m.v = new Float32Array(0);
+      m.i = new Uint32Array(0);
+    }
+    return p;
+  }
+  private letGo(p: Pack): number {
+    const gl = this.gl;
+    this.unsow(p);
+    gl.deleteVertexArray(p.a);
+    gl.deleteBuffer(p.v);
+    gl.deleteBuffer(p.i);
+    p.live = false;
+    this.packs.delete(p);
+    return p.bytes;
+  }
+  /** The chip was taken away, and everything on it. */
+  taken(): void {
+    for (const p of this.packs) p.live = false;
+    this.packs.clear();
+    this.set = null;
+  }
+  private unsow(p: Pack): void {
+    if (!p.sown) return;
+    this.gl.deleteVertexArray(p.sown.a);
+    this.gl.deleteBuffer(p.sown.b);
+    p.sown = null;
+  }
+  /**
+   * As much of the grass as this step has: in plots along the street, the row by our feet first and then the one at the
+   * wall, and the nearest of each plot first.
+   */
+  private sow(p: Pack, wrap: number): NonNullable<Pack['sown']> {
+    const gl = this.gl;
+    this.unsow(p);
+    const g = p.grass;
+    const n = Math.floor((g.length / 8) * this.step.grass);
+    const plots = wrap ? Math.max(1, Math.round(wrap)) : 48;
+    const key = new Float64Array(n);
+    const plot = (k: number): number => {
+      const x = g[k * 8];
+      const along = wrap ? Math.floor(((((x % wrap) + wrap) % wrap) / wrap) * plots) : Math.max(0, Math.min(plots - 1, Math.floor(x + plots / 2)));
+      return (g[k * 8 + 1] < 0 ? plots : 0) + Math.min(plots - 1, along);
+    };
+    const from = new Uint32Array(plots * 2 + 1);
+    const far = [0, 0];
+    for (let k = 0; k < n; k++) {
+      const q = plot(k);
+      from[q + 1]++;
+      if (g[k * 8 + 1] < 0) far[1] = Math.min(far[1], g[k * 8 + 1]);
+      // One number to put them in order by: the plot, how near, which.
+      key[k] = (q * 4096 + Math.max(0, Math.min(4095, Math.round((12 - g[k * 8 + 1]) * 50)))) * 65536 + k;
+    }
+    for (let q = 0; q < plots * 2; q++) from[q + 1] += from[q];
+    key.sort();
+    const out = new Float32Array(n * 8);
+    for (let j = 0; j < n; j++) {
+      const k = (key[j] % 65536) * 8;
+      for (let q = 0; q < 8; q++) out[j * 8 + q] = g[k + q];
+    }
+    const a = gl.createVertexArray()!;
+    gl.bindVertexArray(a);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.bladeB);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    const b = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, b);
     gl.bufferData(gl.ARRAY_BUFFER, out, gl.STATIC_DRAW);
+    for (const l of [1, 2]) {
+      gl.enableVertexAttribArray(l);
+      gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 32, (l - 1) * 16);
+      gl.vertexAttribDivisor(l, 1);
+    }
+    return (p.sown = { step: this.tier, n, wrap, from, far, b, a });
   }
 
   /** What stands far off, as the world map paints it: 320 dots across. */
@@ -902,6 +1180,7 @@ export class LitGL {
 
   begin(): void {
     this.dyn.reset();
+    this.sheet.reset();
     this.nc = 0;
   }
 
@@ -913,6 +1192,34 @@ export class LitGL {
     let l = m.get(n);
     if (l === undefined) m.set(n, (l = this.gl.getUniformLocation(p, n)));
     return l;
+  }
+
+  private lightN = 0;
+  /**
+   * The lamps of this frame. Where there are more than this step has room for, the ones that count for most on the page
+   * are kept, and the last of those fades as another comes up to take its place, so none ever goes out with a pop.
+   */
+  private lamps(all: PointLight[]): void {
+    const most = this.step.lamps;
+    let some = all;
+    let least = 0;
+    const worth = (l: PointLight): number => (Math.max(l.c[0], l.c[1], l.c[2]) * l.r * l.r) / (1 + ((l.p[0] - CAM.x) / 5) ** 2);
+    if (most < 10 && all.length > most) {
+      some = all.slice(0, 10).sort((a, b) => worth(b) - worth(a));
+      least = worth(some[most]);
+    }
+    const n = (this.lightN = Math.min(10, most, some.length));
+    const L = this.lightAt.fill(0);
+    const C = this.lightC.fill(0);
+    for (let i = 0; i < n; i++) {
+      const l = some[i];
+      const k1 = least ? Math.min(1, (worth(l) / least - 1) * 3) : 1;
+      for (let k = 0; k < 3; k++) {
+        L[i * 4 + k] = l.p[k];
+        C[i * 4 + k] = l.c[k] * k1;
+      }
+      L[i * 4 + 3] = l.r;
+    }
   }
 
   /** Which programs have been told about this frame: a program keeps what it is told, so once is enough. */
@@ -938,6 +1245,7 @@ export class LitGL {
     gl.uniform1f(U('uFogK'), f.air.fogK);
     gl.uniform1f(U('uMatteK'), f.air.matteK);
     gl.uniform1f(U('uFlatK'), f.flatK ?? 1);
+    gl.uniform1f(U('uLift'), f.lift ?? 1);
     gl.uniform1f(U('uT'), f.t);
     gl.uniform4f(U('uGust'), f.gust[0], f.gust[1], f.gust[2], 0);
     gl.uniform1f(U('uCamH'), CAM.h);
@@ -950,20 +1258,9 @@ export class LitGL {
     gl.uniform2f(U('uRes'), w, h);
     gl.uniform4fv(U('uSky'), f.sky);
     gl.uniform3f(U('uMoon'), f.moon?.[0] ?? 0, f.moon?.[1] ?? 0, f.moon ? 1 : 0);
-    const n = Math.min(10, f.lights.length);
-    const L = this.lightAt.fill(0);
-    const C = this.lightC.fill(0);
-    for (let i = 0; i < n; i++) {
-      const l = f.lights[i];
-      for (let k = 0; k < 3; k++) {
-        L[i * 4 + k] = l.p[k];
-        C[i * 4 + k] = l.c[k];
-      }
-      L[i * 4 + 3] = l.r;
-    }
-    gl.uniform4fv(U('uL'), L);
-    gl.uniform4fv(U('uLC'), C);
-    gl.uniform1i(U('uLN'), n);
+    gl.uniform4fv(U('uL'), this.lightAt);
+    gl.uniform4fv(U('uLC'), this.lightC);
+    gl.uniform1i(U('uLN'), this.lightN);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.atlasTex);
     gl.uniform1i(U('uAtlas'), 0);
@@ -974,6 +1271,8 @@ export class LitGL {
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, this.shadowT);
     gl.uniform1i(U('uShadow'), 2);
+    gl.uniform3f(U('uShK'), 1 / this.shadeW, this.looks, Math.max(1, 1536 / this.shadeW));
+    gl.uniform1f(U('uDrop'), 0);
     gl.activeTexture(gl.TEXTURE3);
     gl.bindTexture(gl.TEXTURE_2D, this.matteTex);
     gl.uniform1i(U('uMatte'), 3);
@@ -991,37 +1290,141 @@ export class LitGL {
       gl.uniform3fv(U('uGA'), f.ground.a);
       gl.uniform3fv(U('uGB'), f.ground.b);
       gl.uniform1f(U('uRain'), f.rain);
+      gl.uniform3f(U('uGap'), f.gap?.[0] ?? 1, f.gap?.[1] ?? 0, f.gap?.[2] ?? -1e6);
       gl.uniform4fv(U('uRip'), pad(f.ripples, 8));
       gl.activeTexture(gl.TEXTURE4);
       gl.bindTexture(gl.TEXTURE_2D, this.refl.t);
       gl.uniform1i(U('uRefl'), 4);
+      gl.uniform1f(U('uHold'), this.step.wet ? 1 : 0);
     }
   }
 
+  /** Which slices of the place can be seen: runs of triangles, in the order they are to be drawn. Pairs of (from, how many). */
+  private readonly runs: number[] = [];
+  private see(p: Pack, seen: (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => boolean, from: number, to: number): number[] {
+    const r = this.runs;
+    r.length = 0;
+    const { box, at } = p;
+    for (let k = from; k < to; k++) {
+      const o = k * 6;
+      if (!seen(box[o], box[o + 1] - this.drop, box[o + 2], box[o + 3], box[o + 4] - this.drop, box[o + 5])) continue;
+      const s = at[k * 2];
+      if (r.length && r[r.length - 2] + r[r.length - 1] === s) r[r.length - 1] += at[k * 2 + 1];
+      else r.push(s, at[k * 2 + 1]);
+    }
+    return r;
+  }
+  private runsOut(p: Pack, r: number[]): void {
+    const gl = this.gl;
+    const [type, size] = p.wide ? [gl.UNSIGNED_INT, 4] : [gl.UNSIGNED_SHORT, 2];
+    for (let k = 0; k < r.length; k += 2) gl.drawElements(gl.TRIANGLES, r[k + 1], type, r[k] * size);
+  }
+  /** Whether a box is on the page: the lens of PROJ, worked backwards, with a little to spare. */
+  private readonly onPage = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): boolean => {
+    void z1;
+    const w = CAM.d - z0;
+    if (w < 1.4) return false;
+    const side = (VIEW_W / 2 + 6) * w;
+    return CAM.f * (x1 - CAM.x) > -side && CAM.f * (x0 - CAM.x) < side && CAM.hz * w + CAM.f * (CAM.h - y0) > -6 * w && CAM.f * (CAM.h - y1) < (VIEW.h + 6 - CAM.hz) * w;
+  };
+  /** The same, seen in the wet: upside down, and nothing that is under it. */
+  private readonly inWet = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): boolean => y1 > 0.009 && this.onPage(x0, -y1, z0, x1, -y0, z1);
+
   private solids(f: FrameIn, sun: Float32Array, flip: number, w: number, h: number): void {
     const gl = this.gl;
-    this.use('main', f, sun, flip, w, h);
+    // (Where nothing is fading out and nothing is under water, no dot is ever thrown away, and the chip can tell what is
+    // hidden before it works out what it looks like.)
+    this.use(flip || this.dynThin ? 'main' : 'whole', f, sun, flip, w, h);
     // Near things first: what they hide is then never worked out at all. People, the grass they stand in, and last
     // what is built behind them, with the sky.
     gl.bindVertexArray(this.dynA);
     gl.drawElements(gl.TRIANGLES, this.dyn.ni, gl.UNSIGNED_INT, 0);
-    if (this.grassTier !== this.tier) this.sow();
+    const p = this.set;
+    if (!p) return;
     // (Reeds are seen again in the water they stand in. Under a meadow there is only the odd puddle: nobody could tell.)
-    const blades = flip && (this.tier > 0 || f.ground.wet < 0.5) ? 0 : this.sown;
-    if (blades) {
-      this.use('grass', f, sun, flip, w, h);
-      gl.bindVertexArray(this.grassA);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 10, blades);
+    if (p.grass.length && this.step.grass && !(flip && (this.tier > 0 || f.ground.wet < 0.5))) this.blades(p, f, sun, flip, w, h);
+    const key = flip || p.thin ? 'main' : 'whole';
+    this.use(key, f, sun, flip, w, h);
+    gl.bindVertexArray(p.a);
+    const down = this.u(this.prog[key], key, 'uDrop');
+    if (this.drop) gl.uniform1f(down, this.drop);
+    this.runsOut(p, this.see(p, flip ? this.inWet : this.onPage, 0, p.back));
+    // The water holds the sky that is behind it, and there is no floor in it to be in front.
+    if (flip) this.runsOut(p, this.see(p, this.inWet, p.back, p.n));
+    if (this.drop) gl.uniform1f(down, 0);
+    if (flip && this.sheet.ni) this.hang(f, sun, flip, w, h);
+  }
+  /** What is behind everything, last of all: only where nothing else is does it have to be worked out. */
+  private behind(f: FrameIn, sun: Float32Array, w: number, h: number): void {
+    const p = this.set;
+    if (p && p.back < p.n) {
+      this.use('whole', f, sun, 0, w, h);
+      this.gl.bindVertexArray(p.a);
+      this.runsOut(p, this.see(p, this.onPage, p.back, p.n));
     }
-    this.use('main', f, sun, flip, w, h);
-    gl.bindVertexArray(this.setA);
-    gl.drawElements(gl.TRIANGLES, this.setN, gl.UNSIGNED_INT, 0);
+    if (this.sheet.ni) this.hang(f, sun, 0, w, h);
+  }
+  private hang(f: FrameIn, sun: Float32Array, flip: number, w: number, h: number): void {
+    this.use(flip ? 'main' : 'whole', f, sun, flip, w, h);
+    this.gl.bindVertexArray(this.sheetA);
+    this.gl.drawElements(this.gl.TRIANGLES, this.sheet.ni, this.gl.UNSIGNED_INT, 0);
+  }
+  private dynThin = false;
+
+  /** The grass that can be seen. It comes round again every so often along a street, so its plots do too. */
+  private blades(p: Pack, f: FrameIn, sun: Float32Array, flip: number, w: number, h: number): void {
+    const gl = this.gl;
+    const wrap = f.wrap ?? 0;
+    const s = p.sown && p.sown.step === this.tier && p.sown.wrap === wrap ? p.sown : this.sow(p, wrap);
+    if (!s.n) return;
+    this.use('grass', f, sun, flip, w, h);
+    gl.bindVertexArray(s.a);
+    gl.bindBuffer(gl.ARRAY_BUFFER, s.b);
+    const run = (a: number, b: number): void => {
+      if (b <= a) return;
+      gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, a * 32);
+      gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, a * 32 + 16);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 10, b - a);
+    };
+    const plots = (s.from.length - 1) / 2;
+    const one = wrap ? wrap / plots : 1;
+    for (let row = 0; row < 2; row++) {
+      // As wide as the page is at the back of the row, and a blade's lean to spare.
+      const half = ((VIEW_W / 2) * (CAM.d - s.far[row])) / CAM.f + 1.1;
+      const base = row * plots;
+      const lo = Math.floor(((CAM.x - half) + (wrap ? 0 : plots / 2)) / one);
+      const hi = Math.floor(((CAM.x + half) + (wrap ? 0 : plots / 2)) / one) + 1;
+      if (!wrap || hi - lo >= plots) run(s.from[base], s.from[base + plots]);
+      else {
+        const a = ((lo % plots) + plots) % plots;
+        const b = a + hi - lo;
+        run(s.from[base + a], s.from[base + Math.min(plots, b)]);
+        if (b > plots) run(s.from[base], s.from[base + b - plots]);
+      }
+    }
+  }
+
+  /** Nothing yet: the page, dark. */
+  blank(): void {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.clearColor(0.0085, 0.0125, 0.026, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
   }
 
   draw(f: FrameIn): void {
     const gl = this.gl;
     this.told.clear();
+    this.lamps(f.lights);
     this.fill(this.dynV, this.dynI, this.dyn, gl.DYNAMIC_DRAW);
+    if (this.sheet.ni) this.fill(this.sheetV, this.sheetI, this.sheet, gl.DYNAMIC_DRAW);
+    this.dynThin = false;
+    for (let o = 14, v = this.dyn.v, n = this.dyn.nv * STRIDE; o < n; o += STRIDE) if (v[o] < 1) {
+      this.dynThin = true;
+      break;
+    }
+    const st = this.step;
+    this.looks = st.shade ? st.looks : 0;
     // The light's view: a box round the field.
     const z = norm(f.air.sunDir);
     const x = norm(cross([0, 1, 0], z));
@@ -1036,25 +1439,42 @@ export class LitGL {
     gl.enable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
     gl.disable(gl.CULL_FACE);
+    if (st.shade) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowF);
-    gl.viewport(0, 0, 1536, 1536);
+    gl.viewport(0, 0, this.shadeW, this.shadeW);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.useProgram(this.prog.shadow);
     gl.uniformMatrix4fv(this.u(this.prog.shadow, 'shadow', 'uSun'), false, sun);
     gl.uniform4f(this.u(this.prog.shadow, 'shadow', 'uGust'), f.gust[0], f.gust[1], f.gust[2], 0);
-    gl.bindVertexArray(this.setA);
-    gl.drawElements(gl.TRIANGLES, this.setN, gl.UNSIGNED_INT, 0);
+    const p = this.set;
+    const down = this.u(this.prog.shadow, 'shadow', 'uDrop');
+    if (p) {
+      gl.uniform1f(down, this.drop);
+      gl.bindVertexArray(p.a);
+      const reach = [0, 1, 2].map((r) => [sun[r], sun[4 + r], sun[8 + r], sun[12 + r]]);
+      this.runsOut(p, this.see(p, (x0, y0, z0, x1, y1, z1) => {
+        for (const [a, b, e, d] of reach) if (Math.abs((a * (x0 + x1) + b * (y0 + y1) + e * (z0 + z1)) / 2 + d) > 1 + (Math.abs(a) * (x1 - x0) + Math.abs(b) * (y1 - y0) + Math.abs(e) * (z1 - z0)) / 2) return false;
+        return true;
+      }, 0, p.back));
+    }
+    gl.uniform1f(down, 0);
     gl.bindVertexArray(this.dynA);
     gl.drawElements(gl.TRIANGLES, this.dyn.ni, gl.UNSIGNED_INT, 0);
+    }
+    if (f.heads) {
+      this.heads.step(f);
+      this.heads.before(st.shade, st.looks, f.t);
+    }
     // What the wet ground sees.
     const bg = f.air.fog;
     const wet = f.ground.wet > 0 || f.ground.kind === 3;
-    if (wet) {
+    if (wet && st.wet) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.refl.f);
       gl.viewport(0, 0, this.refl.w, this.refl.h);
       gl.clearColor(bg[0] * 0.07, bg[1] * 0.07, bg[2] * 0.07, 0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       this.solids(f, sun, 1, this.refl.w, this.refl.h);
+      gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
     }
     const main = this.rt[0];
     gl.bindFramebuffer(gl.FRAMEBUFFER, main.f);
@@ -1065,6 +1485,7 @@ export class LitGL {
     this.use('ground', f, sun, 0, main.w, main.h);
     gl.bindVertexArray(this.groundA);
     gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_INT, 0);
+    this.behind(f, sun, main.w, main.h);
     // Loose letters, as light.
     gl.disable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
@@ -1083,12 +1504,17 @@ export class LitGL {
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.nc);
     }
     gl.disable(gl.BLEND);
+    // Whoever is talking, over the scene.
+    if (f.heads) this.heads.draw(main, f.t);
+    gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
     // The glow: down five times, and back up.
     gl.bindVertexArray(this.emptyA);
     const pass = (key: string, src: WebGLTexture, sw: number, sh: number, dst: { f: WebGLFramebuffer; w: number; h: number }, name: string, v: number): void => {
       const p = this.prog[key];
       gl.useProgram(p);
       gl.bindFramebuffer(gl.FRAMEBUFFER, dst.f);
+      // (All of it is about to be painted over: a phone's chip needn't fetch what was there.)
+      if (key === 'down') gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
       gl.viewport(0, 0, dst.w, dst.h);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, src);

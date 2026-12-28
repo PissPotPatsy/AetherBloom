@@ -364,9 +364,6 @@ const E_CHORUS: Skill = { id: 'chorus', name: 'Hollow Chorus', cost: 10, element
 const E_WORD: Skill = { id: 'hollowWord', name: 'Hollow Word', cost: 4, element: 'umbral', target: 'foe', power: 11, kind: 'mag', desc: '', fx: 'hollowWord' };
 const E_GUTTER: Skill = { id: 'gutter', name: 'Gutter', cost: 3, element: 'umbral', target: 'foe', power: 9, kind: 'mag', desc: '', fx: 'lament' };
 
-/** What each stack of Unmade takes, in order. */
-export const UNMADE_STEPS = ['a skill', 'the use of items', 'the name'];
-
 /** The skill a unit has lost to Unmade, if any: the last one it learned. */
 export function lostSkill(u: Unit): Skill | null {
   return u.unmade >= 1 && u.def.skills.length ? u.def.skills[u.def.skills.length - 1] : null;
@@ -705,7 +702,8 @@ export class Battle {
       const by = belowSetup.company ? SEA_BY[`${belowSetup.foes.join('+')}@${belowSetup.who ?? ''}`] : undefined;
       const aboard = (def: UnitDef): UnitDef => (by ? { ...def, stats: { ...def.stats, hp: Math.round(def.stats.hp * by.hp), atk: Math.round(def.stats.atk * by.atk), mag: Math.round(def.stats.mag * by.atk) } } : def);
       const sized = (def: UnitDef): UnitDef => drownedUnder ? afloat(def, belowSetup.company!, belowSetup.who ?? '', belowSetup.foes) : forStory(belowSetup.company ? aboard(forFew(def, belowSetup.company)) : forPack(loose(def), belowSetup.foes.length), encounter, belowSetup.foes);
-      this.foes = belowSetup.foes.map((id, i) => makeUnit(sized(foeAt(id, this.foeLevel)), 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
+      this.foes = belowSetup.foes.map((id, i) => makeUnit(sized(foeAt(id, this.foeLevel)), 'foes', `${id}${i}`, spots[i][0], KIN[id] ? 37 - kinSize(KIN[id]).h - (KIN[id].hover ? 6 : 0) + spots[i][1] - 19 : spots[i][1]));
+      // (A creature's feet are on the ground whatever its height: a low one placed by its head stood off among the trees.)
       // An Echo wearing someone's voice can be given it back: a held name said to it releases it.
       (belowSetup.names ?? []).forEach((id, i) => {
         const f = this.foes[i];

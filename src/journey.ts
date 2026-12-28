@@ -231,16 +231,6 @@ export const setRoadMorning = (on: boolean): void => {
 const LIGHTS: DayLight[] = ['dusk', 'night', 'night', 'dawn', 'day', 'day'];
 const BLOCKED: Terrain[] = ['sea', 'inksea', 'edge', 'reef'];
 
-const MARK: Partial<Record<Terrain, [string, number, number]>> = {
-  street: ['#', INK.dust, INK.panel], quay: ['=', INK.dust, INK.slate], canal: ['~', INK.teal, INK.slate], cathedral: ['+', INK.lilac, INK.plum],
-  tower: ['I', INK.bone, INK.slate], river: ['~', INK.teal, INK.slate], marsh: [',', INK.sage, INK.slate], stilts: ['H', INK.brass, INK.slate],
-  moor: ['"', INK.rose, INK.plum], stones: ['n', INK.dust, INK.plum], kiln: ['A', INK.gold, INK.ember], saltpan: ['-', INK.paper, INK.bone],
-  brine: ['u', INK.teal, INK.bone], orchard: ['^', INK.frost, INK.lilac], glasscanal: ['=', INK.frost, INK.teal], stacks: ['|', INK.gold, INK.brass],
-  hill: ['n', INK.sage, INK.teal], belltower: ['A', INK.brass, INK.teal], fields: ['"', INK.sage, INK.panel], woods: ['&', INK.teal, INK.panel],
-  road: [':', INK.brass, INK.panel], hamlet: ['m', INK.gold, INK.slate], shore: ['.', INK.bone, INK.brass], sea: ['~', INK.slate, INK.ink],
-  shallows: ['~', INK.dust, INK.panel], island: ['o', INK.bone, INK.slate], reef: ['*', INK.frost, INK.plum], inksea: ['~', INK.rose, INK.ink], edge: ['*', INK.paper, INK.lilac],
-};
-
 export type JourneyOut = { kind: 'fight'; foes: string[]; lead: string; place: string; names?: string[]; level?: number; water?: WaterId } | { kind: 'find'; water: WaterId } | { kind: 'boss'; id: string } | { kind: 'shop'; keeper: 'tamsin' } | { kind: 'dive' } | { kind: 'land'; isle: 'kiln' | 'tollhouse' | 'reef' | 'shoal' | 'shards' | 'saltmere' | 'still' | 'choir' | 'inksea' | 'first' | 'edge' } | { kind: 'leave' } | null;
 
 /** Who waits at a place on the road, the first time the party comes to it. */
@@ -836,45 +826,25 @@ export class Journey {
   private drawMap(s: Screen, t: number): void {
     s.fill(0, 0, COLS, ROWS, INK.ink);
     s.text(2, 1, this.quiet ? 'THE UNWRITTEN SEA' : 'THE ROAD', INK.gold);
-    s.text(this.quiet ? 21 : 12, 1, this.quiet ? 'aboard the Quiet' : 'the river country, by road and boat', INK.dust);
+    s.text(this.quiet ? 21 : 12, 1, this.quiet ? 'aboard the Quiet' : 'the river country, by road and boat', INK.lilac);
     const ln = this.light.toUpperCase();
-    s.text(156 - ln.length, 1, ln, this.light === 'night' ? INK.slate : INK.brass);
+    s.text(156 - ln.length, 1, ln, this.light === 'night' ? INK.lilac : INK.brass);
     s.hline(0, 2, COLS, '-', INK.slate);
-    const OX = 2;
-    const OY = 4;
-    const L = litPage.want;
     // Where a cell of the country is on the page: in its own row, or over the carved land it stands on.
     const spot = (x: number, y: number, dx = 0): [number, number] => {
-      if (!L) return [OX + x * 2 + dx, OY + y];
       const [mx, my] = countryCell(x, y, world.act);
       return [mx - 1 + dx, my];
     };
-    if (L) {
-      lit.start();
-      lit.model(countryModel({ t, act: world.act, wind: weather.gusting, who: this.quiet ? 'boat' : 'foot', at: [this.x, this.y], light: this.light, storm: this.gloom(t) }));
-      litPage.rows = ROWS;
-      s.hole(0, 3, 131, this.note ? 38 : 39);
-      for (const p of Object.values(PLACES)) {
-        const c = cellAt(p.x, p.y, world.act);
-        if (!c.landmark || !SIGHTS[c.landmark]) continue;
-        const been = this.seen.has(c.landmark);
-        const [mx, my] = spot(p.x, p.y, 1);
-        s.set(mx, my, been ? '@' : '?', been ? INK.gold : INK.bone, INK.ink);
-      }
-    }
-    // The map, seen from the south and a little above: further north is further off and a shade dimmer.
-    if (!L) for (let y = 0; y < WORLD_H; y++) {
-      for (let x = 0; x < WORLD_W; x++) {
-        const c = cellAt(x, y, world.act);
-        const [ch, fg, bg] = MARK[c.terrain] ?? ['.', INK.slate, INK.ink];
-        const far = y < 10;
-        const sx = OX + x * 2;
-        const sy = OY + y;
-        s.fill(sx, sy, 2, 1, far && bg !== INK.ink ? INK.panel : bg);
-        s.set(sx, sy, ch, far ? INK.slate : fg);
-        if (c.landmark && SIGHTS[c.landmark]) s.set(sx + 1, sy, this.seen.has(c.landmark) ? '@' : '?', this.seen.has(c.landmark) ? INK.gold : INK.bone);
-        else if ((x + y) % 2 === 0) s.set(sx + 1, sy, ch, far ? INK.slate : fg);
-      }
+    lit.start();
+    lit.model(countryModel({ t, act: world.act, wind: weather.gusting, who: this.quiet ? 'boat' : 'foot', at: [this.x, this.y], light: this.light, storm: this.gloom(t) }));
+    litPage.rows = ROWS;
+    s.hole(0, 3, 131, this.note ? 38 : 39);
+    for (const p of Object.values(PLACES)) {
+      const c = cellAt(p.x, p.y, world.act);
+      if (!c.landmark || !SIGHTS[c.landmark]) continue;
+      const been = this.seen.has(c.landmark);
+      const [mx, my] = spot(p.x, p.y, 1);
+      s.set(mx, my, been ? '@' : '?', been ? INK.gold : INK.bone, INK.ink);
     }
     // The Old Places, once heard of or found: lilac, and a '?' until someone has been in.
     // (After the Flood neither they nor an errand can be come to: what was only heard of is not marked on the sea.)
@@ -890,32 +860,17 @@ export class Journey {
       if (Math.sin(t * 4) > -0.2) s.set(...spot(e.at.x, e.at.y), '!', INK.ember, INK.ink);
     }
     // The Book of Returned Names: something someone lost, still lying where it was left.
-    for (const [wx, wy, found] of this.traces) s.set(...spot(wx, wy, 1), '§', found ? INK.gold : INK.bone, found ? (L ? INK.ink : undefined) : INK.plum);
+    for (const [wx, wy, found] of this.traces) s.set(...spot(wx, wy, 1), '§', found ? INK.gold : INK.bone, found ? (INK.ink) : INK.plum);
     // Relighting Vell: a dead lamp for every street Linnet has names for, lit as its lamps are cut.
-    for (const [wx, wy, on] of this.streets) s.set(...spot(wx, wy, 1), 'i', on >= 3 ? INK.gold : on ? INK.brass : INK.dust, on >= 3 ? INK.plum : L ? INK.ink : undefined);
+    for (const [wx, wy, on] of this.streets) s.set(...spot(wx, wy, 1), 'i', on >= 3 ? INK.gold : on ? INK.brass : INK.dust, on >= 3 ? INK.plum : INK.ink);
     for (const [wx, wy] of this.wants) if (Math.sin(t * 4) > -0.2) s.set(...spot(wx, wy), '!', INK.ember, INK.ink);
     // The party: the lantern, and its light round them.
     const [px, py] = spot(this.x, this.y);
-    if (!L) for (let dy = -2; dy <= 2; dy++) {
-      for (let dx = -4; dx <= 5; dx++) {
-        if (dx * dx / 16 + (dy * dy) / 4 > 1) continue;
-        const i = (py + dy) * COLS + px + dx;
-        if (py + dy < OY || py + dy >= OY + WORLD_H || px + dx < OX || px + dx >= OX + WORLD_W * 2) continue;
-        if (s.fg[i] !== undefined && (dx || dy)) s.fg[i] = INK.brass;
-      }
-    }
     // The party itself: a lit block that pulses, so it can always be found.
     const on = Math.sin(t * 5) > -0.2;
-    if (L) {
-      // Themselves, with the lantern: only the brackets are the page's.
-      s.set(px - 1, py, '[', on ? INK.paper : INK.gold);
-      s.set(px + 3, py, ']', on ? INK.paper : INK.gold);
-    } else {
-      s.set(px, py, '@', INK.ink, on ? INK.gold : INK.brass);
-      s.set(px + 1, py, '*', on ? INK.paper : INK.gold, on ? INK.ember : INK.plum);
-      s.set(px - 1, py, '[', INK.paper);
-      s.set(px + 2, py, ']', INK.paper);
-    }
+    // Themselves, with the lantern: only the brackets are the page's.
+    s.set(px - 1, py, '[', on ? INK.paper : INK.gold);
+    s.set(px + 3, py, ']', on ? INK.paper : INK.gold);
 
     // The panel: where they are, what they have heard.
     const c = this.cell;
@@ -966,17 +921,17 @@ export class Journey {
     const book = returnedCount();
     if (book) s.text(134, 38, `names returned ${Math.min(book, BOOK_PAGES)}/${BOOK_PAGES}`, book >= BOOK_PAGES ? INK.gold : INK.brass);
     // (Two rows, and past the panel's foot: what a dive brought up can take more than one.)
-    if (this.note) s.paragraph(2, 41, 154, this.note, INK.dust, 2);
+    if (this.note) s.paragraph(2, 41, 154, this.note, INK.bone, 2);
     const lost = this.traces.length ? '    § something lost' : '';
-    s.text(2, 43, this.quiet ? `@ the Quiet    ? not yet seen    @ seen    ~ shallows    o islands    * the reef${this.streets.length ? `    i a street of Vell (${this.streets.filter((v) => v[2] >= 3).length}/41)` : ''}${lost}` : `@ the party    ? a place not yet seen    @ seen    ! an errand    O an old place    ~ water    " moor    & woods    m hamlets    : roads${lost}`, INK.dust);
+    s.text(2, 43, this.quiet ? `@ the Quiet    ? not yet seen    @ seen    ~ shallows    o islands    * the reef${this.streets.length ? `    i a street of Vell (${this.streets.filter((v) => v[2] >= 3).length}/41)` : ''}${lost}` : `@ the party    ? a place not yet seen    @ seen    ! an errand    O an old place    ~ water    " moor    & woods    m hamlets    : roads${lost}`, INK.lilac);
     if (this.mode === 'map') {
       if (this.quiet) {
         const over = this.cell.terrain === 'shallows' || (this.deep && this.cell.terrain === 'sea');
-        s.text(2, 47, over ? 'ARROWS  sail     Z  dive     X  menu: save' : 'ARROWS  sail     Z  look around     X  menu: save', over ? INK.gold : INK.slate);
-        s.paragraph(2, 50, 128, 'The Quiet, Pell’s ferry: a boat with no name, which the Flood could not take and nothing at sea can see. Open water is hers, and over the shallows Sera can go down the rope with the lantern. Pell knows which islands she is ready for. What lives out here can see the lantern: let it come, or cover the light and it goes by.', INK.dust, 3);
+        s.text(2, 47, over ? 'ARROWS  sail     Z  dive     X  menu: save' : 'ARROWS  sail     Z  look around     X  menu: save', over ? INK.gold : INK.bone);
+        s.paragraph(2, 50, 128, 'The Quiet, Pell’s ferry: a boat with no name, which the Flood could not take and nothing at sea can see. Open water is hers, and over the shallows Sera can go down the rope with the lantern. Pell knows which islands she is ready for. What lives out here can see the lantern: let it come, or cover the light and it goes by.', INK.lilac, 3);
       } else {
-      s.text(2, 47, this.atTamsin() ? "ARROWS  walk     Z  Tamsin Quill's boat     X  menu: save, map of Vell" : 'ARROWS  walk     Z  look around     X  menu: save, map of Vell', this.atTamsin() ? INK.gold : INK.slate);
-      s.paragraph(2, 50, 128, 'Every step turns the day a little. Out here there are fights with what lives in each country, people with rumours worth following, and places worth stopping for.', INK.dust, 3);
+      s.text(2, 47, this.atTamsin() ? "ARROWS  walk     Z  Tamsin Quill's boat     X  menu: save, map of Vell" : 'ARROWS  walk     Z  look around     X  menu: save, map of Vell', this.atTamsin() ? INK.gold : INK.bone);
+      s.paragraph(2, 50, 128, 'Every step turns the day a little. Out here there are fights with what lives in each country, people with rumours worth following, and places worth stopping for.', INK.lilac, 3);
       }
     }
   }
@@ -1009,7 +964,7 @@ export class Journey {
     }
     s.fill(0, 0, COLS, 3, INK.ink);
     s.text(2, 1, c.name.toUpperCase(), INK.gold);
-    s.text(4 + c.name.length, 1, `${c.region} · ${c.terrain}`, INK.dust);
+    s.text(4 + c.name.length, 1, `${c.region} · ${c.terrain}`, INK.lilac);
     s.fill(0, 39, COLS, ROWS - 39, INK.ink);
     s.hline(0, 39, COLS, '-', INK.slate);
     if (this.mode === 'sight') {
@@ -1018,7 +973,7 @@ export class Journey {
       const shown = line ? line.text : '';
       s.tracked(4, 42, (this.sightOf ? c.name : '').toUpperCase(), INK.gold, 1);
       s.paragraph(4, 45, 150, shown, INK.bone, 6);
-      s.text(140, 56, Math.sin(t * 5) > 0 ? 'Z  ...' : '', INK.slate);
+      s.text(140, 56, Math.sin(t * 5) > 0 ? 'Z  ...' : '', INK.lilac);
     } else if (this.mode === 'memory') {
       // What an outer water has kept: told by whoever it belonged to, over the water it is under.
       const w = waterAt(this.x, this.y);
@@ -1026,11 +981,11 @@ export class Journey {
       s.tracked(4, 42, (w?.find?.title ?? '').toUpperCase(), INK.gold, 1);
       if (line?.who) s.text(4, 45, w?.find?.who ?? line.who, INK.brass);
       s.paragraph(4, line?.who ? 47 : 45, 150, line?.text ?? '', line?.who ? INK.paper : INK.bone, 6);
-      s.text(140, 56, Math.sin(t * 5) > 0 ? 'Z  ...' : '', INK.slate);
+      s.text(140, 56, Math.sin(t * 5) > 0 ? 'Z  ...' : '', INK.lilac);
     } else {
-      const used = s.paragraph(4, 42, 150, (c.landmark === 'clock' && !this.quiet && this.beaten.has('hourkeeper') ? undefined : SIGHTS[c.landmark ?? '']) ?? `${c.name}. The party stops, and looks.`, INK.slate, 5);
+      const used = s.paragraph(4, 42, 150, (c.landmark === 'clock' && !this.quiet && this.beaten.has('hourkeeper') ? undefined : SIGHTS[c.landmark ?? '']) ?? `${c.name}. The party stops, and looks.`, INK.bone, 5);
       if (this.lookNote) s.paragraph(4, 43 + used, 150, this.lookNote, INK.gold, 54 - 43 - used);
-      s.text(4, 56, this.quiet ? `Z  back to the boat${this.awake ? '        DOWN  hold the lantern out over the side' : ''}` : 'Z  back to the road', INK.dust);
+      s.text(4, 56, this.quiet ? `Z  back to the boat${this.awake ? '        DOWN  hold the lantern out over the side' : ''}` : 'Z  back to the road', INK.lilac);
     }
   }
 }

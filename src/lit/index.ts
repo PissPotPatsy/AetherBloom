@@ -12,18 +12,30 @@ import { BODIES4 } from './cast4';
 import { BODIES5 } from './cast5';
 import { BODIES6 } from './cast6';
 import { BODIES7 } from './cast7';
+import { CAMP } from './camp';
 import { C, Fig, LitPose, Rig, mixc, moving, mul, newRig, spring } from './body';
-import { Air, FrameIn, Ground, LitGL, MAT, P3, PointLight, CAM, Mesh, RGB, VIEW, VIEW_W, groundAt, metre, setView, swayAt } from './gl';
+import { Air, FrameIn, Ground, LitGL, MAT, P3, PointLight, CAM, Mesh, RGB, STEPS, VIEW, VIEW_W, groundAt, metre, setView, swayAt } from './gl';
+import { CELL, WAY, cellAt, riseOf } from './hallstone';
 import { AIR, GROUND, Place, PlaceIn, buildPlace } from './place';
 import type { Fx } from '../fx';
+import { viewOf } from '../backdrops';
+import { farCountry } from './far';
 import { boltFar, boltOver, strike, struck } from './bolt';
 import { Spells } from './spells';
+import { Mark, Marks } from './marks';
+import { ROOMS, now } from './rooms';
 import { streetProps } from './street';
-import { litStage, openSky } from './stage';
+import { INSIDES, clearInside, insideMesh, insideMoves, roomKey } from './insides';
+import { buildFronts, clearOf, farSheet, ferrymen, frontLights, frontSigns, fronts, housed, isBuilt } from './fronts';
+import { land, landLamps, landOf } from './land';
+import { grove, groveClear, groveOf } from './glass';
+import { sea, seaOf } from './sea';
+import { town as quarter, townOf } from './quire';
+import { Shelf, type Steps } from './shelf';
+import { litStage, openSky, type Actor } from './stage';
 import { Thing, drawThing } from './things';
 import { SERA_AT, TitlePlace, titleLive, titlePlace, titleStars } from './title';
 
-const KEY = 'aether.lit';
 
 export interface Stand {
   uid: string;
@@ -51,8 +63,12 @@ export interface Stand {
   flip?: boolean;
   /** Carrying a lit lantern, 0 to 1 (Sera). */
   flame?: number;
+  /** Where they stand, if it is known: a floor that climbs isn't found from the page. */
+  at?: P3;
   /** Standing in water, this many metres down. */
   sunk?: number;
+  /** In the air: how many cells above the ground it is over. */
+  lift?: number;
   /** Driven back by a blow this frame: how far, along the page, in metres. */
   kick?: number;
   /** Shaking where they stand, 0 to 1. */
@@ -64,8 +80,6 @@ export interface Stand {
   state?: Record<string, number>;
   hp?: number;
   style?: FolkStyle;
-  /** Paints them the old way on a spare page, at a cell: for whoever has no body of their own. */
-  paint?: (s: Screen, x: number, y: number) => void;
   /** A ward going round them; a hush over their head. */
   ward?: boolean;
   hushed?: boolean;
@@ -85,6 +99,8 @@ export interface LitFrame {
   flashInk: number;
   /** Every spark, stroke and word in the air. */
   fx: Fx;
+  /** What the fight has to say over them: lives, turns, aims, the few words. */
+  marks?: readonly Mark[];
   /** Lampwrights' Row: how far each house Ilm has read is up out of the water, 0 to 1. */
   houses: number[];
   /** Draws the far country the old way onto a spare page. */
@@ -108,8 +124,15 @@ export interface Model {
   h: number;
   /** The page's x (px) the middle of it is put at. */
   x?: number;
+  /** Seen as a street is rather than from above, with the eye this far along it (m). */
+  view?: 'walk';
+  camX?: number;
+  /** Where there is no floor (gl.ts, FrameIn). */
+  gap?: P3;
   /** What never moves, built once, when it is first looked at (the camera is already set). */
   build: () => { mesh: Mesh; grass?: Float32Array; lamps?: Array<PointLight & { seed: number }> };
+  /** The same, a piece at a time, for one that takes long. */
+  steps?: () => Steps<ReturnType<Model['build']>>;
   /** What does, every frame. */
   live?: (g: LitGL, lights: PointLight[], gust: [number, number, number]) => void;
   air: Air;
@@ -124,7 +147,7 @@ export interface Model {
   up?: number;
 }
 
-Object.assign(BODIES, BODIES2, BODIES3, BODIES4, BODIES5, BODIES6, BODIES7);
+Object.assign(BODIES, BODIES2, BODIES3, BODIES4, BODIES5, BODIES6, BODIES7, CAMP);
 
 export const INK_RGB: RGB[] = PALETTE_HEX.map((h) => [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2) as RGB);
 const RAW: RGB[] = PALETTE_HEX.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as RGB);
@@ -171,7 +194,7 @@ const STREET: Record<string, StreetSpec> = {
   shoal: { ...BOARDS, wet: 0.5 },
   shards: { ...BOARDS, wet: 0.5 },
   kilnisle: { ...ASH, wet: 0.1 },
-  still: { kind: GROUND.earth, a: [0.24, 0.24, 0.2], b: [0.34, 0.32, 0.25], wet: 0.1, grass: [3200, 0.28, C.teal, C.sage] },
+  still: { kind: GROUND.earth, a: [0.24, 0.24, 0.2], b: [0.34, 0.32, 0.25], wet: 0.1 },
   nave: { ...FLAGS, wet: 0.7, indoor: true },
   undercroft: { ...FLAGS, wet: 0.8, indoor: true },
   loft: { ...BOARDS, wet: 0.2, indoor: true },
@@ -271,7 +294,6 @@ function nameless(k: string, nth: Map<string, number>): string {
 }
 
 class Lit {
-  on = false;
   gl: LitGL | null = null;
   private failed = false;
   /** The graphics were taken away (a phone does it to a page out of sight): the tries left at getting them back, and when. */
@@ -284,45 +306,26 @@ class Lit {
   private ripples: Array<{ x: number; z: number; t: number }> = [];
   private feet = new Map<string, string>();
 
-  init(): void {
-    const q = new URLSearchParams(location.search).get('lit');
-    let v: string | null = null;
-    try {
-      v = localStorage.getItem(KEY);
-    } catch {
-      /* a private window: the look just isn't remembered */
-    }
-    // On unless it was turned off. (The tests' browser plays in print unless it asks: there is no graphics chip in it.)
-    this.on = q !== null ? q === '1' : v !== null ? v === '1' : !navigator.webdriver;
-  }
+  /** Nothing is drawn, though everything is worked out: for the tests, whose browser has no graphics chip in it (?lit=1 draws). */
+  blind = navigator.webdriver && new URLSearchParams(location.search).get('lit') !== '1';
 
-  toggle(): boolean {
-    this.on = !this.on;
-    this.hopeless = 0;
-    try {
-      localStorage.setItem(KEY, this.on ? '1' : '0');
-    } catch {
-      /* not remembered */
-    }
-    if (!this.on) this.show(false);
-    return this.on;
-  }
-
-  /** Whether the lit page can be drawn here at all: an old phone falls back to print. */
+  /** Get the lit page ready to draw on, if it isn't. False only on a machine that can't draw it at all. */
   ready(page: HTMLCanvasElement): boolean {
-    if (!this.on || this.failed) return false;
-    if (this.gl) return true;
-    if (this.lost.tries && performance.now() < this.lost.at) return false;
+    if (this.gl || this.blind) return true;
+    if (this.failed) return false;
+    if (this.lost.tries && performance.now() < this.lost.at) return true;
     try {
-      const g = new LitGL();
+      const g = new LitGL(this.lost.tier || this.firstStep());
       if (!g.ok) throw new Error('no float buffers');
       this.gl = g;
-      g.tier = Math.max(this.lost.tier, Math.min(2, Number(new URLSearchParams(location.search).get('litq') ?? 0) || 0));
+      this.slow.n = -30;
+      this.slow.sum = 0;
       page.parentElement?.insertBefore(g.canvas, page);
       g.canvas.addEventListener('webglcontextlost', () => {
         // The next one starts with nothing: it has to be put on the page again, and given its place and its picture.
         this.show(false);
         g.canvas.remove();
+        g.taken();
         this.gl = null;
         this.placeKey = '';
         this.modelKey = '';
@@ -332,14 +335,15 @@ class Lit {
       });
       return true;
     } catch (e) {
-      console.warn('lit look unavailable:', e);
-      // Never yet drawn here: it can't be. Lost a moment ago: the page is in print until it can be had again.
+      console.warn('no pictures:', e);
+      // Never yet drawn here: it can't be. Lost a moment ago: the page is dark until it can be had again.
       if (this.lost.tries > 0) {
         this.lost.tries--;
         this.lost.at = performance.now() + 2000;
       }
       this.failed = !this.lost.tries;
-      return false;
+      if (this.failed) this.gaveUp?.();
+      return !this.failed;
     }
   }
 
@@ -384,13 +388,24 @@ class Lit {
    * cost a frame if done at once, so after the first time it is done a step a frame, and only if the painting has
    * changed.
    */
-  private *baker(f: LitFrame): Generator<void> {
+  private *baker(f: LitFrame): Steps<void> {
     const s = this.page();
     s.clear(INK.ink);
     openSky.want = true;
     openSky.known = false;
-    f.matte(s);
+    const v = viewOf(() => f.matte(s));
     openSky.want = false;
+    const far = v && (yield* farCountry(v));
+    if (far) {
+      // Out of doors it is laid out from the map itself; only what has no far country is taken from the painting.
+      if (this.matteIs === 'vista' && this.farIs === far.key) return;
+      this.gl!.setMatte(far.rgba);
+      this.matteIs = 'vista';
+      this.farIs = far.key;
+      this.vista = null;
+      return;
+    }
+    this.farIs = '';
     const from = 5 * 160;
     const n = 27 * 160;
     const was = this.vista;
@@ -432,141 +447,16 @@ class Lit {
     this.gl!.setMatte(out);
     this.matteIs = 'vista';
   }
+  private skyAt = -9;
   private vista: { g: Uint16Array; fg: Uint8Array; bg: Uint8Array; sky: Uint8Array } | null = null;
   private baking: Generator<void> | null = null;
+  private farIs = '';
   /** Whose picture is hung behind the scene just now. */
-  private matteIs: 'flat' | 'vista' | 'title' | '' = '';
-
-  /**
-   * A foe as the game has always painted it, given a body: the painting is puffed out from its own outline, so it has
-   * a round side and a dark side, throws a shadow, and is printed in letters that follow its shape.
-   */
-  private relief(st: Stand, at: P3, k: number, here: number, bend = 0, breath = 0): void {
-    if (!st.paint) return;
-    const s = this.page();
-    s.clear();
-    const pad = 6;
-    const x0 = Math.max(0, Math.min(160 - st.w - pad * 2, 60));
-    const y0 = 14;
-    st.paint(s, x0 + pad, y0);
-    const cw = st.w + pad * 2;
-    const ch = st.h + 9;
-    const W = cw * 2;
-    const H = ch * 4;
-    const ink = new Int16Array(W * H).fill(-1);
-    for (let y = 0; y < ch; y++)
-      for (let x = 0; x < cw; x++) {
-        const cy = y0 - 7 + y;
-        const cx = x0 + x;
-        if (cy < 0 || cy > 59 || cx > 159) continue;
-        const i = cy * 160 + cx;
-        const g = s.g[i];
-        const bg = s.bg[i];
-        if (!g && bg === NO_BG) continue;
-        for (let b = 0; b < 8; b++) {
-          const o = (y * 4 + (b >> 1)) * W + x * 2 + (b & 1);
-          if (g >= DOT_BASE) {
-            if ((g - DOT_BASE) & (1 << b)) ink[o] = s.fg[i];
-            else if (bg !== NO_BG) ink[o] = bg;
-          } else if (bg !== NO_BG) ink[o] = bg;
-          else if (g && (b === 2 || b === 5)) ink[o] = s.fg[i];
-        }
-      }
-    // How deep inside its own outline each dot is.
-    const d = new Float32Array(W * H);
-    for (let i = 0; i < W * H; i++) d[i] = ink[i] >= 0 ? 99 : 0;
-    const ax = 3;
-    const ay = 2.25;
-    const diag = Math.hypot(ax, ay);
-    const at2 = (x: number, y: number): number => (x < 0 || y < 0 || x >= W || y >= H ? 0 : d[y * W + x]);
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[y * W + x]) d[y * W + x] = Math.min(d[y * W + x], at2(x - 1, y) + ax, at2(x, y - 1) + ay, at2(x - 1, y - 1) + diag, at2(x + 1, y - 1) + diag);
-    for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) if (d[y * W + x]) d[y * W + x] = Math.min(d[y * W + x], at2(x + 1, y) + ax, at2(x, y + 1) + ay, at2(x + 1, y + 1) + diag, at2(x - 1, y + 1) + diag);
-    // A page pixel in metres at its depth; dots are 3 by 2.25 pixels.
-    const px = k;
-    const VW = W + 1;
-    const hgt = new Float32Array(VW * (H + 1));
-    for (let y = 0; y <= H; y++)
-      for (let x = 0; x <= W; x++) {
-        const a = (at2(x - 1, y - 1) + at2(x, y - 1) + at2(x - 1, y) + at2(x, y)) / 4;
-        hgt[y * VW + x] = Math.sqrt(Math.min(a, 26)) * 4.4;
-      }
-    for (let pass = 0; pass < 2; pass++) {
-      const c = hgt.slice();
-      for (let y = 1; y < H; y++) for (let x = 1; x < W; x++) if (c[y * VW + x] > 0) hgt[y * VW + x] = (c[y * VW + x] * 2 + c[y * VW + x - 1] + c[y * VW + x + 1] + c[(y - 1) * VW + x] + c[(y + 1) * VW + x]) / 6;
-    }
-    const vix = new Int32Array(VW * (H + 1)).fill(-1);
-    const m = this.gl!.dyn;
-    const footY = (7 + st.h) * 4;
-    const midX = (pad + st.w / 2) * 2;
-    let glow: { x: number; y: number; n: number; c: RGB } = { x: 0, y: 0, n: 0, c: [0, 0, 0] };
-    const vert = (x: number, y: number): number => {
-      const o = y * VW + x;
-      if (vix[o] >= 0) return vix[o];
-      let r = 0;
-      let g = 0;
-      let b = 0;
-      let n = 0;
-      let hot = 0;
-      for (let q = 0; q < 4; q++) {
-        const xx = x - (q & 1);
-        const yy = y - (q >> 1);
-        if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
-        const i = ink[yy * W + xx];
-        if (i < 0) continue;
-        const c = byInk(i);
-        r += c[0];
-        g += c[1];
-        b += c[2];
-        n++;
-        if (i === INK.gold || i === INK.ember) hot++;
-      }
-      n = n || 1;
-      const hx = (hgt[y * VW + Math.min(W, x + 1)] - hgt[y * VW + Math.max(0, x - 1)]) / 6;
-      const hy = (hgt[Math.min(H, y + 1) * VW + x] - hgt[Math.max(0, y - 1) * VW + x]) / 4.5;
-      const nl = Math.hypot(hx, hy, 1);
-      // At the outline, slide the corner in toward what is filled: a drawn edge, not a stair.
-      let ex = 0;
-      let ey = 0;
-      if (n < 4 && n > 0)
-        for (let q = 0; q < 4; q++) {
-          const xx = x - (q & 1);
-          const yy = y - (q >> 1);
-          if (xx >= 0 && yy >= 0 && xx < W && yy < H && ink[yy * W + xx] >= 0) {
-            ex += (xx + 0.5 - x) / n;
-            ey += (yy + 0.5 - y) / n;
-          }
-        }
-      const X = (x + ex * (n === 1 ? 1 : 0.5) - midX) * 3 * px;
-      const Y = (footY - y - ey * (n === 1 ? 1 : 0.5)) * 2.25 * px;
-      const z = hgt[o] * px * 0.9;
-      const up = Math.max(0, Y) / 1.7;
-      const lean = (bend + breath) * up * Math.sqrt(up);
-      const kd = st.dark ? 0.55 : 1.5;
-      const c: RGB = [(r / n) * kd + 0.02, (g / n) * kd + 0.02, (b / n) * kd + 0.03];
-      vix[o] = m.vert([at[0] + X + lean, at[1] + Math.max(0.005, Y * (1 + breath * 0.8)), at[2] + z - 0.1], [-hx / nl, hy / nl, 1 / nl], X + z * 0.6, -Y, c, hot >= 2 ? 0.55 : 0, MAT.relief, 4.1 * px, here, 0.9);
-      return vix[o];
-    };
-    for (let y = 0; y < H; y++)
-      for (let x = 0; x < W; x++) {
-        const i = ink[y * W + x];
-        if (i < 0) continue;
-        const a = vert(x, y);
-        const b = vert(x + 1, y);
-        const c = vert(x, y + 1);
-        const e = vert(x + 1, y + 1);
-        m.tri(a, c, b);
-        m.tri(b, c, e);
-        if (i === INK.gold || i === INK.ember) {
-          glow.x += x;
-          glow.y += y;
-          glow.n++;
-        }
-      }
-    if (glow.n > 6) this.lights.push({ p: [at[0] + (glow.x / glow.n - midX) * 3 * px, (footY - glow.y / glow.n) * 2.25 * px, at[2] + 0.5], r: 1.4 + Math.min(1.6, glow.n / 90), c: mul([1.5, 0.8, 0.35], Math.min(1.5, 0.4 + glow.n / 80) * here) });
-  }
+  private matteIs: 'flat' | 'vista' | 'title' | 'dark' | '' = '';
 
   private lights: PointLight[] = [];
   private readonly spells = new Spells(byInk);
+  private readonly marks = new Marks(byInk);
 
   /** A new frame: nobody standing, no letters loose. */
   start(): void {
@@ -574,42 +464,78 @@ class Lit {
   }
 
   private wanted = 1920;
-  private slow = { last: 0, n: 0, sum: 0 };
-  private hopeless = 0;
-  /** Told when the lit look has been put away because this machine can't carry it. */
+  private slow = { last: 0, n: 0, sum: 0, long: false, good: 0, up: -1e9, rest: 20000, not: 0 };
+  /** Told when this machine turns out not to be able to draw the pictures at all. */
   gaveUp: (() => void) | null = null;
-  /** Watch how long frames take, and draw less if this machine can't keep up: smaller first, then thinner grass. */
-  private pace(): void {
-    const now = performance.now();
-    const d = now - this.slow.last;
-    this.slow.last = now;
-    if (d > 400 || this.steady) return;
-    // (One long frame, a place being built, is not a slow machine: it counts for no more than a very slow one.)
-    this.slow.sum += Math.min(d, 100);
-    if (++this.slow.n < 50) return;
-    const avg = this.slow.sum / this.slow.n;
-    this.slow.n = 0;
-    this.slow.sum = 0;
-    if (avg > 25 && this.gl && this.gl.tier < 2) {
-      this.gl.tier++;
-      this.gl.resize(this.wanted);
-    } else if (avg > 75 && this.gl) {
-      // As little as it can be, and still under fourteen frames a second, twice running: this machine is better off
-      // with the print, and is told so once. (The button brings the lit look back.)
-      if (++this.hopeless >= 2) {
-        this.on = false;
-        this.show(false);
-        try {
-          localStorage.setItem(KEY, '0');
-        } catch {
-          /* not remembered */
-        }
-        this.gaveUp?.();
-      }
-    } else this.hopeless = 0;
-  }
-  /** ?litq=0..2 holds the quality where it is put, for pictures. */
+  /** ?litq=0..5 holds the quality where it is put, for pictures. */
   private steady = new URLSearchParams(location.search).has('litq');
+  /** A phone's best is one step down from a desk's: its page is small, and so is what draws it. */
+  private readonly best = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4 || (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 500) ? 1 : 0;
+  /** Where to start: where it is held, or where this machine had got to last time. */
+  private firstStep(): number {
+    const most = STEPS.length - 1;
+    if (this.steady) return Math.max(0, Math.min(most, Number(new URLSearchParams(location.search).get('litq')) || 0));
+    let was = 0;
+    try {
+      was = Number(localStorage.getItem('aether.litstep')) || 0;
+    } catch {
+      // Nothing kept from last time.
+    }
+    return Math.max(this.best, Math.min(most, was));
+  }
+  private goTo(step: number): void {
+    const g = this.gl!;
+    g.tier = Math.max(this.best, Math.min(STEPS.length - 1, step));
+    g.resize(this.wanted);
+    this.slow.good = 0;
+    this.slow.n = -8;
+    this.slow.sum = 0;
+    try {
+      localStorage.setItem('aether.litstep', String(g.tier));
+    } catch {
+      // It will be found again.
+    }
+  }
+  /**
+   * Watch how long frames take, and draw less if this machine can't keep up. When there has been room to spare for a
+   * good while it is tried one step up again, but only as a new place opens, where nobody can see it change; if that
+   * was too much it comes straight back, and waits three times as long before it tries again.
+   */
+  private pace(): void {
+    const s = this.slow;
+    const now = performance.now();
+    const d = now - s.last;
+    s.last = now;
+    if (!this.gl || this.steady) return;
+    // (One long frame, a place being built or the page put away, is not a slow machine. Two together are.)
+    const long = d > 400;
+    if (long && !s.long) {
+      s.long = true;
+      return;
+    }
+    s.long = long;
+    if (++s.n <= 0) return;
+    s.sum += Math.min(d, long ? 400 : 100);
+    const avg = s.sum / s.n;
+    if (s.n < (avg > 70 ? 12 : 50)) return;
+    s.n = 0;
+    s.sum = 0;
+    const at = this.gl.tier;
+    // A big page has to keep up with the screen; a small one only has to move.
+    if (avg > [25, 25, 28, 34, 42][at] && at < STEPS.length - 1) {
+      if (now - s.up < 20000) s.rest = Math.min(900000, s.rest * 3);
+      s.not = now + s.rest;
+      this.goTo(at + (avg > 70 ? 2 : 1));
+    } else s.good = avg < 18.5 ? s.good + 1 : 0;
+  }
+  /** A new place is opening: the moment to try for a better picture, if there has been room for one. */
+  private roomToSpare(): void {
+    const s = this.slow;
+    const now = performance.now();
+    if (!this.gl || this.steady || this.gl.tier <= this.best || s.good < 10 || now < s.not) return;
+    s.up = now;
+    this.goTo(this.gl.tier - 1);
+  }
 
   /** How everyone is moving, kept between frames. */
   private rigs = new Map<string, Rig>();
@@ -631,8 +557,8 @@ class Lit {
       rig.seen = this.frameNo;
       const seed = seedOf(st.uid);
       const fx = (st.x + st.w / 2) * 6;
-      const fy = Math.min(VIEW.h - 8, (st.y + st.h) * 9 - 2);
-      const at = groundAt(fx, fy);
+      const fy = Math.min(VIEW.h - 8, (st.y + st.h + (st.lift ?? 0)) * 9 - 2);
+      const at: P3 = st.at ? [st.at[0], st.at[1], st.at[2]] : groundAt(fx, fy);
       const pxm = metre(at[2]);
       const face = (st.side === 'party' ? -1 : 1) * (st.flip ? -1 : 1);
       if (fresh) {
@@ -661,6 +587,7 @@ class Lit {
       const laid = st.down || (st.side === 'party' && st.dying > 0 && !st.walker);
       rig.lay += ((laid ? 1 : 0) - rig.lay) * (1 - Math.exp(-dt * (laid ? 5.5 : 7)));
       if (st.sunk) at[1] = -st.sunk;
+      else if (st.lift) at[1] = st.lift * 9 * pxm;
       push.push([at[0], at[2], 0.62 + rig.lay * 0.4, 1]);
       const foe = st.side === 'foes';
       const here = foe ? Math.max(0, 1 - Math.max(0, st.dying - 0.12) / 0.8) * (st.unmade ? 1 - st.unmade * 0.16 : 1) : st.unmade ? 1 - st.unmade * 0.16 : 1;
@@ -674,6 +601,8 @@ class Lit {
         fig.spin = (1 - Math.abs(rig.face)) * (Math.PI / 2 - 0.62);
         fig.bend = rig.knock * f * 0.9 + rig.rootV * 0.02 * (face === f ? 1 : -1);
         fig.lay = rig.lay;
+        rig.dim = rig.dim < 0 ? (st.dark ? 1 : 0) : rig.dim + ((st.dark ? 1 : 0) - rig.dim) * (1 - Math.exp(-dt * 4));
+        fig.dim = rig.dim > 0.01 ? rig.dim : 0;
         if (foe && st.dying > 0) fall(fig, st.death ?? 'collapse', st.dying, t, seed);
         fig.air = Math.max(-1.6, Math.min(2.2, wind * -f + (rig.rootV * 0.5 + (dt > 0 ? (gone * face) / dt : 0) * 0.32) * (rig.lay < 0.5 ? 1 : 0)));
         moving.rig = rig;
@@ -685,9 +614,6 @@ class Lit {
         const act: Act = { t: t + seed, pose: st.pose === 'walk' ? 'walk' : st.pose, from: st.from, k: st.k, wind: Math.max(-1.6, Math.min(2.2, wind * -f + drag)), flame: st.key === 'sera' ? (st.flame ?? flame) * (1 - rig.lay) : 1 - rig.lay, palms: st.palms, weapon: st.weapon, seed, style: st.style, going: rig.going, phase: rig.phase, state: st.state, hp: st.hp };
         body.draw(fig, act);
         moving.rig = null;
-      } else {
-        const p: P3 = [at[0] + face * rig.root * 0.6 + rig.knock * 0.5 + tremble, at[1], at[2]];
-        this.relief(st, p, pxm, here, rig.knock * 0.7 + rig.rootV * 0.03 * face, Math.sin(t * 1.5 + seed) * 0.012);
       }
       // Statuses come and go; what shows them fades in and out.
       rig.ward += ((st.ward && !st.dying ? 1 : 0) - rig.ward) * (1 - Math.exp(-dt * 7));
@@ -710,7 +636,7 @@ class Lit {
       }
       if (rig.hush > 0.02) for (let k = 0; k < 3; k++) g.letter(fx + (k - 1) * 9, st.y * 9 - 12 + Math.sin(t * 2.4 - k * 0.7) * 2, 13, '.', mul(C.dust, rig.hush * (0.7 + 0.7 * Math.max(0, Math.sin(t * 2.4 - k * 0.7)))));
       if (foe && st.dying > 0) this.scatter(st, at, pxm, st.dying, seed);
-      if (st.sunk && Math.floor(t * 1.1 + seed) !== Math.floor((t - dt) * 1.1 + seed) && this.ripples.length < 8) this.ripples.push({ x: at[0], z: at[2] + 0.1, t });
+      if (st.sunk && st.sunk > 0 && Math.floor(t * 1.1 + seed) !== Math.floor((t - dt) * 1.1 + seed) && this.ripples.length < 8) this.ripples.push({ x: at[0], z: at[2] + 0.1, t });
       // A step in standing water sends a ring out.
       const beat = `${st.pose}${Math.floor(rig.phase / Math.PI)}`;
       if (wet > 0.2 && this.feet.get(st.uid) !== beat) {
@@ -842,7 +768,10 @@ class Lit {
           if (sky && bands) {
             // Between the bands, by the dot row.
             const r = (y * 4 + (b >> 1)) * 3;
-            for (let k = 0; k < 3; k++) o[p + k] = (this.rows[r + k] * this.rows[r + k]) / 255;
+            for (let k = 0; k < 3; k++) {
+              const v = faint ? this.rows[r + k] + (rf[k] - this.rows[r + k]) * 0.3 : this.rows[r + k];
+              o[p + k] = (v * v) / 255;
+            }
           } else if (faint) for (let k = 0; k < 3; k++) o[p + k] = (rb[k] + (rf[k] - rb[k]) * 0.3) ** 2 / 255;
           else {
             const c = g >= DOT_BASE && (g - DOT_BASE) & (1 << b) ? fg : bg;
@@ -863,7 +792,8 @@ class Lit {
 
   /** A street, a chapter, a cutscene: the painted scenery stood up behind a real floor, and everyone given a body. */
   walk(f: { t: number; wind: number; rain: number }): void {
-    const g = this.gl!;
+    const g = this.blind ? null : this.gl;
+    if (!g) return;
     this.pace();
     setView('walk');
     const st = litStage;
@@ -871,42 +801,117 @@ class Lit {
     // The street was painted on whole cells; it and everyone on it slide the odd part of one, so nothing steps.
     const odd = (st.exact - st.cam) * 6;
     const flooded = st.cam + 80 < st.flood;
-    const spec = flooded ? { ...(STREET[st.street] ?? STREET.row), ...WATER, wet: 1, grass: undefined } : STREET[st.street] ?? STREET.row;
-    const key = `walk:${st.street}:${flooded}`;
+    const room = ROOMS[st.street];
+    // Vell's own streets are built, house by house (fronts.ts).
+    const town = !room && fronts.on && isBuilt(st.street);
+    // The tall insides are built too (insides.ts): the painting is not hung at all.
+    const inside = !room && INSIDES.has(st.street);
+    const spec: StreetSpec = inside ? { ...STREET[st.street], ...(st.street === 'tower' || st.street === 'topview' ? { ...WATER, wet: 1, indoor: true } : {}) } : room ? { ...room.ground, indoor: true } : town && st.street === 'steps' ? { ...STREET.steps, ...WATER, wet: 1 } : flooded ? { ...(STREET[st.street] ?? STREET.row), ...WATER, wet: 1, grass: undefined } : STREET[st.street] ?? STREET.row;
+    const t0 = performance.now();
+    // The country is built (land.ts), and the painting behind it is only its sky.
+    const country = !room && sea.on ? seaOf(st.street, st.light, st.cells, () => streetProps(st.street, st.cells, spec.wet).mesh) : !room && grove.on ? groveOf(st.street, st.light, st.cells, () => streetProps(st.street, st.cells, spec.wet, (x) => groveClear(st.street, x)).mesh) : !room && land.on ? landOf(st.street, st.light, st.cells, () => streetProps(st.street, st.cells, spec.wet).mesh) : !room && quarter.on ? townOf(st.street, st.light, st.cells, () => streetProps(st.street, st.cells, spec.wet).mesh) : null;
+    const key = inside ? `in:${st.street}:${roomKey(st.light)}` : country ? country.key : `walk:${st.street}:${flooded}${town ? st.light + fronts.out : ''}${room && now.drowned ? ':drowned' : ''}`;
+    let next: { mesh: Mesh; grass: Float32Array } | null = null;
     if (this.street !== key || this.placeKey !== '') {
+      if (country) next = country;
+      else {
+        // (The houses are the walk's own list: another list is another street.)
+        const name = town ? key + JSON.stringify([fronts.houses, fronts.lamps, fronts.width]) : key;
+        next = this.streets.get(name) ?? this.streets.put({
+          key: name, grass: streetGrass(spec),
+          mesh: room ? room.build() : inside ? insideMesh(streetProps(st.street, st.cells, spec.wet, (x) => clearInside(st.street, x)).mesh, st.street, st.light)
+            : town ? buildFronts(streetProps(st.street, st.cells, spec.wet, (x) => clearOf(st.street, x)).mesh, st.street, st.light) : streetProps(st.street, st.cells, spec.wet).mesh,
+        });
+      }
+      // What took long to build is handed over in the next frame and drawn in the one after: three short waits, not
+      // one long one. Until then the street is as it was, or the page is dark if they come from somewhere else.
+      const { mesh } = next;
+      if (!mesh.pack && (this.holding === mesh || performance.now() - t0 > 12)) {
+        if (this.holding === mesh) g.prepare(mesh, next.grass);
+        this.holding = mesh;
+        next = null;
+        if (this.placeKey !== '' || this.standing !== st.street) {
+          g.blank();
+          return;
+        }
+      }
+    }
+    if (next) {
+      this.roomToSpare();
       this.street = key;
+      this.standing = st.street;
+      this.holding = null;
       this.placeKey = '';
       this.place = null;
-      g.setPlace(streetProps(st.street, st.cells, spec.wet).mesh, streetGrass(spec));
+      g.setPlace(next.mesh, next.grass.length || !country ? next.grass : streetGrass(spec));
       this.ripples = [];
     }
-    if (this.flatNew || this.matteIs !== 'flat') g.setMatte(this.flat);
-    this.flatNew = false;
-    this.matteIs = 'flat';
+    // The water comes up a room by the room going down in it, a finger at a time.
+    g.drop = room?.low?.() ?? 0;
+    if (!room && !inside) {
+      if (this.flatNew || this.matteIs !== 'flat') g.setMatte(this.flat);
+      this.flatNew = false;
+      this.matteIs = 'flat';
+    }
     this.lights = [];
     const base = AIR[st.light] ?? AIR.night;
     const indoor = !!spec.indoor;
-    const air = { ...base, sun: mul(base.sun, indoor ? 0.55 : 1), amb: mul(base.amb, indoor || st.light === 'night' ? 1.5 : 1), matteK: indoor ? 1.15 : { night: 0.85, dusk: 0.85, dawn: 1.0, day: 1.15 }[st.light] ?? 0.8 };
-    const z = -2.4;
+    const air: Air = room ? room.air() : { ...base, sun: mul(base.sun, indoor ? 0.55 : 1), amb: mul(base.amb, indoor || st.light === 'night' ? 1.5 : 1), matteK: indoor ? 1.15 : { night: 0.85, dusk: 0.85, dawn: 1.0, day: 1.15 }[st.light] ?? 0.8 };
+    // Out in the country by day there is nothing between them and the sun.
+    if (country && st.light === 'day') {
+      air.sun = mul(air.sun, 1.3);
+      air.amb = mul(air.amb, 1.45);
+      air.matteK *= 1.35;
+    }
+    // (From the top of the tower the city goes on a long way before the haze has it.)
+    if (st.street === 'topview') Object.assign(air, { fogK: 0.012, fog: mul(base.fog, 0.45) });
+    const z = country ? country.z : town ? farSheet(st.street) : -2.4;
     const m = metre(z);
     const W = (VIEW_W / 2) * m;
     const y = (py: number): number => CAM.h - (py - CAM.hz) * m;
-    const q = [[-W, y(423), 0, 1], [W, y(423), 1, 1], [W, y(0), 1, 0], [-W, y(0), 0, 0]].map(([x, yy, u, v]) => g.dyn.vert([CAM.x + x * 1.04 - odd * m, yy, z], [0, 0, 1], u, v, [1, 1, 1], 0, MAT.flat, 1, 1, 0)).map((ix, c) => {
+    if (room) room.live(g, this.lights, f.t);
+    else if (!inside) {
+    const q = [[-W, y(423), 0, 1], [W, y(423), 1, 1], [W, y(0), 1, 0], [-W, y(0), 0, 0]].map(([x, yy, u, v]) => g.sheet.vert([CAM.x + x * 1.04 - (country ? 0 : odd * m), yy, z], [0, 0, 1], u, v, [1, 1, 1], 0, MAT.flat, 1, 1, 0)).map((ix, c) => {
       // A little wider than the page, its edge drawn out, so sliding never shows a gap.
-      g.dyn.v[ix * 16 + 6] = c === 0 || c === 3 ? -0.02 : 1.02;
+      g.sheet.v[ix * 16 + 6] = c === 0 || c === 3 ? -0.02 : 1.02;
       return ix;
     });
-    g.dyn.tri(q[0], q[1], q[2]);
-    g.dyn.tri(q[0], q[2], q[3]);
+    g.sheet.tri(q[0], q[1], q[2]);
+    g.sheet.tri(q[0], q[2], q[3]);
+    }
+    // A lantern is a small thing under an open sky: at night strength it burns a pale coat white as it goes by.
+    const byDay = indoor || room ? 1 : ({ day: 0.22, dawn: 0.55 }[st.light] ?? 1);
     const nth = new Map<string, number>();
+    // Anyone whose feet are nowhere near the ground is up in the air over it, and not a long way off.
+    const high = (a: Actor): boolean => !room && a.y + a.h < 38;
     const stands = st.actors.map((a): Stand => ({
       uid: nameless(a.kind + a.key + (a.style ? `${a.style.coat},${a.style.trim},${a.style.head},${a.style.prop ?? ''}` : ''), nth),
-      walker: true, key: a.key, side: a.kind === 'foe' ? 'foes' : 'party', x: a.x - odd / 6, y: a.kind === 'folk' ? a.y - 1.1 : a.y, w: a.w, h: a.h, pose: a.pose as LitPose, from: null, k: 1, hurt: a.hurt ? 0.4 : 0, dying: a.dying, dark: false,
-      unmade: a.unmade, palms: a.palms, weapon: '', flip: a.flip, flame: a.lantern ? st.flame : 0, style: a.style, paint: a.paint, sunk: a.x + 6 + st.cam < st.flood ? 0.42 : 0, death: a.dying ? 'unravel' : undefined,
+      walker: true, key: a.key, side: a.kind === 'foe' ? 'foes' : 'party', x: a.x - odd / 6, y: high(a) ? 44 - a.h : a.kind === 'folk' ? a.y - 1.1 : a.y, w: a.w, h: a.h, pose: a.pose as LitPose, from: null, k: 1, hurt: a.hurt ? 0.4 : 0, dying: a.dying, dark: false,
+      unmade: a.unmade, palms: a.palms, weapon: '', flip: a.flip, flame: a.lantern ? st.flame * byDay : 0, style: a.style, sunk: high(a) ? (a.y + a.h - 44) * 9 * metre(0) : room ? (st.street === 'court' ? now.deep : 0) - (now.rise[a.key] ?? 0)  : inside ? Math.max(0, Math.min(0.42, (st.flood - a.x - 6 - st.cam) * 0.05)) : 0.42 * Math.max(0, Math.min(1, (st.flood - a.x - 6 - st.cam) / 7)), death: a.dying ? 'unravel' : undefined, down: a.pose === 'fallen',
     }));
-    const wet = Math.min(1, spec.wet + (indoor ? 0 : f.rain * 0.45));
-    const push = this.stand(stands, f.t, indoor ? f.wind * 0.15 : f.wind, wet, st.flame);
-    for (const q of this.signs) {
+    // Whoever hangs in the air (a Warden in the nave, a bell over the water) is up in it, a step behind the company:
+    // read as standing on the ground, their feet would put them a street away.
+    if (inside) for (const a of stands) {
+      const foot = (a.y + a.h) * 9 - 2;
+      if (foot > 376) continue;
+      const back = CAM.d + 1;
+      a.sunk = (foot - CAM.hz) * (back / CAM.f) - CAM.h;
+      a.y = (CAM.hz + (CAM.f * CAM.h) / back + 2) / 9 - a.h;
+    }
+    const inCourt = st.street === 'court';
+    const wet = inCourt ? now.wet : Math.min(1, spec.wet + (indoor ? 0 : f.rain * 0.45));
+    const push = this.stand(stands, f.t, room?.wind ? room.wind(f.t) : indoor ? f.wind * 0.15 : f.wind, wet, st.flame);
+    if (country) {
+      landLamps(country, this.lights, f.t);
+      country.live({ m: g.dyn, lights: this.lights, t: f.t, wind: f.wind, letter: (x, y2, size, ch, c, turn, solid) => g.letter(x, y2, size, ch, c, turn, solid), disc: (x, y2, size, c) => g.disc(x, y2, size, c) });
+    }
+    if (town) {
+      if (st.street === 'steps') ferrymen(g.dyn, this.lights, f.t);
+      frontLights(this.lights, st.street, st.light, f.t);
+      frontSigns(g, st.street, (px, py) => stands.some((a) => px >= (a.x + 1) * 6 && px < (a.x + a.w - 1) * 6 && py >= a.y * 9 && py < (a.y + a.h) * 9), byInk);
+    }
+    if (inside) insideMoves(g.dyn, this.lights, st.street, st.light, f.t);
+    if (!room && !inside) for (const q of this.signs) {
       // Anyone standing in front of a sign hides it.
       if (stands.some((a) => q.x >= a.x + 1 && q.x < a.x + a.w - 1 && q.y >= a.y && q.y < a.y + a.h)) continue;
       g.letter(q.x * 6 + 3 - odd, q.y * 9 + 4.5, 9, q.ch, mul(byInk(q.ink), 1.1));
@@ -914,15 +919,23 @@ class Lit {
     const hit = indoor ? 0 : strike();
     if (!indoor) {
       const { wasSky } = this.scene;
-      boltOver(g, hit, (cx, cy) => cx >= 0 && cx < 160 && cy >= 0 && cy < 47 && wasSky[cy * 160 + cx] > 0, odd);
+      boltOver(g, hit, (cx, cy) => cx >= 0 && cx < 160 && cy >= 0 && cy < 47 && wasSky[cy * 160 + cx] > 0 && !(town && housed(st.street, cx, cy)), odd);
       this.rainOn(f.t, f.rain, f.wind);
     }
     this.ripples = this.ripples.filter((r) => f.t - r.t < 1.6).slice(-8);
     g.draw({
-      t: f.t, air: struck(air, hit), ground: { kind: spec.kind, a: spec.a, b: spec.b, wet }, lights: this.lights, wind: f.wind, rain: indoor ? 0 : f.rain, push: push.slice(0, 8),
-      ripples: this.ripples.map((r) => [r.x, r.z, (f.t - r.t) * 0.9, 1 - (f.t - r.t) / 1.6]), shake: [0, 0], gust: gustOf(f.t, indoor ? f.wind * 0.12 : f.wind), sky: indoor ? [0, 0, 0, 0] : this.sky(f.t, f.rain, 1.4, f.wind), flash: 0, flashC: [0, 0, 0], wrap: 16, flatK: indoor ? 1.5 : { night: 1.15, dusk: 0.85, dawn: 0.6, day: 0.34 }[st.light] ?? 1,
+      t: f.t, air: struck(air, hit), ground: inCourt && now.deep > 0 ? { kind: GROUND.water, a: [0.045, 0.06, 0.11], b: spec.b, wet: 1 } : country?.ground ?? { kind: spec.kind, a: spec.a, b: spec.b, wet }, lights: this.lights, wind: f.wind, rain: indoor ? 0 : f.rain, push: push.slice(0, 8),
+      ripples: this.ripples.map((r) => [r.x, r.z, (f.t - r.t) * 0.9, 1 - (f.t - r.t) / 1.6]), shake: [0, 0], gust: gustOf(f.t, indoor ? f.wind * 0.12 : f.wind), sky: indoor ? [0, 0, 0, 0] : this.sky(f.t, f.rain, 1.4, f.wind), flash: 46 * now.white ** 3, flashC: [1, 0.97, 0.9], heads: true, wrap: country?.wrap ?? 16, flatK: indoor ? 1.5 : { night: 1.15, dusk: 0.85, dawn: 0.6, day: 0.34 }[st.light] ?? 1,
+      // The darkest inks brought up enough to see a wall by; paper and paint are left as they are.
+      lift: indoor ? 2.7 : { night: 1.8, dusk: 2.3 }[st.light] ?? 1.15,
     });
   }
+
+  /** Which street stands there now, and one that is built and not yet handed over. */
+  private standing = '';
+  private holding: Mesh | null = null;
+  /** The streets and rooms lately walked, as they were built. */
+  private streets = new Shelf<{ key: string; mesh: Mesh; grass: Float32Array }>();
 
   private drift = 3;
   private driftT = 0;
@@ -935,22 +948,34 @@ class Lit {
   }
 
   battle(f: LitFrame): void {
-    const g = this.gl!;
+    const g = this.blind ? null : this.gl;
+    if (!g) return;
     this.pace();
     setView('battle');
     CAM.x = 0;
     if (f.placeKey !== this.placeKey || !this.place) {
+      this.roomToSpare();
       this.street = '';
       this.placeKey = f.placeKey;
       // The last few places are kept: a list gone up and down, a page turned back to the fight it came from.
       const name = `${f.placeKey}|${f.place.fog}|${f.place.rain}`;
       let kept = this.places.get(name);
-      if (kept) this.places.delete(name);
-      else {
+      let slow = false;
+      this.places.delete(name);
+      if (!kept || kept.mesh.gone) {
+        const from = performance.now();
         kept = buildPlace(f.place);
+        slow = performance.now() - from > 12;
         if (this.places.size > 4) this.places.delete(this.places.keys().next().value!);
       }
       this.places.set(name, kept);
+      if (slow) {
+        // (Drawn in the next frame: this one has been long enough.)
+        g.prepare(kept.mesh, kept.grass);
+        this.placeKey = '';
+        g.blank();
+        return;
+      }
       this.place = kept;
       g.setPlace(this.place.mesh, this.place.grass);
       this.lastMatte = -9;
@@ -958,15 +983,23 @@ class Lit {
       this.ripples = [];
     }
     if (!f.place.indoor) {
-      const first = this.lastMatte < 0 || this.matteIs !== 'vista';
+      // (Nothing up yet: the sky is dark, and comes up out of it when it is painted.)
+      const first = this.lastMatte < 0 || (this.matteIs !== 'vista' && this.matteIs !== 'dark');
       if (!this.baking && (first || Math.abs(f.t - this.lastMatte) > 5)) {
         this.lastMatte = f.t;
-        if (first) this.matteIs = '';
         this.baking = this.baker(f);
+        if (first && !this.work(this.baking)) {
+          g.setMatte(new Uint8Array(320 * 152 * 4));
+          this.matteIs = 'dark';
+          this.skyAt = f.t;
+        }
       }
-      // All of it at once when there is nothing up yet; a step a frame after that.
-      if (this.baking) do if (this.baking.next().done) this.baking = null;
-      while (first && this.baking);
+      // As much as there is time for when there is nothing up yet; a step a frame after that.
+      if (this.baking && !first) {
+        const dark = this.matteIs === 'dark';
+        if (dark) this.skyAt = f.t;
+        if (dark ? this.work(this.baking) : this.baking.next().done) this.baking = null;
+      } else if (this.baking && this.matteIs !== 'dark') this.baking = null;
     }
     if (f.page) {
       // The same place at the same size, its people's feet put on another line of the page.
@@ -976,6 +1009,7 @@ class Lit {
     // (Before it is drawn, not after: a canvas given a new size is wiped.)
     if (this.wanted) g.resize(this.wanted);
     const pl = this.place;
+    if (pl.eye !== undefined) CAM.x = pl.eye;
     this.lights = [];
     // Indoors there is only a draught.
     const wind = f.place.indoor ? f.wind * 0.15 : f.wind;
@@ -985,19 +1019,35 @@ class Lit {
     f.houses.forEach((k, i) => {
       const e = 1 - (1 - k) ** 3;
       const h = 2.1 + ((i * 5) % 4) * 0.22;
-      const x = -5.6 + i * 1.12;
-      const fig = new Fig(g.dyn, this.lights, [x, -h * 1.35 * (1 - e), -2.75], 1, 1, 0, 0.055);
+      // Behind Ilm, and all six of them short of him.
+      const x = -7.9 + i * 1.1;
+      const fig = new Fig(g.dyn, this.lights, [x, -h * 1.5 * (1 - e), -6.4], 1.1, 1, 0, 0.06);
       const wall = mul(mixc(C.lilac, C.plum, 0.4 + (i % 3) * 0.15), 0.55);
       fig.box([0, h / 2, 0], [0.5, h / 2, 0.4], { c: wall, mat: MAT.stone, rim: 0 });
-      for (const s of [-1, 1]) fig.strip([[s * 0.6, h - 0.06, 0], [0, h + 0.5, 0]], 0.95, [0, 0, 1], { c: mul(C.plum, 0.9), mat: MAT.wood });
-      fig.box([0, h + 0.14, 0.3], [0.24, 0.16, 0.06], { c: wall, mat: MAT.stone, rim: 0 });
-      for (let q = 0; q < 2; q++) for (const wx of [-0.23, 0.23]) if (0.62 + q * 0.78 < h - 0.2) fig.box([wx, 0.62 + q * 0.78, 0.41], [0.12, 0.17, 0.012], { c: C.gold, mat: MAT.paper, glow: 0.9 * e * (0.9 + 0.1 * Math.sin(f.t * 2 + i + wx * 9)) });
-      if (i % 2 === 0 && this.lights.length < 7) this.lights.push({ p: [x, 1.0, -1.9], r: 2.1, c: mul([1.7, 1.0, 0.42], e) });
+      // A gable to the street, a slab of slates down each side of it, a chimney, a door: a house, not the front of one.
+      fig.strip([[0, h - 0.01, 0.4], [0, h + 0.5, 0.4]], [1.0, 0.02], [1, 0, 0], { c: wall, mat: MAT.stone });
+      const slate = mul(mixc(C.plum, C.slate, 0.45 + 0.12 * (i % 3)), 0.85);
+      for (const s of [-1, 1]) fig.box([s * 0.27, h + 0.23, 0.0], [0.38, 0.035, 0.5], { c: slate, mat: MAT.stone }, [s * 0.5, -0.5, 0], [s * 0.5, 0.5, 0]);
+      fig.box([i % 2 ? 0.28 : -0.28, h + 0.5, -0.1], [0.075, 0.26, 0.075], { c: mul(wall, 0.8), mat: MAT.stone, rim: 0 });
+      fig.box([0, 0.27, 0.4], [0.13, 0.27, 0.02], { c: mul(C.brass, 0.35), mat: MAT.wood });
+      fig.box([0, 0.03, 0.47], [0.2, 0.03, 0.08], { c: mul(C.dust, 0.6), mat: MAT.stone });
+      const lit = 0.9 * e * (0.9 + 0.1 * Math.sin(f.t * 2 + i));
+      const pane = (wx: number, wy: number, w: number, hh: number): void => {
+        fig.box([wx, wy, 0.405], [w + 0.025, hh + 0.025, 0.012], { c: mul(C.brass, 0.4), mat: MAT.wood, rim: 0 });
+        fig.box([wx, wy, 0.415], [w, hh, 0.012], { c: C.gold, mat: MAT.paper, glow: lit * (0.92 + 0.08 * Math.sin(f.t * 3.1 + wx * 9 + wy)) });
+        fig.box([wx, wy, 0.43], [0.008, hh, 0.004], { c: mul(C.brass, 0.3), mat: MAT.wood, rim: 0 });
+        fig.box([wx, wy, 0.43], [w, 0.008, 0.004], { c: mul(C.brass, 0.3), mat: MAT.wood, rim: 0 });
+        fig.box([wx, wy - hh - 0.035, 0.43], [w + 0.04, 0.015, 0.03], { c: mul(C.dust, 0.6), mat: MAT.stone, rim: 0 });
+      };
+      for (let q = 0; q < 2; q++) for (const wx of [-0.27, 0.27]) if (0.72 + q * 0.78 < h - 0.2) pane(wx, 0.72 + q * 0.78, 0.1, 0.16);
+      pane(0, h + 0.12, 0.06, 0.08);
+      if (i % 2 === 0 && this.lights.length < 7) this.lights.push({ p: [x, 1.0, -5.3], r: 2.1, c: mul([1.7, 1.0, 0.42], e) });
     });
     const hit = f.place.indoor ? 0 : strike();
     boltFar(g, hit);
     // What a move is doing in the air lights whoever is near it.
     this.spells.draw(g, f.fx, f.t);
+    if (f.marks) this.marks.draw(g, this.lights, f.marks, f.t);
     for (const q of this.spells.glows) {
       const p = groundAt(q.x * 6, 318);
       const pxm = metre(p[2]);
@@ -1008,6 +1058,7 @@ class Lit {
       const p = groundAt(l.x, l.foot);
       this.lights.push({ p: [p[0], 1.9, p[2] + 1.9], r: 3.9, c: mul([1.45, 1.2, 0.92], f.place.indoor ? 1.5 : 1) });
     }
+    pl.live?.(g, this.lights, f.t, (x, y) => f.stands.some((s) => x > (s.x + 1) * 6 && x < (s.x + s.w - 1) * 6 && y > s.y * 9 && y < (s.y + s.h) * 9));
     for (const l of pl.lamps) {
       const [dx, dy] = l.hang ? swayAt(l.p[0], l.hang, gust) : [0, 0];
       const gut = Math.min(1, Math.abs(wind)) * (0.5 + 0.5 * Math.sin(f.t * 19 + l.seed * 7) * Math.sin(f.t * 11.3 + l.seed * 3));
@@ -1016,8 +1067,9 @@ class Lit {
     this.ripples = this.ripples.filter((r) => f.t - r.t < 1.6).slice(-8);
     g.draw({
       t: f.t,
-      air: struck(f.up === undefined ? pl.air : { ...pl.air, tint: mul(pl.air.tint, f.up) }, hit),
+      air: struck({ ...pl.air, matteK: pl.air.matteK * Math.max(0, Math.min(1, (f.t - this.skyAt) / 0.5)), tint: f.up === undefined ? pl.air.tint : mul(pl.air.tint, f.up) }, hit),
       ground: pl.ground,
+      gap: pl.gap,
       lights: this.lights,
       wind: f.wind,
       rain: f.rain,
@@ -1038,11 +1090,13 @@ class Lit {
   private front: TitlePlace | null = null;
   /** The first page: the gate of the drowned court, and Sera coming in by it. `up` is how far it has come up out of the dark. */
   title(f: { t: number; wind: number; up: number }): void {
-    const g = this.gl!;
+    const g = this.blind ? null : this.gl;
+    if (!g) return;
     this.pace();
     setView('title');
     if (this.wanted) g.resize(this.wanted);
     CAM.x = 0;
+    if (this.front?.mesh.gone) this.front = null;
     const here = (this.front ??= titlePlace());
     if (this.placeKey !== 'title' || this.matteIs !== 'title') {
       this.placeKey = 'title';
@@ -1065,7 +1119,8 @@ class Lit {
     titleStars(f.t, (x, y, size, ch, c) => g.letter(x, y, size, ch, c, 0, 0));
     for (const l of here.lamps) this.lights.push({ ...l, c: mul(l.c, 1 + 0.07 * Math.sin(f.t * 7.3 + l.seed * 5) + 0.05 * Math.sin(f.t * 13 + l.seed)) });
     this.ripples = this.ripples.filter((r) => f.t - r.t < 1.6).slice(-8);
-    const e = f.up * f.up * (3 - 2 * f.up);
+    // (Never from black: the first frame there is, is already the gate at night.)
+    const e = 0.34 + 0.66 * f.up * f.up * (3 - 2 * f.up);
     g.draw({
       t: f.t,
       air: { sunDir: [0.46, 0.6, 0.65], sun: [1.0, 1.16, 1.62], amb: [0.075, 0.095, 0.17], fog: [0.085, 0.115, 0.22], fogK: 0.034, matteK: 0.95, tint: [e, e, 1.02 * e] },
@@ -1078,18 +1133,79 @@ class Lit {
 
   private models = new Map<string, ReturnType<Model['build']>>();
   private modelKey = '';
+  private risen = -9;
+  /** What is being made a piece at a time: one thing at once. */
+  private job: { key: string; steps: Steps<ReturnType<Model['build']>> } | null = null;
+  private keepModel(key: string, it: ReturnType<Model['build']>): void {
+    this.models.delete(key);
+    if (this.models.size > 5) this.models.delete(this.models.keys().next().value!);
+    this.models.set(key, it);
+  }
+  /** Get on with something somebody is waiting for, for most of a frame: what it came to, or null if it isn't done. */
+  private work<T>(steps: Steps<T>): { value: T } | null {
+    // (Frames spent on this say nothing about how quick the drawing is.)
+    this.slow.n = Math.min(this.slow.n, -2);
+    this.slow.sum = 0;
+    const until = performance.now() + 22;
+    for (;;) {
+      const r = steps.next();
+      if (r.done) return { value: r.value };
+      if (performance.now() >= until) return null;
+    }
+  }
+  /** Make something that will soon be wanted, in the moments when there is nothing else to do. */
+  ahead(f: Model): void {
+    const had = this.models.get(f.key);
+    if (!this.gl || this.blind || this.job || !f.steps || (had && !had.mesh.gone) || typeof requestIdleCallback !== 'function') return;
+    const job = (this.job = { key: f.key, steps: f.steps() });
+    const go = (d: IdleDeadline): void => {
+      while (this.job === job) {
+        if (d.timeRemaining() < 4) {
+          requestIdleCallback(go);
+          return;
+        }
+        const r = job.steps.next();
+        if (!r.done) continue;
+        this.job = null;
+        this.keepModel(f.key, r.value);
+      }
+    };
+    requestIdleCallback(go);
+  }
   /** A model on the page: the city from above, the whole country, a stall. */
   model(f: Model): void {
-    const g = this.gl!;
+    const g = this.blind ? null : this.gl;
+    if (!g) return;
     this.pace();
-    setView('page', f.hz, f.h);
+    setView(f.view ?? 'page', f.hz, f.h);
     if (this.wanted) g.resize(this.wanted);
-    CAM.x = 0;
+    CAM.x = f.camX ?? 0;
     if (this.placeKey !== 'model' || this.modelKey !== f.key) {
       let it = this.models.get(f.key);
-      if (!it) {
-        if (this.models.size > 5) this.models.delete(this.models.keys().next().value!);
-        this.models.set(f.key, (it = f.build()));
+      if (!it || it.mesh.gone) {
+        if (f.steps) {
+          // It takes long enough to be felt: the page is dark while it is made, goes on answering, and comes up after.
+          if (this.job?.key !== f.key) this.job = { key: f.key, steps: f.steps() };
+          const made = this.work(this.job.steps);
+          if (!made) {
+            this.placeKey = 'building';
+            this.risen = f.t;
+            g.blank();
+            return;
+          }
+          this.job = null;
+          it = made.value;
+        } else it = f.build();
+        this.keepModel(f.key, it);
+      }
+      // (A big one is made in one frame, handed over in the next and drawn in the one after.)
+      if (!it.mesh.pack && it.mesh.nv > 12000) {
+        if (this.holding === it.mesh) g.prepare(it.mesh, it.grass ?? new Float32Array(0));
+        this.holding = it.mesh;
+        this.placeKey = 'building';
+        this.risen = f.t;
+        g.blank();
+        return;
       }
       this.placeKey = 'model';
       this.modelKey = f.key;
@@ -1106,11 +1222,20 @@ class Lit {
     const push = f.stands ? this.stand(f.stands, f.t, f.wind, f.ground.wet, 1) : [];
     f.live?.(g, this.lights, gust);
     for (const l of it.lamps ?? []) this.lights.push({ ...l, c: mul(l.c, 1 + 0.07 * Math.sin(f.t * 7.3 + l.seed * 5) + 0.05 * Math.sin(f.t * 13 + l.seed)) });
-    const e = f.up ?? 1;
+    const e = (f.up ?? 1) * Math.max(0, Math.min(1, (f.t - this.risen) / 0.35));
     g.draw({
       t: f.t, air: struck({ ...f.air, tint: mul(f.air.tint, e) }, f.cloud ? strike() * 0.7 : 0), ground: f.ground, lights: this.lights, wind: f.wind, rain: f.rain ?? 0, push: push.slice(0, 8), ripples: f.ripples ?? [], shake: [0, 0], gust,
-      sky: f.cloud ? this.sky(f.t, f.rain ?? 0, f.cloud, f.wind) : [0, 0, 0, 0], flash: 0, flashC: [0, 0, 0],
+      sky: f.cloud ? this.sky(f.t, f.rain ?? 0, f.cloud, f.wind) : [0, 0, 0, 0], flash: 0, flashC: [0, 0, 0], gap: f.gap,
     });
+  }
+
+  /**
+   * On a page seen as a street is: who stands at this cell of it, on the line the company walks, stands where? `on` takes
+   * how many rows the floor has risen there; `cell` is how far along the hall that really is, on the wall behind them.
+   */
+  along(cell: number, cam: number): { cell: number; on: (rows: number) => P3 } {
+    const x = cam * CELL + (cell * 6 - VIEW_W / 2) * metre(WAY);
+    return { cell: cellAt(x), on: (rows) => [x, riseOf(rows), WAY] };
   }
 
   /** Rain, as strokes of light at three depths. */

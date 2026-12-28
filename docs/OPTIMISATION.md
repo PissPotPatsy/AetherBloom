@@ -74,6 +74,26 @@ The same pictures and the same sound, for less. Each was run old beside new and 
 - `public/sw.js` keeps files by what is in them (vite.config.ts writes the list at the build), not by when they were sent.
 - Closed with the sound off, the game now fetches no sound; muted, the sound clock stops.
 
+## The third pass (28 December 2026)
+
+Every place was rebuilt solid, which is a great deal more to draw. This is what paid for it. The figures are processor time for one frame on a machine with no graphics chip, 1,280 dots wide: good as shares, not as milliseconds.
+
+| Scene | Before the rebuilding | Rebuilt | Now |
+| --- | --- | --- | --- |
+| Lampwrights' Row | 187 | 383 | 215 |
+| The clock tower | 163 | 260 | 242 |
+| The Reedways | 198 | 352 | 262 |
+| Ledger Canal | 180 | 435 | 242 |
+| A fight on the Steps | 248 | 230 | 203 |
+| The Tollhouse | 157 | 373 | 277 |
+
+- **Only what can be seen is drawn.** A place is cut once into slices along the street and layers back from it, each with a box round it (`cut` in gl.ts). The near ones go first, and the painted sky last, only where nothing stands in front of it.
+- **Five steps down for a slower machine**, from 1,920 dots wide to 560, with thinner grass, softer shadows, fewer lamps and coarser reflections at each. A phone starts one down. The step it settles on is remembered. The lowest costs a fifth of the first.
+- **A fight's far country, the map and the city are built a piece to a frame**, so the page stays dark for a moment and goes on answering, where it used to stop.
+- **The last places are kept** on the graphics chip, up to 72 MB (24 on a phone): going back into a room builds nothing.
+- **The flat print's drawings are gone**: about 9,000 lines nobody could see any more.
+- Two faces beside the page cost a quarter of a frame more at the top step, and half at the lowest.
+
 ## Looked at and left alone
 
 - **The figures are still built afresh every frame.** Keeping them on the card and moving joints would be faster again, but every cloth, spring and fold would have to be written a second time. They cost 6 ms where they cost 33.
@@ -82,6 +102,6 @@ The same pictures and the same sound, for less. Each was run old beside new and 
 
 ## Next, by what it would give
 
-1. Make a fight's place while the page is still turning, a step a frame, as the far country is.
-2. Pack the corners.
-3. The print's own sky (`drawSky` in backdrops.ts), for those who play with LIT off.
+1. Measure it on a real phone. None of these numbers are from one.
+2. Coarser faces at the two lowest steps.
+3. Pack the corners.

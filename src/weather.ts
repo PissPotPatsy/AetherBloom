@@ -1,5 +1,5 @@
 import { COLS, INK, ROWS, Screen, bayerAt, grainAt, toScript } from './render';
-import { darker, hash3 } from './written';
+import { darker, hash3 } from './inks';
 import { audio } from './audio';
 
 /**

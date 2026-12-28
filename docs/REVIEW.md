@@ -125,6 +125,18 @@ tens of thousands of random fights.
   others) move there instead.
 - **Offline**: an update cut off half way used to leave the game shut until the next time online. The last whole version opens.
 
+### Every frame looked at (28 December 2026)
+
+The whole game was filmed by riding along with its own tests (`shots/filmtest.py`): every chapter, scene, hall, dive, fight and page, 2,190 pictures kept and looked over, then fixed and filmed again.
+
+- **Houses you could see through**, in the first street of the game: the page took any wall painted in the sky's ink for sky, and clouds went by through it. Every street is built solid now, and so is every room, hall and hill.
+- **The old flat look is gone**: the switches, the drawings behind them, and about 9,000 lines. 23 sculpted faces take the place of the flat portraits.
+- **Faces hidden by the dark** in Chapter 1 and the run home: the lantern's circle was drawn over them.
+- **Small creatures stood off among the trees** in the chapters' own fights, placed by the tops of their heads. Their feet are on the ground.
+- A boss's name could not be read against a pale sky. Vespera's head was cut off by the top of the page when she fights beside you. The prologue's page dots lay over the caption.
+- **A key pressed in the very frame a turn begins** was lost. It counts.
+- Taken away by the phone and given back, the picture did not come back in a fight. It does.
+
 ## Found and left
 
 These change how the game plays or looks, or are bigger than a fix. Each wants a decision.
@@ -137,16 +149,11 @@ These change how the game plays or looks, or are bigger than a fix. Each wants a
 **Under Vell and the halls**
 - The name pickers show four or five names and silently drop the rest.
 
-**Pictures** (each needs to be looked at first)
-- Pattern paints get unrounded dots, so some glass, ink and bandage textures come out flat.
-- Townsfolk twitch a little as the camera scrolls; bare-headed folk have no hair.
-- The Kept is drawn without the letters its page says it is crusted with; the Everkept's six phase attacks have no
-  look of their own.
+**Pictures**
+- On a machine with no WebGL 2 there is no picture at all now, only the words, and the game says so.
+- Still without a face of their own beside the page: Nan Tolly, Hesper Vane, Ysolde, Vespera unveiled.
 
 **Text**
 - "It mends 18" on a bestiary page is the move's power, not what it gives back. (Its two neighbours here, a magic move
   tagged PHYS and the Old Places' creatures' blank "where" line, are fixed.)
 - No tome can be learned by Tollen.
-
-**Dead code** (about 600 lines, safe to remove in one pass): 21 unreachable cases in `Fx.cast`, `drawProps` in
-backdrops.ts, the open-book drawing in book.ts, `REGION_TALK`, and the smaller items each reviewer listed.

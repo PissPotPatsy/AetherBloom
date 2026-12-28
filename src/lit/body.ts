@@ -125,6 +125,8 @@ export class Fig {
   /** The whole body thrown back or forward from the feet (metres at head height), and laid down, 0 to 1. */
   bend = 0;
   lay = 0;
+  /** How far out of the light it stands, 0 to 1. */
+  dim = 0;
   /** Sinking into itself: how much of its height is left, and how much wider it has got. */
   tall = 1;
   wide = 1;
@@ -234,6 +236,12 @@ export class Fig {
   }
   private tint(c: Tint, u: number, v: number): RGB {
     const a = typeof c === 'function' ? c(u, v) : c;
+    if (this.dim > 0) {
+      // Past the lantern: a shape, with only its own fires (which glow) to go by.
+      const k = 1 - 0.72 * this.dim;
+      const b: RGB = [a[0] * k * (1 - 0.2 * this.dim), a[1] * k, a[2] * k * (1 + 0.25 * this.dim)];
+      return this.hurt > 0 ? mixc(b, [1.0, 0.95, 0.9], Math.min(0.7, this.hurt)) : b;
+    }
     return this.hurt > 0 ? mixc(a, [1.0, 0.95, 0.9], Math.min(0.7, this.hurt)) : a;
   }
 
@@ -263,6 +271,16 @@ export class Fig {
     const first = this.m.nv;
     let rx = 0;
     let rz = 1;
+    // A round thing carries its sides along it from its first ring, so however it coils it never turns over at a
+    // stroke. (An oval one has a front and a side, and is set by them.)
+    let round = true;
+    for (const q of r) if (typeof q !== 'number' && q[0] !== q[1]) round = false;
+    let Lx = 0;
+    let Ly = 0;
+    let Lz = 0;
+    let Ox = 0;
+    let Oy = 0;
+    let Oz = 0;
     for (let i = 0; i < n; i++) {
       const p = pts[i];
       const pb = pts[i ? i - 1 : 0];
@@ -274,18 +292,43 @@ export class Fig {
       Tx /= dl;
       Ty /= dl;
       Tz /= dl;
-      if (Math.abs(Tz) > 0.93) {
-        rx = 1;
-        rz = 0;
+      let Ax: number;
+      let Ay: number;
+      let Az: number;
+      const turned = round && i ? 1 + Tx * Ox + Ty * Oy + Tz * Oz : 0;
+      if (turned > 1e-3) {
+        // The last ring's side, turned as little as the path has turned.
+        const q = (Lx * Tx + Ly * Ty + Lz * Tz) / turned;
+        Ax = Lx - q * (Tx + Ox);
+        Ay = Ly - q * (Ty + Oy);
+        Az = Lz - q * (Tz + Oz);
+      } else if (round) {
+        // A = T x ref: straight toward us, and leaning off that, little by little, when the path itself comes at us.
+        const e = Math.max(0, Math.min(1, (Math.abs(Tz) - 0.8) / 0.17));
+        const w = e * e * (3 - 2 * e);
+        Ax = Ty * (1 - w) - Tz * w * 0.7;
+        Ay = Tz * w * 0.7 - Tx * (1 - w);
+        Az = (Tx - Ty) * w * 0.7;
+      } else {
+        if (Math.abs(Tz) > 0.93) {
+          rx = 1;
+          rz = 0;
+        }
+        Ax = Ty * rz;
+        Ay = Tz * rx - Tx * rz;
+        Az = -Ty * rx;
       }
-      // A = T x ref, B = A x T.
-      let Ax = Ty * rz;
-      let Ay = Tz * rx - Tx * rz;
-      let Az = -Ty * rx;
+      // B = A x T.
       let l = Math.sqrt(Ax * Ax + Ay * Ay + Az * Az) || 1;
       Ax /= l;
       Ay /= l;
       Az /= l;
+      Lx = Ax;
+      Ly = Ay;
+      Lz = Az;
+      Ox = Tx;
+      Oy = Ty;
+      Oz = Tz;
       let Bx = Ay * Tz - Az * Ty;
       let By = Az * Tx - Ax * Tz;
       let Bz = Ax * Ty - Ay * Tx;
@@ -514,7 +557,8 @@ export class Fig {
 
   /** A leg in trousers and a boot. */
   leg(hip: P3, foot: P3, s: Skin, boot: Skin, r = 0.085): void {
-    const kn = joint(hip, [foot[0], foot[1] + 0.09, foot[2]], 0.42, 0.42, [1, 0.15, 0]);
+    // (No longer than they need to be to stand on: with more, a leg at rest is bent like a heron's.)
+    const kn = joint(hip, [foot[0], foot[1] + 0.09, foot[2]], 0.366, 0.366, [1, 0.15, 0]);
     const an: P3 = [foot[0], foot[1] + 0.12, foot[2]];
     this.tube([hip, mix3(hip, kn, 0.55), kn, mix3(kn, an, 0.6), an], [r * 1.15, r * 1.05, r * 0.9, r * 0.8, r * 0.72], { fold: 0.05, folds: 4, seg: 9, ...s });
     this.tube([[foot[0], foot[1] + 0.26, foot[2]], [foot[0], foot[1] + 0.1, foot[2]], [foot[0] + 0.01, foot[1] + 0.02, foot[2]]], [r * 0.98, r * 0.95, r], { seg: 9, ...boot });
@@ -593,10 +637,12 @@ export interface Rig {
   /** How far a ward, and a hush, have come on. */
   ward: number;
   hush: number;
+  /** How far out of the lantern's light it is (-1: not been looked at yet). */
+  dim: number;
   /** Clocks that run at whatever rate is asked of them just now. */
   clocks: number[];
 }
-export const newRig = (): Rig => ({ row: null, vel: [], root: 0, rootV: 0, knock: 0, knockV: 0, going: 0, phase: 0, face: -1, lay: 0, x: 0, seen: -99, ward: 0, hush: 0, clocks: [] });
+export const newRig = (): Rig => ({ row: null, vel: [], root: 0, rootV: 0, knock: 0, knockV: 0, going: 0, phase: 0, face: -1, lay: 0, x: 0, seen: -99, ward: 0, hush: 0, dim: -1, clocks: [] });
 
 /** [how quick, how loose] for each pose being gone to. */
 const SPRING: Record<LitPose, [number, number]> = { idle: [10, 0.82], guard: [17, 0.72], windup: [13, 0.86], strike: [34, 0.56], cast: [12, 0.78], walk: [12, 0.9], fallen: [8, 1] };

@@ -1,8 +1,7 @@
 import { Battle, hasStatus, Unit, weighing, weightMult } from './game';
 import { gaps, inv } from './shop';
-import { COLS, INK, ROWS, Screen } from './render';
+import { INK, Screen } from './render';
 import { STATUS_INK, STATUS_LABEL, UNMADE_INK } from './data';
-import { BOSSES } from './bosses';
 
 export type MenuKind = 'command' | 'skill' | 'item' | 'target' | 'switch' | 'partner' | 'goal' | 'names' | 'nameHow' | 'lantern';
 
@@ -122,7 +121,7 @@ export function drawPartyWindow(s: Screen, battle: Battle, t: number): void {
   }
   s.hline(42, 53, 53, '-', INK.slate);
   if (weightMult() < 1) s.text(42, 54, `THE WEIGHT: ${weighing()} names held. Everyone moves slower.`, INK.plum);
-  else s.text(42, 54, 'B burn S slow H haste !silence W ward R regen U unmade', INK.dust);
+  else s.text(41, 54, 'B burn S slow H haste !silence W ward R regen U unmade', INK.dust);
 }
 
 export function drawLogWindow(s: Screen, battle: Battle): void {
@@ -331,66 +330,6 @@ function affinityNote(u: Unit): string {
   return parts.slice(0, 2).join(' · ');
 }
 
-export function drawTargetMarker(s: Screen, unit: Unit, t: number, artW: number, artH: number): void {
-  const x = unit.x - 1;
-  const y = unit.y - 1;
-  const w = artW + 1;
-  const h = artH + 1;
-  const ink = hasStatus(unit, 'ward') ? INK.gold : INK.ember;
-  const pulse = Math.sin(t * 8) > -0.3;
-  if (!pulse) return;
-  s.set(x, y, ',', ink);
-  s.set(x + w, y, '.', ink);
-  s.set(x, y + h, '`', ink);
-  s.set(x + w, y + h, "'", ink);
-  for (let i = 1; i < w; i++) {
-    s.set(x + i, y, '-', ink);
-    s.set(x + i, y + h, '-', ink);
-  }
-  for (let i = 1; i < h; i++) {
-    s.set(x, y + i, '|', ink);
-    s.set(x + w, y + i, '|', ink);
-  }
-  // The boss already has its name and HP bar above the body.
-  if (!unit.def.id.startsWith('vespera')) {
-    const label = `${unit.def.short}  ${unit.hp}/${unit.def.stats.hp}${unit.nameRead && unit.nameId ? '  · NAME READ' : ''}`;
-    backLabel(s, Math.max(1, unit.x - 2), Math.max(4, y - 2), label.length);
-    s.text(Math.max(1, unit.x - 2), Math.max(4, y - 2), label, ink);
-  }
-}
-
-/** Inks too pale to read a label over: under a label they go dark, so it reads on the brightest field (the Sea's Edge). */
-const PALE = new Set<number>([INK.lilac, INK.frost, INK.sage, INK.rose, INK.gold, INK.bone, INK.paper, INK.teal]);
-function backLabel(s: Screen, x: number, y: number, w: number): void {
-  for (let c = x - 1; c <= x + w; c++) {
-    if (c < 0 || c >= COLS || y < 0 || y >= ROWS) continue;
-    const i = y * COLS + c;
-    if (PALE.has(s.bg[i])) s.bg[i] = INK.panel;
-  }
-}
-
-export function drawBossLabel(s: Screen, battle: Battle): void {
-  // A big boss carries its name, its health and its count over its head.
-  for (const boss of battle.foes) {
-    if (boss.hp <= 0) continue;
-    const d = BOSSES[boss.def.id];
-    const vesp = boss.def.id === 'vespera1' || boss.def.id === 'vespera2';
-    if (!vesp && (!d || d.w < 26)) continue;
-    const name = vesp ? (boss.def.id === 'vespera2' ? 'VESPERA · THE CHOIR' : 'VESPERA · THE VEIL') : d!.name.toUpperCase();
-    const hp = `${boss.hp}/${boss.def.stats.hp}`;
-    const width = Math.max(28, name.length + 2 + hp.length);
-    const x = Math.max(2, Math.min(150 - width, boss.x + 2));
-    const y = Math.max(5, boss.y - 3);
-    const meter = d?.meter?.(boss);
-    backLabel(s, x, y, Math.max(width, `${name}  ${hp}`.length));
-    backLabel(s, x, y + 1, width);
-    if (meter) backLabel(s, x, y + 2, meter.length);
-    s.text(x, y, `${name}  ${hp}`, INK.lilac);
-    s.bar(x, y + 1, width, boss.hp / boss.def.stats.hp, INK.rose, INK.dust);
-    if (meter) s.text(x, y + 2, meter, INK.gold);
-  }
-}
-
 export function drawFooter(s: Screen): void {
   s.fill(0, 58, 160, 2, INK.ink);
   // (On a phone there are no keys in a fight, only the page.)
@@ -405,5 +344,4 @@ export function drawFooter(s: Screen): void {
   // One click: the company fights on its own.
   s.fill(autoHit.x0, 59, autoHit.x1 - autoHit.x0 + 1, 1, autoBattle.on ? INK.gold : INK.ink);
   s.text(autoHit.x0 + 1, 59, autoBattle.on ? 'Q  AUTO  ON' : 'Q  AUTO', autoBattle.on ? INK.ink : INK.brass);
-  s.text(126, 59, '15 inks · no antialiasing', INK.dust);
 }

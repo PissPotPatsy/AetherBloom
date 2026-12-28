@@ -60,16 +60,6 @@ export const ELEMENT_INK: Record<Element, number> = {
   verdant: 7,
 };
 
-export const ELEMENT_SIGIL: Record<Element, string> = {
-  none: ' ',
-  ember: '*',
-  frost: '+',
-  storm: '~',
-  radiant: 'o',
-  umbral: ':',
-  verdant: ',',
-};
-
 /** Unmade is not a timed status: it is a count of how much of a name has been unwritten (0 to 3). */
 export const UNMADE_INK = 8;
 
@@ -739,5 +729,3 @@ export const CODEX_FOES: Array<{ key: FoeKey; title: string; stats: string; tell
     note: 'A borrowed voice with the veil cut to a fringe. A direct hit removes one; area damage leaves it at a sliver.',
   },
 ];
-
-export const PROLOGUE_FOOT = 'Z  continue      X  skip';

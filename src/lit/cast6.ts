@@ -904,6 +904,20 @@ const glassfox: Body = (g, a) => {
     const c = back(v);
     return [c[0], c[1] - 0.03 + cos(e) * R(v) * 1.1, sin(e) * R(v) * 0.92];
   };
+  // The glass itself, dark where nothing runs along it: it has a body, and the grass does not grow through it.
+  if (there > 0.2) {
+    const f = new Fig(g.m, g.lights, g.at, g.k, g.face, 0.3, g.gs, g.here * smooth(clamp((there - 0.2) * 1.6)), g.hurt);
+    f.bend = g.bend;
+    f.lay = g.lay;
+    f.tall = g.tall;
+    f.wide = g.wide;
+    const clear: Skin = { c: (u, v) => mul(mixc(C.slate, C.frost, 0.3 + 0.3 * sin(u * 25 + v * 9)), 0.42), mat: MAT.glass, seg: 10, rim: 2.2, glow: 0.05 };
+    f.tube(line(8, (v) => add(back(v), [0, -0.03, 0])), line(8, (v) => [R(v) * (v < 0.05 || v > 0.95 ? 0.6 : 0.94), 0, 0]).map((q) => q[0]), clear);
+    const nk0 = back(0.96);
+    const hd0: P3 = [nk0[0] + 0.17 + 0.06 * m.hit, nk0[1] + 0.2 - 0.2 * m.up - 0.1 * m.hit - 0.16 * gd + 0.01 * sin(t * 1.9), 0.04];
+    f.tube([add(nk0, [-0.02, -0.02, 0]), mix3(nk0, hd0, 0.55), add(hd0, [-0.04, 0, 0])], [0.085, 0.062, 0.058], clear);
+    f.tube([add(hd0, [-0.06, 0, 0]), add(hd0, [0, 0, 0]), add(hd0, [0.09, -0.028, 0]), add(hd0, [0.2, -0.06, 0])], [0.05, 0.068, 0.036, 0.008], clear);
+  }
   // Its long lines, and the cuts across them.
   for (const e of [0, 0.85, 1.7, 2.6, 3.4, -0.9]) L(line(8, (v) => side(v, e)), 0.0115, e === 0 ? 1.5 : 0.9);
   for (const v of [0.02, 0.26, 0.5, 0.74, 0.98]) hoop(g, (q) => side(v, q), 9, 0.008 * (0.28 + 0.72 * there), edge(1, 0.8, C.lilac));
@@ -1311,6 +1325,8 @@ const marginghost: Body = (g, a) => {
   const O: P3 = [0.02 + 0.1 * m.hit, 0.1 + bob, 0];
   const N = 10;
   const wide = (v: number): number => (v < 0.3 ? lerp(0.13, 0.31, smooth(v / 0.3)) : lerp(0.31, 0.24, (v - 0.3) / 0.7)) * (1 - 0.16 * gd);
+  // Inside the lines, the dark of whoever it was: you do not see the field through it.
+  g.tube(line(8, (v) => [O[0] + lean * (1 - v) + 0.045 * sin(t * 1.7 - v * 5.8) * (0.3 + v), O[1] + lerp(0.95, 0.1, v), 0]), line(8, (v) => [wide(v) * (v < 0.05 ? 0.5 : v > 0.95 ? 0.7 : 0.84), 0, 0]).map((q) => q[0]), { c: (_u, v) => mul(mixc(C.ink, C.plum, 0.12 + 0.2 * v), 0.9), mat: MAT.cloth, seg: 12, rim: 1.8, fold: 0.1, folds: 7 });
   // Ten lines in a quick hand, one under another, that keep the shape of whoever was leaning over the page.
   for (let i = 0; i < N; i++) {
     const v = i / (N - 1);

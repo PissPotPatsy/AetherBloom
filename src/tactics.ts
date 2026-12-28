@@ -13,8 +13,6 @@ export const LANTERN_X = 100;
 /** Foes that are stronger out of the light, and know it. */
 export const DARK_BORN = new Set(['echo', 'wickman', 'vespera1', 'vespera2']);
 
-export const FLAME_NAMES = ['OUT', 'LOW', 'TRIMMED', 'FULL'];
-
 // ------------------------------------------------------------------ the ground
 
 export type Hazard = 'tide' | 'kiln' | 'glass' | 'fog' | 'storm' | 'rain' | 'drowned' | 'still' | 'gale';

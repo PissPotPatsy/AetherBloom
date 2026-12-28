@@ -1,9 +1,9 @@
 import { openSky } from './lit/stage';
 import { COLS, INK, ROWS, Screen, bayerAt, glyphIndex, grainAt, toScript } from './render';
 import { fine, paintMoon } from './fine';
-import { Cell, Region, Terrain } from './world';
+import { Cell, Terrain, indoorsAt } from './world';
 import { WeatherSet, weather } from './weather';
-import { darker, hash3, inscribe, light, written } from './written';
+import { inscribe } from './inks';
 import { Pano, drawView, drawViewNear, hasView, skyColumn, viewFor, warmth } from './vista';
 import { drawClockRoom, drawHall, drawLanternRoom, drawStacksRoom, drawTollRoom } from './rooms';
 import * as stage from './stage';
@@ -157,11 +157,8 @@ function drawSky(s: Screen, v: Vista, t: number, eye = HZ): void {
       if (v.light === 'night' && moonCol !== null && (view || h(cell.seed, 9) > 0.25)) {
         const mx = moonCol;
         const my = 7 + Math.floor(h(cell.seed, 11) * 5);
-        if (s.fineOn) {
-          paintMoon(fine, mx, my);
-          fine.resolve(s, -1);
-        } else for (let r = -4; r <= 4; r++) for (let c = -4; c <= 4; c++) if (Math.hypot(r, c) <= 4.3) W(s, mx + c, my + r, Math.hypot(r, c) > 3.3 ? 'o' : '.', Math.hypot(r, c) > 3.3 ? INK.bone : INK.dust);
-        if (written.on) light.add(mx, my + 10, 40, 0.3);
+        paintMoon(fine, mx, my);
+        fine.resolve(s, -1);
       }
     }
     if (v.light === 'dusk' && view) {
@@ -173,7 +170,6 @@ function drawSky(s: Screen, v: Vista, t: number, eye = HZ): void {
       const sx = sunCol ?? -99;
       const sy = v.light === 'dawn' ? Math.min(24, eye - 5) : 8;
       if (sunCol !== null) for (let r = -3; r <= 3; r++) for (let c = -5; c <= 5; c++) if ((c / 5) ** 2 + (r / 3) ** 2 <= 1) W(s, sx + c, sy + r, ' ', INK.paper, (c / 5) ** 2 + (r / 3) ** 2 > 0.5 ? INK.gold : INK.paper);
-      if (written.on && sunCol !== null) light.add(sx, sy + 12, 90, 0.7);
       // A few clouds by day.
       for (let i = 0; i < 5; i++) {
         const cx = Math.floor(((h(cell.seed, 500 + i) * 200 + t * 1.5) % 200) - 20);
@@ -191,7 +187,6 @@ function lampPost(s: Screen, x: number, y: number, lit: boolean, t: number): voi
   W(s, x - 1, y - 1, '_', INK.brass);
   W(s, x + 1, y - 1, '_', INK.brass);
   W(s, x, y - 1, lit ? 'o' : 'o', lit ? (Math.sin(t * 7 + x) > -0.6 ? INK.gold : INK.ember) : INK.slate);
-  if (lit && written.on) light.add(x, y + 2, 18, 0.9, 0.05 * Math.sin(t * 9 + x));
   if (lit) for (let i = 0; i < 4; i++) W(s, x + Math.round(Math.cos(t + i * 1.6) * 2), y - 1 + Math.round(Math.sin(t + i * 1.6)), '.', INK.ember);
 }
 
@@ -223,7 +218,6 @@ function drawProps(s: Screen, v: Vista, t: number): void {
         const x = 10 + Math.floor(h(seed, 40) * 30);
         for (let c = 0; c < 18; c++) W(s, x + c, HZ + 1, c === 0 ? '\\' : c === 17 ? '/' : '_', INK.brass);
         for (let i = 0; i < 12; i++) W(s, x + 3 + Math.floor(h(seed, 50 + i) * 12), HZ - Math.floor(h(seed, 70 + i) * 5 + Math.sin(t * 6 + i) * 1.5), pick(seed, 90 + i, ['^', '*', '`']), pick(seed, 110 + i, [INK.ember, INK.gold, INK.rose]));
-        if (written.on) light.add(x + 9, HZ - 2, 22, 0.9, 0.1 * Math.sin(t * 8));
       }
       break;
     }
@@ -270,7 +264,6 @@ function drawProps(s: Screen, v: Vista, t: number): void {
         for (let c = -half; c <= half; c++) W(s, 45 + c, HZ - 12 + r, ' ', INK.ember, (c + r) % 4 ? INK.plum : INK.rose);
       }
       for (let r = 0; r < 5; r++) for (let c = -4; c <= 4; c++) W(s, 45 + c, HZ - 5 + r, pick(seed, r * 9 + c + 200 + Math.floor(t * 8), ['^', '*', ' ']), INK.gold, INK.ember);
-      if (written.on) light.add(45, HZ - 2, 30, 1.1, 0.1 * Math.sin(t * 7));
       break;
     }
     case 'saltpan':
@@ -325,7 +318,6 @@ function drawProps(s: Screen, v: Vista, t: number): void {
         for (let r = 0; r < 4; r++) for (let c = r; c < w - r; c++) W(s, x + c, HZ - 5 - r, c === r ? '/' : c === w - r - 1 ? '\\' : '_', INK.brass, INK.plum);
         if (h(seed, 40 + i) < (v.light === 'day' ? 0 : 0.7)) {
           W(s, x + 3, HZ - 2, ':', INK.gold, INK.brass);
-          if (written.on) light.add(x + 3, HZ - 2, 6, 0.4);
         }
       }
       break;
@@ -397,12 +389,10 @@ function drawNave(s: Screen, v: Vista, t: number): void {
       W(s, Math.round(vx + c), Math.round(ry + r), spoke ? '*' : d > rr - 0.8 ? 'o' : '.', spoke ? INK.bone : Math.sin(t * 1.5 + d) > 0 ? INK.lilac : INK.plum, INK.ink);
     }
   }
-  if (written.on) light.add(vx, ry + 6, 26, 0.6);
   // The altar on its steps, two lamps on it, one lit.
   for (let st = 0; st < 3; st++) for (let c = -7 + st * 2; c <= 7 - st * 2; c++) W(s, vx + c, vy + 3 - st, st === 2 ? '_' : '=', INK.dust, INK.slate);
   W(s, vx - 3, vy, 'o', Math.sin(t * 7) > -0.6 ? INK.gold : INK.ember, INK.slate);
   W(s, vx + 3, vy, 'o', INK.slate, INK.slate);
-  if (written.on) light.add(vx - 3, vy + 1, 10, 0.7);
   // Bays, far to near: piers, pointed arches, windows, and the family lamps on the piers.
   for (let a = bays - 1; a >= 0; a--) {
     const sc = scale(a);
@@ -446,7 +436,6 @@ function drawNave(s: Screen, v: Vista, t: number): void {
       const ly = Math.round(vy - 1 * sc);
       const lit = (a * 7 + (side > 0 ? 3 : 0)) % 5 === 0;
       W(s, px + side * (pw + 0), ly, 'o', lit ? (Math.sin(t * 6 + a) > -0.5 ? INK.gold : INK.ember) : INK.slate);
-      if (lit && written.on) light.add(px + side * pw, ly + 2, 6 * sc + 3, 0.6);
     }
     // The pointed arch over the bay, from pier to pier.
     for (let u = 0; u <= 1; u += 0.5 / Math.max(8, hw)) {
@@ -647,57 +636,26 @@ export function drawFooting(s: Screen, v: Vista, t: number): void {
   s.set(lx, top - 2, 'o', INK.ember);
   s.set(lx, top - 1, '|', INK.brass);
   if (Math.sin(t * 3) > -0.4) s.set(lx - 1, top - 5, '.', INK.ember);
-  if (written.on) light.add(lx, top - 2, 16, 0.75, 0.08 * Math.sin(t * 9));
 }
 
-/** What each region is written with, in the written world. */
-const REGION_WORDS: Record<Region, string> = {
-  vell: 'tolly marren hask oriel ferrow rook aubel sedge ',
-  reedways: 'fare paid fare paid never read ',
-  downs: 'ash keeps what fire takes ',
-  saltmere: 'salt keeps salt keeps ',
-  orchard: 'grafted kept grafted kept ',
-  quire: 'name born died entered ',
-  bellwold: 'rung at dawn rung at dusk ',
-  wilds: 'the river road to the sea ',
-  mouth: 'the water does not keep a name ',
-  sea: 'the water does not keep a name ',
-  still: 'quiet quiet quiet ',
-  inksea: 'unwritten unwritten ',
-  edge: 'bloom ',
-};
-const HYMN = 'who will read us when the reader is gone   the water does not keep a name   say it once more   ';
-
-/**
- * The written world over a battleground: the hymn set in lines across the sky with words worn away,
- * and every solid shape on the skyline written with what its region keeps, in Vellish.
- */
-function writeVista(s: Screen, v: Vista, t: number, skyTo: number, skyBg: Uint8Array): void {
-  const words = toScript(REGION_WORDS[v.cell.region]);
-  const drift = Math.floor(t * 0.6);
-  for (let y = 4; y < skyTo; y++) {
-    for (let x = 0; x < COLS; x++) {
-      const i = y * COLS + x;
-      if (s.g[i]) continue;
-      const bg = s.bg[i];
-      const sky = bg === skyBg[i];
-      if (y % 2 === 0 && y < 20 && sky) {
-        // The hymn, high up: whole words, sparse.
-        if (hash3(Math.floor((x + drift + y * 13) / 9), y, 23) < 0.16) {
-          const ch = HYMN[(x + drift + y * 13) % HYMN.length];
-          if (ch !== ' ') s.set(x, y, toScript(ch), darker(bg, -1));
-        }
-      } else if (y % 2 === 1 && y >= 10 && !sky) {
-        // Shapes on the skyline are written with the region's words.
-        const ch = words[(x + y * 7) % words.length];
-        if (ch !== ' ' && bg !== INK.ink) s.set(x, y, ch, darker(bg, -1));
-      }
-    }
-  }
+/** The lit look asking which view this is, so it can lay the far country out its own way (lit/far.ts). */
+/** Whether there is any far country to see from here. */
+export const looksOut = (v: Vista): boolean => !v.under && !indoorsAt(v.cell) && v.cell.terrain !== 'cathedral' && v.cell.terrain !== 'tower';
+const asked = { want: false, v: null as Vista | null };
+export function viewOf(draw: () => void): Vista | null {
+  asked.want = true;
+  asked.v = null;
+  draw();
+  asked.want = false;
+  return asked.v;
 }
 
 /** The whole background for a fight in this cell. */
 export function drawVista(s: Screen, v: Vista, t: number): void {
+  if (asked.want) {
+    asked.v = v;
+    if (looksOut(v)) return;
+  }
   s.fill(0, 0, COLS, ROWS, INK.ink);
   if (v.under) {
     drawUnder(s, v, t);
@@ -706,13 +664,11 @@ export function drawVista(s: Screen, v: Vista, t: number): void {
   const p: Pano | null = viewFor(v, HZ);
   drawSky(s, v, t, p?.horizon ?? HZ);
   openSky.drawn(s);
-  const skyBg = written.on ? s.bg.slice() : new Uint8Array(0);
   if (p) {
     drawView(s, p, v, t);
     openSky.settle(s);
     drawAir(s, v, t);
   } else drawIndoors(s, v);
-  if (written.on) writeVista(s, v, t, HZ, skyBg);
   drawGround(s, v, t);
   if (p) drawViewNear(s, p, v, t);
   // Outdoors the near things stand in the view itself, in depth; flat props only where there is none.
@@ -771,7 +727,6 @@ function drawUnder(s: Screen, v: Vista, t: number): void {
         const x = Math.round(vx + side * (hw - 2 * sc - 1));
         const y = Math.round(spring + 3 * sc);
         W(s, x, y, 'o', Math.sin(t * 6 + a * 2 + side) > -0.5 ? INK.gold : INK.ember, a > 3 ? INK.panel : INK.brass);
-        if (written.on && a < 4) light.add(x, y, 6 * sc + 3, 0.5);
       }
     }
   }

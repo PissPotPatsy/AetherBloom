@@ -3,7 +3,7 @@
 
 import { MAT, P3, RGB } from './gl';
 import { C, Fig, POSE as P, PoseRow, mix3, mixc, mul, pendulum, posed } from './body';
-import type { Act, Body, Poses } from './cast';
+import type { Body, Poses } from './cast';
 import { TAU, add, bez, bloom, breath, chest, clamp, fleck, frac, gown, hoop, keep, lerp, moves, on, prof, ramp, rings, rnd, sheet, smooth, tipped, track, wind } from './cast3';
 import { line, weed } from './cast4';
 
@@ -331,7 +331,8 @@ const lineleech: Body = (g, a) => {
     return [f, 0.15 + 0.045 * max(0, sin(creep - v * 7)) + rear * ramp(0.62, 1, v) * 1.6 - 0.07 * (1 - v), 0.1 * sin(v * 4.4 + t * 0.35)];
   });
   const gulp = (v: number): number => {
-    const q = frac(t * 0.42) * 1.3;
+    // (In from ahead of the mouth, and right out at the tail, so it is never suddenly there.)
+    const q = frac(t * 0.34) * 1.6 - 0.3;
     return Math.exp(-(((1 - v) - q) ** 2) * 90);
   };
   const rad = along(N, (v) => {

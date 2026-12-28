@@ -1,9 +1,8 @@
 import { lookOf } from './looks';
 import { Marks, bareVoice, voiceOf } from './magic';
-import { MarkStyle, bleed, chip, drawFlyers, drawMarks, light, reveal as revealPage, sceneSnap, shed, spell, tickMarks, written } from './written';
-import { MapNode, deathOf, drawBackdrop, drawFoe, drawVesperaTurn, drawFolk, FOLK_H, FOLK_W, drawHero, drawQuay, drawTitlePlate, drawTitleWords, drawVellMap, foeArt, heroArt, Sprite } from './art';
+import { MapNode, deathOf, FOLK_H, FOLK_W, drawTitleWords, drawVellMap, foeArt, heroArt, Sprite } from './art';
 import { OUTER_PAY, UNDER_LEVEL, WATERS, WaterId } from './waters';
-import { KIN, KIN_TUNE, KIN_TUNE_ID, kinSize, registerKin } from './kin';
+import { KIN, KIN_TUNE, KIN_TUNE_ID, registerKin } from './kin';
 import { BOSSES, BOSS_ORDER, BOSS_TUNE, BOSS_TUNE_ID, bossState, registerBosses } from './bosses';
 import { Journey, JourneySnap, companyLevel, setRoadCompany, setRoadMorning } from './journey';
 import { OLD_PLACES, OldPlace, oldPlaceAt } from './oldplaces';
@@ -30,8 +29,7 @@ import { ACT_ONE_ROSTER, Action, Battle, COMPANY_ROSTER, FxEvent, ILM_BOOK, Pose
 import { Fx, SwingKind, TravelStyle } from './fx';
 import { Walk } from './walk';
 import { Gallery } from './gallery';
-import { bookAt, drawReadingBook } from './book';
-import { drawInsert, namePlate } from './portraits';
+import { busts, namePlate } from './lit/cue';
 import { aubelGoesOut, tollhouseHall, tollhouseBenedek, tollhouseLedger, tollhouseSeedling, shoalSeedling, courtOffers, maudAtHerWindow, nightArm, nightGlass, nightKnot, nightStew, nightTallies, nightWithLinnet, nightBell, lastHourClimb, lastHourVision, lastHourChime } from './scenes';
 import type { SceneSpec } from './walk';
 import { Explore, UnderState, restoreUnderSeen, underSeen, zoneOf } from './explore';
@@ -42,14 +40,16 @@ import { TRACKS } from './score';
 import { Dive, DiveKind, Relight, THE_ROW } from './dive';
 import { BOOK_PAGES, NAMES, fateOf, learn, ledgerSnapshot, restoreLedger, returnedCount, setFate, setTraced } from './ledger';
 import { BOOK_ORDER, TRACES, countryOf, diveable, pageName, traceCells } from './returned';
-import { DARK_BORN as DARK_SET, GOALS, GOAL_COST, GOAL_LABEL, Goal, Hazard, LANTERN_X, hazardFor, pairName, teamDesc } from './tactics';
+import { GOALS, GOAL_COST, GOAL_LABEL, Goal, Hazard, LANTERN_X, hazardFor, pairName, teamDesc } from './tactics';
 import { PRESETS, weather } from './weather';
 import { ENCOUNTER_PLACE, PLACES, WORLD_H, WORLD_W, cellAt, climateOf, world } from './world';
-import { Vista, drawFooting, drawVista } from './backdrops';
-import { INDOORS } from './world';
+import { Vista, drawVista } from './backdrops';
+import { indoorsAt } from './world';
 import { LitFrame, Stand, lit } from './lit';
 import { cityModel } from './lit/city';
+import { countryModel } from './lit/country';
 import { litPage, litStage, openSky } from './lit/stage';
+import type { Mark } from './lit/marks';
 import { stallModel } from './lit/stall';
 import type { Thing } from './lit/things';
 import { Home, homeOf } from './pictures';
@@ -63,22 +63,9 @@ import { Moment, voiceFaults } from './creatures';
 import { AUTO, SLOTS, SaveData, WalkSnap, latestSlot, peekSlot, readSlot, slotLabel, writeSlot } from './save';
 import type { FolkStyle, PoseBlend } from './fine';
 import { env, wrenGlass } from './fine';
-import { COLS, INK, NO_BG, PALETTE_HEX, ROWS, Screen, bayerAt, toScript } from './render';
+import { COLS, INK, NO_BG, PALETTE_HEX, ROWS, Screen, toScript } from './render';
 import {
-  HudState,
-  MenuKind,
-  drawBossLabel,
-  drawCommandWindow,
-  commandHits,
-  touchMenu,
-  drawFooter,
-  drawHeader,
-  drawLogWindow,
-  drawPartyWindow,
-  drawQueue,
-  drawTargetMarker,
-  autoBattle,
-  autoHit,
+  HudState, MenuKind, drawCommandWindow, commandHits, touchMenu, drawFooter, drawHeader, drawLogWindow, drawPartyWindow, drawQueue, autoBattle, autoHit,
 } from './ui';
 
 type Scene = 'title' | 'walk' | 'prologue' | 'map' | 'plate' | 'battle' | 'results' | 'defeat' | 'codex' | 'shop' | 'atlas' | 'explore' | 'journey' | 'gallery' | 'dive';
@@ -92,7 +79,6 @@ const viewBar = document.getElementById('view') as HTMLElement;
 const sharpBtn = document.getElementById('sharp') as HTMLButtonElement;
 const expandBtn = document.getElementById('expand') as HTMLButtonElement;
 const newTabBtn = document.getElementById('newtab') as HTMLButtonElement;
-const fineBtn = document.getElementById('fine') as HTMLButtonElement;
 const toastEl = document.getElementById('toast') as HTMLElement;
 let oneToOne = false;
 let oneBeforeFull = false;
@@ -437,37 +423,6 @@ function kickOf(u: Unit): number {
   }
   return Math.round(k.dx * (e < 0.05 ? 1 : 1 - (e - 0.05) / 0.25));
 }
-/** Draw a unit, and if it was just struck, print every cell it drew in white. */
-function drawStruck(u: Unit, x: number, y: number, w: number, h: number, draw: () => void): void {
-  const k = kicks.get(u.uid);
-  if (!k || performance.now() > k.flashUntil) {
-    draw();
-    return;
-  }
-  const x0 = Math.max(0, x - 2);
-  const y0 = Math.max(0, y - 2);
-  const x1 = Math.min(COLS, x + w + 2);
-  const y1 = Math.min(ROWS, y + h + 2);
-  const before: number[] = [];
-  for (let r = y0; r < y1; r++) for (let c = x0; c < x1; c++) {
-    const i = r * COLS + c;
-    before.push(screen.g[i], screen.fg[i], screen.bg[i]);
-  }
-  draw();
-  let n = 0;
-  for (let r = y0; r < y1; r++) for (let c = x0; c < x1; c++) {
-    const i = r * COLS + c;
-    const changed = screen.g[i] !== before[n] || screen.fg[i] !== before[n + 1] || screen.bg[i] !== before[n + 2];
-    if (changed) {
-      // The figure's strokes go white; a cell it filled solid goes bone. Shadow it laid down stays dark,
-      // so the flash keeps the figure's own outline.
-      const dark = screen.bg[i] === INK.ink || screen.bg[i] === INK.panel || screen.bg[i] === NO_BG;
-      if (screen.g[i]) screen.fg[i] = INK.paper;
-      if (screen.bg[i] !== before[n + 2] && !dark) screen.bg[i] = INK.bone;
-    }
-    n += 3;
-  }
-}
 let wasAwaiting = false;
 let outcomeT = 0;
 
@@ -766,18 +721,6 @@ window.addEventListener('keydown', (e) => {
     void toggleExpand();
     return;
   }
-  // N toggles the written world: the new art direction, for comparing with the old.
-  if ((e.key === 'n' || e.key === 'N') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    e.preventDefault();
-    setWritten(!written.on, true);
-    return;
-  }
-  // V toggles fine print, a view setting like E.
-  if ((e.key === 'v' || e.key === 'V') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    e.preventDefault();
-    setFine(!screen.fineOn, true);
-    return;
-  }
   // E is a view key, not a game key, so it works even while a control has focus.
   if ((e.key === 'e' || e.key === 'E') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
     e.preventDefault();
@@ -928,74 +871,17 @@ sharpBtn.addEventListener('click', () => {
 });
 expandBtn.addEventListener('click', () => void toggleExpand());
 
-/** Fine print is a look-only switch: same game, same grid, Sera and the moon drawn through dot glyphs. */
-function setFine(on: boolean, announce: boolean): void {
-  screen.fineOn = on;
-  fineBtn.setAttribute('aria-pressed', String(on));
-  fineBtn.textContent = on ? 'FINE ON' : 'FINE';
-  try {
-    const url = new URL(location.href);
-    if (on) url.searchParams.set('fine', '1');
-    else if (announce) url.searchParams.set('fine', '0');
-    else url.searchParams.delete('fine');
-    history.replaceState(null, '', url);
-  } catch {
-    // Some hosts (sandboxed frames) refuse address changes; the toggle still works.
-  }
-  if (announce) toast(on ? 'Fine print on: the title, every character and the scenery at 4x detail. V to compare.' : 'Fine print off.');
-}
-fineBtn.addEventListener('click', () => {
-  setFine(!screen.fineOn, true);
-  canvas.focus();
-});
-// The look is both together, on unless turned off: the lit scene, and the fine print it is hung with.
-lit.init();
-setFine((new URLSearchParams(location.search).get('fine') ?? (lit.on ? '1' : '0')) === '1', false);
-const writtenBtn = document.getElementById('written') as HTMLButtonElement | null;
-function setWritten(on: boolean, announce: boolean): void {
-  written.on = on;
-  writtenBtn?.setAttribute('aria-pressed', String(on));
-  if (writtenBtn) writtenBtn.textContent = on ? 'WRITTEN ON' : 'WRITTEN';
-  try {
-    const url = new URL(location.href);
-    if (on) url.searchParams.set('written', '1');
-    else url.searchParams.delete('written');
-    history.replaceState(null, '', url);
-  } catch {
-    /* the address bar is not ours to change here */
-  }
-  if (announce) toast(on ? 'The written world: everything drawn in words, and light shows the writing. N to compare.' : 'The written world off.');
-}
-const litBtn = document.getElementById('litlook') as HTMLButtonElement | null;
-function syncLit(): void {
-  litBtn?.setAttribute('aria-pressed', String(lit.on));
-  if (litBtn) litBtn.textContent = lit.on ? 'LIT ON' : 'LIT';
-}
-syncLit();
 // Building the lit page's machinery takes a fifth of a second on a phone: done while the title is up and nobody is
 // waiting for anything, not at the first step into the street.
-if (lit.on) window.setTimeout(() => {
+window.setTimeout(() => {
   const warm = (): void => void lit.ready(canvas);
   if ('requestIdleCallback' in window) window.requestIdleCallback(warm, { timeout: 2500 });
   else warm();
 }, 900);
-lit.gaveUp = () => {
-  syncLit();
-  toast(`The lit look is too heavy for this device, so the page is back to print.${isTouch() ? '' : ' The LIT button brings it back.'}`);
-};
-litBtn?.addEventListener('click', () => {
-  lit.toggle();
-  syncLit();
-  canvas.focus();
-});
-writtenBtn?.addEventListener('click', () => {
-  setWritten(!written.on, true);
-  canvas.focus();
-});
-setWritten(new URLSearchParams(location.search).get('written') === '1', false);
+lit.gaveUp = () => toast('This browser cannot draw the pictures (they need WebGL 2). The words are all still here. A newer browser will show them.');
 newTabBtn.addEventListener('click', () => {
   const url = new URL(location.href);
-  url.search = screen.fineOn ? '?fine=1' : '';
+  url.search = '';
   url.hash = '';
   const a = document.createElement('a');
   a.href = url.toString();
@@ -1321,7 +1207,8 @@ function placeBattle(): void {
     const cell = cellAt(place.x, place.y, act);
     // A chapter's boss met indoors is fought in that room's air, not the country's weather.
     const wx = (bossSetup.back === 'walk' && walkFightOn && walk.indoorAir) || climateOf(cell, world.story);
-    battleVista = { cell, light: d.actNo >= 3 ? 'dusk' : 'night', outside: wx, act };
+    // Met on a walk, it is fought at the hour it was met.
+    battleVista = { cell, light: bossSetup.back === 'walk' && walkFightOn ? walk.light : d.actNo >= 3 ? 'dusk' : 'night', outside: wx, act };
     weather.climate(wx, true);
     // Hesk's asking is after the Kiln is out: there is no heat off it.
     battle.setGround(bossSetup.asking ? null : hazardFor(cell.terrain, cell.landmark, wx, act));
@@ -1352,7 +1239,7 @@ function placeBattle(): void {
   const at = debugCell ?? (isle ? { x: isle.at.x, y: isle.at.y } : { x: place.x, y: place.y });
   world.at = at;
   const cell = cellAt(at.x, at.y, world.act);
-  battleVista = { cell, light: world.light, outside: PRESETS[world.story], act: world.act };
+  battleVista = { cell, light: walkFightOn ? walk.light : world.light, outside: PRESETS[world.story], act: world.act };
   // The fight is in the world's weather, as it is in this place: not a roll of its own.
   const wx = (walkFightOn && walk.indoorAir) || climateOf(cell, world.story);
   weather.climate(wx, true);
@@ -2247,21 +2134,6 @@ function startQuire(): void {
   go('walk');
 }
 
-/** Sera drawn as thin as the case left her: the field behind showing through, most at her edges. */
-function drawWorn(x: number, y: number, w: number, h: number, worn: number): void {
-  for (let r = y; r < y + h; r++) for (let c = x; c < x + w; c++) {
-    if (c < 0 || c >= 160 || r < 0 || r >= 60) continue;
-    const edge = Math.abs(c - x - w / 2) / (w / 2);
-    const k = Math.sin(c * 12.9898 + r * 78.233 + Math.floor(t * 2) * 3.1) * 43758.5453;
-    if (k - Math.floor(k) < worn * (0.25 + edge * 0.45)) {
-      screen.g[r * 160 + c] = 0;
-      // The field just beside her, standing in for what is behind her.
-      const behind = screen.bg[r * 160 + Math.max(0, x - 1)];
-      screen.set(c, r, (k * 7) % 1 > 0.6 ? '.' : ' ', INK.dust, behind);
-    }
-  }
-}
-
 /** Sera starts the fight thinned: health taken by the case, a lantern lower, and the battle drawing her see-through. */
 function wornFromTheCase(worn: number): void {
   battle.seraWorn = worn;
@@ -2397,7 +2269,7 @@ function plateText(): { kicker: string; title: string; body: string } {
     return {
       kicker: 'AETHERBLOOM',
       title: 'A chronicle in small print.',
-      body: 'Made by sleeves, with Claude. Fifteen inks, one page, no antialiasing. The music is played live by the page. The recorded sounds are by Kenney, Voltiment555 and TinyWorlds, given to everyone, and used with thanks. This was one ending of three. ' + last,
+      body: 'Made by sleeves, with Claude. The music is played live by the page. The recorded sounds are by Kenney, Voltiment555 and TinyWorlds, given to everyone, and used with thanks. This was one ending of three. ' + last,
     };
   }
   if (plate === 'act3End') {
@@ -2678,13 +2550,7 @@ function update(dt: number): void {
         shutMenu();
       }
     } else autoT = 0;
-    if (battle.awaiting && !wasAwaiting) {
-      menu = 'command';
-      sel = 0;
-      pendingSkill = null;
-      pendingItem = null;
-    }
-    wasAwaiting = battle.awaiting;
+    freshTurn();
     if (battle.outcome && !battle.runner) {
       if (!outcomeT && battle.outcome !== 'win') audio.sfx('lost');
       outcomeT += dt;
@@ -3375,7 +3241,7 @@ function drawOverlay(): void {
       screen.set(20, y, Math.sin(t * 7) > -0.4 ? '>' : ' ', INK.gold);
     }
     screen.text(23, y, i === AUTO ? 'AUTO' : `SLOT ${i + 1}`, on ? INK.gold : INK.brass);
-    screen.text(33, y, slotLabel(d), d ? (on ? INK.paper : INK.ink) : INK.dust);
+    screen.text(33, y, slotLabel(d), d ? (on ? INK.paper : INK.ink) : on ? INK.lilac : INK.dust);
   }
   screen.text(22, 37, 'Z  choose     X  back', INK.dust);
 }
@@ -3384,7 +3250,18 @@ function tabLength(): number {
   return codexTab === 0 ? CODEX_HEROES.length : codexTab === 1 ? CREATURE_IDS.length : codexTab === 3 ? BOSS_ORDER.length : codexTab === 4 ? SOUND_TEST.length : codexTab === GUIDE_TAB ? LESSONS.length : codexTab === TESTIMONY_TAB ? TELLINGS.length : codexTab === BOOK_TAB ? BOOK_ORDER.length : 1;
 }
 
+/** Someone's turn has just come: the menu starts from the top. (Asked by the keys too, so one pressed in the very frame counts.) */
+function freshTurn(): void {
+  if (battle.awaiting && !wasAwaiting) {
+    menu = 'command';
+    sel = 0;
+    pendingSkill = null;
+    pendingItem = null;
+  }
+  wasAwaiting = battle.awaiting;
+}
 function handleBattleKey(k: string): void {
+  freshTurn();
   if (k === 'auto') {
     // One click: the company fights on its own, or the player takes it back.
     const on = autoBattle.toggle();
@@ -4057,36 +3934,6 @@ function ilmPalms(u: Unit): number {
  */
 /** When each of the Row's houses began to rise (so it comes up over a second, not all at once). */
 const houseRose: number[] = [];
-function drawRowHouses(): void {
-  const water = 31;
-  const xs = [1, 11, 21, 31, 41, 51];
-  while (houseRose.length < battle.houses) houseRose.push(t);
-  if (houseRose.length > battle.houses) houseRose.length = battle.houses;
-  xs.forEach((x0, i) => {
-    const w = 9;
-    const full = 12 + ((i * 5) % 4);
-    const k = i < houseRose.length ? Math.min(1, (t - houseRose[i]) / 1.1) : 0;
-    const e = 1 - (1 - k) ** 3;
-    const h = Math.round(2 + (full - 2) * e);
-    const top = water - h;
-    // The roof, then the walls, then the windows: lit once the house is read.
-    for (let c = 0; c < w; c++) {
-      const d = Math.abs(c - (w - 1) / 2);
-      const ry = top - Math.max(0, 2 - Math.round(d / 2));
-      const read = i < houseRose.length;
-      screen.set(x0 + c, ry, c < (w - 1) / 2 ? '/' : c > (w - 1) / 2 ? '\\' : '^', read ? INK.bone : INK.panel, read ? INK.plum : undefined);
-      for (let y = ry + 1; y < water; y++) screen.set(x0 + c, y, ' ', INK.ink, read ? INK.slate : INK.ink);
-    }
-    if (i < houseRose.length && h > 4) {
-      for (let y = top + 2; y < water - 1; y += 3) {
-        for (const c of [2, 6]) screen.set(x0 + c, y, '#', Math.sin(t * 2 + i + c) > -0.7 ? INK.gold : INK.brass, INK.ink);
-      }
-      if (h > 7) screen.set(x0 + 4, water - 1, '|', INK.brass, INK.ink);
-    }
-    // Water at its foot, still running off a house that has just come up.
-    for (let c = -1; c <= w; c++) screen.set(x0 + c, water, (c + Math.floor(t * 4)) % 3 ? '~' : '-', k > 0 && k < 1 ? INK.frost : INK.slate);
-  });
-}
 
 /**
  * Lampwrights' Row: Ilm in the middle of the street, reading. His book floats open toward him and its pages
@@ -4098,56 +3945,19 @@ function drawWard(u: Unit, ox: number, oy: number): void {
   const falling = u.hp <= 0 && died !== undefined && t - died < 0.8;
   if (u.hp <= 0 && !falling) return;
   const kx = kickOf(u);
-  if (litField) litStand(u, 'party', u.x, u.y, { palms: -1, dying: falling ? (t - died!) / 0.8 : 0 });
-  else drawStruck(u, u.x + ox + kx, u.y + oy, a.w, a.h, () =>
-    drawHero(screen, 'ilm', u.x + ox + kx, u.y + oy, t, falling ? 'idle' : 'idle', 0, {
-      blend: blendFor(u),
-      dying: falling ? (t - died!) / 0.8 : 0,
-      hurt: u.hurt > 0.2 && u.hp > 0,
-      palms: -1,
-    }),
-  );
+  litStand(u, 'party', u.x, u.y, { palms: -1, dying: falling ? (t - died!) / 0.8 : 0 });
   if (u.hp <= 0) return;
   // The book, open toward him, its pages going over steadily as he reads down the street.
-  const cycle = 2.4;
-  const e = 0.5 + ((t % cycle) / cycle) * 0.6;
-  const st = bookAt(e, 2.0, 2, INK.gold, toScript('aeilnorstuvhm'[battle.houses % 13]));
   const bx = u.x + ox + kx - 7;
   const by = u.y + oy + 3 + (Math.sin(t * 3) > 0.6 ? 1 : 0);
-  if (!litField) drawReadingBook(screen, bx, by, st, 1);
   if (Math.random() < 0.15) fx.mote(bx + 4, by - 1, (Math.random() - 0.5) * 6, -5 - Math.random() * 4, 0.7, toScript('aeilnorstuvhm'[Math.floor(Math.random() * 13)]), INK.gold, 0);
   const label = `READING ${battle.houses}/${ROW_HOUSES}`;
-  screen.text(u.x + Math.floor(a.w / 2) - Math.floor(label.length / 2), u.y - 3, label, INK.gold);
   const ratio = u.hp / u.def.stats.hp;
   const bx0 = u.x + Math.max(0, Math.floor((a.w - 16) / 2));
-  screen.bar(bx0, u.y + a.h, 9, ratio, ratio < 0.3 ? INK.ember : INK.sage, INK.dust);
-  screen.text(bx0 + 10, u.y + a.h, `${u.hp}/${u.def.stats.hp}`, ratio < 0.3 ? INK.ember : INK.bone);
-}
-
-function drawBook(u: Unit): void {
-  if (!bookCast || bookCast.uid !== u.uid) return;
-  const e = t - bookCast.t0;
-  if (e > ILM_BOOK + 1.3) {
-    bookCast = null;
-    return;
-  }
-  // From his hands to the air just in front of him at his chest, opened toward him; back after.
-  const hx = u.x - 3;
-  const hy = u.y + 6;
-  const fx0 = u.x - 7;
-  const fy0 = u.y + 3;
-  const rise = Math.min(1, e / 0.3);
-  const back = Math.max(0, Math.min(1, (e - ILM_BOOK - 1.0) / 0.3));
-  const k = (1 - (1 - rise) ** 2) * (1 - back);
-  const bob = k > 0.9 ? Math.round(Math.sin(t * 3) * 0.6) : 0;
-  const bx = Math.round(hx + (fx0 - hx) * k);
-  const by = Math.round(hy + (fy0 - hy) * k) + bob;
-  const st = bookAt(e, ILM_BOOK, 3 + (bookCast.page % 4), bookCast.ink, toScript('aeilnorstuvhm'[bookCast.page % 13]));
-  // A faint glow beneath it, the colour of what is coming.
-  if (st.open > 0) for (let x = 0; x < 7; x++) if ((x + Math.floor(t * 6)) % 3 === 0) screen.set(bx + x, by + 3, '.', bookCast.ink);
-  drawReadingBook(screen, bx, by, st, 1);
-  // Letters shaken loose from the turning pages.
-  if (st.flips.length && Math.random() < 0.3) fx.mote(bx + 4, by - 1, (Math.random() - 0.5) * 10, -6 - Math.random() * 6, 0.6, toScript('aeilnorstuvhm'[Math.floor(Math.random() * 13)]), INK.gold, 0);
+  const hurt = ratio < 0.3;
+  litMarks.push({ k: 'word', x: u.x + a.w / 2 - 0.5, y: u.y - 4.6, text: label, ink: INK.gold, mid: true });
+  litMarks.push({ k: 'life', id: u.uid, x: bx0, y: u.y + a.h, w: 9, ratio, ink: hurt ? INK.ember : INK.sage });
+  litMarks.push({ k: 'word', x: bx0 + 10, y: u.y + a.h, text: `${u.hp}/${u.def.stats.hp}`, ink: hurt ? INK.ember : INK.bone, size: 10.5 });
 }
 
 function handleFx(ev: FxEvent): void {
@@ -4222,10 +4032,6 @@ function handleFx(ev: FxEvent): void {
     const ink = ELEMENT_INK[ev.element ?? 'none'];
     const dir = ev.unit.side === 'party' ? -1 : 1;
     battleSound(ev);
-    if (written.on && ev.spell) {
-      const sk = ev.unit.def.skills.find((k) => k.id === ev.spell);
-      lastCast = sk ? { x: ux, y: ub.y + 2, name: sk.name } : null;
-    }
     sayBark(ev.unit, ev.swing ? 'attack' : 'skill', ev.swing ? 0.3 : 0.45);
     if (ev.swing) {
       castPower = { power: 1, until: 0 };
@@ -4263,15 +4069,6 @@ function handleFx(ev: FxEvent): void {
   const cy = b.y + b.h / 2;
   const ink = ELEMENT_INK[ev.element ?? 'none'];
   battleSound(ev);
-  if (written.on) {
-    // The written world: a skill is its name, spelled across the field; a blow knocks letters off a name.
-    if ((ev.kind === 'impact' || ev.kind === 'hit' || ev.kind === 'heal' || ev.kind === 'buff') && lastCast) {
-      spell(lastCast.name, lastCast.x, lastCast.y, cx, b.y + 2, t, ink === INK.dust || ink === INK.bone ? INK.gold : ink);
-      lastCast = null;
-    }
-    if (ev.kind === 'hit') chip(target.def.short, cx, b.y + 3, Math.floor(t * 10));
-    if (ev.kind === 'death' || ev.kind === 'dissolve') chip(target.def.name, cx, b.y + 2, Math.floor(t * 10), true);
-  }
   switch (ev.kind) {
     case 'cast':
       fx.ring(cx, cy - 2, INK.lilac, 2, 8, '.');
@@ -4304,7 +4101,7 @@ function handleFx(ev: FxEvent): void {
         if (ev.crit || share > 0.25) power = Math.max(2, power);
         if (ev.by && BOSSES[ev.by.def.id] && share > 0.2) power = Math.max(3, power);
         const dir = target.side === 'party' ? 1 : -1;
-        fx.hit(cx, cy, ev.amount ?? 0, ink, !!ev.crit, power, dir, b.y + b.h - 1);
+        fx.hit(cx, cy, ev.amount ?? 0, ink, !!ev.crit, power, dir, b.y + b.h - 1, sayAt(target));
         strike(target, dir, power);
         fx.flash = Math.max(fx.flash, power >= 2 ? 0.09 : 0.05);
         fx.flashInk = ink === INK.dust ? INK.bone : ink;
@@ -4312,7 +4109,7 @@ function handleFx(ev: FxEvent): void {
       break;
     case 'heal':
       if (target.side === 'party') sayBark(target, 'healed', 0.25);
-      fx.heal(cx, cy, ev.amount ?? 0);
+      fx.heal(cx, cy, ev.amount ?? 0, sayAt(target));
       break;
     case 'buff':
       fx.buff(cx, cy, ink);
@@ -4340,14 +4137,14 @@ function handleFx(ev: FxEvent): void {
       fx.telegraph(cx, cy);
       break;
     case 'resist':
-      fx.float(cx, cy - 4, 'null', INK.dust);
+      fx.float(sayAt(target).x, sayAt(target).y, 'null', INK.dust);
       break;
     case 'dissolve':
       fx.death(b.x, b.y, b.w, b.h);
       break;
     case 'parry':
       fx.ring(cx, cy, INK.frost, 3, 14, '+');
-      fx.float(cx, cy - 6, 'PARRIED', INK.gold);
+      fx.float(cx, b.y - 1, 'PARRIED', INK.gold);
       fx.flash = Math.max(fx.flash, 0.1);
       fx.flashInk = INK.frost;
       break;
@@ -4370,62 +4167,21 @@ function handleFx(ev: FxEvent): void {
 
 // ------------------------------------------------------------------ render
 
-/** The print room's sheet of the bestiary: twelve creatures a page, in one pose. */
-let kinSheet: { pose: Pose; page: number } | null = null;
-function drawKinSheet(): void {
-  if (!kinSheet) return;
-  screen.fill(0, 0, COLS, ROWS, INK.panel);
-  const ids = Object.keys(KIN).slice(kinSheet.page * 12, kinSheet.page * 12 + 12);
-  ids.forEach((id, i) => {
-    const k = KIN[id];
-    const cx = (i % 4) * 40;
-    const cy = Math.floor(i / 4) * 20;
-    const sz = kinSize(k);
-    screen.fill(cx + 1, cy + 1, 38, 19, INK.ink);
-    drawFoe(screen, id, cx + 20 - Math.floor(sz.w / 2), cy + 19 - sz.h - (k.hover ? 2 : 0), t + i * 0.37, kinSheet!.pose, false);
-    screen.text(cx + 2, cy + 19, k.name.toUpperCase().slice(0, 30), INK.bone);
-  });
-}
-
-/** One foe alone on a dark page, frozen at a moment, for the bestiary's moving pictures. */
-let specimen: { id: string; t: number; pose: Pose; hurt: boolean; dying: number } | null = null;
-function drawSpecimen(): { x: number; y: number; w: number; h: number } {
-  const sp = specimen!;
-  screen.fill(0, 0, COLS, ROWS, INK.ink);
-  const art = foeArt(sp.id);
-  const x = Math.floor((COLS - art.w) / 2);
-  const y = Math.floor((ROWS - art.h) / 2);
-  const fake = { chime: Math.floor(sp.t) % 3, tones: Math.floor(sp.t / 2) % 6, phase: Math.floor(sp.t / 3) % 6, part: 0, known: 1 };
-  drawFoe(screen, sp.id, x, y, sp.t, sp.pose, sp.hurt, sp.dying, fake);
-  return { x, y, w: art.w, h: art.h };
-}
-
 /** The lit look drew the field this frame, under the page. */
 let litField = 0;
+let aheadAt = -1;
 function render(): void {
   screen.clear();
   litField = 0;
-  if (specimen) {
-    drawSpecimen();
-    screen.present();
-    return;
-  }
-  if (kinSheet) {
-    drawKinSheet();
-    screen.present();
-    return;
-  }
-  litPage.want = !written.on && scene !== 'walk' && scene !== 'battle' && lit.ready(canvas);
+  litPage.want = scene !== 'walk' && scene !== 'battle' && lit.ready(canvas);
   litPage.rows = 0;
   if (scene === 'title') drawTitle();
   else if (scene === 'walk') {
     litStage.used = false;
-    litStage.wanted = !written.on && lit.ready(canvas);
-    if (litStage.wanted) {
-      lit.start();
-      litStage.scenery = (s) => lit.takeScenery(s);
-      openSky.want = true;
-    }
+    litStage.wanted = lit.ready(canvas);
+    lit.start();
+    litStage.scenery = (s) => lit.takeScenery(s);
+    openSky.want = true;
     walk.draw(screen, t);
     litStage.end();
     if (litStage.used) {
@@ -4447,12 +4203,20 @@ function render(): void {
   else if (scene === 'defeat') drawResults(false);
   else if (scene === 'codex') drawCodex();
   if (litPage.rows) litField = litPage.rows;
+  // The road is a step away from both: its country is made while there is nothing else to do.
+  if (litField && (scene === 'map' || scene === 'walk') && Math.floor(t) !== aheadAt) {
+    aheadAt = Math.floor(t);
+    lit.ahead(countryModel({ t, act: world.act, wind: 0, who: 'foot' }));
+  }
   drawOverlay();
-  if (tr) drawWipe();
   screen.glass = litField;
   screen.glassTop = litField === ROWS ? 0 : 3;
+  // (What the veil was laid over has to be printed again.)
+  if (veiled) screen.reprint();
+  veiled = false;
   screen.present();
-  if (lit.on || lit.gl) lit.show(litField > 0, canvas);
+  if (tr) drawWipe();
+  lit.show(litField > 0, canvas);
   document.body.classList.toggle('litdim', litField > 0 && !!overlay && overlay.kind !== 'lesson');
 }
 
@@ -4460,34 +4224,26 @@ let titleAt = 0;
 function drawTitle(): void {
   const options = titleOptions();
   titleSel = Math.min(titleSel, options.length - 1);
-  if (!written.on && lit.ready(canvas)) {
-    // It comes up out of the dark, once: after that the page is simply there.
-    if (!titleAt) titleAt = t || 0.001;
-    lit.start();
-    lit.title({ t, wind: 0.22 + 0.16 * Math.sin(t * 0.31) + 0.1 * Math.sin(t * 0.83 + 1), up: Math.min(1, (t - titleAt) / 1.6) });
-    litField = ROWS;
-    if (t - titleAt > 0.7) drawTitleWords(screen, t, { options, sel: titleSel });
-    return;
-  }
-  drawTitlePlate(screen, t, { options, sel: titleSel });
+  lit.ready(canvas);
+  // It comes up out of the dark, once: after that the page is simply there.
+  if (!titleAt) titleAt = t || 0.001;
+  lit.start();
+  lit.title({ t, wind: 0.22 + 0.16 * Math.sin(t * 0.31) + 0.1 * Math.sin(t * 0.83 + 1), up: Math.min(1, (t - titleAt) / 1.6) });
+  litField = ROWS;
+  if (t - titleAt > 0.35) drawTitleWords(screen, t, { options, sel: titleSel, touch: isTouch() });
 }
 
+/** Between two pages: a veil of ink laid over everything there is, words and scene, smoothly down and up again. */
+let veiled = false;
+const pen = canvas.getContext('2d')!;
 function drawWipe(): void {
   if (!tr) return;
   const ratio = tr.t < 0.2 ? tr.t / 0.2 : Math.max(0, 1 - (tr.t - 0.2) / 0.22);
-  if (ratio >= 0.999) {
-    screen.fill(0, 0, COLS, ROWS, INK.ink);
-    return;
-  }
-  for (let y = 0; y < ROWS; y++) {
-    for (let x = 0; x < COLS; x++) {
-      if (bayerAt(x, y) < ratio) {
-        const i = y * COLS + x;
-        screen.g[i] = 0;
-        screen.bg[i] = INK.ink;
-      }
-    }
-  }
+  veiled = true;
+  pen.fillStyle = PALETTE_HEX[INK.ink];
+  pen.globalAlpha = Math.min(1, ratio);
+  pen.fillRect(0, 0, canvas.width, canvas.height);
+  pen.globalAlpha = 1;
 }
 
 /** The prologue's four pictures: Vell at dusk with nobody in it, the reading, Sera, and the two the song never reached. */
@@ -4498,16 +4254,16 @@ const PROLOGUE_HOMES: Home[] = [
   { v: { cell: cellAt(PLACES.saltmere.x, PLACES.saltmere.y, 1), light: 'dusk', outside: PRESETS.mist, act: 1 }, indoor: false, sunk: 0 },
 ];
 function drawPrologue(): void {
-  if (litPage.want && prologueIdx === 0) {
+  if (prologueIdx === 0) {
     // The whole city lit at once, from above, on the last evening that it was.
     lit.start();
     lit.model({ ...cityModel({ t, wind: weather.gusting, rain: 0, nodes: mapNodes().map((n) => ({ ...n, state: 'lit' as const, selected: false })), paths: [] }), x: 918 });
     litPage.rows = ROWS;
     screen.hole(0, 0, COLS, ROWS);
-  } else if (litPage.want) {
-    litPicture(PROLOGUE_HOMES[prologueIdx], 123, 41, prologueIdx === 1 ? [{ key: 'vespera1', x: 123, foot: 40, tall: 25, wide: 34, pose: 'cast' }] : prologueIdx === 2 ? [{ key: 'sera', x: 123, foot: 40, tall: 23 }] : [{ key: 'bryn', x: 115, foot: 40, tall: 20.5 }, { key: 'linnet', x: 132, foot: 39.4, tall: 22.5, flip: true }]);
+  } else {
+    litPicture(PROLOGUE_HOMES[prologueIdx], 123, 41, prologueIdx === 1 ? [{ key: 'vespera1', x: 123, foot: 40, tall: 25, wide: 34, pose: 'cast' }] : prologueIdx === 2 ? [{ key: 'sera', x: 123, foot: 40, tall: 23 }] : [{ key: 'bryn', x: 115, foot: 40, tall: 19 }, { key: 'linnet', x: 132, foot: 39.4, tall: 22.5, flip: true }]);
     screen.hole(0, 0, COLS, ROWS);
-  } else drawBackdrop(screen, t, true);
+  }
   const card = PROLOGUE[prologueIdx];
   screen.window(12, 10, 136, 36);
   screen.text(18, 12, `PLATE ${['I', 'II', 'III', 'IV'][prologueIdx]}`, INK.brass);
@@ -4530,47 +4286,6 @@ function drawPrologue(): void {
   screen.set(142, 13, '.', INK.dust);
   screen.set(103, 41, '`', INK.dust);
   screen.set(142, 41, "'", INK.dust);
-  if (litPage.rows) {
-    // The people are under the page.
-  } else if (prologueIdx === 0) {
-    for (let c = 106; c < 141; c++) screen.set(c, 34, '-', INK.slate);
-    const skyline: Array<[number, number, number]> = [
-      [106, 6, 12],
-      [114, 4, 8],
-      [121, 8, 17],
-      [132, 4, 10],
-    ];
-    for (const [tx, tw, th] of skyline) {
-      const top = 34 - th;
-      screen.fill(tx, top, tw, th, INK.slate);
-      screen.set(tx + Math.floor(tw / 2), top - 1, '|', INK.brass);
-      screen.set(tx + Math.floor(tw / 2), top - 2, '*', INK.gold);
-      for (let r = top + 2; r < 33; r += 3) {
-        for (let c = tx + 1; c < tx + tw - 1; c += 2) {
-          if ((c + r) % 3 === 0) screen.set(c, r, '.', INK.brass);
-        }
-      }
-    }
-    for (let r = 35; r < 41; r += 2) {
-      for (let c = 106; c < 140; c += 3) {
-        if ((c + r) % 4 === 0) screen.set(c, r, '~', INK.teal);
-      }
-    }
-    // A lantern left hanging over the water.
-    for (let r = 16; r < 29; r++) screen.set(137, r, '|', INK.brass);
-    screen.set(137, 29, 'o', INK.gold);
-    screen.set(137, 30, '*', INK.ember);
-    screen.set(136, 31, '.', INK.ember);
-  } else if (prologueIdx === 1) {
-    drawFoe(screen, 'vespera1', 112, 15, t * 0.6, 'cast');
-  } else if (prologueIdx === 2) {
-    const art = heroArt('sera');
-    drawHero(screen, 'sera', 103 + Math.floor((40 - art.w) / 2), 14 + Math.floor((28 - art.h) / 2), t * 0.7, 'idle');
-  } else {
-    // The two visitors the song never reached.
-    drawHero(screen, 'bryn', 108, 21, t * 0.7, 'idle');
-    drawHero(screen, 'linnet', 127, 19, t * 0.7, 'idle');
-  }
   const captions = ['VELL, AT DUSK', 'THE READING, BACKWARDS', 'SERA VELL', 'BRYN AND LINNET'];
   const cap = captions[prologueIdx];
   screen.text(103 + Math.floor((40 - cap.length) / 2), 43, cap, INK.dust);
@@ -4584,7 +4299,7 @@ function drawPrologue(): void {
     screen.text(18, 42, 'Z  BEGIN', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   }
   for (let i = 0; i < PROLOGUE.length; i++) {
-    screen.set(132 + i * 2, 42, i === prologueIdx ? '*' : 'o', i === prologueIdx ? INK.gold : INK.dust);
+    screen.set(120 + i * 2, 44, i === prologueIdx ? '*' : 'o', i === prologueIdx ? INK.gold : INK.dust);
   }
 }
 
@@ -4606,8 +4321,6 @@ function blendFor(u: Unit): PoseBlend {
   const dur = u.pose === 'strike' ? 0.09 : u.pose === 'idle' ? 0.24 : 0.15;
   return { from: tr.prev, k: Math.min(1, (t - tr.since) / dur) };
 }
-
-let lastBattleT = 0;
 /** What fighters are saying, over their heads. */
 const bubbles = new Map<string, { text: string; age: number; life: number }>();
 let lastBarkT = -9;
@@ -4631,6 +4344,13 @@ function sayBark(u: Unit | undefined, kind: BarkKind, chance = 1, force = false)
   bubbles.set(u.uid, { text, age: 0, life: 1.6 + text.length * 0.05 });
 }
 
+/** Where a number about somebody goes: beside the company, over a foe, on the body of something huge. Never on a face. */
+function sayAt(u: Unit): { x: number; y: number } {
+  const b = bounds(u);
+  if (u.side === 'party') return { x: b.x - 1.5, y: b.y + 4 };
+  return b.w >= 26 ? { x: b.x + b.w / 2, y: b.y + b.h / 2 - 2 } : { x: b.x + b.w / 2, y: Math.max(8, b.y - 1) };
+}
+
 function drawBubbles(dt: number): void {
   for (const due of pendingBarks.splice(0)) {
     if (due.at > t) {
@@ -4639,6 +4359,8 @@ function drawBubbles(dt: number): void {
     }
     sayBark([...battle.party, ...battle.reserve].find((u) => u.uid === due.uid), due.kind, 1, true);
   }
+  // What each slip said now covers, so that two people speaking at once are not written over each other.
+  const taken: Array<{ x0: number; x1: number; y: number; h: number }> = [];
   for (const [uid, bb] of bubbles) {
     bb.age += dt;
     if (bb.age > bb.life) {
@@ -4648,17 +4370,21 @@ function drawBubbles(dt: number): void {
     const u = battle.party.find((p) => p.uid === uid);
     if (!u) continue;
     const b = bounds(u);
-    const w = Math.min(28, bb.text.length);
-    const lines = screen.wrap(bb.text, w);
+    const lines = screen.wrap(bb.text, 28);
+    const w = Math.max(...lines.map((l) => l.length));
     const bx = Math.max(1, Math.min(COLS - w - 3, Math.round(b.x + b.w / 2 - w / 2)));
-    const by = Math.max(4, b.y - 2 - lines.length);
-    screen.fill(bx, by, w + 2, lines.length, INK.bone);
+    let by = b.y - 2 - lines.length;
+    // Clear of the head of anyone it reaches over, and of anything being said beside it.
+    for (const p of battle.party) if (p !== u && p.hp > 0 && p.x + 8 > bx && p.x + 2 < bx + w + 2) by = Math.min(by, p.y - 1 - lines.length);
+    for (const o of taken) if (o.x1 > bx - 1 && o.x0 < bx + w + 3 && o.y + o.h >= by && o.y <= by + lines.length) by = o.y - lines.length - 1;
+    by = Math.max(4, by);
+    taken.push({ x0: bx, x1: bx + w + 2, y: by, h: lines.length });
+    litMarks.push({ k: 'slip', x: bx, y: by, w: w + 2, h: lines.length, tail: b.x + b.w / 2, age: bb.age });
     let left = bb.age * 45;
     lines.forEach((ln, i) => {
       screen.sweep(bx + 1, by + i, ln, Math.max(0, left), INK.ink, INK.brass);
       left -= ln.length;
     });
-    screen.set(Math.round(b.x + b.w / 2), by + lines.length, 'v', INK.bone);
   }
 }
 
@@ -4674,7 +4400,7 @@ let auraClock = 0;
  * the body: a ward turning round them, haste streaming off behind, regen rising, burning, slowed,
  * silenced.
  */
-function drawAuras(L: boolean): void {
+function drawAuras(): void {
   const dt = Math.min(0.1, Math.max(0, t - lastAuraT));
   lastAuraT = t;
   auraClock += dt;
@@ -4704,15 +4430,7 @@ function drawAuras(L: boolean): void {
       if (hasStatus(u, 'haste')) fx.mote(cx + back * (b.w / 2), b.y + 2 + Math.random() * (b.h - 4), back * 16, 0, 0.25, '-', INK.dust);
     }
     // The lit look turns these round them itself, between the cells.
-    if (L) continue;
-    if (hasStatus(u, 'ward')) {
-      // A ward turns round them, two motes on an ellipse, one in front, one behind.
-      for (let k = 0; k < 3; k++) {
-        const a = t * 2.2 + (k * Math.PI * 2) / 3;
-        screen.set(Math.round(cx + Math.cos(a) * (b.w / 2 + 1)), Math.round(b.y + b.h * 0.55 + Math.sin(a) * 2), 'o', Math.sin(a) > 0 ? INK.frost : INK.slate);
-      }
-    }
-    if (hasStatus(u, 'silence') && Math.sin(t * 4) > -0.3) screen.text(Math.round(cx) - 1, b.y - 2, '...', INK.dust);
+    continue;
   }
 }
 
@@ -4720,8 +4438,6 @@ function drawAuras(L: boolean): void {
 function toScriptChar(): string {
   return toScript('aeilnorstu'[Math.floor(Math.random() * 10)]);
 }
-/** Light to dark, for shading a pale field by steps (the Kiln Island's fights). */
-const ASH_LADDER: number[] = [INK.paper, INK.bone, INK.dust, INK.slate, INK.panel, INK.ink];
 /**
  * One step toward night for each ink, keeping its hue as long as it has one. By day the lantern's dark is
  * shade, not black: a bright sky goes down these steps where the light does not reach, the way dusk does.
@@ -4742,18 +4458,8 @@ SHADE[INK.brass] = INK.plum;
 SHADE[INK.gold] = INK.brass;
 SHADE[INK.bone] = INK.lilac;
 SHADE[INK.paper] = INK.bone;
-const shade = (ink: number, steps: number): number => {
-  let c = ink;
-  for (let k = 0; k < steps && c < SHADE.length; k++) c = SHADE[c];
-  return c;
-};
-/** A cell the night has not already got to: anything brighter than slate. */
-const bright = (ink: number): boolean => ink !== INK.ink && ink !== INK.panel && ink !== INK.slate && ink < SHADE.length;
 /** The field as the dark left it, before anyone was drawn on it: what shows through a shape in the dark. */
 const darkBg = new Uint8Array(COLS * ROWS);
-let battleMarkClock = 0;
-let battleMarkSeed = 0;
-let lastCast: { x: number; y: number; name: string } | null = null;
 /** The name of the move now on its way, for looks that write it (letters raining). */
 let lookWord = '';
 
@@ -4761,15 +4467,22 @@ let lookWord = '';
 function litPlace(): { key: string; place: LitFrame['place'] } | null {
   const v = battleVista;
   if (!v) return null;
-  const indoor = !!battleHall || !!v.under || (!!v.cell.landmark && INDOORS.includes(v.cell.landmark)) || (walkFightOn && !!walk.indoorAir);
+  // The First Name, and whatever else is met on the floor of the Ink Sea.
+  const deep = (encounter === 'boss' && bossSetup.id === 'firstname') || (walkFightOn && walk.street === 'deep');
+  const cold = walkFightOn && walk.kilnCold;
+  const gone = encounter === 'wake';
+  const room = walkFightOn && walk.indoorAir ? walk.street : undefined;
+  const indoor = !!battleHall || !!v.under || deep || indoorsAt(v.cell) || (walkFightOn && !!walk.indoorAir);
   // The Blank Parish and the ring are open stones whatever stands round them; a chapter's street is its country's.
   return {
-    key: `${v.cell.x},${v.cell.y},${v.act},${v.light},${indoor}`,
-    place: { terrain: v.cell.terrain, region: v.cell.region, landmark: v.cell.landmark, seed: v.cell.seed, light: v.light as LitFrame['place']['light'], rain: v.outside.rain, fog: v.outside.fog, act: v.act, indoor },
+    key: battleHall && gallery ? `hall:${gallery.hall.id}:${battleHall.id}:${gallery.isRadiant}` : `${v.cell.x},${v.cell.y},${v.act},${v.light},${indoor},${deep},${cold},${room},${gone}`,
+    place: { deep, cold, room, gone, terrain: v.cell.terrain, region: v.cell.region, landmark: v.cell.landmark, seed: v.cell.seed, light: v.light as LitFrame['place']['light'], rain: v.outside.rain, fog: v.outside.fog, act: v.act, indoor, hall: battleHall && gallery ? { plan: gallery.plan, cell: Math.round(battleHall.x), radiant: gallery.isRadiant, script: toScript } : undefined },
   };
 }
 /** Who is on the field, gathered as the page is drawn, for the lit look to stand up. */
 const litStands: Stand[] = [];
+/** And what is said over them: lives, turns, aims, the few words (lit/marks.ts). */
+const litMarks: Mark[] = [];
 function litStand(u: Unit, side: 'party' | 'foes', x: number, y: number, over: Partial<Stand> = {}): void {
   const a = spriteFor(u);
   const k = kicks.get(u.uid);
@@ -4779,90 +4492,26 @@ function litStand(u: Unit, side: 'party' | 'foes', x: number, y: number, over: P
     // Struck: white at once, and cooling over a fifth of a second. Thrown back whole, then they shake it off.
     hurt: k ? 0.36 * Math.exp(-Math.max(0, t - k.at) * 13) : 0,
     kick: k && t - k.at < 0.004 ? k.dx * 0.15 : 0, trembling: k ? Math.max(0, 1 - (t - k.at) / 0.34) : 0,
+    // What flies is over the same ground as the rest of them, not far off behind the boats and the barrels.
+    lift: side === 'foes' && KIN[u.def.id]?.hover && a.h < 15 ? Math.max(0, 35.5 - y - a.h) : 0,
     ward: hasStatus(u, 'ward'), hushed: hasStatus(u, 'silence'), state: side === 'foes' ? bossState(u) : undefined, hp: Math.max(0, u.hp) / u.def.stats.hp, dying: 0, dark: false, unmade: u.unmade, palms: 0, weapon: inv.equip[u.def.id as HeroKey]?.weapon ?? '',
-    paint: (s, px, py) => (side === 'party' ? drawHero(s, u.def.sprite as HeroKey, px, py, t, u.pose, 0) : drawFoe(s, u.def.sprite as string, px, py, t, u.pose, false, over.dying ?? 0, bossState(u), u.hp / u.def.stats.hp)), ...over,
+    ...over,
   });
 }
 
 function drawBattle(): void {
-  const W = written.on;
-  const lp = !W && lit.ready(canvas) ? litPlace() : null;
-  const L = !!lp;
-  litField = L ? 38 : 0;
-  if (L) {
-    lit.start();
-    litStands.length = 0;
-  }
-  if (W) light.clear(0.22 * (1 - weather.dimming) + weather.flash * 0.6);
-  if (L) {
-    // The lit look draws the place itself, under the page.
-  } else if (battleVista) {
-    if (battleHall && gallery) gallery.backdrop(screen, t, battleHall.x);
-    // An Old Place's fights, and the Glass Orchard's, are fought in the street itself.
-    else if (((encounter === 'old' && oldHere) || encounter === 'glass' || encounter === 'quire' || encounter === 'bell' || (encounter === 'boss' && bossSetup.back === 'walk' && (walk.mode === 'quire' || walk.mode === 'bell'))) && walkFightOn) walk.backdrop(screen, t);
-    else drawVista(screen, battleVista, t);
-    drawFooting(screen, battleVista, t);
-  } else {
-    drawBackdrop(screen, t);
-    drawQuay(screen, t);
-  }
-  if (!L) weather.drawFogBack(screen, 16, 38);
-  // Where a move is landing, the field behind it goes quiet (looks.ts).
-  if (!L) fx.dimBack(screen, 0, 0);
-  if (W) {
-    // Sera's lantern lights the field around her; the others carry what they carry.
-    for (const p of battle.party) {
-      if (p.hp <= 0) continue;
-      const b = bounds(p);
-      if (p.def.id === 'sera') light.add(b.x + b.w / 2 - 3, b.y + b.h / 2, 40, 1.0, 0.04 * Math.sin(t * 11));
-      else light.add(b.x + b.w / 2, b.y + b.h / 2, 12, 0.3);
-    }
-    if (fx.flash > 0) light.add(80, 22, 90, fx.flash * 4);
-    sceneSnap.take(screen);
-  }
-
-  // The lantern's reach: past it the field goes to dark, in a dither, and what stands there is a shape.
-  if (!L && battle.revealed <= 0) {
-    const ashDay = walkFightOn && walk.street === 'kilnisle';
-    const edge = LANTERN_X - battle.reach();
-    for (let y = 4; y < 37; y++) {
-      for (let x = 0; x < Math.min(COLS, edge + 2); x++) {
-        const k = Math.min(0.72, Math.max(0, (edge - x + 2) / 22) * 0.72 + (battle.flame === 0 ? 0.12 : 0));
-        if (ashDay) {
-          // Under the Kiln Island's ash sky the dark comes down a step at a time, like dusk: black squares on a
-          // white sky would be noise. Each cell goes one or two shades down, dithered only between neighbours.
-          const steps = Math.floor((k / 0.72) * 2 + bayerAt(x, y) * 0.999);
-          if (steps > 0) {
-            const i = y * COLS + x;
-            const at = ASH_LADDER.indexOf(screen.bg[i]);
-            if (at >= 0) screen.bg[i] = ASH_LADDER[Math.min(ASH_LADDER.length - 1, at + steps)];
-            else if (steps > 1) screen.bg[i] = INK.panel;
-          }
-        } else if (bright(screen.bg[y * COLS + x])) {
-          // By day or at dusk: shade, a step at a time, and whatever is printed there goes down with it.
-          const steps = Math.floor((k / 0.72) * 3 + bayerAt(x, y) * 0.999);
-          if (steps > 0) {
-            const i = y * COLS + x;
-            screen.bg[i] = shade(screen.bg[i], steps);
-            screen.fg[i] = shade(screen.fg[i], steps);
-          }
-        } else if (bayerAt(x, y) < k) {
-          const i = y * COLS + x;
-          screen.g[i] = 0;
-          screen.bg[i] = INK.ink;
-        }
-      }
-    }
-  }
+  lit.ready(canvas);
+  const lp = litPlace();
+  litField = 38;
+  lit.start();
+  litStands.length = 0;
+  litMarks.length = 0;
   darkBg.set(screen.bg);
 
   // Lampwrights' Row: the houses he has read stand up out of the water at the back of the street, lit.
   if (battle.ward) {
-    if (!L) drawRowHouses();
-    else {
-      while (houseRose.length < battle.houses) houseRose.push(t);
-      houseRose.length = battle.houses;
-    }
+    while (houseRose.length < battle.houses) houseRose.push(t);
+    houseRose.length = battle.houses;
   }
 
   // The shake moves the people on the field, as the blows land on them.
@@ -4872,100 +4521,38 @@ function drawBattle(): void {
     const died = deathAt.get(f.uid);
     if (f.hp <= 0 && died !== undefined && t - died < DEATH_TIME) {
       // Dying: the body comes apart its own way before only its dust is left.
-      if (L) {
-        litStand(f, 'foes', f.x, f.y, { death: deathOf(f.def.sprite as string), dying: Math.min(1, (t - died) / DEATH_TIME) });
-        continue;
-      }
-      drawFoe(screen, f.def.sprite as string, f.x + ox, f.y + oy, t, 'idle', false, Math.min(1, (t - died) / DEATH_TIME), bossState(f));
+      litStand(f, 'foes', f.x, f.y, { death: deathOf(f.def.sprite as string), dying: Math.min(1, (t - died) / DEATH_TIME) });
       continue;
     }
     if (f.hp <= 0) {
-      if (L) continue;
-      const a = spriteFor(f);
-      for (let r = 0; r < a.h; r++) {
-        for (let c = 0; c < a.w; c++) {
-          if (a.rows[r]?.[c] && a.rows[r][c] !== ' ' && (c + r) % 2 === 0) {
-            screen.set(f.x + c, f.y + a.h - 2 + Math.floor(r / 4), '.', INK.dust);
-          }
-        }
-      }
       continue;
     }
-    if (L && f.def.id === 'vespera1' && (battle.glimpse > 0 || battle.turning > 0)) {
-      // The veil parting, or coming down for good: the old painting, stood up.
+    if (f.def.id === 'vespera1' && (battle.glimpse > 0 || battle.turning > 0)) {
+      // The veil parting, or coming down for good.
       const turnK = battle.glimpse > 0 ? glimpseK(battle.glimpse) : 1 - battle.turning / TURN_TIME;
-      litStand(f, 'foes', f.x + ox, f.y + oy, { key: 'vesperaturn', paint: (s, px, py) => drawVesperaTurn(s, px, py, t, turnK) });
-    } else if (L) litStand(f, 'foes', f.x, f.y, { dark: battle.revealed <= 0 && !battle.lit(f) && !BOSSES[f.def.id] && f.def.id !== 'vespera2' });
-    else if (battle.glimpse > 0 && f.def.id === 'vespera1') {
-      // The Court's last beat: for a breath the veil parts on the masks beneath, and closes again.
-      drawVesperaTurn(screen, f.x + ox, f.y + oy, t, glimpseK(battle.glimpse));
-    } else if (battle.turning > 0 && f.def.id === 'vespera1') {
-      // The whole turn, Veil to Choir.
-      drawVesperaTurn(screen, f.x + ox, f.y + oy, t, 1 - battle.turning / TURN_TIME);
-    } else {
-      const fa = spriteFor(f);
-      const kx = kickOf(f);
-      drawStruck(f, f.x + ox + kx, f.y + oy, fa.w, fa.h, () => drawFoe(screen, f.def.sprite as string, f.x + ox + kx, f.y + oy, t, f.pose, f.hurt > 0, 0, bossState(f), f.hp / f.def.stats.hp));
-    }
+      litStand(f, 'foes', f.x, f.y, { key: 'vesperaturn', state: { turn: turnK } });
+    } else litStand(f, 'foes', f.x, f.y, { dark: battle.revealed <= 0 && !battle.lit(f) && !BOSSES[f.def.id] && f.def.id !== 'vespera2' });
     const a = spriteFor(f);
     // A foe past the lantern's reach is a shape in the dark; a boss always stands in its own light.
     if (battle.revealed <= 0 && !battle.lit(f) && !BOSSES[f.def.id] && f.def.id !== 'vespera2') {
-      if (!L) for (let yy = f.y - 1; yy < f.y + a.h + 1; yy++) {
-        for (let xx = f.x - 1; xx < f.x + a.w + 1; xx++) {
-          if (xx < 0 || xx >= COLS || yy < 4 || yy > 36) continue;
-          const i = yy * COLS + xx;
-          if (bayerAt(xx, yy) < 0.5) {
-            // Half of it is the field behind it, as the dark left that: black at night, shade by day.
-            screen.g[i] = 0;
-            screen.bg[i] = bright(darkBg[i]) ? shade(darkBg[i], 1) : INK.ink;
-          } else if (bright(darkBg[i])) {
-            // By day the rest of it is a dark shape against the shade, not a lit one.
-            screen.bg[i] = shade(screen.bg[i], 2);
-            screen.fg[i] = shade(screen.fg[i], 2);
-          }
-        }
-      }
-      if (['echo', 'wickman', 'vespera1', 'vespera2'].includes(f.def.id) || DARK_SET.has(f.def.id)) {
-        if (Math.sin(t * 2 + f.x) > -0.6) {
-          screen.set(f.x + Math.floor(a.w / 2) - 1, f.y + 2, '.', INK.ember);
-          screen.set(f.x + Math.floor(a.w / 2) + 1, f.y + 2, '.', INK.ember);
-        }
-      }
     }
     const ratio = f.hp / f.def.stats.hp;
     if (f.def.id !== 'vespera1' && f.def.id !== 'vespera2' && !((BOSSES[f.def.id]?.w ?? 0) >= 26)) {
-      screen.bar(f.x + Math.max(0, Math.floor((a.w - 7) / 2)), f.y + a.h, 7, ratio, ratio < 0.3 ? INK.ember : INK.rose, INK.dust);
+      // (Those who stand nearest have their feet at the very foot of the picture: it goes over them, not under the page.)
+      litMarks.push({ k: 'life', id: f.uid, x: f.x + (a.w - 7) / 2, y: Math.min(36.4, f.y + a.h), w: 7, ratio, ink: ratio < 0.3 ? INK.ember : INK.rose });
     }
   }
 
   for (const p of battle.party) {
     const died = deathAt.get(p.uid);
     const falling = p.hp <= 0 && died !== undefined && t - died < 0.8;
-    const pa = spriteFor(p);
-    const kx = kickOf(p);
-    if (L) {
-      litStand(p, 'party', p.x, p.y, { dying: falling ? (t - died) / 0.8 : 0, down: p.hp <= 0 && !falling, palms: p.def.id === 'ilm' ? ilmPalms(p) : 0 });
-      continue;
-    }
-    drawStruck(p, p.x + ox + kx, p.y + oy, pa.w, pa.h, () =>
-      drawHero(screen, p.def.sprite as HeroKey, p.x + ox + kx, p.y + oy, t, falling ? 'idle' : p.pose, p.unmade, {
-        blend: blendFor(p),
-        dying: falling ? (t - died) / 0.8 : 0,
-        hurt: p.hurt > 0.2 && p.hp > 0,
-        palms: p.def.id === 'ilm' ? ilmPalms(p) : 0,
-      }),
-    );
-    if (p.def.id === 'ilm') drawBook(p);
-    if (p.def.id === 'sera' && battle.seraWorn > 0 && p.hp > 0) drawWorn(p.x + ox + kx, p.y + oy, pa.w, pa.h, battle.seraWorn);
+    litStand(p, 'party', p.x, p.y, { dying: falling ? (t - died) / 0.8 : 0, down: p.hp <= 0 && !falling, palms: p.def.id === 'ilm' ? ilmPalms(p) : 0, ...(p.def.id === 'sera' && battle.seraWorn > 0 ? { unmade: Math.max(p.unmade, battle.seraWorn * 3) } : {}) });
+    continue;
   }
   if (battle.ward) drawWard(battle.ward, ox, oy);
-  const litG = L ? screen.g.slice() : null;
-  const litFg = L ? screen.fg.slice() : null;
-  // Chapter 14: Vespera stands with the company, behind it, her veil up, holding a voice back.
-  if (battle.ally === 'vespera' && !L) drawFoe(screen, 'vespera1', 138 + ox, 6 + oy, t, 'cast');
-  // Wren, rooted behind the company at the Glass Reef.
-  if (battle.ally === 'wren' && !L) drawHero(screen, 'wren', 144 + ox, 19 + oy, t, 'idle');
-  drawAuras(L);
+  const litG = screen.g.slice();
+  const litFg = screen.fg.slice();
+  drawAuras();
   if (litG && litFg) lit.takeLetters(screen, { g: litG, fg: litFg }, [3, 38]);
   if (battle.awaiting && battle.active?.side === 'party' && !startSaid) {
     startSaid = true;
@@ -4976,8 +4563,8 @@ function drawBattle(): void {
 
   if (battle.active && battle.active.hp > 0) {
     const a = spriteFor(battle.active);
-    const bob = Math.round(Math.sin(t * 4) * 1);
-    screen.set(battle.active.x + Math.floor(a.w / 2), battle.active.y - 2 + bob, 'v', battle.active.side === 'party' ? INK.gold : INK.ember);
+    const ink = battle.active.side === 'party' ? INK.gold : INK.ember;
+    litMarks.push({ k: 'turn', x: battle.active.x + a.w / 2 - 0.5, y: Math.max(4.5, battle.active.y - 1.6), ink });
   }
 
   // A foe's tell: it gathers itself, and in the last moment before it lands a guard turns it.
@@ -4988,12 +4575,8 @@ function drawBattle(): void {
     const cx = u.x + Math.floor(a.w / 2);
     if (now >= battle.tell.open - 0.3 && now <= battle.tell.close) {
       const open = now >= battle.tell.open;
-      screen.set(cx, u.y - 3, '!', open ? INK.gold : INK.ember);
-      if (open) {
-        const call = isTouch() ? 'TOUCH  GUARD' : 'Z  GUARD';
-        screen.text(cx - call.length / 2, u.y - 4, call, Math.sin(t * 20) > 0 ? INK.paper : INK.gold);
-        for (let i = -3; i <= 3; i++) screen.set(cx + i, u.y - 2, i === 0 ? 'v' : '-', INK.gold);
-      }
+      const call = isTouch() ? 'TOUCH  GUARD' : 'Z  GUARD';
+      litMarks.push({ k: 'tell', x: cx, y: Math.max(7, u.y - 2.4), open, call });
     }
   }
 
@@ -5001,81 +4584,53 @@ function drawBattle(): void {
     const target = targetList()[Math.min(targetIdx, Math.max(0, targetList().length - 1))];
     if (target) {
       const a = spriteFor(target);
-      drawTargetMarker(screen, target, t, a.w, a.h);
-    }
-  }
-
-  if (W) {
-    revealPage(screen, 3, 38, t);
-    bleed(screen, 3, 38, t, 5);
-    const dt = Math.min(0.1, Math.max(0, t - lastBattleT));
-    lastBattleT = t;
-    battleMarkClock += dt;
-    if (battleMarkClock > 0.22) {
-      battleMarkClock = 0;
-      battleMarkSeed += 1;
-      const styles: Record<string, MarkStyle> = { sera: 'light', bryn: 'salt', linnet: 'ink', odalys: 'ember', ilm: 'frost', wren: 'chip', tollen: 'dash' };
-      for (const p of battle.party) {
-        if (p.hp <= 0) continue;
-        const b = bounds(p);
-        const st = styles[p.def.id];
-        if (st) shed(st, b.x + b.w / 2, b.y + (st === 'ember' || st === 'light' ? 3 : b.h - 6), battleMarkSeed * 7 + p.x);
+      const ink = hasStatus(target, 'ward') ? INK.gold : INK.ember;
+      litMarks.push({ k: 'aim', x: target.x, y: target.y, w: a.w, h: a.h, ink });
+      // (A boss already has its name and its health over its head.)
+      if (!bossSaid(target)) {
+        const text = `${target.def.short}  ${target.hp}/${target.def.stats.hp}${target.nameRead && target.nameId ? '  · NAME READ' : ''}`;
+        litMarks.push({ k: 'word', x: Math.max(text.length * 0.55, Math.min(COLS - text.length * 0.55, target.x + a.w / 2 - 0.5)), y: Math.max(4.4, target.y - 3), text, ink, mid: true });
       }
     }
-    tickMarks(dt);
-    drawMarks(screen);
-    drawFlyers(screen, t);
   }
-  if (!L) weather.drawFront(screen, 3, 38, [33, 37], W);
 
-  drawBossLabel(screen, battle);
-  if (L && lp) {
+  for (const f of battle.foes) {
+    if (f.hp <= 0 || !bossSaid(f)) continue;
+    const d = BOSSES[f.def.id];
+    const name = f.def.id === 'vespera2' ? 'VESPERA · THE CHOIR' : f.def.id === 'vespera1' ? 'VESPERA · THE VEIL' : d!.name.toUpperCase();
+    const hp = `${f.hp}/${f.def.stats.hp}`;
+    const w = Math.max(28, name.length + 2 + hp.length);
+    const x = Math.max(2, Math.min(150 - w, f.x + spriteFor(f).w / 2 - w / 2));
+    const y = Math.max(5, f.y - 3);
+    litMarks.push({ k: 'word', x, y, text: `${name}  ${hp}`, ink: INK.paper, size: 11.5, power: 1.1 });
+    litMarks.push({ k: 'life', id: f.uid, x, y: y + 1.2, w, ratio: f.hp / f.def.stats.hp, ink: INK.rose });
+    const meter = d?.meter?.(f);
+    if (meter) litMarks.push({ k: 'word', x, y: y + 2.5, text: meter, ink: INK.gold, size: 10.5 });
+  }
+  if (teamBanner && t - teamBanner.at < 1.6) {
+    const k = t - teamBanner.at;
+    litMarks.push({ k: 'banner', y: 7, text: teamBanner.text, shown: Math.min(teamBanner.text.length, Math.floor(k * 40)), up: Math.min(1, k / 0.15, (1.6 - k) / 0.3) });
+  }
+  if (parryNote && t - parryNote.at < 0.9) {
+    const u = battle.tell?.unit ?? battle.active;
+    litMarks.push({ k: 'word', x: u ? u.x + spriteFor(u).w / 2 : 40, y: 5, text: parryNote.text, ink: parryNote.ink, mid: true, size: 14, power: 1.4 * Math.min(1, (0.9 - t + parryNote.at) / 0.3) });
+  }
+  if (lp) {
     const rain = battleVista?.outside.rain ?? 0;
     if (!lp.place.indoor) lit.rainOn(t, rain, weather.gusting);
     // Who stands behind the company, holding something back.
-    const ally = battle.ally === 'vespera' ? { key: 'vespera1', x: 138, y: 6, a: foeArt('vespera1'), pose: 'cast' as const } : battle.ally === 'wren' ? { key: 'wren', x: 144, y: 19, a: heroArt('wren'), pose: 'idle' as const } : null;
+    const ally = battle.ally === 'vespera' ? { key: 'vespera1', x: 128, y: 6, a: foeArt('vespera1'), pose: 'cast' as const } : battle.ally === 'wren' ? { key: 'wren', x: 144, y: 19, a: heroArt('wren'), pose: 'idle' as const } : null;
     if (ally) litStands.push({ uid: 'ally', key: ally.key, side: 'party', x: ally.x + ox, y: ally.y + oy, w: ally.a.w, h: ally.a.h, pose: ally.pose, from: null, k: 1, hurt: 0, dying: 0, dark: false, unmade: 0, palms: 0, weapon: '' });
     lit.battle({
       houses: battle.ward ? houseRose.map((at) => Math.min(1, (t - at) / 1.1)) : [],
       t, place: lp.place, placeKey: lp.key, stands: litStands, wind: weather.gusting, rain: lp.place.indoor ? 0 : rain,
       flame: battle.flame, edge: battle.revealed > 0 ? null : (LANTERN_X - battle.reach()) * 6,
-      flash: fx.flash, flashInk: fx.flashInk, fx,
+      flash: fx.flash, flashInk: fx.flashInk, fx, marks: litMarks,
       matte: (s) => {
         if (battleVista) drawVista(s, battleVista, t);
       },
     });
   } else fx.draw(screen, ox, oy);
-
-  // A pair acting together: their name across the field for a moment.
-  if (teamBanner && t - teamBanner.at < 1.6) {
-    const k = t - teamBanner.at;
-    const text = teamBanner.text;
-    const shown = Math.min(text.length, Math.floor(k * 40));
-    const x = Math.floor((COLS - text.length * 2) / 2);
-    screen.fill(x - 3, 6, text.length * 2 + 5, 3, INK.ink);
-    screen.hline(x - 3, 6, text.length * 2 + 5, '-', INK.brass);
-    screen.hline(x - 3, 8, text.length * 2 + 5, '-', INK.brass);
-    screen.tracked(x, 7, text.slice(0, shown), INK.gold, 1);
-  }
-  if (parryNote && t - parryNote.at < 0.9) {
-    const u = battle.tell?.unit ?? battle.active;
-    const x = u ? Math.max(2, u.x) : 40;
-    screen.text(x, 5, parryNote.text, parryNote.ink);
-  }
-
-  if (fx.flash > 0 && !L) {
-    // A printed flash: bands at the field's edge, not a dot screen over the art.
-    for (let y = 3; y < 5; y++) {
-      for (let x = 0; x < COLS; x++) screen.bg[y * COLS + x] = fx.flashInk;
-    }
-    for (let y = 36; y < 38; y++) {
-      for (let x = 0; x < COLS; x++) screen.bg[y * COLS + x] = fx.flashInk;
-    }
-    for (let y = 5; y < 36; y++) {
-      screen.bg[y * COLS] = fx.flashInk;
-      screen.bg[y * COLS + COLS - 1] = fx.flashInk;
-    }
-  }
 
   drawHeader(screen, battle);
   drawQueue(screen, battle);
@@ -5084,6 +4639,9 @@ function drawBattle(): void {
   drawCommandWindow(screen, battle, hudState(), t);
   drawFooter(screen);
 }
+
+/** Whether a foe carries its name and its health over its head all the time. */
+const bossSaid = (u: Unit): boolean => u.def.id === 'vespera1' || u.def.id === 'vespera2' || (BOSSES[u.def.id]?.w ?? 0) >= 26;
 
 function targetList(): Unit[] {
   if (targetSide === 'foes') return battle.living('foes');
@@ -5170,14 +4728,13 @@ const placeSaid = (place: string): string =>
   place.toLowerCase().replace(/(^|[ -])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase()).replace(/ (Of|The|And|In|On|At|By|Under|Over|To|Where)(?= )/g, (w) => w.toLowerCase());
 
 function drawResults(win: boolean): void {
-  const lp = litPage.want ? litPlace() : null;
+  const lp = litPlace();
   if (lp && battleVista) {
     // The place it happened in, and whoever is still on their feet in it, either side of the page.
     const up = battle.party.filter((p) => p.hp > 0).slice(0, 4);
     litPicture({ v: battleVista, indoor: lp.place.indoor, sunk: 0, key: lp.key }, 80, 55, up.map((p, i) => ({ key: p.def.sprite as string, x: [12, 148, 4, 156][i], foot: i < 2 ? 55 : 51, tall: heroArt(p.def.sprite as HeroKey).h * 1.15, flip: i % 2 === 0, unmade: p.unmade })));
     screen.hole(0, 0, COLS, ROWS);
   } else {
-    drawBackdrop(screen, t * 0.4);
     screen.fill(0, 0, 160, 60, INK.ink);
   }
   screen.window(24, 8, 112, 44);
@@ -5278,8 +4835,8 @@ function drawResults(win: boolean): void {
                 : 'Whatever it was, it was someone once. The road does not say who.'
             : (district?.saved ?? '').split('. ')[0].replace(/\.?$/, '.');
     // The rest of the street's page follows the fight, where there is one.
-    screen.paragraph(30, 32, 100, line, INK.slate, 2);
-    drawGrowth(30, 34);
+    if (line.length > 1) screen.paragraph(30, 32, 100, line, INK.slate, 2);
+    drawGrowth(30, line.length > 100 ? 35 : 34);
   } else {
     screen.tracked(30, 16, 'THE LANTERN GUTTERS', INK.ember, 1);
     screen.text(30, 19, 'The Choir keeps the page.', INK.ink);
@@ -5323,7 +4880,6 @@ function drawResults(win: boolean): void {
     screen.text(31, y, label, active ? INK.paper : INK.slate);
   });
   screen.text(56, 48, win ? 'Z  choose     X  go on' : rehearsing ? 'Z  choose     X  the codex     R  retry' : onRoad ? (afloat ? 'Z  choose     X  the boat' : 'Z  choose     X  the road') : fromWalk() ? 'Z  stand again' : 'Z  choose     X  map     R  retry', INK.dust);
-  screen.text(105, 48, 'fifteen inks · one page', INK.dust);
 }
 
 // ------------------------------------------------------------------ Act I: the map and the story pages
@@ -5385,14 +4941,12 @@ const TAB_EQUIP = 4;
 /** Who keeps the stall: Nan Tolly in the Lamplighters' hall, or Tamsin Quill on her boat at the Reedways. */
 let shopKeeper: 'nan' | 'tamsin' = 'nan';
 let shopBack: Scene = 'map';
-const TAMSIN: FolkStyle = { coat: INK.plum, trim: INK.gold, head: 'shawl', hair: INK.ember, apron: INK.lilac, prop: 'none' };
 /** Everyone in the company now (Ilm and Wren too, once they walk with Sera): who the stall can dress. */
 function shopParty(): Hero[] {
   return rosterNow();
 }
 /** Rows per person on the stall's right page: four, or three once the company is too big for four. */
 const shopGap = (): number => (shopParty().length > 4 ? 3 : 4);
-const NAN: FolkStyle = { coat: INK.slate, trim: INK.brass, head: 'bun', hair: INK.bone, apron: INK.brass, prop: 'none' };
 let shopTab = 0;
 let shopSel = 0;
 /** Choosing who puts on what was just bought. */
@@ -5613,34 +5167,25 @@ function drawShop(): void {
   // After the Flood she is on a crate of jars on the Kiln Island, by no boat anyone has seen.
   const crate = !nan && storyFlags.has('ch15');
   screen.text(2, 1, nan ? "NAN TOLLY'S STALL" : crate ? "TAMSIN QUILL'S CRATE" : "TAMSIN QUILL'S BOAT", INK.gold);
-  screen.text(nan ? 21 : crate ? 24 : 23, 1, nan ? "THE LAMPLIGHTERS' HALL" : crate ? 'ON THE KILN ISLAND' : 'MOORED AT THE REEDWAYS', INK.dust);
+  screen.text(nan ? 21 : crate ? 24 : 23, 1, nan ? "THE LAMPLIGHTERS' HALL" : crate ? 'ON THE KILN ISLAND' : 'MOORED AT THE REEDWAYS', INK.lilac);
   const purse = `${inv.marks} MARKS`;
   screen.text(157 - purse.length, 1, purse, INK.brass);
   screen.hline(0, 2, COLS, '-', INK.slate);
 
   // The stall: shelves of jars and coats in the drowned hall, and Nan behind her counter.
   screen.window(2, 4, 40, 52);
-  if (litPage.want) {
-    if (t - stallSeen > 0.5) stallAt = t;
-    if (stallLine !== shopLine) {
-      stallLine = shopLine;
-      stallSaid = t;
-    }
-    stallSeen = t;
-    lit.start();
-    lit.model(stallModel(nan ? 'nan' : crate ? 'crate' : 'boat', {
-      t, wind: weather.gusting * 0.5 + 0.1, up: Math.min(1, (t - stallAt) / 0.5), said: t - stallSaid,
-    }));
-    litPage.rows = ROWS;
-    screen.hole(3, 5, 38, 34);
-  } else for (let r = 7; r < 30; r += 6) {
-    screen.hline(4, r, 36, '_', INK.brass);
-    for (let c = 6; c < 38; c += 4) screen.set(c, r - 1, ['o', 'U', '0', '8', 'o', 'u', '0', '8'][(c + r) % 8], [INK.ember, INK.teal, INK.gold, INK.lilac][(c + r) % 4]);
+  if (t - stallSeen > 0.5) stallAt = t;
+  if (stallLine !== shopLine) {
+    stallLine = shopLine;
+    stallSaid = t;
   }
-  if (!litPage.rows) {
-    drawFolk(screen, 16, 22, t, nan ? NAN : TAMSIN, false, nan ? 'NAN TOLLY' : 'TAMSIN QUILL');
-    screen.fill(4, 38, 36, 1, INK.brass);
-  }
+  stallSeen = t;
+  lit.start();
+  lit.model(stallModel(nan ? 'nan' : crate ? 'crate' : 'boat', {
+    t, wind: weather.gusting * 0.5 + 0.1, up: Math.min(1, (t - stallAt) / 0.5), said: t - stallSaid,
+  }));
+  litPage.rows = ROWS;
+  screen.hole(3, 5, 38, 34);
   screen.text(5, 41, nan ? 'NAN TOLLY' : 'TAMSIN QUILL', INK.brass);
   screen.paragraph(5, 43, 34, `"${shopLine}"`, INK.ink, 8);
 
@@ -5662,11 +5207,11 @@ function drawShop(): void {
       screen.fill(46, y, 56, 1, INK.ink);
       screen.set(45, y, Math.sin(t * 7) > -0.4 ? '>' : ' ', INK.gold);
     }
-    screen.text(47, y, row.label, !row.ok ? INK.dust : on ? INK.paper : INK.slate);
+    screen.text(47, y, row.label, !row.ok ? (on ? INK.lilac : INK.dust) : on ? INK.paper : INK.slate);
     if (row.note) screen.text(84, y, row.note, on ? INK.bone : INK.dust);
     if (row.price !== undefined) {
       const p = `${row.price}`;
-      screen.text(101 - p.length, y, p, row.ok ? INK.brass : INK.dust);
+      screen.text(101 - p.length, y, p, row.ok ? (on ? INK.gold : INK.brass) : on ? INK.lilac : INK.dust);
     }
   });
   screen.hline(46, 50, 56, '-', INK.slate);
@@ -5704,7 +5249,7 @@ function drawShop(): void {
         screen.set(107, y, '>', INK.gold);
       }
       screen.text(109, y, h.toUpperCase(), on ? INK.paper : pickIdx >= 0 ? INK.ink : INK.dust);
-      screen.text(118, y, pickIdx >= 0 ? `LV ${inv.levels[h].lv}` : 'knows it', pickIdx >= 0 ? INK.slate : INK.dust);
+      screen.text(118, y, pickIdx >= 0 ? `LV ${inv.levels[h].lv}` : 'knows it', on ? INK.lilac : pickIdx >= 0 ? INK.slate : INK.dust);
     });
     if (shopPick?.spell) {
       const y = 21 + tome.who.length * 2;
@@ -5752,11 +5297,11 @@ function drawShop(): void {
     }
     screen.text(109, y, h.toUpperCase(), on ? INK.paper : INK.ink);
     if (!canWear(h, g)) {
-      screen.text(118, y, 'not theirs to carry', INK.dust);
+      screen.text(118, y, 'not theirs to carry', on ? INK.lilac : INK.dust);
       return;
     }
     const now = gear(g.slot === 'weapon' ? inv.equip[h].weapon : inv.equip[h].wear);
-    screen.text(118, y, now ? `now: ${now.name}` : 'now: nothing', INK.dust);
+    screen.text(118, y, now ? `now: ${now.name}` : 'now: nothing', on ? INK.lilac : INK.dust);
     const d = diff(h, g);
     const text = d.length ? d.map(([k, v]) => `${k} ${v > 0 ? '+' : ''}${v}`).join('  ') : 'no change';
     let x = 118;
@@ -5783,7 +5328,7 @@ function drawMap(): void {
   screen.text(9, 1, 'THE LANTERN CITY', INK.bone);
   const kept = (['ferry', 'row', 'oil'] as EncounterId[]).filter((id) => saved.has(id)).length;
   const count = `STREETS LIT ${kept}/3`;
-  screen.text(157 - count.length, 1, count, kept === 3 ? INK.gold : INK.dust);
+  screen.text(157 - count.length, 1, count, kept === 3 ? INK.gold : INK.lilac);
   screen.hline(0, 2, COLS, '-', INK.slate);
 
   // Lampwrights' Row to the Oil Market, the market to the Ferry Steps, the Steps to the Clock Tower, the tower to the Court.
@@ -5793,14 +5338,11 @@ function drawMap(): void {
     [0, 3],
     [3, 4],
   ];
-  const built = litPage.want;
-  if (built) {
-    // Built, and seen from over it: only the names are printed.
-    lit.start();
-    lit.model(cityModel({ t, wind: weather.gusting, rain: weather.rain, nodes: mapNodes(), paths: roads }));
-    litPage.rows = ROWS;
-  }
-  drawVellMap(screen, t, mapNodes(), roads, built);
+  // Built, and seen from over it: only the names are printed.
+  lit.start();
+  lit.model(cityModel({ t, wind: weather.gusting, rain: weather.rain, nodes: mapNodes(), paths: roads }));
+  litPage.rows = ROWS;
+  drawVellMap(screen, t, mapNodes());
 
   const d = DISTRICTS[mapSel];
   const state = districtState(d.id);
@@ -5857,8 +5399,6 @@ function drawMap(): void {
   screen.text(106, 56, `THE LANTERN ${inv.light}`, inv.light < 25 ? INK.ember : INK.gold);
   screen.text(131, 54, 'G  the atlas', INK.dust);
   screen.text(131, 56, roadOpen() ? 'J  the road' : 'J  (the Steps first)', roadOpen() ? INK.gold : INK.dust);
-  // The weather over Vell tonight falls on the map too.
-  if (!built) weather.drawFront(screen, 3, 58, [57, 58], false, 102);
   const purse = `${inv.marks} MARKS`;
   screen.text(155 - purse.length, 46, purse, INK.brass);
 }
@@ -5918,7 +5458,7 @@ function litPicture(home: Home, x: number, foot: number, who: Sitter[], what?: T
   });
   lit.start();
   lit.battle({
-    t, place: { terrain: h.v.cell.terrain, region: h.v.cell.region, landmark: h.v.cell.landmark, seed: h.v.cell.seed, light: h.v.light as LitFrame['place']['light'], rain: 0, fog: h.v.outside.fog, act: h.v.act, indoor: h.indoor || (!!h.v.cell.landmark && INDOORS.includes(h.v.cell.landmark)) },
+    t, place: { terrain: h.v.cell.terrain, region: h.v.cell.region, landmark: h.v.cell.landmark, seed: h.v.cell.seed, light: h.v.light as LitFrame['place']['light'], rain: 0, fog: h.v.outside.fog, act: h.v.act, indoor: h.indoor || indoorsAt(h.v.cell) },
     placeKey: pic.key, stands, wind: weather.gusting * 0.6 + 0.12, rain: 0, flame: 3, edge: null, flash: 0, flashInk: INK.paper, houses: [], fx: noFx,
     matte: (s) => drawVista(s, h.v, t), page: { x: x * 6, foot: foot * 9 - 2 }, up,
     // Somebody holds a lamp for the picture, just off the edge of it.
@@ -5930,13 +5470,14 @@ function litPicture(home: Home, x: number, foot: number, who: Sitter[], what?: T
 const noFx = new Fx();
 const HERO_SPRITES: Record<string, true> = { sera: true, bryn: true, linnet: true, odalys: true, ilm: true, wren: true, tollen: true };
 /** A creature in its picture moves the way it does in a fight: stands, gathers itself, strikes, stands, does its other thing. */
+/** Held in one pose, for whoever is taking its picture (__aether.posing). */
+let heldPose: Pose | null = null;
 const shownPose = (): Pose => {
+  if (heldPose) return heldPose;
   const q = t % 9;
   return q > 7.6 ? 'cast' : q > 4.4 && q < 5 ? 'windup' : q >= 5 && q < 5.4 ? 'strike' : 'idle';
 };
 
-/** The place a story page is about: where the next fight is, or, at the end of Act I, the Ferry Steps at dawn. */
-let pasteVignette: () => void = () => undefined;
 let mapTalkT = 0;
 let mapTalkSpoken = 0;
 
@@ -5969,7 +5510,7 @@ function platePeople(): Sitter[] {
   if (plate === 'court') return one('vespera1', 25);
   if (plate === 'release') return one('sera', 23, { lantern: false, unmade: 1 });
   if (plate === 'hold' || plate === 'act2End') return one('sera', 23, { unmade: 1 });
-  if (plate === 'act3End') return [{ key: 'sera', x: 115, foot: 40, tall: 22, unmade: 1 }, { key: 'bryn', x: 132, foot: 39.4, tall: 20, flip: true }];
+  if (plate === 'act3End') return [{ key: 'sera', x: 115, foot: 40, tall: 22, unmade: 1 }, { key: 'bryn', x: 132, foot: 39.4, tall: 18, flip: true }];
   if (plate === 'actEnd') return [{ key: 'sera', x: 115, foot: 40, tall: 22, unmade: 1 }, { key: 'ilm', x: 132, foot: 39.4, tall: 21.5, flip: true }];
   return [];
 }
@@ -5982,42 +5523,12 @@ function plateCaption(): string {
 function drawPlate(): void {
   // The page lies over the place it is about; its picture is a window onto that place.
   const pv = plateVista();
-  const who = litPage.want ? platePeople() : null;
-  if (who) {
-    const what = plateThing();
-    litPicture(what === 'flowers' ? DELTA : { v: pv, indoor: false, sunk: 0 }, 123, 41, who, what);
-    screen.hole(0, 0, COLS, ROWS);
-  } else {
-    drawVista(screen, pv, t);
-    drawFooting(screen, pv, t);
-    weather.drawFogBack(screen, 16, 38);
-    weather.drawFront(screen, 3, 38, [33, 37], written.on);
-  }
-  const VW = 40;
-  const VH = 29;
-  const sx0 = 56;
-  const sy0 = 8;
-  const cut = { g: new Uint16Array(VW * VH), fg: new Uint8Array(VW * VH), bg: new Uint8Array(VW * VH) };
-  for (let y = 0; y < VH; y++) {
-    for (let x = 0; x < VW; x++) {
-      const i = (sy0 + y) * COLS + sx0 + x;
-      cut.g[y * VW + x] = screen.g[i];
-      cut.fg[y * VW + x] = screen.fg[i];
-      cut.bg[y * VW + x] = screen.bg[i];
-    }
-  }
+  const who = platePeople();
+  const what = plateThing();
+  litPicture(what === 'flowers' ? DELTA : { v: pv, indoor: false, sunk: 0 }, 123, 41, who, what);
+  screen.hole(0, 0, COLS, ROWS);
   const card = plateText();
   screen.window(12, 10, 136, 36);
-  pasteVignette = () => {
-    for (let y = 0; y < VH; y++) {
-      for (let x = 0; x < VW; x++) {
-        const i = (13 + y) * COLS + 103 + x;
-        screen.g[i] = cut.g[y * VW + x];
-        screen.fg[i] = cut.fg[y * VW + x];
-        screen.bg[i] = cut.bg[y * VW + x];
-      }
-    }
-  };
   const label = plate === 'release' || plate === 'hold' || plate === 'bloom' ? 'AN ENDING' : plate === 'credits' ? 'THE END' : plate === 'act3End' ? 'ACT III' : plate === 'act2End' ? 'ACT II' : 'ACT I';
   screen.text(18, 12, label, INK.brass);
   screen.tracked(18, 14, card.kicker, INK.brass, 1);
@@ -6030,95 +5541,13 @@ function drawPlate(): void {
     screen.sweep(18, bodyTop + i * 2, line, Math.max(0, left), INK.slate, INK.brass);
     left -= line.length;
   });
-
-  // The vignette: who this page is about, standing in the place.
-  if (!who) pasteVignette();
   screen.set(103, 13, ',', INK.dust);
   screen.set(142, 13, '.', INK.dust);
   screen.set(103, 41, '`', INK.dust);
   screen.set(142, 41, "'", INK.dust);
   let caption = '';
-  if (who) screen.hole(104, 14, 38, 27);
-  if (who) {
-    caption = plateCaption();
-  } else if (plate === 'district' && plateId === 'ferry') {
-    const art = heroArt('odalys');
-    drawHero(screen, 'odalys', 103 + Math.floor((40 - art.w) / 2) - 2, 14 + Math.floor((28 - art.h) / 2), t * 0.7, 'cast');
-    caption = 'ODALYS FENN';
-  } else if ((plate === 'district' && plateId === 'row') || plate === 'rowEnd') {
-    // The old man on the Row, reading, his book open toward him.
-    const art = heroArt('ilm');
-    const hx = 103 + Math.floor((40 - art.w) / 2) + 4;
-    const hy = 14 + Math.floor((28 - art.h) / 2);
-    drawHero(screen, 'ilm', hx, hy, t * 0.7, 'idle', 0, { palms: -1 });
-    drawReadingBook(screen, hx - 7, hy + 3, bookAt(0.5 + ((t % 2.4) / 2.4) * 0.6, 2.0, 2, INK.gold, toScript('r')), 1);
-    caption = plate === 'rowEnd' ? 'ILM, READING THE ROW' : 'AN OLD MAN, READING';
-  } else if (plate === 'district') {
-    const art = foeArt('wickman');
-    drawFoe(screen, 'wickman', 103 + Math.floor((40 - art.w) / 2), 14 + Math.floor((28 - art.h) / 2), t * 0.7, 'idle');
-    caption = 'A WICK-MAN';
-  } else if (plate === 'oilEnd') {
-    // Her knife, left where she went out.
-    drawInsert(screen, 104, 15, 38, 26, t, 'shade');
-    caption = "THE LAMPWRIGHT'S KNIFE";
-  } else if (plate === 'court') {
-    drawFoe(screen, 'vespera1', 112, 15, t * 0.6, 'idle');
-    caption = 'VESPERA';
-  } else {
-    if (plate === 'release') {
-      // A girl on a swept street, with nothing in her hand.
-      drawHero(screen, 'sera', 115, 19, t * 0.4, 'idle', 1);
-      caption = 'A STRANGER';
-    } else if (plate === 'hold') {
-      // Sera on the Ferry Steps at dusk, the lantern lit beside her.
-      drawHero(screen, 'sera', 115, 19, t * 0.4, 'idle', 1, { lantern: true });
-      caption = 'THE FERRY STEPS';
-    } else if (plate === 'bloom') {
-      // Flowers with letters on their petals, nodding.
-      for (let i = 0; i < 30; i++) {
-        const x = 106 + ((i * 7) % 34);
-        const y = 22 + ((i * 5) % 12);
-        screen.set(x + Math.round(Math.sin(t + i) * 0.6), y, 'aeilmnorstuv'[i % 12], i % 3 ? INK.paper : INK.gold);
-        screen.set(x, y + 1, '|', INK.sage);
-      }
-      caption = 'THE DELTA, A YEAR ON';
-    } else if (plate === 'credits' && creditsOf !== 'release') {
-      // The lamp, lit: Vell's, held (Hold); or one new lamp on the delta (Bloom).
-      const art = ['   _A_   ', '  |   |  ', '  | * |  ', '  |   |  ', '  |___|  ', '   / \\   '];
-      art.forEach((row, i) => {
-        for (let c = 0; c < row.length; c++) if (row[c] !== ' ') screen.set(118 + c, 26 + i, row[c], row[c] === '*' ? INK.gold : INK.brass);
-      });
-      light.add(122, 28, 18, 0.8, 0.05 * Math.sin(t * 3));
-      for (let x = 108; x < 138; x++) screen.set(x, 32, '_', INK.bone);
-      caption = creditsOf === 'hold' ? 'VELL, KEPT' : 'A NEW LAMP';
-    } else if (plate === 'credits') {
-      if (creditsT >= 0 && t - creditsT > 7) {
-        creditsT = -1;
-        audio.music('lullaby');
-      }
-      // The lamp, not lit, on the whitewashed wall, with the flat sea behind it.
-      const art = ['   _A_   ', '  |   |  ', '  | . |  ', '  |   |  ', '  |___|  ', '   / \\   '];
-      art.forEach((row, i) => {
-        for (let c = 0; c < row.length; c++) if (row[c] !== ' ') screen.set(118 + c, 26 + i, row[c], row[c] === '.' ? INK.dust : INK.brass);
-      });
-      for (let x = 108; x < 138; x++) screen.set(x, 32, '_', INK.bone);
-      caption = 'A LAMP, ON THE SEA WALL';
-    } else if (plate === 'act3End') {
-      // The end of Act III: Sera with the lamp burning as it has not since the Reading, and Bryn beside her.
-      drawHero(screen, 'sera', 106, 19, t * 0.5, 'idle', 1, { lantern: true });
-      drawHero(screen, 'bryn', 124, 20, t * 0.5, 'idle');
-      caption = 'SERA AND BRYN';
-    } else if (plate === 'act2End') {
-      // The end of Act II: Sera, and the lamp.
-      drawHero(screen, 'sera', 115, 19, t * 0.5, 'idle', 1, { lantern: true });
-      caption = 'SERA';
-    } else {
-    // The end of the act: Sera, her hand already gone clear, and Ilm, who joins at the water.
-    drawHero(screen, 'sera', 106, 19, t * 0.7, 'idle', 1);
-    drawHero(screen, 'ilm', 124, 20, t * 0.7, 'idle');
-    caption = 'SERA AND ILM';
-    }
-  }
+  screen.hole(104, 14, 38, 27);
+  caption = plateCaption();
   screen.text(103 + Math.floor((40 - caption.length) / 2), 43, caption, INK.dust);
 
   const done = plateReveal >= total;
@@ -6144,10 +5573,8 @@ function drawPlate(): void {
 }
 
 function drawCodex(): void {
-  if (litPage.want) {
-    litCodex();
-    screen.hole(0, 0, COLS, ROWS);
-  } else drawBackdrop(screen, t * 0.3);
+  litCodex();
+  screen.hole(0, 0, COLS, ROWS);
   screen.window(5, 3, 150, 53);
   screen.text(8, 5, 'APPENDIX · AETHERBLOOM', INK.brass);
   screen.hline(8, 7, 144, '-', INK.dust);
@@ -6173,6 +5600,11 @@ function drawCodex(): void {
   if (codexTab !== 2) screen.text(8, 52, codexTab === 3 ? 'ARROWS  select      Z  rehearse the fight      LEFT / RIGHT  tabs      X  close' : codexTab === 4 ? 'ARROWS  select      Z  play it      LEFT / RIGHT  tabs      X  close' : codexTab === GUIDE_TAB || codexTab === TESTIMONY_TAB || codexTab === BOOK_TAB ? 'ARROWS  select      LEFT / RIGHT  tabs      X  close' : 'ARROWS  select      LEFT / RIGHT  plates      X  close', INK.dust);
 }
 
+/** The long ones, whose bodies reach past the edge of their picture: how much smaller they stand in it, and how far over. */
+const LONG: Record<string, number[]> = {
+  gutterlost: [0.7, 1], lineleech: [0.76, 0.5], weireel: [0.74, 0], shelfgolem: [0.88, -3], tagswarm: [0.88], indexcrawler: [0.86], hedgeecho: [0.82, -4], steepleback: [0.9, -1], pruner: [0.95, -2], pageray: [0.9, 1], glassfox: [0.92, 1], brood: [0.9, 2],
+  overfedkiln: [0.76, -2], leviathan: [0.8, -1], overgraft: [0.74], censor: [0.86], concordance: [0.88], register: [0.94, -2], everkept: [0.94], firstname: [0.94],
+};
 /** Whoever the page in front of us is about, standing where they come from, under it. */
 function litCodex(): void {
   if (codexTab === 0) {
@@ -6182,19 +5614,20 @@ function litCodex(): void {
   } else if (codexTab === 1) {
     const id = CREATURE_IDS[Math.min(codexIdx, CREATURE_IDS.length - 1)];
     const a = foeArt(id);
-    litPicture(homeOf(id), 56, 41.5, [{ key: id, x: 53.5, foot: 41.2, tall: Math.min(26, a.h * 1.35), wide: 31, pose: shownPose() }]);
+    const long = LONG[id] ?? [1];
+    litPicture(homeOf(id), 56, 41.5, [{ key: id, x: 53.5 + (long[1] ?? 0), foot: 41.2, tall: Math.min(26, a.h * 1.35) * long[0], wide: 31 * long[0], pose: shownPose() }]);
   } else if (codexTab === 3) {
     const { id } = BOSS_ORDER[Math.min(codexIdx, BOSS_ORDER.length - 1)];
     const a = foeArt(id);
-    litPicture(homeOf(id), 59, 41.5, [{ key: id, x: 57, foot: 41.2, tall: Math.min(26.5, a.h * 1.3), wide: 38, pose: shownPose(), state: { chime: Math.floor(t) % 3, tones: Math.floor(t / 2) % 6, phase: Math.floor(t / 3) % 6, part: 0, known: 1 } }]);
+    const long = LONG[id] ?? [1];
+    litPicture(homeOf(id), 59, 41.5, [{ key: id, x: 57 + (long[1] ?? 0), foot: 41.2, tall: Math.min(26.5, a.h * 1.3) * long[0], wide: 38 * long[0], pose: shownPose(), state: { chime: Math.floor(t) % 3, tones: Math.floor(t / 2) % 6, phase: Math.floor(t / 3) % 6, part: 0, known: 1 } }]);
   } else if (codexTab === 2) litPicture(homeOf('sera'), 80, 53, STUDY.map((key, i) => ({ key, x: 18 + i * 21, foot: 53, tall: heroArt(key).h * 0.94, wide: 20 })));
   else litPicture(homeOf('sera'), 80, 53, []);
 }
 const STUDY: HeroKey[] = ['sera', 'bryn', 'linnet', 'odalys', 'ilm', 'wren', 'tollen'];
-/** A picture's place on the page: clear glass in the lit look, a block of ink in print. */
+/** A picture's place on the page: clear glass over the scene. */
 function pictureAt(x: number, y: number, w: number, h: number): void {
-  if (litPage.rows) screen.hole(x, y, w, h);
-  else screen.fill(x, y, w, h, INK.ink);
+  screen.hole(x, y, w, h);
 }
 
 const CODEX_TABS = ['PARTY', 'BESTIARY', 'PLATES', 'BOSSES', 'SOUND', 'HOW TO PLAY', 'TESTIMONIES', 'THE BOOK'];
@@ -6385,6 +5818,8 @@ function drawLesson(o: { id: string; extra?: string }): void {
   // Border, title and its rule above; a blank row and the footer below.
   const h = rows.length + 7;
   const y = Math.max(2, Math.floor((ROWS - h) / 2) - 6);
+  // A margin of ink round it: over a page of words, paper on paper reads as one page.
+  screen.fill(x - 2, y - 1, w + 4, h + 2, INK.ink);
   screen.window(x, y, w, h, lesson(o.id)?.title ?? '');
   rows.forEach((r, i) => screen.text(x + 3, y + 3 + i, r.text, r.ink));
   const left = scene === 'battle' && autoBattle.on ? Math.max(0, Math.ceil(LESSON_AUTO - (t - (overlay?.kind === 'lesson' ? overlay.at : t)))) : -1;
@@ -6547,11 +5982,6 @@ function drawCodexBosses(): void {
   drawList(BOSS_ORDER.map((b) => `${b.act}  ${b.title.toUpperCase()}`));
   const entry = BOSS_ORDER[Math.min(codexIdx, BOSS_ORDER.length - 1)];
   pictureAt(39, 13, 40, 30);
-  const art = foeArt(entry.id);
-  const bx = 39 + Math.max(0, Math.floor((40 - art.w) / 2));
-  const by = 14 + Math.max(0, Math.floor((28 - art.h) / 2));
-  const fake = { chime: Math.floor(t) % 3, tones: Math.floor(t / 2) % 6, phase: Math.floor(t / 3) % 6, part: 0, known: 1 };
-  if (!litPage.rows) drawFoe(screen, entry.id, bx, by, t, Math.sin(t * 0.7) > 0.8 ? 'windup' : 'idle', false, 0, fake);
   drawEntry(bestiaryEntry(entry.id), 82, 68);
   if (storyFlags.has(`boss:${entry.id}`)) screen.text(39, 45, 'BEATEN IN THE STORY', INK.sage);
 }
@@ -6688,8 +6118,6 @@ function drawCodexParty(): void {
   screen.set(68, 13, '.', INK.dust);
   screen.set(39, 40, '`', INK.dust);
   screen.set(68, 40, "'", INK.dust);
-  const art = heroArt(entry.key);
-  if (!litPage.rows) drawHero(screen, entry.key, 39 + Math.floor((30 - art.w) / 2), 14 + Math.floor((26 - art.h) / 2), t, 'idle');
 
   const x = 74;
   screen.text(x, 13, entry.title.split(' · ')[0], INK.ink);
@@ -6731,9 +6159,6 @@ function drawCodexBestiary(): void {
   screen.set(72, 13, '.', INK.dust);
   screen.set(39, 42, '`', INK.dust);
   screen.set(72, 42, "'", INK.dust);
-  const art = foeArt(id);
-  const pose: Pose = (t % 6) > 5.2 ? 'windup' : (t % 6) > 4.8 ? 'strike' : 'idle';
-  if (!litPage.rows) drawFoe(screen, id, 39 + Math.floor((34 - art.w) / 2), 14 + Math.floor((28 - art.h) / 2), t, pose);
   drawEntry(bestiaryEntry(id), 78, 72);
 }
 
@@ -6751,21 +6176,19 @@ function drawCodexPlates(): void {
     screen.set(x + 8, y, '·', INK.dust);
     screen.set(x, y + 2, '·', INK.dust);
     screen.set(x + 8, y + 2, '·', INK.dust);
+    // (Paper on paper is a hole in the page without a line round it.)
+    if (i === INK.paper) {
+      screen.hline(x, y, 9, '-', INK.dust);
+      screen.hline(x, y + 2, 9, '-', INK.dust);
+      screen.set(x, y + 1, '|', INK.dust);
+      screen.set(x + 8, y + 1, '|', INK.dust);
+    }
     screen.text(x, y + 3, names[i], INK.ink);
     screen.text(x, y + 4, PALETTE_HEX[i].replace('#', ''), INK.dust);
   }
 
-  screen.text(10, 32, 'DITHER RAMP  0 — 1', INK.ink);
-  for (let i = 0; i < 16; i++) {
-    screen.ditherFill(10 + i * 4, 33, 4, 2, INK.slate, INK.paper, i / 15);
-  }
-
-  screen.text(10, 35, 'MOTION STUDY · IDLE · THE PARTY ON PAPER', INK.dust);
-  pictureAt(8, 36, 144, 18);
-  if (!litPage.rows) STUDY.forEach((key, i) => {
-    const art = heroArt(key);
-    drawHero(screen, key, 10 + i * 21 + Math.floor((16 - art.w) / 2), 54 - art.h, t, 'idle');
-  });
+  screen.text(10, 32, 'MOTION STUDY · IDLE · THE PARTY', INK.dust);
+  pictureAt(8, 33, 144, 22);
 }
 
 // ------------------------------------------------------------------ loop
@@ -6810,6 +6233,7 @@ const debugHook =
   new URLSearchParams(location.search).has('debug');
 if (debugHook) {
   (window as unknown as { __aether: unknown }).__aether = {
+    busts,
     startBattle: () => {
       newBattle();
       applyScene('battle');
@@ -6866,15 +6290,7 @@ if (debugHook) {
       applyScene('battle');
     },
     key: (k: string) => handleBattleKey(k),
-    /** Freeze one foe on a dark page; returns where it is drawn, in cells. Null clears it. */
-    specimen: (id: string | null, time = 0, pose: Pose = 'idle', hurt = false, dying = 0) => {
-      specimen = id ? { id, t: time, pose, hurt, dying } : null;
-      if (!specimen) return null;
-      screen.clear();
-      const box = drawSpecimen();
-      screen.present();
-      return box;
-    },
+    posing: (p: Pose | null) => (heldPose = p),
     /** The whole bestiary as data, and how far down the codex page each entry runs. */
     bestiary: () => {
       const all = [...CREATURE_IDS, ...BOSS_IDS].map((id) => bestiaryEntry(id));
@@ -7000,9 +6416,6 @@ if (debugHook) {
       codexTab = tab;
       codexIdx = idx;
     },
-    kinSheet: (pose: Pose | null, page = 0) => {
-      kinSheet = pose ? { pose, page } : null;
-    },
     menuState: () => ({ menu, sel }),
     journey: () => journey,
     /** What became of a name, as the ledger has it. */
@@ -7064,7 +6477,6 @@ if (debugHook) {
       battle.stageVeil();
     },
     atlas,
-    written,
     inv: () => inv,
     audio,
     storyFlags: () => storyFlags,

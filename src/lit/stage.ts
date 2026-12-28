@@ -19,14 +19,14 @@ export interface Actor {
   hurt: boolean;
   palms: number;
   style?: FolkStyle;
-  paint: (s: Screen, x: number, y: number) => void;
 }
 
 const STAR = glyphIndex('.');
 const STAR2 = glyphIndex('+');
 /**
  * Which cells are open sky, for whoever hangs clouds in it: the painter calls `drawn` once the sky is down and before
- * anything stands against it, and whatever is still the same at the end is sky.
+ * anything stands against it, and whatever nothing has been painted on by the end is sky. (Not whatever still has the
+ * sky's ink: walls at night are the same ink, and the clouds went by through them.)
  */
 export const openSky = {
   want: false,
@@ -44,6 +44,7 @@ export const openSky = {
       this.g[i] = s.g[i];
       this.bg[i] = s.bg[i];
     }
+    s.over.fill(0);
   },
   mask: new Uint8Array(COLS * ROWS),
   settled: false,
@@ -56,8 +57,8 @@ export const openSky = {
   at(s: Screen, i: number): boolean {
     if (!this.known) return false;
     if (this.settled) return this.mask[i] === 1;
-    // (A star is still sky.)
-    return s.bg[i] === this.bg[i] && (s.g[i] === this.g[i] || s.g[i] === STAR || s.g[i] === STAR2);
+    // (A star, which has no paper of its own, is still sky.)
+    return !s.over[i] && s.bg[i] === this.bg[i] && (s.g[i] === this.g[i] || s.g[i] === STAR || s.g[i] === STAR2);
   },
 };
 

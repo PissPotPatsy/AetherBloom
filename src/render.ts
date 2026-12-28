@@ -139,23 +139,33 @@ export function grainAt(x: number, y: number): number {
 }
 
 /** A 160x60 page of printed cells, rasterised to a 960x540 pixel buffer. */
+/** An ink with that much of the dark over it (0 none, 255 all), as the page is printed. */
+function dimmed(col: number, k: number): number {
+  if (!k) return col;
+  const q = 255 - k;
+  const ch = (at: number, dark: number): number => Math.round((((col >>> at) & 255) * q + dark * k) / 255) << at;
+  return (0xff000000 | ch(16, 0x0a) | ch(8, 0x05) | ch(0, 0x04)) >>> 0;
+}
+
 export class Screen {
   readonly g = new Uint16Array(COLS * ROWS);
   readonly fg = new Uint8Array(COLS * ROWS);
   readonly bg = new Uint8Array(COLS * ROWS);
+  /** Cells something has been painted on since the sky went down (lit/stage.ts, openSky): a dark wall is no less a wall for being the ink of the night. */
+  readonly over = new Uint8Array(COLS * ROWS);
+  /** Darkness over the lit scene, cell by cell (0 clear, 255 black): drawn as shade, not as printed squares. */
+  readonly shade = new Uint8Array(COLS * ROWS);
   /** Fine print: when on, cast and scenery that have fine art draw through the dot layer. */
-  fineOn = false;
+  fineOn = true;
   /** The lit look: the field's empty cells are clear glass, and the lit scene under the page shows through them, down to this row (0: none). */
   glass = 0;
   /** And from this row: the heading keeps its paper, except on the first page. */
   glassTop = 3;
-  private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly image: ImageData;
   private readonly u32: Uint32Array;
 
   constructor(canvas: HTMLCanvasElement) {
-    this.canvas = canvas;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas unavailable');
     this.ctx = ctx;
@@ -171,6 +181,7 @@ export class Screen {
     this.g.fill(0);
     this.fg.fill(INK.bone);
     this.bg.fill(bg);
+    this.shade.fill(0);
   }
 
   /** Rows y0 to y1 back to bare page: nothing printed, nothing behind. */
@@ -188,6 +199,7 @@ export class Screen {
         if (c < 0 || c >= COLS) continue;
         this.bg[row + c] = ink;
         this.g[row + c] = 0;
+        this.over[row + c] = 1;
       }
     }
   }
@@ -200,6 +212,7 @@ export class Screen {
         if (c < 0 || c >= COLS) continue;
         this.bg[row + c] = bayerAt(c, r) < ratio ? a : b;
         this.g[row + c] = 0;
+        this.over[row + c] = 1;
       }
     }
   }
@@ -210,7 +223,10 @@ export class Screen {
     const i = y * COLS + x;
     this.g[i] = glyphIndex(ch);
     this.fg[i] = fg;
-    if (bg !== undefined) this.bg[i] = bg;
+    if (bg !== undefined) {
+      this.bg[i] = bg;
+      this.over[i] = 1;
+    }
   }
 
   setGlyph(x: number, y: number, id: number, fg: number, bg?: number): void {
@@ -218,7 +234,10 @@ export class Screen {
     const i = y * COLS + x;
     this.g[i] = id;
     this.fg[i] = fg;
-    if (bg !== undefined) this.bg[i] = bg;
+    if (bg !== undefined) {
+      this.bg[i] = bg;
+      this.over[i] = 1;
+    }
   }
 
   /**
@@ -245,17 +264,23 @@ export class Screen {
         cx = x;
         continue;
       }
-      this.set(cx, cy, ch, fg);
+      this.set(cx, cy, ch, this.inked(cx, cy, fg));
       cx += 1;
     }
     return cx - x;
+  }
+
+  /** Words on paper in the two palest inks are printed deeper: gold or sage on it can't be read. */
+  private inked(x: number, y: number, fg: number): number {
+    if (this.bg[y * COLS + x] !== INK.paper) return fg;
+    return fg === INK.gold ? INK.brass : fg === INK.sage || fg === INK.frost ? fg + DIM : fg;
   }
 
   /** Draw a string with extra cells between characters, for mastheads and kickers. */
   tracked(x: number, y: number, s: string, fg: number, gap: number): number {
     let cx = x;
     for (const ch of s) {
-      this.set(cx, y, ch, fg);
+      this.set(cx, y, ch, this.inked(cx, y, fg));
       cx += 1 + gap;
     }
     return cx - x;
@@ -274,7 +299,8 @@ export class Screen {
     const paper = opts?.paper ?? INK.paper;
     const ink = opts?.ink ?? INK.ink;
     const rule = opts?.rule ?? INK.slate;
-    this.fill(x + 1, y + 1, w - 2, h - 2, paper);
+    // The frame is ruled inside the edge of the paper, so a heading in the first row has stock above it.
+    this.fill(x, y, w, h, paper);
     for (let c = 1; c < w - 1; c++) {
       this.set(x + c, y, '-', rule);
       this.set(x + c, y + h - 1, '-', rule);
@@ -367,6 +393,7 @@ export class Screen {
   private readonly wasFg = new Uint8Array(COLS * ROWS);
   private readonly wasBg = new Uint8Array(COLS * ROWS);
   private readonly wasJoined = new Uint8Array(COLS * ROWS);
+  private readonly wasShade = new Uint8Array(COLS * ROWS);
   private shown = false;
   private glassWas = 0;
   /** Print the whole page next time: whoever cleared the canvas or changed the inks calls this. */
@@ -392,16 +419,17 @@ export class Screen {
         const gid = this.g[i];
         // (The gap after a Vellish letter belongs to the letter after it too.)
         const joined = gid >= SCRIPT_LO && gid <= SCRIPT_HI && c + 1 < COLS && isScriptGlyph(this.g[i + 1]) ? 1 : 0;
-        if (!all && gid === wasG[i] && bg === wasBg[i] && (gid === 0 || this.fg[i] === wasFg[i]) && joined === this.wasJoined[i]) continue;
+        if (!all && gid === wasG[i] && bg === wasBg[i] && (gid === 0 || this.fg[i] === wasFg[i]) && joined === this.wasJoined[i] && this.shade[i] === this.wasShade[i]) continue;
         wasG[i] = gid;
         wasBg[i] = bg;
         wasFg[i] = this.fg[i];
         this.wasJoined[i] = joined;
+        this.wasShade[i] = this.shade[i];
         if (r < top) top = r;
         bottom = r;
         const base = rowBase + c * CELL_W;
         {
-          const col = bg !== NO_BG ? COLORS[bg] : r >= this.glassTop && r < this.glass ? 0 : COLORS[INK.ink];
+          const col = bg !== NO_BG ? dimmed(COLORS[bg], this.shade[i]) : r >= this.glassTop && r < this.glass ? ((this.shade[i] << 24) | 0x0a0504) >>> 0 : COLORS[INK.ink];
           for (let yy = 0; yy < CELL_H; yy++) {
             const p = base + yy * PX_W;
             px[p] = col;
@@ -414,7 +442,7 @@ export class Screen {
         }
         if (gid >= DOT_BASE) {
           const pat = gid - DOT_BASE;
-          const col = COLORS[this.fg[i]];
+          const col = bg !== NO_BG ? dimmed(COLORS[this.fg[i]], this.shade[i]) : COLORS[this.fg[i]];
           for (let k = 0; k < 8; k++) {
             if (!(pat & (1 << k))) continue;
             const p = base + (k >> 1) * 2 * PX_W + (k & 1) * 3;
@@ -425,7 +453,7 @@ export class Screen {
           }
         } else if (gid) {
           const mask = MASKS[gid];
-          const col = COLORS[this.fg[i]];
+          const col = bg !== NO_BG ? dimmed(COLORS[this.fg[i]], this.shade[i]) : COLORS[this.fg[i]];
           for (let yy = 0; yy < 8; yy++) {
             const bits = mask[yy];
             if (!bits) continue;

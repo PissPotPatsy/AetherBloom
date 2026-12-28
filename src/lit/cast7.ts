@@ -4,7 +4,7 @@
 import { MAT, P3, RGB } from './gl';
 import { C, Fig, Skin, Tint, joint, mix3, mixc, mul, pendulum } from './body';
 import type { Act, Body } from './cast';
-import { TAU, add, bez, bloom, clamp, fleck, frac, hoop, keep, lerp, moves, prof, ramp, rags, rings, rnd, sheet, smoke, smooth, tipped, wind } from './cast3';
+import { TAU, add, bez, bloom, clamp, fleck, frac, hoop, keep, lerp, moves, prof, ramp, rags, rings, rnd, sheet, smooth, tipped, wind } from './cast3';
 import { barnacle, line, weed } from './cast4';
 
 const { sin, cos, max, min, abs } = Math;
@@ -801,6 +801,9 @@ const unwritten: Body = (g, a) => {
       pen(line(2, (q) => { const p = at(lerp(v0, v1, q)); return add(p, [wob(j + q, i), wob(j + q, i + 5), wob(j + q, i + 9)]); }), w, k * on);
     }
   };
+  // Inside the line there is nothing, and it is a dark nothing: not the field behind it.
+  const none: Skin = { c: C.black, mat: MAT.wax, seg: 14, rim: 0 };
+  g.tube(line(12, mid), line(12, (v) => [max(0.02, wide(v) * 0.9), 0, 0]).map((e): [number, number] => [e[0] * 0.86, e[0]]), none);
   // Four strokes down it, seen from wherever you are: the two sides, the front and the back.
   for (let i = 0; i < 4; i++) {
     // (The first and third are the edges of it, seen from here.)
@@ -818,16 +821,17 @@ const unwritten: Body = (g, a) => {
     const sh = add(mid(0.33), [0, 0, s * 0.2]);
     const h: P3 = [0.24 - 0.3 * m.up * (s > 0 ? 1 : 0.2) + 0.55 * m.hit * (s > 0 ? 1 : 0.3) + 0.24 * m.cast + 0.03 * cov, 0.72 + 0.44 * m.up * (s > 0 ? 1 : 0.2) + 0.24 * m.hit + 0.24 * m.cast + 0.26 * cov, s * (0.24 - 0.14 * cov + 0.08 * m.cast)];
     const el = joint(sh, h, 0.3, 0.3, [-0.5, -0.8, s * 0.4]);
+    g.tube([sh, el, mix3(el, h, 0.96)], [0.05, 0.042, 0.03], { ...none, seg: 7 });
     for (const o of [-1, 1]) dash(12 + s * 2 + o, 6, (v) => add(v < 0.5 ? mix3(sh, el, v * 2) : mix3(el, h, v * 2 - 1), [0.02 * o, 0.045 * o * (1 - 0.4 * v), 0.012 * o]), 0.011, 0.85);
     if (s > 0) for (let i = 0; i < 4; i++) { const q = (i - 1.5) * (0.22 + 0.2 * m.up); pen([h, add(h, [cos(q) * 0.07, sin(q) * 0.07, 0]), add(h, [cos(q * 1.1) * 0.13, sin(q * 1.1) * 0.13, 0])], 0.0075, 0.9); }
   }
-  // You can see straight through it, and what is behind it has no words in it either: a few points, a long way in.
+  // What is in it has no words in it either: a few points, a long way in.
   for (let i = 0; i < 16; i++) {
     const v = 0.1 + 0.85 * rnd(i, 1);
     const q = rnd(i, 2) * TAU;
-    const r = wide(v) * 0.7 * rnd(i, 4);
+    const r = wide(v) * 0.92;
     const k = max(0, sin(t * 0.9 + i * 2.1)) * (0.5 + 0.5 * m.up);
-    g.ball(add(mid(v), [cos(q) * r, 0.02 * sin(t * 0.6 + i), sin(q) * r]), 0.007 * k + 0.0005, { c: mul(C.paper, 1.4 * k), mat: MAT.wax, glow: 1.2 * k, seg: 4, rim: 0 });
+    g.ball(add(mid(v), [cos(q) * r * 0.86, 0.02 * sin(t * 0.6 + i), sin(q) * r]), 0.007 * k + 0.0005, { c: mul(C.paper, 1.4 * k), mat: MAT.wax, glow: 1.2 * k, seg: 4, rim: 0 });
   }
   // What it takes from you goes in at the front, letter by letter, and does not come out.
   const take = max(m.cast, m.hit * 0.8);

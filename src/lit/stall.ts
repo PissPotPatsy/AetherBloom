@@ -184,7 +184,7 @@ function keeper(m: Mesh, lights: PointLight[], t: number, said: number, nan: boo
   const far: P3 = [0.34, y, -0.3];
   g.arm([0, 1.27 + breath, 0.175], near, sleeve, { r: 0.056, skin, cuff: 0.014, hint: [-0.4, -0.7, 0.9], palm: 0.034 });
   g.arm([0, 1.27 + breath, -0.175], far, sleeve, { r: 0.056, skin, cuff: 0.014, hint: [-0.4, -0.7, -0.9], palm: 0.034 });
-  for (const [p, s] of [[near, 1], [far, -1]] as Array<[P3, number]>) for (let i = 0; i < 4; i++) g.tube([[p[0] + 0.02, p[1], p[2] + (i - 1.5) * 0.016], [p[0] + 0.055, p[1] + 0.004, p[2] + (i - 1.5) * 0.019], [p[0] + 0.082, p[1] - 0.012, p[2] + (i - 1.5) * 0.02]], [0.011, 0.01, 0.007], { c: skin, mat: MAT.skin, seg: 5 });
+  for (const [p] of [[near, 1], [far, -1]] as Array<[P3, number]>) for (let i = 0; i < 4; i++) g.tube([[p[0] + 0.02, p[1], p[2] + (i - 1.5) * 0.016], [p[0] + 0.055, p[1] + 0.004, p[2] + (i - 1.5) * 0.019], [p[0] + 0.082, p[1] - 0.012, p[2] + (i - 1.5) * 0.02]], [0.011, 0.01, 0.007], { c: skin, mat: MAT.skin, seg: 5 });
 }
 
 /** What stirs: the lantern over the counter, the light in the jars going up and down, dust, and a moth at it. */

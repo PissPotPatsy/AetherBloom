@@ -154,11 +154,6 @@ export function riverC(x: number): number {
 /** How far either side of its middle the river reaches, in cells. */
 export const riverHalf = (x: number): number => 0.72 + (x / WORLD_W) * 0.9;
 
-/** The river's middle row at column x, rounded to a cell. */
-export function riverY(x: number): number {
-  return Math.floor(riverC(x + 0.5));
-}
-
 const onRiverAt = (x: number, y: number): boolean => Math.abs(y + 0.5 - riverC(x + 0.5)) < riverHalf(x);
 
 const inBox = (x: number, y: number, x0: number, x1: number, y0: number, y1: number): boolean => x >= x0 && x <= x1 && y >= y0 && y <= y1;
@@ -368,6 +363,8 @@ export function cellAt(x: number, y: number, act = 1): Cell {
 
 /** Story places that are fought indoors. */
 export const INDOORS = ['hall', 'tollhouse', 'lanternroom', 'clock', 'court', 'choir', 'stacks'];
+/** Under a roof. (Where the Flood has come over it there is no roof: the fight is out on the water.) */
+export const indoorsAt = (cell: Cell): boolean => !!cell.landmark && INDOORS.includes(cell.landmark) && cell.terrain !== 'shallows';
 
 /**
  * The climate of a cell: the weather it tends to have. The story sets the weather of the world, and
@@ -376,7 +373,7 @@ export const INDOORS = ['hall', 'tollhouse', 'lanternroom', 'clock', 'court', 'c
 export function climateOf(cell: Cell, story: StoryWeather): WeatherSet {
   const base = PRESETS[story];
   // Indoors: the weather is on the windows, not on you. (Under the sea there is no indoors: over it, the Quiet is out in the rain.)
-  if (cell.landmark && INDOORS.includes(cell.landmark) && cell.terrain !== 'shallows') return { wind: 0, rain: 0, fog: 0, storm: false };
+  if (indoorsAt(cell)) return { wind: 0, rain: 0, fog: 0, storm: false };
   const local = { ...base };
   switch (cell.terrain) {
     case 'quay':

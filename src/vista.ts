@@ -1,6 +1,5 @@
 import { COLS, INK, Screen, glyphIndex, grainAt, toScript } from './render';
 import { Cell, HAMLETS, INDOORS, PLACES, Terrain, WORLD_H, WORLD_W, cellAt, landHeight, riverC, riverHalf, vnoise2 } from './world';
-import { light, written } from './written';
 import { weather } from './weather';
 import type { DayLight, Vista } from './backdrops';
 
@@ -23,7 +22,7 @@ const TAN_HALF = 1; // a 90° field of view
 const S = 300; // rows per unit of height at one cell's distance
 const D_MAX = 48;
 /** The camera turns a little right of the facing, so what a fight faces stands over the enemies, not behind the party. */
-const TURN = 24;
+export const TURN = 24;
 /** Rows below the horizon that still belong to the view: the land lying flat ahead, behind the fighters. */
 export const NEAR = 9;
 /** The camera looks a little down: eye level sits this many rows above the ground line, so the land recedes all the way to the party's feet. */
@@ -40,7 +39,7 @@ const frac = (v: number): number => v - Math.floor(v);
 
 // ------------------------------------------------------------------ the land, as a surface
 
-const enum M {
+export const enum M {
   Sky = 0,
   Water,
   Ink,
@@ -70,7 +69,7 @@ const enum M {
 const WATER_T: Partial<Record<Terrain, true>> = { river: true, canal: true, sea: true, shallows: true, glasscanal: true, reef: true, inksea: true };
 
 const grids = new Map<number, Terrain[]>();
-function terrainGrid(act: number): Terrain[] {
+export function terrainGrid(act: number): Terrain[] {
   const key = act >= 3 ? 3 : 1;
   let g = grids.get(key);
   if (!g) {
@@ -81,7 +80,7 @@ function terrainGrid(act: number): Terrain[] {
   return g;
 }
 
-interface Surface {
+export interface Surface {
   /** The height of what the ray meets here, ground plus anything standing on it. */
   top: number;
   ground: number;
@@ -91,7 +90,7 @@ interface Surface {
 }
 
 /** The water's level: the river and the sea before the Flood, the drowned world's sea after it. */
-const seaLevel = (act: number): number => (act >= 3 ? 0.55 : 0);
+export const seaLevel = (act: number): number => (act >= 3 ? 0.55 : 0);
 
 function groundMat(tr: Terrain, act: number): M {
   switch (tr) {
@@ -129,7 +128,7 @@ function groundMat(tr: Terrain, act: number): M {
 }
 
 /** The land at a point, as the rays see it. */
-function surface(x: number, y: number, act: number, grid: Terrain[], bare = false): Surface {
+export function surface(x: number, y: number, act: number, grid: Terrain[], bare = false, land: (x: number, y: number) => number = landHeight): Surface {
   const cx = Math.max(0, Math.min(WORLD_W - 1, Math.floor(x)));
   const cy = Math.max(0, Math.min(WORLD_H - 1, Math.floor(y)));
   const tr = grid[cy * WORLD_W + cx];
@@ -139,7 +138,7 @@ function surface(x: number, y: number, act: number, grid: Terrain[], bare = fals
     const top = sea + 0.16 + 0.04 * Math.sin(y * 1.7) + 0.025 * Math.sin(y * 4.3);
     return { top, ground: sea, mat: M.Edge, block: 0 };
   }
-  let e = landHeight(x, y);
+  let e = land(x, y);
   let water = !!WATER_T[tr];
   if (act < 3) {
     if (Math.abs(y - riverC(x)) < riverHalf(x) && x < 60) water = true;
@@ -555,7 +554,7 @@ export function viewDistance(v: Vista): number {
 
 // ------------------------------------------------------------------ landmarks
 
-interface Mark {
+export interface Mark {
   x: number;
   y: number;
   /** How high it stands above its ground, and how wide it is, in the world's units. */
@@ -568,7 +567,7 @@ interface Mark {
 }
 
 const marks = new Map<number, Mark[]>();
-function marksFor(act: number): Mark[] {
+export function marksFor(act: number): Mark[] {
   const key = act >= 4 ? 4 : act >= 3 ? 3 : 1;
   const hit = marks.get(key);
   if (hit) return hit;
@@ -1368,7 +1367,10 @@ export function viewFor(v: Vista, hz: number): Pano | null {
 function blit(s: Screen, p: Pano, from: number, to: number): void {
   for (let i = from; i < to; i++) {
     if (p.bg[i] === 255 && p.g[i] === 0) continue;
-    if (p.bg[i] !== 255) s.bg[i] = p.bg[i];
+    if (p.bg[i] !== 255) {
+      s.bg[i] = p.bg[i];
+      s.over[i] = 1;
+    }
     s.g[i] = p.g[i];
     s.fg[i] = p.fg[i];
   }
@@ -1405,7 +1407,6 @@ export function drawView(s: Screen, p: Pano, v: Vista, t: number): void {
     const i = p.lamps[k];
     // (Not one with something nearer standing in front of it, or the post would go red for the window.)
     if (Math.sin(t * 0.7 + k * 5.1) < -0.97 && p.fg[i] === INK.gold) s.fg[i] = INK.ember;
-    if (written.on && k % 3 === 0) light.add(i % COLS, Math.floor(i / COLS), 4, 0.25);
   }
   const wind = weather.wind || 0.1;
   // Smoke and steam, going the way the wind goes.
@@ -1424,7 +1425,6 @@ export function drawView(s: Screen, p: Pano, v: Vista, t: number): void {
       const py = y - Math.floor(((t * 6 + i * 1.7) % 2) * Math.min(2, size));
       if (py >= 3 && py < hz) s.set(px, py, i % 2 ? '*' : '^', i % 3 ? INK.ember : INK.gold);
     }
-    if (written.on) light.add(x, y, 6 + size * 4, 0.7, 0.1 * Math.sin(t * 8));
   }
   // The wind-pump turns; the Mother Pane's facets wink.
   for (const [x, y, size] of p.blades) {

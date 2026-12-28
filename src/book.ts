@@ -21,78 +21,8 @@ export interface BookState {
   mark?: string;
 }
 
-const W = 17;
-const SPINE = 8;
-
 function put(s: Screen, x: number, y: number, ch: string, fg: number, bg?: number): void {
   s.set(Math.round(x), Math.round(y), ch, fg, bg);
-}
-
-/** A sheet in the air, from the spine out to its tip: a page (bone) or the cover (plum). */
-function sheet(s: Screen, x: number, y: number, a: number, cover: boolean): void {
-  const sx = x + SPINE;
-  const sy = y + 1;
-  const len = 7;
-  const tx = sx + Math.cos(a) * len;
-  const ty = sy - Math.sin(a) * len * 0.5;
-  const n = Math.max(2, Math.ceil(Math.max(Math.abs(tx - sx), Math.abs(ty - sy) * 2)));
-  const up = Math.sin(a);
-  const ch = up > 0.85 ? '|' : Math.cos(a) > 0 ? '/' : '\\';
-  for (let k = 1; k <= n; k++) {
-    const px = sx + ((tx - sx) * k) / n;
-    const py = sy + ((ty - sy) * k) / n;
-    const tip = k === n;
-    put(s, px, py, tip ? (cover ? ch : "'") : ch, cover ? INK.bone : tip ? INK.paper : INK.dust, cover ? INK.plum : INK.paper);
-    // A page has writing on it: a line of it, catching the light as it turns.
-    if (!cover && !tip && k % 2 === 0 && up < 0.95) put(s, px, py - 1, '~', INK.slate);
-  }
-}
-
-export function drawOpenBook(s: Screen, x: number, y: number, b: BookState): void {
-  const ink = b.glow ?? INK.dust;
-  const bg = b.glow !== undefined ? INK.paper : INK.bone;
-  if (b.open <= 0) {
-    // Shut, in three-quarter view: the cover on top, the page edge down the near side, the spine's thickness.
-    s.text(x + 4, y + 1, ' _______ ', INK.plum);
-    put(s, x + 4, y + 2, '/', INK.bone, INK.plum);
-    for (let k = 5; k < 12; k++) put(s, x + k, y + 2, k === 8 ? '*' : '_', k === 8 ? INK.frost : INK.bone, INK.plum);
-    put(s, x + 12, y + 2, '/', INK.bone, INK.plum);
-    put(s, x + 13, y + 2, '|', INK.paper, INK.bone);
-    put(s, x + 4, y + 3, '|', INK.bone, INK.plum);
-    for (let k = 5; k < 12; k++) put(s, x + k, y + 3, '=', INK.paper, INK.bone);
-    put(s, x + 12, y + 3, '|', INK.bone, INK.plum);
-    put(s, x + 13, y + 3, '/', INK.paper, INK.bone);
-    return;
-  }
-  // The left side, always lying open once it has opened at all.
-  s.text(x + 1, y, '_.--._', INK.bone);
-  put(s, x, y + 1, '/', INK.bone, INK.plum);
-  for (let k = 1; k < SPINE; k++) put(s, x + k, y + 1, '~', ink, bg);
-  put(s, x, y + 2, '/', INK.bone, INK.plum);
-  for (let k = 1; k < SPINE; k++) put(s, x + k - 0, y + 2, k % 3 === 0 ? ' ' : '~', ink, bg);
-  put(s, x + SPINE, y + 1, 'V', INK.plum, INK.bone);
-  put(s, x + SPINE, y + 2, '|', INK.plum, INK.bone);
-  // The binding underneath, and the thickness of the pages at both ends.
-  put(s, x, y + 3, "'", INK.plum);
-  for (let k = 1; k < W - 1; k++) put(s, x + k, y + 3, k === SPINE ? '^' : '-', INK.bone, INK.plum);
-  put(s, x + W - 1, y + 3, "'", INK.plum);
-  if (b.open >= 1) {
-    s.text(x + SPINE + 2, y, '_.--._', INK.bone);
-    for (let k = SPINE + 1; k < W - 1; k++) put(s, x + k, y + 1, '~', ink, bg);
-    put(s, x + W - 1, y + 1, '\\', INK.bone, INK.plum);
-    for (let k = SPINE + 1; k < W - 1; k++) put(s, x + k, y + 2, (k - SPINE) % 3 === 0 ? ' ' : '~', ink, bg);
-    put(s, x + W - 1, y + 2, '\\', INK.bone, INK.plum);
-  } else {
-    // The right side is still under the cover, which is swinging over from the left.
-    for (let k = SPINE + 1; k < W - 1; k++) put(s, x + k, y + 2, '=', INK.paper, INK.bone);
-    sheet(s, x, y, Math.PI * (1 - b.open), true);
-  }
-  for (const a of b.flips) sheet(s, x, y, a, false);
-  if (b.letter !== undefined && b.letter < 1) {
-    const ly = y - Math.round(b.letter * 4);
-    put(s, x + SPINE, ly, b.mark ?? toScript('i'), INK.paper);
-    if (b.letter > 0.3) put(s, x + SPINE, ly + 1, '.', b.glow ?? INK.gold);
-  }
 }
 
 /**

@@ -1,6 +1,6 @@
 import { COLS, INK, ROWS, Screen, toScript } from './render';
 import type { Look, Motif } from './looks';
-import { darker } from './written';
+import { darker } from './inks';
 
 /** How a spell crosses the field from whoever cast it to whoever it is for. */
 export type TravelStyle = 'bolt' | 'orb' | 'lob' | 'chain' | 'scatter' | 'wave' | 'script' | 'strikeout' | 'sky' | 'rise' | 'ring' | 'shock' | 'none';
@@ -445,19 +445,20 @@ export class Fx {
     }
   }
 
-  hit(x: number, y: number, amount: number, elementInk: number, crit: boolean, power = 1, dir = 0, feet = y + 6): void {
+  /** `say` is where the number goes: beside or over whoever was struck, never on their face. */
+  hit(x: number, y: number, amount: number, elementInk: number, crit: boolean, power = 1, dir = 0, feet = y + 6, say = { x, y: y - 4 }): void {
     this.burst(x, y, elementInk, crit ? 16 : 8, crit ? 14 : 9, 8);
     this.impact(x, y, elementInk === INK.dust ? INK.bone : elementInk, crit ? Math.max(2, power) : power, dir, feet);
     // The number comes up hard, and a critical says so.
-    this.float(x, y - 4, crit ? `${amount}!` : `${amount}`, crit ? INK.gold : INK.paper);
-    if (crit) this.float(x, y - 7, 'CRITICAL', INK.ember);
+    this.float(say.x, say.y, crit ? `${amount}!` : `${amount}`, crit ? INK.gold : INK.paper);
+    if (crit) this.float(say.x, say.y - 3, 'CRITICAL', INK.ember);
   }
 
-  heal(x: number, y: number, amount: number): void {
+  heal(x: number, y: number, amount: number, say = { x, y: y - 4 }): void {
     for (let i = 0; i < 8; i++) {
       this.spawn(x + (Math.random() - 0.5) * 8, y + 4, 0, -4 - Math.random() * 4, 0.7, '+', INK.sage, 0);
     }
-    this.float(x, y - 4, `+${amount}`, INK.sage);
+    this.float(say.x, say.y, `+${amount}`, INK.sage);
   }
 
   buff(x: number, y: number, ink: number): void {

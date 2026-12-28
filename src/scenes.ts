@@ -94,6 +94,7 @@ export function shoalSeedling(party: HeroKey[], last: boolean): SceneSpec {
 /** Glass Seedlings: the Tollhouse, where the Ferrymen keep nothing. */
 export function tollhouseSeedling(party: HeroKey[], last: boolean): SceneSpec {
   return {
+    flags: ['hall:seed'],
     street: 'tollhouse',
     light: 'night',
     x: 46,
@@ -127,6 +128,7 @@ function seedsLast(last: boolean): SceneSpec['lines'] {
 /** Chapter 17: the Tollhouse's back wall, which keeps what the water took, and one line on it twenty springs old. */
 export function tollhouseBenedek(party: HeroKey[]): SceneSpec {
   return {
+    flags: ['hall:salt'],
     street: 'tollhouse',
     light: 'night',
     x: 46,
@@ -244,8 +246,8 @@ export function nightWithLinnet(): SceneSpec {
     music: 'night_linnet',
     figures: [
       { kind: 'fire', x: 168 },
-      { kind: 'sleeper', x: 176, ink: INK.brass },
-      { kind: 'sleeper', x: 190, ink: INK.plum },
+      { kind: 'sleeper', key: 'bryn', x: 183, ink: INK.brass },
+      { kind: 'sleeper', key: 'odalys', x: 199, ink: INK.plum },
     ],
     lines: [
       { quiet: true },
@@ -288,7 +290,7 @@ export const NIGHTS: Array<{ id: string; chapter: number; who: HeroKey; what: st
  */
 const camp = (x: number, keys: HeroKey[], awake = 1): Figure[] => [
   { kind: 'fire' as const, x: x - 12 },
-  ...keys.map((k, i) => ({ kind: 'sleeper' as const, x: i % 2 === 0 ? x - 30 - (i >> 1) * 15 : x + 18 + awake * 14 + (i >> 1) * 15, ink: SLEEPER[k] ?? INK.slate })),
+  ...keys.map((k, i) => ({ kind: 'sleeper' as const, key: k, x: i % 2 === 0 ? x - 30 - (i >> 1) * 15 : x + 18 + awake * 14 + (i >> 1) * 15, ink: SLEEPER[k] ?? INK.slate })),
 ];
 const SLEEPER: Partial<Record<HeroKey, number>> = { sera: INK.slate, bryn: INK.brass, linnet: INK.slate, odalys: INK.plum, ilm: INK.frost, wren: INK.lilac, tollen: INK.brass };
 

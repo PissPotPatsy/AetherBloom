@@ -2,6 +2,8 @@ import { UNDER_PACKS, packSize } from './waters';
 import { COLS, INK, Screen, toScript } from './render';
 import { audio } from './audio';
 import { personaOf, voiceOfSpeaker } from './personality';
+import { CLOSE, drawUnder, type UnderWalker } from './lit/under';
+import { litPage } from './lit/stage';
 import { NAMES, count, drawLedger, fateOf, held, knows, learn, sayable, setFate } from './ledger';
 
 /**
@@ -104,28 +106,8 @@ export function zoneOf(x: number, y: number): string {
   if (y >= 14) return 'THE LETTING DRAIN';
   return 'THE GALLERY OF LINES';
 }
-
-// ------------------------------------------------------------------ who walks
-
-interface Fig {
-  hood: number;
-  face: number;
-  coat: number;
-  trim: number;
-  mark: string;
-}
-const FIGS: Record<string, Fig> = {
-  sera: { hood: INK.lilac, face: INK.bone, coat: INK.plum, trim: INK.lilac, mark: '|' },
-  bryn: { hood: INK.teal, face: INK.bone, coat: INK.brass, trim: INK.ember, mark: '#' },
-  linnet: { hood: INK.slate, face: INK.bone, coat: INK.panel, trim: INK.frost, mark: ':' },
-  odalys: { hood: INK.slate, face: INK.bone, coat: INK.dust, trim: INK.ember, mark: '*' },
-  hesper: { hood: INK.dust, face: INK.bone, coat: INK.slate, trim: INK.brass, mark: '|' },
-};
 const PARTY = ['sera', 'bryn', 'linnet', 'odalys'];
 
-/** Each tile is four characters by two; the view is forty tiles by about twenty. */
-const TW = 4;
-const TH = 2;
 const VW = 40;
 const VH = 21;
 
@@ -212,7 +194,6 @@ export class Explore {
   private queue: Step[] = [];
   private reveal = 0;
   private choiceSel = 0;
-  private lastLine: { who?: string; text: string } | null = null;
   private t = 0;
   private story: Set<string>;
 
@@ -384,7 +365,6 @@ export class Explore {
         if (this.reveal < head.text.length) this.reveal = head.text.length;
         else {
           this.queue.shift();
-          this.lastLine = { who: head.who, text: head.text };
           this.reveal = 0;
           if (head.kind === 'choice') {
             const pick = this.choiceSel;
@@ -1091,306 +1071,51 @@ export class Explore {
 
   draw(s: Screen, t: number): void {
     if (this.lightDirty) this.relight();
-    const drowned = this.state === 'drowned';
     s.fill(0, 0, COLS, 60, INK.ink);
     const k = this.move;
     const fx = this.from.x + (this.x - this.from.x) * k;
     const fy = this.from.y + (this.y - this.from.y) * k;
     // A close camera: each tile is four characters by two, following Sera both ways.
-    const camX = Math.max(0, Math.min(W - VW, fx - VW / 2 + 0.5));
-    const camY = Math.max(0, Math.min(H - VH, fy - VH / 2 + 0.5));
-    const ox = -camX * TW;
-    const oy = 4 - camY * TH;
-    const x0 = Math.max(0, Math.floor(camX) - 1);
-    const y0 = Math.max(0, Math.floor(camY) - 1);
-    for (let y = y0; y < Math.min(H, y0 + VH + 3); y++) {
-      for (let x = x0; x < Math.min(W, x0 + VW + 3); x++) {
-        const sx = Math.round(x * TW + ox);
-        const sy = Math.round(y * TH + oy);
-        if (sx <= -TW || sx >= COLS || sy < 3 || sy >= 46) continue;
-        const i = y * W + x;
-        let L = this.light[i];
-        const remembered = this.seen[i] === 1;
-        if (L < 0.06 && !remembered) continue;
-        // The lantern breathes.
-        if (L > 0) L = Math.max(0, L + 0.04 * Math.sin(t * 9 + i));
-        this.drawTile(s, sx, sy, x, y, L, remembered, t, drowned);
-      }
-    }
-    // The party: Sera with the lantern, the others a step behind each.
-    const followers = PARTY.slice(1).filter((key) => this.here(key.toUpperCase())).map((key, n) => {
-      const a = this.trailFrom[n] ?? this.trail[n];
-      const b = this.trail[n];
-      const dir: Dir = b.x > a.x ? 'right' : b.x < a.x ? 'left' : b.y < a.y ? 'up' : 'down';
-      return { key, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, dir };
-    });
-    const walking = k < 1;
-    for (const f of followers.reverse()) this.drawFig(s, f.key, Math.round(f.x * TW + ox), Math.round(f.y * TH + oy), f.dir, t, false, false, walking);
-    this.drawFig(s, 'sera', Math.round(fx * TW + ox), Math.round(fy * TH + oy), this.facing, t, true, false, walking);
-    if (drowned) {
-      // Bubbles from the party, rising.
-      for (let n = 0; n < 7; n++) {
-        const bx = Math.round(fx * TW + ox + 2 + Math.sin(t * 2 + n) * 2);
-        const by = Math.round(fy * TH + oy - 2 - ((t * 3 + n * 1.7) % 8));
-        if (by > 3 && by < 46) s.set(bx, by, n % 2 ? 'o' : '.', INK.frost);
-      }
-    }
+    // (Nearer than the print stood, so that who is walking can be made out on a phone.)
+    const near = (at: number, all: number, span: number): number => Math.max(span / 2 / CLOSE, Math.min(all - span / 2 / CLOSE, at + 0.5)) - span / 2;
+    // The lit look builds the same tiles, in the same places, and lights them by the same lantern.
+    this.drawLit(t, k, fx, fy, near(fx, W, VW), near(fy, H, VH));
+    s.hole(0, 3, COLS, 43);
+    litPage.rows = 46;
     this.drawHeader(s);
     this.drawBox(s, t);
-    if (this.ledgerOpen) {
-      for (let i = 0; i < COLS * 60; i++) {
-        s.bg[i] = INK.ink;
-        s.fg[i] = INK.panel;
-      }
-      drawLedger(s, this.ledgerSel);
-    }
+    if (this.ledgerOpen) drawLedger(s, this.ledgerSel);
   }
 
-  private drawTile(s: Screen, sx: number, sy: number, x: number, y: number, L: number, rem: boolean, t: number, drowned: boolean): void {
-    const ch = this.grid[y][x];
-    const lit = L > 0.06;
-    // Three steps of light and one of memory.
-    const band = !lit ? 0 : L > 0.62 ? 3 : L > 0.32 ? 2 : 1;
-    const warm = this.warm[y * W + x] > 0.5;
-    const put = (dx: number, dy: number, c: string, fg: number, bg?: number): void => {
-      if (sy + dy < 3 || sy + dy >= 46) return;
-      s.set(sx + dx, sy + dy, c, fg, bg);
-    };
-    const row = (dy: number, cs: string, fg: number, bg: number): void => {
-      for (let i = 0; i < TW; i++) put(i, dy, cs[i] ?? ' ', fg, bg);
-    };
-    // The lantern's pool: warmest in the middle, cooling to the edge. Memory is only an outline.
-    const floorBg = drowned ? [INK.ink, INK.panel, INK.slate, INK.teal][band] : [INK.ink, INK.panel, INK.slate, warm ? INK.plum : INK.dust][band];
-    const floorFg = drowned ? [INK.panel, INK.slate, INK.teal, INK.frost][band] : [INK.slate, INK.slate, INK.dust, warm ? INK.brass : INK.bone][band];
-    if (WALL.has(ch)) {
-      const below = this.grid[y + 1]?.[x] ?? '#';
-      // Anything set into a wall (a tag, a door, the board) shows its face even with more wall below it.
-      const face = (ch !== '#' && ch !== '=' && ch !== '+') || (y + 1 < H && !WALL.has(below));
-      const nearFloor = face || [[0, -1], [1, 0], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]].some(([dx, dy]) => !WALL.has(this.grid[y + dy]?.[x + dx] ?? '#'));
-      if (!nearFloor) return;
-      const wallBg = drowned ? [INK.panel, INK.panel, INK.slate, INK.slate][band] : [INK.panel, INK.panel, INK.slate, INK.plum][band];
-      const brick = drowned ? [INK.slate, INK.slate, INK.teal, INK.frost][band] : [INK.slate, INK.slate, INK.dust, INK.rose][band];
-      const brickRows = (): void => {
-        row(0, y % 2 ? '_|__' : '__|_', brick, wallBg);
-        row(1, y % 2 ? '__|_' : '_|__', brick, wallBg);
-      };
-      if (!face) {
-        // The top of a wall: dark mass, its edge just catching the light.
-        row(0, '    ', brick, lit ? INK.panel : INK.ink);
-        row(1, '    ', brick, lit ? INK.panel : INK.ink);
-        return;
-      }
-      if (ch === '#' || !lit) {
-        brickRows();
-        if (!lit && TAG_OF[ch]) row(0, ' [] ', INK.slate, wallBg);
-        if (!lit && ch === '+' && !this.flags.has('cut')) put(2, 0, 'o', INK.ember, INK.ink);
-        if (!lit && ch === 'D') row(0, '[  ]', INK.slate, wallBg);
-        return;
-      }
-      const pipes = (): void => row(1, '====', drowned ? INK.teal : band >= 3 ? INK.gold : INK.brass, wallBg);
-      if (ch === '=') {
-        row(0, '====', drowned ? INK.teal : band >= 3 ? INK.gold : INK.brass, wallBg);
-        pipes();
-        return;
-      }
-      if (ch === '+') {
-        const on = !this.flags.has('cut');
-        row(0, on ? ' () ' : ' () ', on ? INK.gold : INK.slate, wallBg);
-        if (on) put(1, 0, 'o', Math.sin(t * 6 + x) > -0.5 ? INK.gold : INK.ember, drowned ? INK.slate : INK.brass);
-        pipes();
-        return;
-      }
-      if (TAG_OF[ch]) {
+  private lampList: ReturnType<Explore['sources']> = [];
+  private lampKey = '';
+  private drawLit(t: number, k: number, fx: number, fy: number, camX: number, camY: number): void {
+    const drowned = this.state === 'drowned';
+    const key = `${this.state}:${this.flags.size}:${count('held')}:${count('kept')}:${count('given')}:${count('let')}`;
+    if (key !== this.lampKey) {
+      this.lampKey = key;
+      this.lampList = this.sources();
+    }
+    const who: UnderWalker[] = [{ key: 'sera', x: fx, y: fy, dir: this.facing }];
+    PARTY.slice(1).filter((p) => this.here(p.toUpperCase())).forEach((p, n) => {
+      const a = this.trailFrom[n] ?? this.trail[n];
+      const b = this.trail[n];
+      who.push({ key: p, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, dir: b.x > a.x ? 'right' : b.x < a.x ? 'left' : b.y < a.y ? 'up' : 'down' });
+    });
+    drawUnder({
+      t, key, grid: this.grid, wall: (ch) => ch === undefined || WALL.has(ch), light: this.light, seen: this.seen, drowned,
+      cut: this.flags.has('cut'), door: this.flags.has('door'), way: (ch) => this.flags.has(`way:${ch}`),
+      tag: (ch) => {
         const id = TAG_OF[ch];
-        const read = knows(id);
+        if (!id) return null;
         const nm = NAMES[id].name;
-        const ini = nm[0] + (nm.split(' ')[1]?.[0] ?? '');
-        if (read) {
-          put(0, 0, '[', INK.brass, wallBg);
-          put(1, 0, ini[0], fateOf(id) === 'let' ? INK.lilac : INK.ink, drowned ? INK.dust : INK.bone);
-          put(2, 0, ini[1] ?? ' ', fateOf(id) === 'let' ? INK.lilac : INK.ink, drowned ? INK.dust : INK.bone);
-          put(3, 0, ']', INK.brass, wallBg);
-        } else {
-          put(0, 0, '[', INK.brass, wallBg);
-          put(1, 0, toScript(ini[0].toLowerCase()), INK.gold, INK.brass);
-          put(2, 0, toScript((ini[1] ?? 'a').toLowerCase()), INK.gold, INK.brass);
-          put(3, 0, ']', INK.brass, wallBg);
-        }
-        if (id === 'tobin') return;
-        pipes();
-        return;
-      }
-      if (ch === 'D') {
-        const open = this.flags.has('door');
-        row(0, open ? '|  |' : '[##]', INK.gold, INK.brass);
-        row(1, open ? '|  |' : '[()]', INK.gold, INK.brass);
-        return;
-      }
-      if (ch === 'V') {
-        row(0, '\\||/', INK.frost, INK.slate);
-        row(1, Math.sin(t * 6) > 0 ? '~ ~ ' : ' ~ ~', INK.frost, INK.panel);
-        return;
-      }
-      // Notices, a letter, chalk, tallies.
-      if (ch === '1') {
-        row(0, '[==]', INK.bone, INK.brass);
-        row(1, ' || ', INK.brass, wallBg);
-      } else if (ch === '2') {
-        row(0, '==@=', INK.brass, wallBg);
-        put(2, 0, '@', INK.bone, wallBg);
-        pipes();
-      } else if (ch === '3') {
-        brickRows();
-        row(0, ' /\\ ', INK.paper, wallBg);
-        row(1, '\\__/', INK.paper, wallBg);
-        if (drowned) {
-          row(0, ' /\\ ', INK.dust, wallBg);
-          row(1, '\\__/', INK.dust, wallBg);
-        }
-      } else if (ch === '4') {
-        row(0, '||||', INK.bone, wallBg);
-        row(1, '|||/', INK.bone, wallBg);
-      }
-      return;
-    }
-    // Floors, and what stands on them.
-    if (ch === '~' && !drowned) {
-      for (let dy = 0; dy < TH; dy++) for (let dx = 0; dx < TW; dx++) {
-        const g = Math.sin(t * 1.3 + (x * 4 + dx) * 0.7 + (y * 2 + dy) * 1.3);
-        put(dx, dy, lit && g > 0.8 ? '~' : ' ', band >= 2 ? INK.brass : INK.plum, INK.ink);
-      }
-      return;
-    }
-    for (let dy = 0; dy < TH; dy++) {
-      for (let dx = 0; dx < TW; dx++) {
-        const n = ((x * 4 + dx) * 7 + (y * 2 + dy) * 13) % 23;
-        put(dx, dy, n === 0 ? '.' : n === 7 ? ',' : ' ', floorFg, floorBg);
-      }
-    }
-    if (drowned && lit) {
-      const g = Math.sin(t * 1.1 + x * 0.9 + y * 1.3);
-      if (g > 0.8) put((x + y) % 4, (x % 2), '~', INK.frost, floorBg);
-    }
-    if (ch === ',' && lit) {
-      put((x * 3) % 4, 0, '~', drowned ? INK.frost : INK.teal, floorBg);
-      put((x * 3 + 2) % 4, 1, '~', drowned ? INK.frost : INK.teal, floorBg);
-    }
-    if (ch === '_') {
-      row(0, '====', INK.brass, floorBg);
-      row(1, '|  |', INK.brass, INK.ink);
-    }
-    if (ch === '^') {
-      row(0, '#==#', INK.brass, floorBg);
-      row(1, '#==#', INK.brass, floorBg);
-      if (lit && Math.sin(t * 2 + x) > 0.2) put(1 + Math.floor(t * 3) % 2, Math.floor(t * 2) % 2, "'", this.flags.has('cut') ? INK.gold : INK.frost, floorBg);
-    }
-    if (!lit) {
-      // Remembered: only the shape of things, as dots on the dark.
-      row(0, (x + y) % 3 ? '    ' : ' .  ', INK.panel, INK.ink);
-      row(1, '    ', INK.panel, INK.ink);
-      if (OIL.has(ch) || '5678LMNeWwHC'.includes(ch)) put(1, 1, '.', INK.slate, INK.ink);
-      if (ch === 'S' || ch === 'U' || ch === 'Y') row(1, ' .. ', INK.slate, INK.ink);
-      return;
-    }
-    if (OIL.has(ch)) {
-      put(1, 0, '(', INK.ember, floorBg);
-      put(2, 0, ')', INK.ember, floorBg);
-      put(1, 1, '[', INK.brass, floorBg);
-      put(2, 1, ']', INK.brass, floorBg);
-    } else if (ch === 'S') {
-      row(0, '/__/', INK.bone, INK.dust);
-      row(1, '/__/', INK.dust, INK.slate);
-    } else if (ch === 'Y') {
-      row(0, '\\__\\', INK.frost, INK.panel);
-      row(1, '\\__\\', INK.teal, INK.ink);
-    } else if (ch === 'U') {
-      row(0, ' |=|', INK.brass, floorBg);
-      row(1, ' |=|', INK.brass, floorBg);
-    } else if ('LMN'.includes(ch)) {
-      const on = this.flags.has(`way:${ch}`);
-      if (on) {
-        put(1, 0, '(', INK.brass, INK.brass);
-        put(2, 0, '*', Math.sin(t * 7 + x) > -0.4 ? INK.gold : INK.ember, INK.brass);
-        put(3, 0, ')', INK.brass, floorBg);
-      } else {
-        put(1, 0, '(', INK.dust, floorBg);
-        put(2, 0, 'i', INK.dust, floorBg);
-        put(3, 0, ')', INK.dust, floorBg);
-      }
-      put(2, 1, '|', on ? INK.brass : INK.slate, floorBg);
-    } else if (ch === 'e') {
-      put(1, 0, 'o', INK.gold, INK.brass);
-      put(2, 0, '*', Math.sin(t * 8) > -0.3 ? INK.gold : INK.ember, INK.brass);
-      row(1, ' /\\ ', INK.brass, floorBg);
-    } else if (ch === '5') {
-      row(0, '[==]', INK.bone, INK.plum);
-      row(1, ' || ', INK.brass, floorBg);
-    } else if (ch === '6') {
-      row(0, 'u==u', INK.brass, floorBg);
-      row(1, '\\__/', INK.brass, floorBg);
-    } else if (ch === '7') {
-      row(0, ' |~ ', INK.dust, floorBg);
-      put(2, 0, '~', INK.rose, floorBg);
-      row(1, ' |_|', INK.dust, floorBg);
-    } else if (ch === '8') {
-      put(1, 1, 'c', INK.bone, floorBg);
-      put(2, 1, '_', INK.bone, floorBg);
-    } else if (ch === 'W' || ch === 'w') {
-      const spin = this.flags.has('cut') ? 0 : Math.floor(t * 2) % 4;
-      const spoke = ['|', '/', '-', '\\'][spin];
-      if (ch === 'W') {
-        row(0, ' /--', INK.gold, floorBg);
-        row(1, ' \\--', INK.gold, floorBg);
-        put(3, 0, spoke, INK.gold, INK.brass);
-      } else {
-        row(0, '--\\ ', INK.gold, floorBg);
-        row(1, '--/ ', INK.gold, floorBg);
-        put(0, 1, spoke, INK.gold, INK.brass);
-      }
-    } else if (ch === 'H') {
-      this.drawFig(s, 'hesper', sx, sy, 'right', t, true, drowned && !this.flags.has('cut'), false);
-    } else if (ch === 'C') {
-      // A wick-man asleep: wax head, the wick burning low, knees up.
-      put(1, -1, Math.sin(t * 5) > -0.3 ? '^' : "'", INK.ember);
-      put(1, 0, 'o', INK.dust, INK.bone);
-      put(2, 0, ' ', INK.bone, INK.bone);
-      row(1, ' /\\ ', INK.dust, INK.slate);
-    }
-  }
-
-  private drawFig(s: Screen, key: string, sx: number, sy: number, dir: Dir, t: number, lantern: boolean, wax = false, walking = false): void {
-    const f = FIGS[key];
-    if (!f) return;
-    const put = (dx: number, dy: number, c: string, fg: number, bg?: number): void => {
-      if (sy + dy < 3 || sy + dy >= 46) return;
-      s.set(sx + dx, sy + dy, c, fg, bg);
-    };
-    const hood = wax ? INK.bone : f.hood;
-    const coat = wax ? INK.bone : f.coat;
-    const face = wax ? INK.dust : f.face;
-    const right = dir !== 'left';
-    // Head: the hood or hair as a block of colour, the face a pale block on the side they face.
-    if (dir === 'up') {
-      put(1, -1, ' ', face, hood);
-      put(2, -1, ' ', face, hood);
-    } else if (dir === 'down') {
-      put(1, -1, ' ', face, face);
-      put(2, -1, ' ', face, hood);
-    } else {
-      put(right ? 1 : 2, -1, ' ', face, hood);
-      put(right ? 2 : 1, -1, ' ', face, face);
-    }
-    // Body: the coat, with a trim down the front.
-    put(1, 0, right ? ' ' : f.mark, f.trim, coat);
-    put(2, 0, right ? f.mark : ' ', f.trim, coat);
-    // Hem and feet, stepping when they walk.
-    const step = walking ? Math.floor(t * 10) % 2 : 0;
-    put(1, 1, step ? '/' : '|', coat);
-    put(2, 1, step ? '\\' : '|', coat);
-    if (lantern) {
-      const lx = right ? 3 : 0;
-      put(lx, 0, '*', Math.sin(t * 9) > -0.5 ? INK.gold : INK.ember, key === 'sera' && this.oil <= 0 ? INK.panel : INK.brass);
-    }
+        const a = nm[0];
+        const b = nm.split(' ')[1]?.[0] ?? '';
+        const read = knows(id);
+        return read ? { a, b, read, let: fateOf(id) === 'let' } : { a: toScript(a.toLowerCase()), b: toScript((b || 'a').toLowerCase()), read, let: false };
+      },
+      lamps: this.lampList, oil: this.oil, reach: this.reach, camX, camY, who,
+    });
   }
 
   private drawHeader(s: Screen): void {

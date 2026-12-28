@@ -4,6 +4,7 @@
 //
 // Lengths here are in cells: x east, y south (toward us), h up. One cell is twelve pixels across and nine deep.
 
+import { atOnce, type Steps } from './shelf';
 import { COLS, ROWS } from '../render';
 import { Cell, HAMLETS, PLACES, Terrain, WORLD_H, WORLD_W, cellAt, landHeight, riverC, riverHalf } from '../world';
 import { Air, CAM, LitGL, MAT, Mesh, PointLight, RGB, VIEW_W } from './gl';
@@ -128,7 +129,8 @@ const cellOf = (x: number, y: number, act: number): Cell => cellAt(max(0, min(WO
 const TINT = new Float32Array(GW * GH * 3);
 const KIND = new Uint8Array(GW * GH);
 
-function survey(act: number, tints: boolean): Land {
+const survey = (act: number, tints: boolean): Land => atOnce(surveying(act, tints));
+function* surveying(act: number, tints: boolean): Steps<Land> {
   const was = LANDS.get(act);
   if (was && !tints) return was;
   const CW = WORLD_W + PAD * 2 + 2;
@@ -142,10 +144,12 @@ function survey(act: number, tints: boolean): Land {
       cells.push(c);
       earths.push(EARTH[c.terrain]);
       lifts[y * CW + x] = lift(c, act);
+      if (x === CW - 1 && y % 4 === 3) yield;
     }
   const h = new Float32Array(GW * GH);
   for (let gy = 0; gy < GH; gy++)
     for (let gx = 0; gx < GW; gx++) {
+      if (!gx && gy % 4 === 3) yield;
       const x = gx / SUB - PAD;
       const y = gy / SUB - PAD;
       // Borders wander a little, so a cell never shows its corners.
@@ -360,11 +364,12 @@ class Bench {
 
 // ---------------------------------------------------------------- what stands on it
 
-function stands(B: Bench, act: number): void {
+function* stands(B: Bench, act: number): Steps<void> {
   const H = B.land.at;
   const slateR = mixc(C.plum, C.slate, 0.72);
   for (let y = -1; y <= WORLD_H; y++)
     for (let x = -1; x < WORLD_W; x++) {
+      if (x < 0) yield;
       // (One more all round, so the country goes on under the edge of the page.)
       const c = cellOf(x, y, act);
       const r = (i: number): number => h2(x, y, i + 1);
@@ -1065,13 +1070,13 @@ function river(B: Bench): void {
 // ---------------------------------------------------------------- the table
 
 export const COUNTRY_CORNERS = { land: 0, all: 0, ms: 0, survey: 0 };
-function build(act: number, offset: number): { mesh: Mesh; lamps: Array<PointLight & { seed: number }> } {
+function* build(act: number, offset: number): Steps<{ mesh: Mesh; lamps: Array<PointLight & { seed: number }> }> {
   const t0 = performance.now();
   const mesh = new Mesh();
   // (As much as each takes, and a little over: outgrown, an array doubles, and it is kept.)
   mesh.v = new Float32Array(16 * (act >= 3 ? 48000 : 160000));
   mesh.i = new Uint32Array(act >= 3 ? 160000 : 580000);
-  const land = survey(act, true);
+  const land = yield* surveying(act, true);
   const t1 = performance.now();
   const { h } = land;
   const ix = new Int32Array(GW * GH).fill(-1);
@@ -1089,6 +1094,7 @@ function build(act: number, offset: number): { mesh: Mesh; lamps: Array<PointLig
   };
   for (let gy = 0; gy + 1 < GH; gy++)
     for (let gx = 0; gx + 1 < GW; gx++) {
+      if (!gx && gy % 24 === 23) yield;
       const o = gy * GW + gx;
       // Under the water nobody sees it.
       if (h[o] < -0.05 && h[o + 1] < -0.05 && h[o + GW] < -0.05 && h[o + GW + 1] < -0.05) continue;
@@ -1102,8 +1108,9 @@ function build(act: number, offset: number): { mesh: Mesh; lamps: Array<PointLig
   COUNTRY_CORNERS.land = mesh.nv;
   const B = new Bench(mesh, act, land, offset);
   strand(B, h);
+  yield;
   if (act < 3) river(B);
-  stands(B, act);
+  yield* stands(B, act);
   COUNTRY_CORNERS.all = mesh.nv;
   const lamps: Array<PointLight & { seed: number }> = [];
   const lamp = (id: string, up: number, r: number, c: RGB): void => {
@@ -1186,7 +1193,8 @@ export function countryModel(f: CountryIn): Model {
     key: `country:${act}:${offset}`,
     hz: HZ,
     h: EYE,
-    build: () => build(act, offset),
+    build: () => atOnce(build(act, offset)),
+    steps: () => build(act, offset),
     live: (g, lights) => moving(g, lights, f, act, offset),
     air,
     ground: { kind: GROUND.water, a: act >= 3 ? [0.05, 0.1, 0.19] : [0.05, 0.12, 0.24], b: [0.2, 0.3, 0.4], wet: 1 },
