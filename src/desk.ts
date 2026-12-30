@@ -10,6 +10,7 @@
 //   air (wind, water, rain) -- muffled when it is outside and we are not --+
 
 import { ROOMS, Room, buildImpulse, roomImpulse } from './acoustics';
+import { atOnce, inPieces } from './breath';
 
 /** One instrument in the bank: a file of notes laid end to end. */
 export interface Voice {
@@ -49,11 +50,15 @@ export interface TakeOpts {
 /** A room's echo, and how much of it is heard. */
 interface Echo {
   room: Room;
-  conv: ConvolverNode;
+  /** Where what is to be echoed goes in. */
+  into: GainNode;
   gain: GainNode;
   /** Whether anything is being sent to it. */
   fed: boolean;
 }
+
+/** Seconds of an echo to a convolver: see `fit`. */
+const PIECE = 1;
 
 const wide = (g: GainNode): GainNode => {
   g.channelCount = 2;
@@ -84,7 +89,7 @@ export class Desk {
   private toneAt = -9;
   private tone: BiquadFilterNode[] = [];
   private echo: Echo | null = null;
-  /** The echoes made so far, each on a convolver of its own, the last used last: handing one its buffer stops the page for tens of milliseconds, so it is done once. */
+  /** The echoes made so far, each on convolvers of its own, the last used last. */
   private readonly echoes = new Map<Room, Echo>();
   private readonly making = new Map<Room, Promise<Echo>>();
   room: Room = 'street';
@@ -131,12 +136,10 @@ export class Desk {
     this.musicSend = gain(0.55);
     this.musicHall = gain(1);
     this.musicRoom = gain(0);
-    const hall = ctx.createConvolver();
-    hall.normalize = false;
+    this.musicSend.connect(this.musicHall);
     // (On the live page the hall opens a moment after the first key, not while it is being pressed.)
-    if (this.live) void roomImpulse(ctx, 'cathedral').then((b) => (hall.buffer = b));
-    else hall.buffer = buildImpulse(ctx, 'cathedral');
-    this.musicSend.connect(this.musicHall).connect(hall).connect(this.duck);
+    if (this.live) void roomImpulse(ctx, 'cathedral').then((b) => inPieces(this.fit(b, this.musicHall, this.duck)));
+    else atOnce(this.fit(buildImpulse(ctx, 'cathedral'), this.musicHall, this.duck));
     this.musicSend.connect(this.musicRoom).connect(this.send);
 
     this.air = gain(0.5);
@@ -153,16 +156,42 @@ export class Desk {
     return this.ctx instanceof AudioContext;
   }
 
-  private hang(room: Room, b: AudioBuffer): Echo {
-    const conv = this.ctx.createConvolver();
-    conv.normalize = false;
-    conv.buffer = b;
+  /**
+   * An echo put between two nodes. Handing a convolver five seconds of one stops the page for as long as two or three frames, and
+   * on a phone for as long as ten; so it is given to several, a second of it to each, and each is a second later than the last.
+   * What comes out is the same.
+   */
+  private *fit(b: AudioBuffer, from: AudioNode, to: AudioNode): Generator<void, void, void> {
+    const { ctx } = this;
+    const n = b.sampleRate * PIECE;
+    let at = from;
+    for (let a = 0; ; ) {
+      const len = Math.min(n, b.length - a);
+      const part = ctx.createBuffer(b.numberOfChannels, len, b.sampleRate);
+      for (let c = 0; c < b.numberOfChannels; c++) part.copyToChannel(b.getChannelData(c).subarray(a, a + len), c);
+      const conv = ctx.createConvolver();
+      conv.normalize = false;
+      conv.buffer = part;
+      at.connect(conv).connect(to);
+      a += n;
+      if (a >= b.length) return;
+      const later = ctx.createDelay(PIECE);
+      later.delayTime.value = PIECE;
+      at.connect(later);
+      at = later;
+      yield;
+    }
+  }
+  private hang(room: Room): Echo {
+    const into = wide(this.ctx.createGain());
     const gain = this.ctx.createGain();
     gain.gain.value = 0;
-    conv.connect(gain).connect(this.master);
-    const e = { room, conv, gain, fed: false };
-    this.echoes.set(room, e);
-    this.trim(room);
+    gain.connect(this.master);
+    return { room, into, gain, fed: false };
+  }
+  private keep(e: Echo): Echo {
+    this.echoes.set(e.room, e);
+    this.trim(e.room);
     return e;
   }
   /**
@@ -178,7 +207,7 @@ export class Desk {
     }
   }
   private starve(e: Echo): void {
-    if (e.fed) this.send.disconnect(e.conv);
+    if (e.fed) this.send.disconnect(e.into);
     e.fed = false;
   }
 
@@ -194,10 +223,13 @@ export class Desk {
   private make(room: Room): Promise<Echo> {
     let p = this.making.get(room);
     if (!p) {
-      p = roomImpulse(this.ctx, room).then((b) => {
-        this.making.delete(room);
-        return this.echoes.get(room) ?? this.hang(room, b);
-      });
+      const e = this.hang(room);
+      p = roomImpulse(this.ctx, room)
+        .then((b) => inPieces(this.fit(b, e.into, e.gain)))
+        .then(() => {
+          this.making.delete(room);
+          return this.keep(e);
+        });
       this.making.set(room, p);
     }
     return p;
@@ -211,7 +243,7 @@ export class Desk {
     this.echo = e;
     this.echoes.delete(e.room);
     this.echoes.set(e.room, e);
-    if (!e.fed) this.send.connect(e.conv);
+    if (!e.fed) this.send.connect(e.into);
     e.fed = true;
     e.gain.gain.cancelScheduledValues(t);
     if (now) e.gain.gain.setValueAtTime(wet, t);
@@ -245,7 +277,12 @@ export class Desk {
     this.room = room;
     // Each place has an echo of its own. One that was not made ready is made now, a little at a time, and the old one goes on till then.
     const kept = this.echoes.get(room);
-    if (kept || !this.live) this.echoTo(kept ?? this.hang(room, buildImpulse(ctx, room)), r.wet, now);
+    if (kept) this.echoTo(kept, r.wet, now);
+    else if (!this.live) {
+      const e = this.hang(room);
+      atOnce(this.fit(buildImpulse(ctx, room), e.into, e.gain));
+      this.echoTo(this.keep(e), r.wet, now);
+    }
     else void this.make(room).then((e) => { if (this.room === room) this.echoTo(e, r.wet, now); });
     this.musicTone.frequency.setTargetAtTime(Math.min(r.musicTone, ctx.sampleRate / 2 - 100), t, now ? 0.001 : 0.8);
     this.musicHall.gain.setTargetAtTime(1 - 0.75 * r.music, t, now ? 0.001 : 0.8);

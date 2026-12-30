@@ -103,7 +103,7 @@ const LUMEN: Skill = {
   target: 'foe',
   power: 18,
   kind: 'phys',
-  desc: 'A lance of lantern-light. Radiant, physical.',
+  desc: 'A lance of lantern-light. Radiant, physical. Spends 5 of the lantern’s light.',
   fx: 'lumen',
 };
 
@@ -117,7 +117,7 @@ const LANTERN_WARD: Skill = {
   kind: 'buff',
   status: 'ward',
   turns: 2,
-  desc: 'Ward 2 to the whole party.',
+  desc: 'Ward 2 to the whole party. Spends 5 of the lantern’s light.',
   fx: 'wardAll',
 };
 
@@ -143,7 +143,7 @@ const GLINTWARD: Skill = {
   kind: 'heal',
   status: 'regen',
   turns: 3,
-  desc: 'Heals 46, then Regen 3.',
+  desc: 'Heals, then Regen 3.',
   fx: 'glintward',
 };
 
@@ -212,7 +212,7 @@ const TEND: Skill = {
   kind: 'heal',
   status: 'regen',
   turns: 2,
-  desc: 'The way she tends the grafted: heals 40, then Regen 2.',
+  desc: 'The way she tends the grafted: heals, then Regen 2.',
   fx: 'glintward',
 };
 
@@ -525,7 +525,7 @@ export const FOES: Record<string, UnitDef> = {
 };
 
 export const ITEMS: Item[] = [
-  { id: 'tonic', name: 'Lantern Tonic', count: 3, desc: 'Heals 38 HP, or revives a fallen ally at 25%.' },
+  { id: 'tonic', name: 'Lantern Tonic', count: 3, desc: 'Heals 38 HP, or revives a fallen ally at 25% for 6 of the lantern’s light.' },
   { id: 'ether', name: 'Ether', count: 2, desc: 'Restores 14 MP.' },
   { id: 'salt', name: 'Ward Salt', count: 2, desc: 'One ally: clears every status and all Unmade.' },
   { id: 'draught', name: 'Tallow Draught', count: 0, desc: '90 HP. Thick, warm and awful.' },

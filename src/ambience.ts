@@ -11,6 +11,7 @@
 // drips and boards come forward). Everything is counted from the desk's own clock, so a place can be rendered ahead of time (Air.run).
 
 import { bytesOf, deaf } from './bank';
+import { atOnce, inPieces } from './breath';
 import type { Desk } from './desk';
 import { ROOMS, Room } from './acoustics';
 import { LATE_LOOPS } from './moments/late';
@@ -737,10 +738,17 @@ export class Air {
     if (p) return p;
     if (f in LATE_LOOPS) {
       this.ready();
-      const made = LATE_LOOPS[f as keyof typeof LATE_LOOPS].lay(this.desk, PAD);
-      if (made) this.bufs.set(f, made);
-      else this.lost.set(f, this.desk.now + 1);
-      return Promise.resolve(made);
+      const work = LATE_LOOPS[f as keyof typeof LATE_LOOPS].lay(this.desk, PAD);
+      const laid = (made: AudioBuffer | null): AudioBuffer | null => {
+        this.coming.delete(f);
+        if (made) this.bufs.set(f, made);
+        else this.lost.set(f, this.desk.now + 1);
+        return made;
+      };
+      if (this.offline) return Promise.resolve(laid(atOnce(work)));
+      p = inPieces(work).then(laid);
+      this.coming.set(f, p);
+      return p;
     }
     p = (async () => {
       try {

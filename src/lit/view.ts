@@ -10,17 +10,19 @@ import { weather } from '../weather';
 import { heroArt } from '../art';
 import { LitFrame, Stand, lit } from './index';
 import { litPage } from './stage';
+import type { HeroKey } from '../data';
 
 const still = new Fx();
 /** Draws it under rows 3 to 37 of the page and leaves them clear. False when the page is in print. */
-export function litView(s: Screen, v: Vista, t: number, company: boolean, heads = false): boolean {
+export function litView(s: Screen, v: Vista, t: number, company: HeroKey[], heads = false): boolean {
   if (!litPage.want) return false;
   const c = v.cell;
   const indoor = indoorsAt(c);
-  const who: Array<['sera' | 'bryn' | 'linnet', number, number]> = company ? [['sera', 104, 17], ['bryn', 122, 18], ['linnet', 140, 19]] : [];
+  // Whoever is really there, the first three of them.
+  const who = company.slice(0, 3).map((key, i): [HeroKey, number, number] => [key, 104 + i * 18, 17 + i]);
   const stands = who.map(([key, x, y], i): Stand => {
     const a = heroArt(key);
-    return { uid: `view-${key}`, key, side: 'party', x, y, w: a.w, h: a.h, pose: 'idle', from: null, k: 1, hurt: 0, dying: 0, dark: false, unmade: 0, palms: 0, weapon: '', flame: i ? 0 : 1 };
+    return { uid: `view-${key}`, key, side: 'party', x, y: y + heroArt('sera').h - a.h, w: a.w, h: a.h, pose: 'idle', from: null, k: 1, hurt: 0, dying: 0, dark: false, unmade: 0, palms: 0, weapon: '', flame: i ? 0 : 1 };
   });
   lit.start();
   const rain = indoor ? 0 : v.outside.rain;

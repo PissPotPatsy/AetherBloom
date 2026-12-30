@@ -18,6 +18,8 @@ export interface Playing {
   id: TrackId;
   track: Track;
   gain: GainNode;
+  /** The echo that some of its lines have more of than the rest. */
+  wet: GainNode;
   lines: Line[];
   longest: number;
   step: number;
@@ -60,11 +62,15 @@ export class Players {
     const { ctx } = this.desk;
     const track = TRACKS[id];
     const gain = ctx.createGain();
+    const wet = ctx.createGain();
     const now = ctx.currentTime;
-    gain.gain.setValueAtTime(0, now);
-    gain.gain.setValueAtTime(0, start);
-    gain.gain.linearRampToValueAtTime(1, start + fade);
+    for (const g of [gain.gain, wet.gain]) {
+      g.setValueAtTime(0, now);
+      g.setValueAtTime(0, start);
+      g.linearRampToValueAtTime(1, start + fade);
+    }
     gain.connect(this.desk.music);
+    wet.connect(this.desk.musicSend);
     // The echo fades with it: a piece that has gone leaves only the end of its own last note.
     const echo = ctx.createGain();
     echo.gain.value = 0.75 + 0.75 * (track.room ?? 0);
@@ -90,24 +96,11 @@ export class Players {
       if (part.send) {
         const s = ctx.createGain();
         s.gain.value = part.send;
-        node.connect(s).connect(this.wet(gain));
+        node.connect(s).connect(wet);
       }
       return { part, tokens: tokens(part.pattern), out, wanted };
     });
-    return { id, track, gain, lines, longest: Math.max(...lines.map((l) => l.tokens.length)), step: 0, next: start, waiting: false };
-  }
-
-  /** One extra echo send for a piece, which fades as the piece does. */
-  private readonly wets = new WeakMap<GainNode, GainNode>();
-  private wet(gain: GainNode): GainNode {
-    let w = this.wets.get(gain);
-    if (!w) {
-      w = this.desk.ctx.createGain();
-      w.gain.value = 1;
-      w.connect(this.desk.musicSend);
-      this.wets.set(gain, w);
-    }
-    return w;
+    return { id, track, gain, wet, lines, longest: Math.max(...lines.map((l) => l.tokens.length)), step: 0, next: start, waiting: false };
   }
 
   private wants(p: Part): boolean {

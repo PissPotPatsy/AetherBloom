@@ -9,22 +9,26 @@
  *   ambience.ts the air of a place: wind, water, rain, fire
  *   desk.ts     where it all goes through: levels, echoes, the room's own colour
  *   acoustics.ts  what every kind of place does to a sound
+ *   wild/heard.ts  the small things that live here, when nothing else is being said
  *
  * docs/SOUND.md says what each is for, and who recorded what.
  */
 
 import { Air, AirOf } from './ambience';
-import { Bank, SMALL, bytesOf, deaf, decoded } from './bank';
+import { Bank, SMALL, bytesOf, deaf, decoded, placeOf } from './bank';
+import { inPieces } from './breath';
 import { Creatures, Moment } from './creatures';
 import { Desk } from './desk';
 import { Foley } from './foley';
 import type { Bell, Material, Set as Moments, Sfx, Surface, Weapon } from './foley';
+import { SHEETS } from './foleysheet';
 import { Magic } from './magic';
 import { SIGNS_MADE } from './moments/between';
 import { Players, Playing } from './music';
 import type { Room } from './acoustics';
 import { TRACKS, TrackId } from './score';
 import { tokens } from './score/types';
+import { Heard, lendEars } from './wild/heard';
 
 export type { Room } from './acoustics';
 export type { Material, Sfx, Surface, Weapon } from './foley';
@@ -36,11 +40,14 @@ class Sounds {
   readonly magic: Magic;
   readonly creatures: Creatures;
   readonly air: Air;
+  readonly wild: Heard;
   constructor(readonly desk: Desk) {
     this.foley = new Foley(desk);
     this.magic = new Magic(desk);
     this.creatures = new Creatures(desk);
     this.air = new Air(desk, () => this.foley.unpack());
+    this.wild = new Heard(desk, () => this.foley.unpack());
+    this.wild.surface = () => this.foley.surface;
   }
 }
 
@@ -59,6 +66,17 @@ function holdAt(g: AudioParam, now: number): void {
     g.cancelScheduledValues(now);
     g.setValueAtTime(v, now);
   }
+}
+/** A piece brought up or let down, from where it is: itself, and what it sends to the echo. */
+function fade(p: Playing, to: number, now: number, over: number): void {
+  for (const g of [p.gain.gain, p.wet.gain]) {
+    holdAt(g, now);
+    g.linearRampToValueAtTime(to, now + over);
+  }
+}
+function letGo(p: Playing): void {
+  p.gain.disconnect();
+  p.wet.disconnect();
 }
 
 /** Recorded sounds: each id has a few takes. */
@@ -105,19 +123,38 @@ class AudioEngine {
   private listed: string[] = [];
 
   constructor() {
+    lendEars(() => this.forWild);
     try {
       this.muted = localStorage.getItem(SETTINGS_KEY) === 'muted';
     } catch {
       this.muted = false;
     }
     try {
-      void fetch(new URL('sfx/manifest.json', document.baseURI))
+      void fetch(placeOf('sfx/manifest.json'))
         .then((r) => (r.ok ? r.json() : {}))
         .then((m: SampleSet) => (this.listed = Object.keys(m)))
         .catch(() => undefined);
     } catch {
       /* no manifest: every sound is drawn */
     }
+    document.addEventListener('visibilitychange', () => (document.hidden ? this.away() : this.back()));
+  }
+
+  /** Nobody is looking (another tab, another app, a phone in a pocket): it dies away, and the clock is stopped, music and all. */
+  private away(): void {
+    const { ctx } = this;
+    if (!ctx || this.muted) return;
+    window.clearTimeout(this.quiet);
+    this.desk.master.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+    this.quiet = window.setTimeout(() => void ctx.suspend().catch(() => undefined), 120);
+  }
+  /** And goes on from there when they are back. (Where the browser wants a touch for that, the next one does it: unlock.) */
+  private back(): void {
+    const { ctx } = this;
+    if (!ctx || this.muted) return;
+    window.clearTimeout(this.quiet);
+    this.desk.master.gain.setTargetAtTime(LEVEL, ctx.currentTime, 0.15);
+    this.unlock();
   }
 
   /** The ground underfoot, set by whatever scene is walking. */
@@ -131,7 +168,7 @@ class AudioEngine {
 
   /** Browsers only allow sound after a key or a click: call on the first one. (With the sound off there is nothing to open, or to fetch, until it is on.) */
   unlock(): void {
-    if (this.muted) return;
+    if (this.muted || document.hidden) return;
     if (!this.ctx) this.open();
     // 'interrupted' as well as 'suspended': a phone call or a switch of apps leaves it so on iOS.
     else if (this.ctx.state !== 'running') this.ctx.resume().catch(() => undefined);
@@ -197,27 +234,34 @@ class AudioEngine {
       const half = new OfflineAudioContext(1, 1, 24000);
       const most = SMALL ? new OfflineAudioContext(1, 1, 32000) : ctx;
       const at = (id: string): BaseAudioContext => (id.startsWith('air_') || (SMALL && /^(cry|say)_/.test(id)) ? half : /^(m|foley)_/.test(id) ? most : ctx);
-      // A take that will not come is skipped, and put in its place if it comes later.
-      const load = async (id: string): Promise<void> => {
+      const got: Record<string, Array<AudioBuffer | null>> = {};
+      const load = async (id: string, tries = 1): Promise<void> => {
         const files = set[id] ?? [];
-        const got: Array<AudioBuffer | null> = [];
-        for (const tries of [1, 4]) {
-          let more = false;
-          for (let i = 0; i < files.length; i++) {
-            if (got[i]) continue;
-            const b = await bytesOf(`sfx/${files[i]}`, tries);
-            got[i] = b && (await decoded(at(id), b));
-            if (got[i]) more = true;
-          }
-          const bufs = got.filter((b): b is AudioBuffer => !!b);
-          if (more) desk.takes.set(id, bufs);
-          if (bufs.length === files.length || deaf()) return;
+        const mine = (got[id] ??= []);
+        let more = false;
+        for (let i = 0; i < files.length; i++) {
+          if (mine[i]) continue;
+          const b = await bytesOf(`sfx/${files[i]}`, tries);
+          mine[i] = b && (await decoded(at(id), b));
+          if (mine[i]) more = true;
         }
+        if (!more) return;
+        const bufs = mine.filter((b): b is AudioBuffer => !!b);
+        // (A sheet of short ones is cut up as it comes, and not at the first sound that wants it.)
+        if (SHEETS[id] && this.sounds) await inPieces(this.sounds.foley.cut(bufs[0], SHEETS[id]));
+        else desk.takes.set(id, bufs);
       };
-      // The menus and the feet first; and if this browser cannot read those, it cannot read the rest.
-      const first = ['foley_small', 'foley_steps'];
+      // The menus, the feet and the talk first; and if this browser cannot read those, it cannot read the rest.
+      const first = ['foley_small', 'foley_steps', 'say'].filter((id) => set[id]);
       for (const id of first) await load(id);
-      if (!deaf()) await Promise.all(Object.keys(set).filter((id) => !first.includes(id)).map(load));
+      // Then the rest, a few at a time: all of them at once stand in front of the first piece's players, and of the page. The far-off things last.
+      const rest = Object.keys(set).filter((id) => !first.includes(id)).sort((a, b) => Number(a.startsWith('air_')) - Number(b.startsWith('air_')));
+      const some = async (): Promise<void> => {
+        for (let id = rest.shift(); id && !deaf(); id = rest.shift()) await load(id);
+      };
+      await Promise.all(Array.from({ length: 12 }, some));
+      // One that would not come was skipped, and is put in its place if it comes later.
+      if (!deaf()) await Promise.all(Object.keys(set).filter((id) => set[id].some((_f, i) => !got[id]?.[i])).map((id) => load(id, 4)));
     } catch {
       /* no recordings shipped: every sound is drawn */
     }
@@ -230,7 +274,24 @@ class AudioEngine {
     return this.stopped ? null : this.sounds;
   }
 
+  /** Until when nothing small is heard, because something that matters is (the context's clock); where the air last was; and whether this is a quiet beat, a fight, or a page over the game. */
+  private spoken = 0;
+  private airAt: string | null = null;
+  private busy = false;
+  /** Someone is speaking, or the story is: a crow does not talk over it, and one that was stops. */
+  private speech(secs: number): void {
+    if (!this.ctx) return;
+    this.spoken = Math.max(this.spoken, this.ctx.currentTime + secs);
+    this.sounds?.wild.hush();
+  }
+  /** Whoever makes the small live sounds, when there is room for one (wild/heard.ts). */
+  private get forWild(): Heard | null {
+    const { ctx } = this;
+    return !ctx || ctx.state !== 'running' || this.muted || this.busy || ctx.currentTime < this.spoken ? null : this.sounds?.wild ?? null;
+  }
+
   sfx(name: Sfx): void {
+    if (name.startsWith('name')) this.speech(4);
     this.maker?.foley.sfx(name);
   }
   blow(mat: Material, crit = false, weapon: Weapon | null = null, light = false): void {
@@ -259,6 +320,7 @@ class AudioEngine {
   }
   /** One of the story's large moments: the bell splitting, the Flood, the last wick. `n`: which stage of it. */
   scene(what: Moments, n = 0): void {
+    this.speech(6);
     this.maker?.foley.scene(what, n);
   }
   /** Thunder, `after` seconds from now. (Under a roof ambience.ts has its own, through the wall.) */
@@ -271,6 +333,7 @@ class AudioEngine {
   /** `below`: heard through the planks (the drowned, telling it). */
   voice(v: { wave: OscillatorType; pitch: number; spread: number; len: number }, below = false): void {
     // (Whoever creatures.ts knows by their voice talks in their own; anybody else is drawn.)
+    this.speech(3);
     const m = this.maker;
     if (m && !m.creatures.speak(v, below)) m.foley.voice(v);
   }
@@ -301,6 +364,13 @@ class AudioEngine {
   }
   /** The air of wherever the company is. */
   air(a: AirOf): void {
+    const busy = !!(a.hush || a.paused || a.fight) || a.place === null;
+    if (busy && !this.busy) this.sounds?.wild.hush();
+    this.busy = busy;
+    if (a.place !== this.airAt) {
+      this.airAt = a.place;
+      this.sounds?.wild.visit();
+    }
     this.sounds?.air.be(a);
   }
 
@@ -377,14 +447,12 @@ class AudioEngine {
     const leaving = this.current;
     if (leaving && this.stopped) {
       // Nobody can hear it go, and a stopped clock would never let go of it.
-      leaving.gain.disconnect();
+      letGo(leaving);
       this.current = null;
     } else if (leaving) {
       // The old piece goes on playing while it falls away: a fade, not a stop with an echo.
-      const g = leaving.gain.gain;
-      holdAt(g, now);
       const out = how.out ?? FADE_OUT;
-      g.linearRampToValueAtTime(0, now + out);
+      fade(leaving, 0, now, out);
       leaving.until = now + out;
       this.fading.push(leaving);
       this.current = null;
@@ -394,9 +462,7 @@ class AudioEngine {
     const back = this.fading.find((f) => f.id === id);
     if (back) {
       this.fading = this.fading.filter((f) => f !== back);
-      const g = back.gain.gain;
-      holdAt(g, now);
-      g.linearRampToValueAtTime(1, now + (how.over ?? FADE_IN));
+      fade(back, 1, now, how.over ?? FADE_IN);
       back.until = undefined;
       this.current = back;
       return;
@@ -417,9 +483,11 @@ class AudioEngine {
       if (p.next > t) return;
       p.next = t + 0.05;
       if (p.until === undefined) {
-        holdAt(p.gain.gain, t);
-        p.gain.gain.setValueAtTime(0, t);
-        p.gain.gain.linearRampToValueAtTime(1, t + over);
+        for (const g of [p.gain.gain, p.wet.gain]) {
+          holdAt(g, t);
+          g.setValueAtTime(0, t);
+          g.linearRampToValueAtTime(1, t + over);
+        }
       }
     };
     // (Asked when they are all here, and not now: another piece may have been put on while these were coming.)
@@ -455,12 +523,12 @@ class AudioEngine {
 
   /** Everything that is playing stops dead, and its echo with it. There is one place for this in the game (walk.ts, singHer). */
   cut(): void {
+    this.speech(12);
     this.music(null, { out: 0.03 });
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     for (const f of this.fading) {
-      holdAt(f.gain.gain, now);
-      f.gain.gain.linearRampToValueAtTime(0, now + 0.03);
+      fade(f, 0, now, 0.03);
       f.until = now + 0.03;
     }
     this.desk.giveWay(1, 3);
@@ -485,8 +553,7 @@ class AudioEngine {
       for (const f of this.fading) {
         if (ctx.currentTime < (f.until ?? 0) && this.players.play(f, to)) continue;
         f.until = -1;
-        const g = f.gain;
-        window.setTimeout(() => g.disconnect(), 2500);
+        window.setTimeout(() => letGo(f), 2500);
       }
       this.fading = this.fading.filter((f) => f.until !== -1);
     }

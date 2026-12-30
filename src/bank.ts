@@ -7,11 +7,20 @@ const KEEP = 14;
 /** A phone with little memory: sounds are kept at two thirds of the rate there, which costs only what is above 16 kHz. */
 export const SMALL = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4;
 
+/** Where a file of the game's is. (A page with no address of its own, as an app may be handed one, has only the name: the one-file game knows it by that.) */
+export function placeOf(file: string): string {
+  try {
+    return new URL(file, document.baseURI).href;
+  } catch {
+    return file;
+  }
+}
+
 /** A file of the game's (public/...). A line that drops is tried again, `tries` times in all; null if it cannot be had. */
 export async function bytesOf(file: string, tries = 4): Promise<ArrayBuffer | null> {
   for (let wait = 1500; ; wait *= 3) {
     try {
-      const r = await fetch(new URL(file, document.baseURI));
+      const r = await fetch(placeOf(file));
       if (r.ok) return await r.arrayBuffer();
       if (r.status < 500 && r.status !== 429) return null;
     } catch {

@@ -201,7 +201,7 @@ export const TOMES: Tome[] = [
   { id: 't_glassrain', price: 600, keeper: 'tamsin', who: ['linnet', 'ilm'], skill: sk('glassRain', 'Glass Rain', 'mag', 'radiant', 'foes', 12, 16, 'lumen', 'Petals off the Orchard, falling edge first. Radiant, every foe.') },
   { id: 't_weirsong', price: 700, keeper: 'tamsin', who: ['ilm', 'odalys'], skill: sk('weirSong', 'Weir-song', 'mag', 'frost', 'foes', 14, 18, 'brineHook', 'What the eel-catchers sing to bring the water up. Frost, then Slow 1, every foe.', 'slow', 1) },
   { id: 't_glaze', price: 760, keeper: 'tamsin', who: ['sera', 'bryn'], skill: sk('kilnGlaze', 'Fired Glaze', 'buff', 'ember', 'allies', 0, 16, 'wardAll', 'The glaze the Kiln puts on its tablets so they never crack. Ward 2, everyone.', 'ward', 2) },
-  { id: 't_radiance', price: 2400, keeper: 'tamsin', who: ['sera', 'ilm'], skill: sk('radiance', 'Radiance', 'mag', 'radiant', 'foes', 20, 26, 'lumen', 'A lamplighter’s last spell, written down by one who never had a lantern. Radiant, every foe. Below the world, it lights the walls.') },
+  { id: 't_radiance', price: 2400, keeper: 'tamsin', who: ['sera', 'ilm'], skill: sk('radiance', 'Radiance', 'mag', 'radiant', 'foes', 20, 26, 'lumen', 'A lamplighter’s last spell, by one who never had a lantern. Radiant, every foe. Below the world, it lights the walls.') },
   // Tamsin's rare stock, put out when her ledger is closed (the side story Tamsin's Ledger).
   { id: 't_lullabyname', price: 1400, keeper: 'tamsin', after: 'tamsin:done', who: ['linnet', 'ilm', 'wren', 'odalys'], skill: sk('lullabyName', 'A Lullaby Name', 'heal', 'radiant', 'allies', 24, 20, 'glintward', 'A grandmother’s lullaby name, lightly used. Takes the edge off a bad night. Heals everyone, then Regen 3.', 'regen', 3) },
   // Given, not sold: Odalys comes back from the Kiln Island with it (Chapter 16).
@@ -211,7 +211,7 @@ export const TOMES: Tome[] = [
   { id: 't_remembered', price: 0, keeper: 'found', who: ['sera'], skill: sk('remembered', 'Remembered', 'mag', 'radiant', 'foes', 30, 22, 'lumen', 'Eighteen names, every one of them come out of the dark to hear itself said. Radiant, every foe.') },
   { id: 't_firstlight', price: 0, keeper: 'found', who: ['sera'], skill: sk('firstLight', 'First Light', 'mag', 'radiant', 'foes', 58, 38, 'lumen', 'The whole book read aloud at once, the way the first lamp in Vell was lit off nothing. Radiant, every foe.') },
   // Given, not sold: the Hour-Keeper's chime, from the drowned Clock Tower (the side story The Last Hour).
-  { id: 't_hour', price: 0, keeper: 'found', who: ['sera'], skill: sk('theHour', 'The Hour', 'phys', 'storm', 'foes', 34, 28, 'strike', 'Sera strikes the Hour-Keeper’s chime and the clock comes when it is called: the hour falls on every foe at once. Storm, physical, then Slow 1.', 'slow', 1) },
+  { id: 't_hour', price: 0, keeper: 'found', who: ['sera'], skill: sk('theHour', 'The Hour', 'phys', 'storm', 'foes', 34, 28, 'strike', 'The Hour-Keeper’s chime, struck: the hour falls on every foe at once. Storm, physical, then Slow 1.', 'slow', 1) },
   // Found, not sold: an Old Place's (oldplaces.ts).
   { id: 't_scatter', price: 0, keeper: 'found', who: ['odalys', 'ilm', 'linnet'], skill: sk('scattering', 'The Scattering', 'mag', 'storm', 'foes', 16, 18, 'blot', 'What the Downs did before the Ashbinders: the ash given to the wind from the ring on the hill. Storm, every foe, then Slow 1.', 'slow', 1) },
   // Found in the Unsung Water (waters.ts).

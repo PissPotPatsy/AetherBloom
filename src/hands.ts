@@ -50,18 +50,19 @@ export function said(line: string, room = 0): string {
 }
 
 const HINT_KEY: Record<string, string> = {
-  E: 'confirm', Esc: 'cancel', X: 'cancel', 'L or Esc': 'cancel', 'L or X': 'cancel', 'E/Esc': 'cancel', 'E/X': 'cancel',
+  E: 'confirm', Z: 'confirm', Esc: 'cancel', X: 'cancel', 'L or Esc': 'cancel', 'L or X': 'cancel', 'E/Esc': 'cancel', 'E/X': 'cancel',
   C: 'codex', F: 'still', B: 'shop', G: 'atlas', R: 'retry', L: 'ledger', J: 'journey', Q: 'auto', M: 'mute', V: 'full', DOWN: 'down', UP: 'up',
 };
 
 /** A line of hints ("Z  choose     X  back"), no longer than `room`. At a computer each of them is also a button. */
-export function hints(s: Screen, x: number, y: number, line: string, ink: number, room = 0): void {
+export function hints(s: Screen, x: number, y: number, line: string, ink: number, room = 0, touch = false): void {
   const text = said(line, room);
   s.text(x, y, text, ink);
-  if (onTouch()) return;
+  if (onTouch() && !touch) return;
+  const more = touch ? 0.8 : 0;
   for (const m of text.matchAll(/\S+(?: {1,2}\S+)*/g)) {
     const key = HINT_KEY[m[0].split('  ')[0]];
-    if (key && m[0].includes('  ')) hit(x + m.index - 1, y - 0.4, x + m.index + m[0].length + 1, y + 1.4, undefined, () => press(key), { key });
+    if (key && m[0].includes('  ')) hit(x + m.index - 1, y - 0.4 - more, x + m.index + m[0].length + 1, y + 1.4 + more, undefined, () => press(key), { key, touch });
   }
 }
 
@@ -80,6 +81,8 @@ interface More {
   /** The pointer stays an arrow over it (most of the page, as often as not), or is asked. */
   plain?: boolean | ((c: Spot) => boolean);
   key?: string;
+  /** A finger may do it as well. (Lists are the pad's: their rows are too thin to touch.) */
+  touch?: boolean;
 }
 interface Hit extends More {
   x0: number;
@@ -94,11 +97,11 @@ let wheels: Array<{ hit: Hit; turn: (d: number) => boolean }> = [];
 
 /** A box that can be clicked, from (x0, y0) up to but not including (x1, y1). What is laid down later lies on top. */
 export function hit(x0: number, y0: number, x1: number, y1: number, over?: (c: Spot) => void, go?: (c: Spot) => void, more: More = {}): void {
-  if (!onTouch()) hits.push({ x0, y0, x1, y1, over, go, ...more });
+  if (!onTouch() || more.touch) hits.push({ x0, y0, x1, y1, over, go, ...more });
 }
 /** The whole page goes on, as Z does. */
 export function anywhere(plain = false): void {
-  hit(0, 0, COLS, ROWS, undefined, () => press('confirm'), { plain });
+  hit(0, 0, COLS, ROWS, undefined, () => press('confirm'), { plain, touch: true });
 }
 /** A row of a list: under the pointer it is the one chosen; a click takes it. */
 export function row(x0: number, y0: number, x1: number, y1: number, on: boolean, choose: () => void, go: () => void = () => press('confirm')): void {
@@ -110,8 +113,43 @@ export function row(x0: number, y0: number, x1: number, y1: number, on: boolean,
   };
   hit(x0, y0, x1, y1, over, go);
 }
+/** An answer to a question. A click takes it; a finger is thicker than a pointer, so it chooses first, and takes what is chosen. */
+let picked = '';
+let asked = false;
+let askedAt = 0;
+export function answer(x0: number, y0: number, x1: number, y1: number, on: boolean, choose: () => void): void {
+  const id = `${x0},${y0}`;
+  asked = true;
+  askedAt ||= performance.now();
+  if (!onTouch()) row(x0, y0, x1, y1, on, choose);
+  else
+    hit(x0, y0, x1, y1, undefined, () => {
+      // (Taps still coming from the line before answer nothing.)
+      if (performance.now() - askedAt < 600) return;
+      // (One that merely stood first has not been chosen: a tap meant for the line before must not take it.)
+      if (on && picked === id) press('confirm');
+      else {
+        picked = id;
+        choose();
+        audio.sfx('move');
+      }
+    }, { touch: true });
+}
+/** A finger on the page, outside a fight. False: there was nothing there for it. */
+export function touched(c: Spot): boolean {
+  if (!host || host.shut()) return false;
+  halt();
+  const what = under(c);
+  what?.go?.(c);
+  return !!what?.go;
+}
 /** What was laid down before this lies under something: none of it can be reached. */
 export function clearHits(): void {
+  if (!asked) {
+    picked = '';
+    askedAt = 0;
+  }
+  asked = false;
   hits = [];
   wheels = [];
 }
@@ -248,6 +286,9 @@ export function wire(h: Host): void {
     what?.go?.(mouse.at);
     mouse.again = 3;
     if (!what?.hold) return;
+    // Pressed on somebody, or on a thing to be done, it is an errand, however long the button is down: only bare ground is
+    // walked over for as long as it is held.
+    if (typeof what.plain === 'function' && !what.plain(mouse.at)) return;
     mouse.downAt = performance.now();
     try {
       // Let go of outside the window (or the frame it is in), it is still let go of.
@@ -383,14 +424,14 @@ let turned = 0;
 export const learned = {
   /** She has been walked, and has talked to somebody. */
   get all(): boolean {
-    return onTouch() || (told & 3) === 3;
+    return (told & 3) === 3;
   },
   /** How to go on to the next line is known. */
   get turns(): boolean {
-    return onTouch() || (told & 4) > 0;
+    return (told & 4) > 0;
   },
   did(what: 'walked' | 'talked' | 'turned'): void {
-    if (onTouch() || (what === 'turned' && ++turned < 4)) return;
+    if (what === 'turned' && ++turned < 4) return;
     const now = told | { walked: 1, talked: 2, turned: 4 }[what];
     if (now === told) return;
     told = now;
@@ -401,7 +442,8 @@ export const learned = {
     }
   },
 };
-export const HOW = 'WASD or arrows to walk. E, or a click, to talk.';
+export const how = (): string => (onTouch() ? 'Touch the street to walk there, and a person to talk. Or use the pad.' : 'WASD or arrows to walk. E, or a click, to talk.');
+export const onward = (): string => (onTouch() ? 'touch to go on' : 'E, or a click');
 
 /** The codex's page of controls: what is pressed, and what it does. */
 const CONTROLS: Array<[string, string]> = [

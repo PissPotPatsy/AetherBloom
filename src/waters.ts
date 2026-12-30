@@ -24,6 +24,8 @@ export interface Find {
   loot: string;
   /** What it is, as it comes aboard. */
   lootLine: string;
+  /** Whose moment it is, and what is said if they are not aboard. */
+  finder?: [string, string];
 }
 
 export interface Water {
@@ -126,6 +128,7 @@ export const WATERS: Record<WaterId, Water> = {
         ['', 'The iron the gate swung on is loose in the post. It comes away in the hand as if it had been waiting to.'],
       ],
       loot: 'gateiron',
+      finder: ['bryn', 'Sera turns it over. It is good iron. She thinks of who would have said so.'],
       lootLine: 'Bryn turns it over. “That’s a good iron,” she says, and then nothing else until dark.',
     },
   },
@@ -166,6 +169,7 @@ export const WATERS: Record<WaterId, Water> = {
         ['', 'The odd pen has been sharpened down to a stub. Under it, cut in the black by somebody pressing very hard: ASTER ASTER ASTER.'],
       ],
       loot: 'bertramsnib',
+      finder: ['linnet', 'Sera looks at the stub of it for a long time. The nib is still good. She knows whose pen it ought to go in.'],
       lootLine: 'Linnet looks at the stub of it for a long time. Then she takes the nib out of her own pen.',
     },
   },

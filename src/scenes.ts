@@ -507,8 +507,8 @@ export function lastHourVision(): SceneSpec {
     lines: [
       { quiet: true },
       { text: 'The hour comes up out of the water the way it went down. The Court of Names at dusk, the evening of the Reading, with every family’s lamp lit on its walls.' },
-      { text: 'This time Sera is not in her pew. She is in the great doors, looking in, the way the clock saw it from across the square.' },
-      { text: 'There she is in the third row, the Lamplighters’ girl. Dace in his good collar. Aubel with her hands in her lap.' },
+      { text: 'This time Sera is not at the altar. She is in the great doors, looking in, the way the clock saw it from across the square.' },
+      { text: 'There she is at the foot of the altar, the Lamplighters’ girl. Dace in his good collar. Aubel with the new lamp in her hands.' },
       { wait: 1.8 },
       { text: 'At the lectern a woman in a veil lifts the Reading to begin it.' },
       { text: 'Before the first name, before she turns it backwards, her lips move once, with no sound.', shot: { right: 'vespera' } },

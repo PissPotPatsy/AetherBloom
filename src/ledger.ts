@@ -63,8 +63,8 @@ export const NAMES: Record<string, NameDef> = {
   forty_one: {
     name: 'The Forty-One',
     where: 'On the Leviathan, the Ink Sea',
-    tag: 'FORTY-ONE \u00b7 PRESSED AT HESK \u00b7 SINCE THE WATER',
-    note: 'The forty-one Odalys pressed into brick at the Kiln after the Flood. Their names came up on her arm one by one, in her own hand; when they went, they washed up here with everything else. She read them off the serpent herself, every one.',
+    tag: 'FORTY-ONE \u00b7 PRESSED AT THE KILN \u00b7 SINCE THE WATER',
+    note: 'The forty-one Odalys pressed into stone at the Kiln after the Flood. Their names came up on her arm one by one, in her own hand; when they went, they washed up here with everything else. She read them off the serpent herself, every one.',
   },
   // Chapter 11: Wren's mother, grafted into the Mother Pane. Only in the ledger if the grove was let go.
   ysolde: {

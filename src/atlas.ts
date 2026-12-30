@@ -134,7 +134,7 @@ function drawPreview(s: Screen, t: number): void {
   const c = atlasCell();
   const v = { cell: c, light: LIGHTS[atlas.light], outside: PRESETS[SKIES[atlas.sky]], act: atlas.act, facing: atlas.facing ?? undefined };
   const facing = atlas.facing ?? facingOf(c, atlas.act);
-  if (!litView(s, v, t, true)) {
+  if (!litView(s, v, t, ['sera', 'bryn', 'linnet'])) {
     drawVista(s, v, t);
     drawFooting(s, v, t);
     weather.drawFogBack(s, 16, 38);

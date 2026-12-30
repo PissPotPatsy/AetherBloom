@@ -25,7 +25,7 @@ import { Spells } from './spells';
 import { Mark, Marks } from './marks';
 import { ROOMS, now } from './rooms';
 import { streetProps } from './street';
-import { INSIDES, clearInside, insideMesh, insideMoves, roomKey } from './insides';
+import { INSIDES, clearInside, insideMesh, insideMoves, room as hour, roomKey } from './insides';
 import { buildFronts, clearOf, farSheet, ferrymen, frontLights, frontSigns, fronts, housed, isBuilt } from './fronts';
 import { land, landLamps, landOf } from './land';
 import { grove, groveClear, groveOf } from './glass';
@@ -36,6 +36,7 @@ import { Shelf, type Steps } from './shelf';
 import { litStage, openSky, type Actor } from './stage';
 import { Thing, drawThing } from './things';
 import { SERA_AT, TitlePlace, titleLive, titlePlace, titleStars } from './title';
+import { overhead, wild } from '../wild';
 
 
 export interface Stand {
@@ -208,6 +209,8 @@ const STREET: Record<string, StreetSpec> = {
   edge: { ...WATER, a: [0.36, 0.36, 0.55], wet: 1 },
   delta: { kind: GROUND.earth, a: [0.24, 0.24, 0.2], b: [0.34, 0.32, 0.25], wet: 0.4, grass: [3200, 0.3, C.teal, C.sage] },
 };
+/** Grass with no height, for the title: nothing to see, but what draws grass is first drawn with there, and not in the middle of the first street (as BustPass.prime). */
+const NO_HEIGHT = new Float32Array(Array.from({ length: 24 }, (_, i) => [(i % 8) - 4, -1, 0, 0, 0, 0, 0, 0]).flat());
 function streetGrass(s: StreetSpec): Float32Array {
   if (!s.grass) return new Float32Array(0);
   const [n, h, a, b] = s.grass;
@@ -367,7 +370,7 @@ class Lit {
         c.style.width = `${w}px`;
         c.style.height = `${h}px`;
         this.wanted = Math.max(1280, w * Math.min(2, window.devicePixelRatio || 1));
-        this.gl.resize(this.wanted);
+        // (Given its new size as the next frame begins: a canvas is wiped by it, and this one has just been drawn.)
       }
     }
     if (v !== this.shown) {
@@ -469,7 +472,7 @@ class Lit {
   }
 
   private wanted = 1920;
-  private slow = { last: 0, n: 0, sum: 0, long: false, good: 0, up: -1e9, rest: 20000, not: 0 };
+  private slow = { last: 0, n: 0, sum: 0, long: false, good: 0, up: -1e9, rest: 20000, not: 0, was: 0, same: 0, capped: 0 };
   /** Told when this machine turns out not to be able to draw the pictures at all. */
   gaveUp: (() => void) | null = null;
   /** ?litq=0..5 holds the quality where it is put, for pictures. */
@@ -530,6 +533,18 @@ class Lit {
     if (avg > [25, 25, 28, 34, 42][at] && at < STEPS.length - 1) {
       if (now - s.up < 20000) s.rest = Math.min(900000, s.rest * 3);
       s.not = now + s.rest;
+      // Drawing less, and the frames came no quicker: it is the screen that is slow (30 a second, to save a battery), not the drawing.
+      // (Asked twice: a screen shows a frame on its own beat, and one step less may only just miss the next.)
+      s.same = s.was && avg < 36 && Math.abs(avg - s.was) < s.was * 0.05 ? s.same + 1 : 0;
+      if (s.same >= 2) {
+        s.capped = avg;
+        s.was = s.same = 0;
+        this.goTo(Math.max(this.best, at - 2));
+        return;
+      }
+      if (s.capped && Math.abs(avg - s.capped) < s.capped * 0.05) return;
+      s.capped = 0;
+      s.was = avg;
       this.goTo(at + (avg > 70 ? 2 : 1));
     } else s.good = avg < 18.5 ? s.good + 1 : 0;
   }
@@ -798,11 +813,12 @@ class Lit {
   private flatNew = true;
 
   /** A street, a chapter, a cutscene: the painted scenery stood up behind a real floor, and everyone given a body. */
-  walk(f: { t: number; wind: number; rain: number }): void {
+  walk(f: { t: number; wind: number; rain: number; storm?: boolean; quiet?: boolean; talk?: boolean }): void {
     const g = this.blind ? null : this.gl;
     if (!g) return;
     this.pace();
     setView('walk');
+    if (this.wanted) g.resize(this.wanted);
     const st = litStage;
     CAM.x = st.exact * 6 * metre(0);
     // The street was painted on whole cells; it and everyone on it slide the odd part of one, so nothing steps.
@@ -833,6 +849,7 @@ class Lit {
       // What took long to build is handed over in the next frame and drawn in the one after: three short waits, not
       // one long one. Until then the street is as it was, or the page is dark if they come from somewhere else.
       const { mesh } = next;
+      if (!room) wild.see(mesh, st.cells);
       if (!mesh.pack && (this.holding === mesh || performance.now() - t0 > 12)) {
         if (this.holding === mesh) g.prepare(mesh, next.grass);
         this.holding = mesh;
@@ -851,6 +868,7 @@ class Lit {
       this.placeKey = '';
       this.place = null;
       g.setPlace(next.mesh, next.grass.length || !country ? next.grass : streetGrass(spec));
+      wild.on(next.mesh);
       this.ripples = [];
     }
     // The water comes up a room by the room going down in it, a finger at a time.
@@ -928,6 +946,31 @@ class Lit {
       frontSigns(st.street);
     }
     if (inside) insideMoves(g.dyn, this.lights, st.street, st.light, f.t);
+    // Whatever small thing is about, behind them all (wild/index.ts): told how things stand, moved, and drawn.
+    const n = wild.now;
+    n.t = f.t;
+    n.street = st.street;
+    n.light = st.light;
+    n.cells = st.cells;
+    n.camX = CAM.x;
+    n.wind = f.wind;
+    n.rain = indoor ? 0 : f.rain;
+    n.storm = !indoor && !!f.storm;
+    n.bolt = indoor ? 0 : strike();
+    n.quiet = !!f.quiet;
+    n.talk = !!f.talk;
+    // (Under the sea, in somebody's memory, or in the middle of what the place is remembered for.)
+    n.shut = !!room || (land.on && land.past) || (quarter.on && quarter.drowned) || (grove.on && (grove.wet || grove.gone > 0)) || (inside && (hour.split || hour.releasing || hour.echoed || hour.dark || (hour.wreck && st.street === 'evertower')));
+    n.water = (country?.ground ?? spec).kind === GROUND.water;
+    n.roofed = indoor || st.street === 'canal';
+    n.flood = st.flood > 0 && !inside ? (st.flood * 6 - 480) * metre(0) : -1e9;
+    n.far = z;
+    n.free = grove.on && grove.quiet;
+    n.stands = stands;
+    n.lights = this.lights;
+    wild.tick(n);
+    wild.draw(g.dyn, this.lights, f.wind);
+    for (let i = 0; i < wild.dropped && this.ripples.length < 8; i++) this.ripples.push({ x: wild.drops[i * 2], z: wild.drops[i * 2 + 1], t: f.t });
     if (!room && !inside) for (const q of this.signs) {
       // Anyone standing in front of a sign hides it.
       if (stands.some((a) => q.x >= a.x + 1 && q.x < a.x + a.w - 1 && q.y >= a.y && q.y < a.y + a.h)) continue;
@@ -982,6 +1025,7 @@ class Lit {
       if (!kept || kept.mesh.gone) {
         const from = performance.now();
         kept = buildPlace(f.place);
+        overhead.seeField(kept.mesh);
         slow = performance.now() - from > 12;
         if (this.places.size > 4) this.places.delete(this.places.keys().next().value!);
       }
@@ -995,6 +1039,7 @@ class Lit {
       }
       this.place = kept;
       g.setPlace(this.place.mesh, this.place.grass);
+      overhead.on(this.place.mesh);
       this.lastMatte = -9;
       this.baking = null;
       this.ripples = [];
@@ -1078,6 +1123,11 @@ class Lit {
       this.lights.push({ p: [p[0], 1.9, p[2] + 1.9], r: 3.9, c: mul([1.45, 1.2, 0.92], f.place.indoor ? 1.5 : 1) });
     }
     pl.live?.(g, this.lights, f.t, (x, y) => f.stands.some((s) => x > (s.x + 1) * 6 && x < (s.x + s.w - 1) * 6 && y > s.y * 9 && y < (s.y + s.h) * 9));
+    // Something going over, a long way behind them (never in a picture of a place: only in a fight).
+    if (!f.page && !f.placeKey.startsWith('view:')) {
+      overhead.fight({ t: f.t, key: f.placeKey, place: f.place, wind, bolt: hit, camX: CAM.x, stands: f.stands });
+      overhead.draw(g.dyn, this.lights, wind);
+    }
     for (const l of pl.lamps) {
       const [dx, dy] = l.hang ? swayAt(l.p[0], l.hang, gust) : [0, 0];
       const gut = Math.min(1, Math.abs(wind)) * (0.5 + 0.5 * Math.sin(f.t * 19 + l.seed * 7) * Math.sin(f.t * 11.3 + l.seed * 3));
@@ -1123,7 +1173,7 @@ class Lit {
       this.street = '';
       this.place = null;
       this.baking = null;
-      g.setPlace(here.mesh, new Float32Array(0));
+      g.setPlace(here.mesh, NO_HEIGHT);
       g.setMatte(here.sky);
       this.matteIs = 'title';
       this.ripples = [];
@@ -1236,6 +1286,9 @@ class Lit {
       this.ripples = [];
     }
     const it = this.models.get(f.key)!;
+    // (Looked at now, it is the youngest: whatever is made meanwhile never pushes out what is on the page.)
+    this.models.delete(f.key);
+    this.models.set(f.key, it);
     if (f.x !== undefined) CAM.x = (VIEW_W / 2 - f.x) * metre(0);
     this.lights = [];
     const gust = gustOf(f.t, f.wind);

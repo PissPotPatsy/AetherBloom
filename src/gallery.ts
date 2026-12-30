@@ -1,4 +1,4 @@
-import { Spot as Pointed, anywhere, course, hints, hit, row } from './hands';
+import { Spot as Pointed, answer, anywhere, course, hints, hit } from './hands';
 import { COLS, INK, ROWS, Screen, bayerAt, toScript } from './render';
 import { drawHero, foeArt, heroArt } from './art';
 import { bookAt, drawReadingBook } from './book';
@@ -2024,14 +2024,14 @@ export class Gallery {
         line.options.forEach((o, i) => {
           const x = 5 + i * 24;
           const on = i === this.choiceSel;
-          row(x - 2, 55.5, x + 21, 59, on, () => (this.choiceSel = i));
+          answer(x - 2, 55.5, x + 21, 59, on, () => (this.choiceSel = i));
           if (on) s.set(x - 2, 57, Math.sin(t * 7) > -0.4 ? '>' : ' ', INK.gold);
           s.text(x, 57, o, on ? INK.ink : INK.dust);
         });
       } else if (done) s.set(153, 57, Math.sin(t * 5) > 0 ? 'v' : ' ', INK.gold);
       return;
     }
-    if (!this.busy && this.wait <= 0) hit(0, 3, COLS, top, undefined, (c) => this.aim(c), { hold: (c) => this.aim(c), plain: (c) => !this.near(c.x + this.cam()) });
+    if (!this.busy && this.wait <= 0) hit(0, 3, COLS, top, undefined, (c) => this.aim(c), { hold: (c) => this.aim(c), plain: (c) => !this.near(c.x + this.cam()), touch: true });
     const n = this.near();
     const hint = this.hall.lens === undefined
       ? 'Carvings cover the walls. Light shows them: the lantern, the aether, the old glass bowls. Stand still and Sera lifts the lantern to read.'

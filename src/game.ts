@@ -44,6 +44,8 @@ export interface Unit {
   chorusCd: number;
   charging: boolean;
   isEcho: boolean;
+  /** Came to a name burned, or was called up by Vespera: it was not here to be met, and nobody learns from it. */
+  drawn?: boolean;
   /** How much of this unit's name has been unwritten, 0 to 3: a skill, then items, then the name itself. */
   unmade: number;
   /** What a hero's weapon and wear do beyond the numbers. */
@@ -208,23 +210,25 @@ export const BOSS_FIT: Record<string, { hp: number; atk: number }> = { hesk: { h
  * A boss, or one of the things that come with it, at the chapter it stands in (levels.ts BOSS_AT):
  * moved from the act level it was balanced at, its adds by the same amount so the fight keeps its shape.
  */
-export function bossAt(id: string, boss = id): UnitDef {
+export function bossAt(id: string, boss = id, asWritten = false): UnitDef {
+  // (For the codex: as its own chapter has it, whatever fight was last set up.)
+  const setup: Partial<typeof bossSetup> = asWritten ? {} : bossSetup;
   const d = BOSSES[boss];
   if (!d) return FOES[id];
   // An island of the sea: met at the sea's level by whoever Sera has found, which may be nobody.
-  if (bossSetup.level && bossSetup.id === boss) {
-    const few = seaFew(bossSetup.company ?? 4);
+  if (setup.level && setup.id === boss) {
+    const few = seaFew(setup.company ?? 4);
     const fit = SEA_FIT[boss] ?? { hp: 1, atk: 1 };
     // And for exactly who is aboard, where that company has been played and fitted.
-    const by = SEA_BY[`${boss}@${bossSetup.who ?? ''}`] ?? { hp: 1, atk: 1 };
+    const by = SEA_BY[`${boss}@${setup.who ?? ''}`] ?? { hp: 1, atk: 1 };
     const add = id !== boss ? ADD_FIT[boss] ?? { hp: 1, atk: 1 } : { hp: 1, atk: 1 };
-    return scaleDef(FOES[id], levelScale(ACT_LEVEL[d.actNo], bossSetup.level), { hp: few.hp * fit.hp * by.hp * add.hp, atk: few.atk * fit.atk * by.atk * add.atk });
+    return scaleDef(FOES[id], levelScale(ACT_LEVEL[d.actNo], setup.level), { hp: few.hp * fit.hp * by.hp * add.hp, atk: few.atk * fit.atk * by.atk * add.atk });
   }
   const at = BOSS_AT[boss];
   const add = id !== boss ? ADD_FIT[boss] : undefined;
   // In its chapter a boss meets whoever the story has there (Tollen in front, Wren newly come), which is not the
   // company the codex rehearses it with: the chapter's own fit is on top.
-  const here = bossSetup.back === 'walk' ? STORY_FIT[`boss:${boss}`] : undefined;
+  const here = setup.back === 'walk' ? STORY_FIT[`boss:${boss}`] : undefined;
   const fit = id === boss ? BOSS_FIT[id] : add;
   const both = here ? { hp: (fit?.hp ?? 1) * here.hp, atk: (fit?.atk ?? 1) * here.atk } : fit;
   if (!at) return both ? scaleDef(FOES[id], 1, both) : FOES[id];
@@ -573,6 +577,15 @@ export class Battle {
   private showing = new Set<string>();
   /** Names a boss was given back in this fight. The ledger is told when the fight is won (main.ts commitWin). */
   saidBack: string[] = [];
+  /** Creatures' names given back in this fight, and what each was before: a lost fight is a fight that did not happen. */
+  private gave: Array<[string, ReturnType<typeof fateOf>]> = [];
+  private give(id: string): void {
+    this.gave.push([id, fateOf(id)]);
+    setFate(id, 'given');
+  }
+  takeBack(): void {
+    for (const [id, was] of this.gave.splice(0).reverse()) setFate(id, was ?? 'held');
+  }
   /** What the story says is true about this fight that a boss may need: 'ilm:last' (his name is on the Leviathan). */
   told = new Set<string>();
   parries = 0;
@@ -937,6 +950,7 @@ export class Battle {
     if (!spot) return;
     const e = makeUnit(FOES.echo, 'foes', `echo${Math.floor(this.rng() * 9999)}`, spot[0], spot[1]);
     e.isEcho = true;
+    e.drawn = true;
     this.foes.push(e);
     this.emit({ kind: 'spawn', unit: e, element: 'umbral' });
     this.pushLog('Something comes toward the light, wearing a voice you know.', 'lilac');
@@ -1492,7 +1506,7 @@ export class Battle {
       return;
     }
     if (target.nameId === id) {
-      setFate(id, 'given');
+      this.give(id);
       this.pushLog(`${nm} hears their own name, and remembers. They put down what they were and walk out of the light.`, 'gold');
       this.release(target);
       return;
@@ -1501,7 +1515,7 @@ export class Battle {
       const own = target.nameId ? NAMES[target.nameId].name : '';
       if (target.nameId) {
         learn(target.nameId);
-        setFate(target.nameId, 'given');
+        this.give(target.nameId);
       }
       this.pushLog(own ? `${target.def.short} stops. It knew ${nm}. Its own name comes back to it, ${own}, and it goes.` : `${target.def.short} stops. It knew ${nm}, and it goes.`, 'gold');
       this.release(target);
@@ -2257,6 +2271,7 @@ export class Battle {
       if (used.has(`${x},${y}`)) continue;
       const e = makeUnit(FOES.echo, 'foes', `echo${Math.floor(this.rng() * 9999)}`, x, y);
       e.isEcho = true;
+      e.drawn = true;
       this.foes.push(e);
       this.emit({ kind: 'spawn', unit: e, element: 'umbral' });
       used.add(`${x},${y}`);

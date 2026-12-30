@@ -1,6 +1,6 @@
 import { COLS, INK, NO_BG, ROWS, Screen, bayerAt, scriptOf, toScript } from './render';
 import { BEAT, Telling, readFresh, readNear, reader } from './reading';
-import { HOW, Spot as Pointed, anywhere, course, hints, hit, learned, onTouch, pointed, row, said } from './hands';
+import { Spot as Pointed, answer, anywhere, course, hints, hit, how, learned, onTouch, onward, pointed, press, said } from './hands';
 import { FOLK_H, drawFoe, drawFolk, drawHero } from './art';
 import { FolkStyle, fine, paintWordmark } from './fine';
 import type { HeroKey } from './data';
@@ -220,7 +220,7 @@ function letterbox(s: Screen, top: number, foot: number): void {
 }
 
 /** A spot that is somebody: spoken to, not looked at. */
-const PERSON = /^(Pell|Tamsin Quill|Vespera|Effie Harrow|Linnet|the baker|an elder|a (man|woman|gardener))\b/;
+const PERSON = /^(Pell|Tamsin Quill|Vespera|Effie Harrow|Linnet|the baker|an elder|a (man|woman|gardener)|the (one (who|with)|Ashbinder|small bell)|someone|Cinder)\b/;
 const STREETS: Record<StreetId, Street> = {
   // Chapter 24: the Sea's Edge, and (after Bloom) the delta a year later.
   edge: {
@@ -307,6 +307,7 @@ const STREETS: Record<StreetId, Street> = {
     lamps: [],
     npcs: [],
     spots: [
+      { id: 'd:back', x: 12, label: 'the stair down' },
       { id: 'd:turning', x: 38, label: 'a broken seal' },
       { id: 'd:cell', x: 106, label: 'a small cell' },
       { id: 'd:organ', x: 214, label: 'the Organ of Names' },
@@ -2903,6 +2904,12 @@ export class Walk {
     return this.queue.length > 0 || this.fadeDir !== 0;
   }
 
+  /** Where she came ashore, until she has gone a few steps from it: the way back is not offered before that, or a key pressed once too often as the landing talk ends takes her off again. */
+  private ashore: number | null = null;
+  private strayed = false;
+  private wayOut(id: string): boolean {
+    return this.mode === 'bell' && !['nave', 'undercroft', 'loft'].includes(this.street) && (id === 'd:boat' || id === 'd:rope' || id === 'd:up' || (id === 'boat' && this.bellStage === 31));
+  }
   private nearest(from = this.x + 7, reach = 12): { id: string; label: string; x: number; spot?: boolean } | null {
     // Chapter 1: the Row is empty; nobody is left on it to talk to.
     if (this.mode !== 'prologue' && this.mode !== 'reed' && this.mode !== 'salt' && this.mode !== 'glass' && this.mode !== 'quire' && this.mode !== 'bell' && !(this.mode === 'downs' && this.downsStage === 0)) return null;
@@ -2942,6 +2949,9 @@ export class Walk {
         // Cinder is at her stone until she goes up to the fire; then she is spoken to there.
         if (after && sp.id === 'cinder' && this.flags.has('cinder:camp')) continue;
       }
+      if (!this.strayed && this.wayOut(sp.id)) continue;
+      // (Once the Sunken are on it, the loft's stair is shut behind her.)
+      if (this.street === 'loft' && sp.id === 'd:back' && this.flags.has('ch2:burnt')) continue;
       const d = Math.abs(sp.x - cx);
       if (d < bd) {
         bd = d;
@@ -2985,7 +2995,7 @@ export class Walk {
     const st = STREETS[this.street];
     // Off the end of the street is the next one.
     const out = (c: Pointed): boolean => this.mode === 'prologue' && ((!!st.left && c.x + this.camAt < 7) || (!!st.right && c.x + this.camAt > st.width - 7));
-    hit(0, 3, COLS, 47, undefined, (c) => this.aim(c), { hold: (c) => this.aim(c), plain: (c) => !this.under(c) && !out(c) });
+    hit(0, 3, COLS, 47, undefined, (c) => this.aim(c), { hold: (c) => this.aim(c), plain: (c) => !this.under(c) && !out(c), touch: true });
   }
 
   private talk(id: string): void {
@@ -3237,6 +3247,10 @@ export class Walk {
   key(k: string): void {
     const head = this.queue[0];
     if (this.fadeDir !== 0 || this.done) return;
+    if (this.sung > 10 && k === 'confirm') {
+      this.heard = true;
+      return;
+    }
     if (head && head.kind === 'wake') {
       if (k === 'confirm' && this.wakeAge > 0.6) {
         this.queue.shift();
@@ -3277,7 +3291,8 @@ export class Walk {
       else if (!this.running) {
         // Asked for a few steps too soon, with them in plain sight: she goes over, rather than nothing happening.
         const far = this.nearest(this.x + 7, 26);
-        if (far) this.goTo(far);
+        // (But never to what ends or begins something: that is walked up to.)
+        if (far && !this.wayOut(far.id) && far.id !== 'altar' && far.id !== 'court') this.goTo(far);
       }
     }
   }
@@ -3424,6 +3439,10 @@ export class Walk {
     if (!free || held.left || held.right) course.stop();
     const dir = free ? (held.left || held.right ? (held.left ? -1 : 0) + (held.right ? 1 : 0) : course.steer(this.x, dt * (this.running ? SPEED * 1.15 : SPEED))) : 0;
     this.moving = dir !== 0;
+    if (free && !this.strayed) {
+      this.ashore ??= this.x;
+      this.strayed = Math.abs(this.x - this.ashore) > 4;
+    }
     if (dir !== 0) {
       learned.did('walked');
       this.stepT += dt;
@@ -5680,12 +5699,17 @@ export class Walk {
     });
   }
 
+  /** How long the new land has been looked at while they sing, and whether whoever plays has asked to go on. (It is over a minute: after a while a key is answered, and the hymn sings on.) */
+  private sung = 0;
+  private heard = false;
   /** Stands still for as long as the hymn is sounding; at once, where nothing is. */
   private untilSung(with_: HeroKey[]): void {
-    if (!audio.hearing('hymn')) {
+    if (!audio.hearing('hymn') || this.heard) {
+      this.sung = 0;
       this.epilogue(with_);
       return;
     }
+    this.sung += 0.4;
     this.queue.unshift({ kind: 'wait', s: 0.4 }, { kind: 'do', fn: () => this.untilSung(with_) });
   }
 
@@ -6443,7 +6467,8 @@ export class Walk {
       this.say(undefined, `The great stair, up to the organ loft.`);
       this.go('loft', 14, 1);
     } else if (id === 'd:back') {
-      this.go('nave', 120, 1);
+      if (this.street === 'loft') this.go('nave', 330, -1);
+      else this.go('nave', 120, 1);
     } else if (id === 'd:shapes') {
       this.say(undefined, `The Undercroft is the Choir’s first hall, and it is not carved in letters. It is carved in Lethe’s shapes, the ones the children on the Still draw without knowing what they are.`);
       if (!again && has('ilm')) this.say('ILM', `The Choir was built on top of this. We were told it was a crypt. It is older than writing.`, { left: 'ilm', right: 'sera' });
@@ -12294,7 +12319,9 @@ export class Walk {
         left -= line.length;
       });
       const k = Math.max(0, 1 - this.wakeAge / head.secs);
-      anywhere();
+      // (A finger has to be put on the words that say what it does: one still going through the talk must not do it.)
+      if (onTouch()) hit(2, 52, 100, 60, undefined, () => press('confirm'), { touch: true });
+      else anywhere();
       if (Math.sin(t * 4) > -0.5) s.text(5, 56, said(`Z  ${head.prompt}`), INK.ink);
       const w = Math.round(60 * k);
       for (let i = 0; i < 60; i++) s.set(24 + i, 56, i < w ? '=' : '.', i < w ? INK.brass : INK.dust);
@@ -12313,12 +12340,12 @@ export class Walk {
       const done = this.reveal >= head.text.length;
       if (head.kind !== 'choice' || !done) anywhere();
       // (Whoever has never played here is told what goes on to the next line.)
-      if (done && head.kind === 'say' && !learned.turns) s.text(134, 56, 'E, or a click', INK.brass);
+      if (done && head.kind === 'say' && !learned.turns) s.text(134, 56, onward(), INK.brass);
       if (head.kind === 'choice' && done) {
         head.options.forEach((o, i) => {
           const x = 5 + i * 34;
           const on = i === this.choiceSel;
-          row(x - 2, 54.5, x + Math.max(o.length + 1, 31), 58, on, () => (this.choiceSel = i));
+          answer(x - 2, 54.5, x + Math.max(o.length + 1, 31), 58, on, () => (this.choiceSel = i));
           if (on) s.set(x - 2, 56, Math.sin(t * 7) > -0.4 ? '>' : ' ', INK.gold);
           s.text(x, 56, o, on ? INK.ink : INK.dust);
         });
@@ -12330,6 +12357,10 @@ export class Walk {
       s.wrap(this.lastLine.text, 148)
         .slice(0, 3)
         .forEach((line, i) => s.text(5, 50 + i * 2, line, INK.dust));
+      if (this.sung > 10) {
+        anywhere(true);
+        s.set(153, 56, Math.sin(t * 3) > 0 ? 'v' : ' ', INK.dust);
+      }
       return;
     }
     if (!head) this.lastLine = null;
@@ -12342,8 +12373,8 @@ export class Walk {
     if (this.running) s.text(5, 50, 'RUN.  The hall is at the far end of the Row.', Math.sin(t * 6) > -0.2 ? INK.ember : INK.plum);
     else if (this.street === 'court') s.text(5, 50, 'The whole city is here. Take your place at the altar when you are ready.', INK.slate);
     else s.text(5, 50, this.hint(), INK.slate);
-    if (!learned.all && this.mode === 'prologue' && !this.running) s.text(5, 52, HOW, INK.brass);
-    if (n) hints(s, 5, 54, `${n.id === near?.id ? 'Z' : 'CLICK'}  ${n.id === 'altar' ? 'take your place at the altar' : n.id === 'tollhouse' ? 'go into the Tollhouse' : ['hall', 'bakerLamp', 'ferry', 'court', 'ilm', 'post'].includes(n.id) || (n.spot && this.mode !== 'prologue' && this.mode !== 'reed' && !['hesk', 'amos', 'tam', 'tank', 'ottilie', 'vespera', 'pell'].includes(n.id) && !PERSON.test(n.label)) ? `look at ${n.label}` : `talk to ${n.label}`}`, INK.ink);
+    if (!learned.all && this.mode === 'prologue' && !this.running) s.text(5, 52, how(), INK.brass);
+    if (n) hints(s, 5, 54, `${n.id === near?.id ? 'Z' : 'CLICK'}  ${n.id === 'altar' ? 'take your place at the altar' : n.id === 'tollhouse' ? 'go into the Tollhouse' : this.wayOut(n.id) ? (n.id === 'd:rope' || n.id === 'd:up' ? 'go back up the rope' : 'go back to the boat') : ['hall', 'bakerLamp', 'ferry', 'court', 'ilm', 'post'].includes(n.id) || (n.spot && this.mode !== 'prologue' && this.mode !== 'reed' && !['hesk', 'amos', 'tam', 'tank', 'ottilie', 'vespera', 'pell'].includes(n.id) && !PERSON.test(n.label)) ? `look at ${n.label}` : `talk to ${n.label}`}`, INK.ink);
     hints(s, 120, 56, onTouch() ? 'ARROWS  walk' : 'ARROWS  walk     X  pause', INK.dust, 36);
   }
 

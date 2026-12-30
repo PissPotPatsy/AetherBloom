@@ -132,7 +132,8 @@ export class Dive {
     if (held.up || pull < 0) this.depth = Math.max(0, this.depth - dt * 0.28);
     if (this.depth > 0.08) this.gone = true;
     // Deeper water takes the light faster.
-    this.light = Math.max(0, this.light - (dt * (0.03 + this.depth * 0.035)) / this.breath);
+    // (Not before she is over the side.)
+    if (this.gone || this.depth > 0) this.light = Math.max(0, this.light - (dt * (0.03 + this.depth * 0.035)) / this.breath);
     if (this.light <= 0) {
       this.found = false;
       this.out = 'hauled';

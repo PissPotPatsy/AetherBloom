@@ -328,7 +328,7 @@ type Laid = readonly [key: string, take: number, gain: number, rate: number, at:
 
 const RATE = 24000;
 /** A loop made here, out of short takes there are already, and not recorded: laid round and round, so that it has no join. `pad` is a little more of itself at either end. */
-function lay(desk: Desk, secs: number, pad: number, what: readonly Laid[]): AudioBuffer | null {
+function* lay(desk: Desk, secs: number, pad: number, what: readonly Laid[]): Generator<void, AudioBuffer | null, void> {
   const n = Math.round(secs * RATE);
   const round = new Float32Array(n);
   for (const [key, take, gain, rate, at, from, len, lp, hp = 0] of what) {
@@ -356,6 +356,7 @@ function lay(desk: Desk, secs: number, pad: number, what: readonly Laid[]): Audi
       v += c * (z - u - v);
       round[(start + i) % n] += (z - u - v) * gain * Math.min(1, i / (from ? soft : 24), (much - i) / soft);
     }
+    yield;
   }
   const edge = Math.round(pad * RATE);
   const out = desk.ctx.createBuffer(1, n + edge * 2, RATE);

@@ -47,6 +47,10 @@ import { ENCOUNTER_PLACE, PLACES, WORLD_H, WORLD_W, cellAt, climateOf, world } f
 import { Vista, drawVista } from './backdrops';
 import { indoorsAt } from './world';
 import { LitFrame, Stand, lit } from './lit';
+import { Mesh } from './lit/gl';
+import { overhead, wild } from './wild';
+import type { WildKind } from './wild/kinds';
+import type { Way } from './wild/lives';
 import { cityModel } from './lit/city';
 import { countryModel } from './lit/country';
 import { litPage, litStage, openSky } from './lit/stage';
@@ -69,7 +73,7 @@ import { BEAT, readFresh, reader, readings } from './reading';
 import {
   HudState, MenuKind, drawCommandWindow, commandHits, touchMenu, drawFooter, drawHeader, drawLogWindow, drawPartyWindow, drawQueue, autoBattle, autoHit,
 } from './ui';
-import { anywhere, clearHits, drawControls, halt, handsFrame, hints, hit, keyed, listFrom, mapKey, row as rowHit, said, wire } from './hands';
+import { anywhere, clearHits, drawControls, halt, handsFrame, hints, hit, keyed, listFrom, mapKey, row as rowHit, said, touched, wire } from './hands';
 
 type Scene = 'title' | 'walk' | 'prologue' | 'map' | 'plate' | 'battle' | 'results' | 'defeat' | 'codex' | 'shop' | 'atlas' | 'explore' | 'journey' | 'gallery' | 'dive';
 
@@ -430,7 +434,14 @@ let overlay: Overlay = null;
 /** Movement keys held down, for walking. */
 const held = { left: false, right: false, up: false, down: false };
 let t = 0;
+/** Everything held where it is (F), to be looked at. Only ever while there is something going on, never unsaid, and any other key ends it. */
 let still = false;
+const HELD = (): string => (isTouch() ? 'Held still. Touch anywhere to go on.' : 'Held still. Any key goes on.');
+function goOn(): void {
+  if (!still) return;
+  still = false;
+  toastEl.classList.remove('show');
+}
 
 let menu: MenuKind = 'command';
 let sel = 0;
@@ -509,7 +520,11 @@ canvas.addEventListener('pointerdown', (e) => {
   canvas.focus({ preventScroll: true });
   // A mouse is hands.ts's: what it can click is laid down as each screen is drawn.
   if (!isTouch() && e.pointerType !== 'touch') return;
-  if (scene === 'title' && !tr && !overlay) titleConfirm();
+  if (scene !== 'title' || tr || overlay) return;
+  // (A name in the list is chosen by a finger, and taken by the next; with nothing to choose between, anywhere begins.)
+  const r = canvas.getBoundingClientRect();
+  if (titleOptions().length < 2) titleConfirm();
+  else touched({ x: ((e.clientX - r.left) / r.width) * 160, y: ((e.clientY - r.top) / r.height) * 60 });
 });
 
 // ------------------------------------------------------------------ touch: a phone or a tablet
@@ -532,14 +547,26 @@ const turnHint = document.createElement('div');
 turnHint.id = 'turnhint';
 turnHint.textContent = 'Turn your phone sideways for a bigger page.';
 document.body.appendChild(turnHint);
-/** Room kept for the controls: either side of the page when sideways, below it when upright. */
+/** Room kept for the controls: either side of the page, or below it. (Where the wide ones at its sides would cost the page some width, they are the narrow ones: style.css, `slim`.) */
 const LANDSCAPE_GUTTER = 124;
+const SLIM_GUTTER = 92;
 const PORTRAIT_PAD = 250;
 
+/** The controls go at the sides of the page or below it, whichever leaves the page wider (a folding phone opened out is square). */
 function setOrientation(): void {
-  const portrait = window.innerHeight > window.innerWidth;
-  document.body.classList.toggle('portrait', portrait);
-  document.body.classList.toggle('landscape', !portrait);
+  // What the phone keeps at its edges (a notch, a home bar) is the stage's padding (style.css): the page and its controls fit inside it.
+  const edge = getComputedStyle(stage);
+  const wide = window.innerWidth - (parseFloat(edge.paddingLeft) || 0) - (parseFloat(edge.paddingRight) || 0);
+  const tall = window.innerHeight - (parseFloat(edge.paddingTop) || 0) - (parseFloat(edge.paddingBottom) || 0);
+  const beside = (w: number, h: number): number => Math.min(w - SLIM_GUTTER * 2, (h * 960) / 540);
+  const over = (w: number, h: number): number => Math.min(w, ((h - PORTRAIT_PAD - 12) * 960) / 540);
+  const portrait = over(wide, tall) > beside(wide, tall);
+  const { classList } = document.body;
+  classList.toggle('portrait', portrait);
+  classList.toggle('landscape', !portrait);
+  classList.toggle('slim', !portrait && wide - LANDSCAPE_GUTTER * 2 < (tall * 960) / 540);
+  // (Turning it is only worth saying where it is.)
+  classList.toggle('upright', window.innerHeight > window.innerWidth && Math.max(over(tall, wide), beside(tall, wide)) > over(wide, tall) + 1);
 }
 if (window.matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('touch')) setTouch(true);
 window.addEventListener('touchstart', () => !isTouch() && setTouch(true), { passive: true });
@@ -574,7 +601,11 @@ padEl?.querySelectorAll<HTMLButtonElement>('button[data-key]').forEach((btn) => 
       if (document.fullscreenElement || !document.fullscreenEnabled) void toggleExpand();
       return;
     }
-    if (arrow) held[key as 'left'] = true;
+    if (arrow) {
+      // (Her own feet come first: wherever a touch had sent her, she is not going there now.)
+      halt();
+      held[key as 'left'] = true;
+    }
     keys.push(key);
   };
   const up = (): void => {
@@ -687,10 +718,22 @@ canvas.addEventListener('pointerdown', (e) => {
     keys.push(scene === 'battle' && c.x >= autoHit.x0 && c.x <= autoHit.x1 && c.y >= autoHit.y0 ? 'auto' : 'confirm');
     return;
   }
-  if (!isTouch() || scene !== 'battle') return;
-  e.preventDefault();
-  battleTap(pageCell(e));
+  if (!isTouch()) return;
+  if (scene === 'battle') {
+    e.preventDefault();
+    battleTap(pageCell(e));
+    return;
+  }
+  // (The title answers a finger anywhere, above.)
+  if (scene === 'title' && !overlay) return;
+  const r = canvas.getBoundingClientRect();
+  if (touched({ x: ((e.clientX - r.left) / r.width) * 160, y: ((e.clientY - r.top) / r.height) * 60 })) e.preventDefault();
 });
+
+// Held still, a touch anywhere at all (the margins too, but for the pad's own keys) lets everything go on again.
+window.addEventListener('pointerdown', (e) => {
+  if (still && isTouch() && !(e.target as HTMLElement).closest?.('button')) goOn();
+}, true);
 
 // Installed on a phone, the game opens with no signal: a small keeper caches it (not in the dev server).
 if ('serviceWorker' in navigator && location.protocol === 'https:' && location.hostname !== '127.0.0.1' && location.hostname !== 'localhost') {
@@ -769,17 +812,17 @@ function fit(): void {
     // never over the words) and fills the whole screen in battle, where the page itself is touched.
     // Upright, the page is centred in the room above the controls, with a word underneath about turning.
     setOrientation();
-    const portrait = window.innerHeight > window.innerWidth;
-    const fighting = document.body.classList.contains('inbattle');
-    const gutter = portrait || fighting ? 0 : LANDSCAPE_GUTTER;
-    // What the phone keeps at its edges (a notch, a home bar) is the stage's padding (style.css): the page fits inside it.
+    const { classList } = document.body;
+    const portrait = classList.contains('portrait');
+    const fighting = classList.contains('inbattle');
+    const gutter = portrait || fighting ? 0 : classList.contains('slim') ? SLIM_GUTTER : LANDSCAPE_GUTTER;
     const edge = getComputedStyle(stage);
     const above = parseFloat(edge.paddingTop) || 0;
     const wide = window.innerWidth - (parseFloat(edge.paddingLeft) || 0) - (parseFloat(edge.paddingRight) || 0);
     const tall = window.innerHeight - above - (parseFloat(edge.paddingBottom) || 0);
-    const w = portrait ? wide : Math.min(wide - gutter * 2, (tall * 960) / 540);
-    const h = (w * 540) / 960;
     const room = tall - (portrait && !fighting ? PORTRAIT_PAD : 0);
+    const w = Math.min(wide - gutter * 2, ((room - (portrait ? 12 : 0)) * 960) / 540);
+    const h = (w * 540) / 960;
     const top = Math.max(portrait ? 12 : 0, Math.round((room - h) / 2));
     canvas.style.width = `${Math.round(w)}px`;
     canvas.style.height = `${Math.round(h)}px`;
@@ -1437,8 +1480,8 @@ function applyScene(to: Scene): void {
   // (Hesk, asking, has put the brand down. Nobody draws on that.)
   if (fresh && !(encounter === 'boss' && bossSetup.asking)) window.setTimeout(() => audio.sfx('draw'), 260);
   document.body.classList.toggle('inbattle', to === 'battle');
-  // Stillness is a key on the pad, and there is no pad in a fight: nobody goes into one stopped, with no way to go on.
-  if (to === 'battle' && isTouch()) still = false;
+  // Nobody goes anywhere stopped, with no way to go on.
+  goOn();
   if (isTouch()) fitSoon();
   if (fresh) {
     placedFor = battle;
@@ -1736,6 +1779,7 @@ function syncWorld(): void {
   else if (seaOn) world.act = 1;
   seaOn = sea;
   journey.quiet = sea;
+  journey.isAboard = (k: string) => rosterNow().includes(k as Hero);
   journey.leftVell = storyFlags.has('ch8');
   // What Sera lost comes back by the islands she has been to, whether or not anyone was there to be found:
   // a company that answered the voice must still be able to finish.
@@ -2407,9 +2451,13 @@ function update(dt: number): void {
   for (const k of input) {
     if (tr) break;
     if (k === 'still' && scene !== 'atlas') {
-      still = !still;
+      const going = !overlay && ['walk', 'explore', 'gallery', 'dive', 'journey', 'battle'].includes(scene);
+      if (still || !going) goOn();
+      else if (!held.left && !held.right && !held.up && !held.down) still = true;
       continue;
     }
+    // Whoever presses anything else wants to go on: it does, and what they pressed is done.
+    goOn();
     if (overlay) {
       overlayKey(k);
       continue;
@@ -2616,7 +2664,10 @@ function update(dt: number): void {
       // (Hesk's name takes as long to burn as it takes.)
       if (outcomeT > (burnt === battle ? 4.4 : 1.5)) {
         if (battle.outcome === 'win') commitWin();
-        else inv.light = lightBefore;
+        else {
+          inv.light = lightBefore;
+          battle.takeBack();
+        }
         go(battle.outcome === 'win' ? 'results' : 'defeat');
       }
     }
@@ -2987,8 +3038,7 @@ function handleKey(k: string): void {
       }
       break;
     case 'defeat':
-      // A chapter's fight has one way on (stand again); an Old Place and the road have two.
-      if ((k === 'up' || k === 'down') && !(fromWalk() && battle.encounter !== 'old')) optSel = (optSel + 1) % 2;
+      if (k === 'up' || k === 'down') optSel = (optSel + 1) % 2;
       if (rehearsing && (k === 'cancel' || (k === 'confirm' && optSel === 1))) {
         endRehearsal();
         go('codex');
@@ -3004,6 +3054,16 @@ function handleKey(k: string): void {
         inv.mana = {};
         walkFightOn = false;
         walk.leaveOld();
+        break;
+      }
+      if (fromWalk() && k === 'confirm' && optSel === 1) {
+        // Nobody is ever shut in with a fight they cannot win. The First Name was asleep, and can be left so; from
+        // any other, the way out is the title, and the chapter from its beginning.
+        walkFightOn = false;
+        if (bossSetup.id === 'firstname' && battle.encounter === 'boss') {
+          inv.mana = {};
+          walk.leaveOld();
+        } else go('title');
         break;
       }
       if (fromWalk() && (k === 'cancel' || k === 'confirm')) {
@@ -3086,14 +3146,15 @@ function lastRoadKept(): boolean {
   return true;
 }
 
+/** The menu in which TITLE has been asked for once already. */
+let leaving: unknown = null;
 function pauseOptions(): Array<{ label: string; ok: boolean }> {
-  const canSave = scene === 'map' || scene === 'journey' || (scene === 'walk' && walk.canSave) || (scene === 'explore' && !!explore?.canSave);
   return [
     { label: 'RESUME', ok: true },
     ...(scene === 'map' ? [{ label: "NAN TOLLY'S STALL", ok: true }] : []),
     // Vell is under the sea after the Flood: there is no map of it to go back to.
     ...(scene === 'journey' && !storyFlags.has('ch15') ? [{ label: 'MAP OF VELL', ok: true }] : []),
-    { label: 'SAVE', ok: canSave },
+    { label: 'SAVE', ok: canSaveHere() },
     { label: 'LOAD', ok: true },
     { label: audio.muted ? 'SOUND: OFF' : 'SOUND: ON', ok: true },
     { label: 'HOW TO PLAY', ok: true },
@@ -3134,7 +3195,7 @@ function overlayKey(k: string): void {
     const pick = opts[overlay.sel];
     if (!pick.ok) {
       audio.sfx('deny');
-      toast('You can save on the road, on the map, and while walking freely.');
+      toast(scene === 'explore' ? 'Beside a lit lamp you can save.' : 'Not in the middle of a chapter. You can save on the road and on the map.');
       return;
     }
     audio.sfx(pick.label === 'RESUME' ? 'packUp' : 'confirm');
@@ -3157,9 +3218,15 @@ function overlayKey(k: string): void {
       codexIdx = 0;
     } else if (pick.label.startsWith('TIPS')) toast(tips.toggle() ? 'Tips will show the first time each thing comes up.' : 'No more tips. The guide is in the codex (C).');
     else {
+      // Leaving the middle of a chapter loses it: said first, and done if they ask again.
+      if (!canSaveHere() && !visiting && leaving !== overlay) {
+        leaving = overlay;
+        toast(scene === 'explore' ? 'What was done down here since the last save will be lost. TITLE again to leave.' : 'This chapter will start again from its beginning. TITLE again to leave.');
+        return;
+      }
       overlay = null;
       // Put away mid-road, as when the page is: CONTINUE goes back to where the company stood.
-      if (scene === 'journey' || scene === 'map') autosave();
+      if (canSaveHere()) autosave();
       go('title');
     }
     return;
@@ -3201,16 +3268,28 @@ function overlayKey(k: string): void {
   }
 }
 
-/** The game's own save, written quietly; never over a player's slot. */
-function autosave(): void {
+/** The game's own save as this page last read or wrote it: another tab may have played on since. */
+let autoKnown = peekSlot(AUTO)?.when ?? 0;
+let toldUnkept = false;
+/** Whether the company stands where it could be saved by hand. */
+const canSaveHere = (): boolean => scene === 'map' || scene === 'journey' || (scene === 'walk' && walk.canSave) || (scene === 'explore' && !!explore?.canSave);
+/** The game's own save, written quietly; never over a player's slot, nor (put away) over what a newer tab has kept. */
+function autosave(putAway = false): void {
   if (visiting) return;
-  if (!storyFlags.size && !saved.size) return;
-  writeSlot(AUTO, currentSave());
+  if (!storyFlags.size && !saved.size && scene !== 'walk' && scene !== 'explore') return;
+  if (putAway && (peekSlot(AUTO)?.when ?? 0) > autoKnown) return;
+  const d = currentSave();
+  if (writeSlot(AUTO, d)) autoKnown = d.when;
+  else if (!toldUnkept) {
+    // Said once: they would otherwise play on believing the road is kept.
+    toldUnkept = true;
+    toast('This browser would not keep the save.');
+  }
 }
 
 // Put away mid-road (a phone locked, a tab closed): keep where the company stood.
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && (scene === 'journey' || scene === 'map')) autosave();
+  if (document.hidden && canSaveHere()) autosave(true);
 });
 
 function currentSave(): SaveData {
@@ -3342,6 +3421,7 @@ function freshTurn(): void {
   }
   wasAwaiting = battle.awaiting;
 }
+let askedOut = -9;
 function handleBattleKey(k: string): void {
   freshTurn();
   if (k === 'auto') {
@@ -3369,6 +3449,18 @@ function handleBattleKey(k: string): void {
   }
   if (!battle.awaiting || battle.runner || !battle.active) return;
   const actor = battle.active;
+
+  // A rehearsal is only a rehearsal, and can be put down.
+  if (rehearsing && menu === 'command' && k === 'cancel') {
+    if (t - askedOut < 4) {
+      endRehearsal();
+      go('codex');
+    } else {
+      askedOut = t;
+      toast(isTouch() ? 'X again to put the rehearsal down.' : 'Esc again to put the rehearsal down.');
+    }
+    return;
+  }
 
   if (menu === 'partner') {
     const mates = partners();
@@ -4380,7 +4472,7 @@ function render(): void {
     walk.draw(screen, t);
     litStage.end();
     if (litStage.used) {
-      lit.walk({ t, wind: weather.gusting, rain: weather.rain });
+      lit.walk({ t, wind: weather.gusting, rain: weather.rain, storm: weather.storm, quiet: walk.hushed || walk.running, talk: walk.busy });
       litField = 47;
     }
   }
@@ -4938,7 +5030,7 @@ function hudState(): HudState {
       { label: 'Burn it', ok: !burnt },
       { label: 'Back', ok: true },
     ];
-    hint = sel === 0 ? 'Say it to whoever it belongs to, or whoever loved them: they can go.' : sel === 1 ? 'Hits harder and lights further for three turns. Something comes to see.' : 'Back.';
+    hint = sel === 0 ? 'Say it to whoever it belongs to, or whoever loved them: they can go.' : sel === 1 ? 'Hits harder and lights further, this turn and the next two. Something comes to see.' : 'Back.';
   } else if (menu === 'lantern') {
     const oil = battle.items.find((st) => st.item.id === 'oil')?.count ?? 0;
     rows = [
@@ -4984,6 +5076,8 @@ function drawResults(win: boolean): void {
   const bell = battle.encounter === 'bell';
   // What came up at sea is a fight of the road's kind, fought from the boat.
   const afloat = battle.encounter === 'road' && !!roadSetup.company;
+  // On the islands and after them (walked as the bell towns are), and after anyone with a name of their own, it is the place that is quiet.
+  const afterFlood = (bell && storyFlags.has('ch15')) || (battle.encounter === 'boss' && !court);
   if (win) {
     const road = battle.encounter === 'road';
     if (battle.endedByName && battle.givenBack.length) {
@@ -4991,14 +5085,14 @@ function drawResults(win: boolean): void {
       const names = battle.givenBack.slice(-3).join(', ').toUpperCase();
       screen.tracked(30, 16, names.length > 48 ? names.slice(0, 48) : names, INK.gold, 1);
       screen.text(30, 19, 'They remembered, and went.', INK.ink);
-    } else screen.tracked(30, 16, road ? (afloat ? 'THE WATER CLOSES' : 'THE ROAD GOES ON') : old ? 'STILL AGAIN' : court || downs || salt || glass || quire || bell || below() ? 'THE LANTERN STILL LIT' : 'THE STREET STAYS LIT', INK.gold, 1);
+    } else screen.tracked(30, 16, afterFlood ? 'THE LANTERN STILL LIT' : road ? (afloat ? 'THE WATER CLOSES' : 'THE ROAD GOES ON') : old ? 'STILL AGAIN' : court || downs || salt || glass || quire || bell || below() ? 'THE LANTERN STILL LIT' : 'THE STREET STAYS LIT', INK.gold, 1);
     if (!battle.endedByName)
       screen.text(
         30,
         19,
         road && afloat
           ? 'Pell takes up the pole again.'
-          : road || old
+          : road || old || afterFlood
           ? `${placeSaid(battle.place)} is quiet again.`
           : downs
             ? 'The ash settles on the Downs.'
@@ -5058,6 +5152,8 @@ function drawResults(win: boolean): void {
                 ? 'Glass goes back to sand in the grass, and the tree it came off goes on asking.'
               : quire
                 ? 'Ink goes back to ink, and the page it stood up from is a little whiter.'
+              : afterFlood
+                ? 'What stood there goes down the way it came up.'
               : bell
                 ? 'Somewhere a bell rings a name it has rung every day for years. It does not notice the gap.'
           : battle.encounter === 'road'
@@ -5102,7 +5198,7 @@ function drawResults(win: boolean): void {
 
   // A chapter's fight has nowhere to go but up again; an Old Place and the road can be left.
   const onRoad = old || battle.encounter === 'road' || (battle.encounter === 'boss' && bossSetup.back === 'road');
-  const options = win ? ['CONTINUE', 'CODEX'] : rehearsing ? ['RETRY', 'BACK TO THE CODEX'] : onRoad ? ['RETRY', afloat ? 'BACK TO THE BOAT' : 'BACK TO THE ROAD'] : fromWalk() ? ['STAND AGAIN'] : ['RETRY', below() ? 'BACK TO THE LAMP' : 'MAP'];
+  const options = win ? ['CONTINUE', 'CODEX'] : rehearsing ? ['RETRY', 'BACK TO THE CODEX'] : onRoad ? ['RETRY', afloat ? 'BACK TO THE BOAT' : 'BACK TO THE ROAD'] : fromWalk() ? ['STAND AGAIN', battle.encounter === 'boss' && bossSetup.id === 'firstname' ? 'LET IT SLEEP' : 'TITLE'] : ['RETRY', below() ? 'BACK TO THE LAMP' : 'MAP'];
   options.forEach((label, i) => {
     const y = 46 + i * 2;
     const active = i === optSel;
@@ -5113,7 +5209,7 @@ function drawResults(win: boolean): void {
     }
     screen.text(31, y, label, active ? INK.paper : INK.slate);
   });
-  hints(screen, 56, 48, win ? 'Z  choose     X  go on' : rehearsing ? 'Z  choose     X  the codex     R  retry' : onRoad ? (afloat ? 'Z  choose     X  the boat' : 'Z  choose     X  the road') : fromWalk() ? 'Z  stand again' : 'Z  choose     X  map     R  retry', INK.dust);
+  hints(screen, 56, 48, win ? 'Z  choose     X  go on' : rehearsing ? 'Z  choose     X  the codex     R  retry' : onRoad ? (afloat ? 'Z  choose     X  the boat' : 'Z  choose     X  the road') : fromWalk() ? 'Z  choose     X  stand again' : 'Z  choose     X  map     R  retry', INK.dust);
 }
 
 // ------------------------------------------------------------------ Act I: the map and the story pages
@@ -5160,7 +5256,7 @@ function commitWin(): void {
     for (const u of [...battle.party, ...battle.reserve]) inv.mana[u.def.id as Hero] = u.mp;
   }
   // Only whoever stood in the light during the fight learns from it.
-  growth = rehearsing || battle.asking ? [] : award(inv.levels, battle.foes.map((f) => f.def.id), [...battle.fought] as Hero[], COMPANY.filter((h) => battle.party.concat(battle.reserve).some((u) => u.def.id === h)), (battle.released ? 1.25 : 1) * (battle.old ? 2 : 1) * (battle.encounter === 'road' ? roadSetup.pay ?? 1 : 1), battle.foeLevel);
+  growth = rehearsing || battle.asking ? [] : award(inv.levels, battle.foes.filter((f) => !f.drawn).map((f) => f.def.id), [...battle.fought] as Hero[], COMPANY.filter((h) => battle.party.concat(battle.reserve).some((u) => u.def.id === h)), (battle.released ? 1.25 : 1) * (battle.old ? 2 : 1) * (battle.encounter === 'road' ? roadSetup.pay ?? 1 : 1), battle.foeLevel);
   if (growth.some((g) => g.to > g.from)) audio.sfx('level');
   // A street saved, a boss ended: the Lantern burns stronger for it.
   if (!rehearsing) {
@@ -5519,7 +5615,11 @@ function drawShop(): void {
     });
     const spare = inv.pack.map((id) => gear(id)?.name).filter(Boolean);
     screen.text(109, 27, 'IN THE PACK', INK.gold);
-    screen.paragraph(109, 29, 46, spare.length ? spare.join(', ') : 'nothing spare', INK.slate, 8);
+    // (More than the page has room for: the newest are named, and the rest counted.)
+    let named = spare;
+    const list = (): string => (named.length < spare.length ? `${named.join(', ')}, and ${spare.length - named.length} more` : named.join(', '));
+    while (named.length > 1 && screen.wrap(list(), 46).length > 8) named = named.slice(1);
+    screen.paragraph(109, 29, 46, spare.length ? list() : 'nothing spare', INK.slate, 8);
     return;
   }
   const g = gear(shopPick ? shopPick.id : row?.id ?? null);
@@ -5810,9 +5910,9 @@ function drawPlate(): void {
     return;
   }
   if (plate === 'court') {
-    hints(screen, 18, 42, 'Z  FACE THE BELLS     X  MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
+    hints(screen, 18, 42, 'Z  FACE THE BELLS     X  MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust, 0, true);
   } else if (plate === 'district') {
-    hints(screen, 18, 42, 'Z  ENTER THE STREET     X  MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
+    hints(screen, 18, 42, 'Z  ENTER THE STREET     X  MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust, 0, true);
   } else if (plate === 'release' || plate === 'hold' || plate === 'bloom') {
     hints(screen, 18, 42, 'Z  THE END', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   } else if (plate === 'credits') {
@@ -6474,11 +6574,13 @@ function drawCodexPlates(): void {
 let last = performance.now();
 function frame(now: number): void {
   const raw = (now - last) / 1000;
-  const dt = Number.isFinite(raw) ? Math.max(0, Math.min(0.05, raw)) : 0;
+  // A slow machine is shown fewer pictures of the same world, not a slower world: a long frame is lived through in short steps.
+  const long = Number.isFinite(raw) ? Math.max(0, Math.min(0.25, raw)) : 0;
+  const steps = Math.max(1, Math.ceil(long / 0.05 - 0.001));
   last = now;
   // Asked for first: if anything below ever throws, a frame is lost and not the game.
   requestAnimationFrame(frame);
-  update(dt);
+  for (let i = 0; i < steps; i++) update(long / steps);
   listen(scene);
   listenAhead();
   breatheAir(scene);
@@ -6495,7 +6597,18 @@ function frame(now: number): void {
   clearHits();
   render();
   handsFrame();
+  // (Said for as long as it is so.)
+  if (still && toastEl.textContent !== HELD()) toast(HELD());
+  if (still) toastEl.classList.add('show');
+  // In a page inside a page (the chat it is shown in), the keys go to whichever was clicked last: said, or they seem dead.
+  if (document.hasFocus() || isTouch()) {
+    if (away && toastEl.textContent === ELSEWHERE) toastEl.classList.remove('show');
+    away = 0;
+  } else if (window.top !== window && !away) away = now;
+  else if (away && now - away > 1500 && !still && !toastEl.classList.contains('show')) toast(ELSEWHERE);
 }
+let away = 0;
+const ELSEWHERE = 'Click the game, and the keys will reach it.';
 requestAnimationFrame(frame);
 
 {
@@ -6512,9 +6625,12 @@ const debugHook =
   location.hostname === '127.0.0.1' ||
   new URLSearchParams(location.search).has('debug');
 if (debugHook) {
+  let wildMesh: Mesh | null = null;
   (window as unknown as { __aether: unknown }).__aether = {
     busts,
     lit,
+    /** The small animals (src/wild): send for one, see who is out, or have nobody come unasked. */
+    wild: { all: wild, over: overhead, send: (kind: WildKind, way?: Way) => wild.send(kind, way), out: () => wild.out.map((q) => ({ way: q.way, shows: q.shows, ...q.body, at: [...q.body.at] })), quiet: (on: boolean) => (wild.still = overhead.still = on), mesh: () => (wildMesh ??= new Mesh()) },
     startBattle: () => {
       newBattle();
       applyScene('battle');

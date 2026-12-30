@@ -137,6 +137,22 @@ The whole game was filmed by riding along with its own tests (`shots/filmtest.py
 - **A key pressed in the very frame a turn begins** was lost. It counts.
 - Taken away by the phone and given back, the picture did not come back in a fight. It does.
 
+### The deep check (29 December 2026)
+Eleven readers and players went over the released game: all of `src` again, every word, 2,322 fights by random and by plain play, and about
+twenty hours of random play by keys, mouse and finger. What was mended:
+- **F held the whole game still and nothing said so** (three people found it apart): she could not walk and nobody spoke. It says so now, any key
+  or touch ends it, and it cannot be done where nothing is going on. With E, Tab and the first face being built in the middle of the first talk
+  (mended the day before), these were the four ways the first conversation could freeze.
+- **The map of Vell could stop dead** after a long sitting: the picture on the page was thrown out to make room for another.
+- A slow click on somebody, or E a few steps too soon, talked to nobody. On a phone a touch on the page did nothing outside a fight.
+- An old tab, put away, wrote over a newer save. TITLE dropped a chapter without a word. Under Vell was not kept when a phone closed the page.
+- The First Name could not be left once woken; every chapter's lost fight has a way out to the title now.
+- One key too many as a landing talk ended took her off seven of the islands again.
+- Burning names multiplied what a fight teaches. A name given back in a lost fight stayed given.
+- Bloom's held hymn answers a key after ten seconds. A slow machine shows fewer pictures of the same world, not a slower world.
+- Echoes and recordings are handed over in small pieces; the music stops when the page is put away; the one-file game finds its sounds wherever it is opened from.
+Left: switching everyone in and out in one turn teaches them all, at no cost.
+
 ## Found and left
 
 These change how the game plays or looks, or are bigger than a fix. Each wants a decision.
@@ -151,7 +167,6 @@ These change how the game plays or looks, or are bigger than a fix. Each wants a
 
 **Pictures**
 - On a machine with no WebGL 2 there is no picture at all now, only the words, and the game says so.
-- Still without a face of their own beside the page: Nan Tolly, Hesper Vane, Ysolde, Vespera unveiled.
 
 **Text**
 - "It mends 18" on a bestiary page is the move's power, not what it gives back. (Its two neighbours here, a magic move

@@ -33,7 +33,7 @@ export const HAZARD_LABEL: Record<Hazard, string> = {
 export const HAZARD_LEAD: Record<Hazard, string> = {
   tide: 'The water is coming up the steps. Every third round it surges: whoever is not guarding is slowed.',
   kiln: 'Heat off the kiln. Ember burns hotter, frost thins, and sparks catch on whoever stands too long.',
-  glass: 'Broken glass underfoot. Blows land harder, and every fall cuts.',
+  glass: 'Broken glass underfoot. Every blow lands harder on it.',
   fog: "Fog. The lantern's light does not reach as far.",
   storm: 'A storm overhead. Now and then the sky strikes the field, foe or friend.',
   rain: 'Rain on the lantern. It burns faster, and ember is weaker in the wet.',
@@ -147,7 +147,7 @@ const GIFT_DOES: Record<Goal, Record<Gift, string>> = {
   },
   shield: {
     light: 'turns the lantern up',
-    guard: 'makes whoever guards draw every blow',
+    guard: 'makes whoever guards draw most blows',
     mend: 'mends a little each turn',
     fire: 'burns whoever strikes',
     word: 'clears silence',

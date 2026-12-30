@@ -1,5 +1,5 @@
 
-import { hints, row } from './hands';
+import { answer, hints, row } from './hands';
 import { litStage } from './lit/stage';
 import { early } from './lit/early';
 import { KIN, kinRows, kinSize } from './kin';
@@ -453,7 +453,7 @@ function titleCard(s: Screen, t: number, menu?: TitleMenu): void {
     menu.options.forEach((o, i) => {
       const on = i === menu.sel;
       const label = on ? `>  ${o}  <` : o;
-      if (menu.choose) row(58, y0 + i * 2 - 0.6, 102, y0 + i * 2 + 1.4, on, () => menu.choose!(i));
+      if (menu.choose) answer(58, y0 + i * 2 - 0.6, 102, y0 + i * 2 + 1.4, on, () => menu.choose!(i));
       s.center(label, y0 + i * 2, on ? (Math.sin(t * 2.2) > -0.4 ? INK.bone : INK.gold) : INK.dust);
     });
   }

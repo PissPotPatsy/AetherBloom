@@ -57,9 +57,10 @@ self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
 async function page(req) {
   const kept = await caches.match(PAGE);
-  const fresh = fetch(req, { cache: 'no-cache' }).then(async (res) => [res, res.ok && newer(await res.clone().text())]);
-  // Whichever is first: the page as it stands now, no network at all, or patience running out.
   const own = [kept, false];
+  // (A server having a bad minute is no better than no network.)
+  const fresh = fetch(req, { cache: 'no-cache' }).then(async (res) => (kept && !res.ok ? own : [res, res.ok && newer(await res.clone().text())]));
+  // Whichever is first: the page as it stands now, no network at all, or patience running out.
   const out = new Promise((done) => setTimeout(() => done(own), PATIENCE));
   const [shown, isNewer] = await (kept ? Promise.race([fresh.catch(() => own), out]) : fresh);
   ahead = isNewer;

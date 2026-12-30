@@ -422,7 +422,7 @@ export class Journey {
     const w = WATERS[id];
     if (!w.find || this.finds.has(id) || (this.wins[id] ?? 0) < FIND_AFTER) return;
     // An outer water, fought in long enough, shows what it has: somebody's side of it, and the thing itself.
-    const lines = [...w.find.lines, ['', w.find.lootLine] as [string, string]];
+    const lines = [...w.find.lines, ['', w.find.finder && !this.isAboard(w.find.finder[0]) ? w.find.finder[1] : w.find.lootLine] as [string, string]];
     this.lines = lines.map(([who, text]) => ({ who, text }));
     this.lineAt = 0;
     this.mode = 'memory';
@@ -494,6 +494,8 @@ export class Journey {
   traces: Array<[number, number, boolean]> = [];
   /** What looking around here turns up, asked of main.ts as the company stops (a trace, found or remembered). */
   onLook: ((x: number, y: number) => string) | null = null;
+  /** Whether one of the company is aboard. Set by main.ts. */
+  isAboard: (key: string) => boolean = () => true;
   private lookNote = '';
   /** Relighting Vell: its forty-one streets on the sea, and how many of each street's three lamps are lit. Set by main.ts. */
   streets: Array<[number, number, number]> = [];
@@ -626,6 +628,8 @@ export class Journey {
     }
     this.x = nx;
     this.y = ny;
+    // (Sailed over is seen.)
+    if (to.landmark) this.seen.add(to.landmark);
     this.steps += 1;
     weather.climate(this.air(to));
     this.note = this.storm(to) || (to.terrain === 'shallows' ? `${to.name}, a long way under the keel. Z  dive.` : this.deep && to.terrain === 'sea' ? 'Open water, and the Quiet can go down through it. Z  dive.' : '');
@@ -835,6 +839,7 @@ export class Journey {
     }
     if (this.mode === 'look') {
       if (k === 'confirm' || k === 'cancel') this.mode = 'map';
+      if (k === 'confirm' && this.overDeep) return { kind: 'dive' };
       // At sea: the lantern held out over the side, on purpose, for whatever will come to it.
       const w = this.awake ? waterAt(this.x, this.y) : null;
       if (k === 'down' && w) {
@@ -850,7 +855,7 @@ export class Journey {
     // Tamsin Quill's boat is moored at the Reedways: Z there is a visit to her, not a look round.
     if (k === 'confirm' && this.atTamsin()) return { kind: 'shop', keeper: 'tamsin' };
     // Aboard the Quiet, over the shallows, Z goes down the rope.
-    if (k === 'confirm' && this.quiet && (this.cell.terrain === 'shallows' || (this.deep && this.cell.terrain === 'sea'))) return { kind: 'dive' };
+    if (k === 'confirm' && this.quiet && (this.cell.terrain === 'shallows' || (this.deep && this.cell.terrain === 'sea' && !this.overDeep))) return { kind: 'dive' };
     if (k === 'confirm') {
       this.mode = 'look';
       this.lookNote = this.onLook?.(this.x, this.y) ?? '';
@@ -1058,12 +1063,12 @@ export class Journey {
     const hero = ['SERA', 'BRYN', 'LINNET', 'ODALYS', 'ILM', 'PELL'].includes(line.who);
     if (line.who) s.sweep(5, 47, line.who, this.printing ? this.telling.name(line.who.length) : line.who.length, hero ? INK.brass : INK.plum, INK.dust);
     // (A question is its last line, with a key for each answer: those are what can be clicked, once it has been asked.)
-    if (/(^|   )Z {2}/.test(line.text) && !onTouch()) {
+    if (/(^|   )Z {2}/.test(line.text)) {
       const asked = line.text.replace(/ {4,}(?=[ZX] {2})/g, '        ');
       if (this.printing) {
         this.print(s, 5, 48, 148, said(asked), INK.ink, 5);
         anywhere();
-      } else hints(s, 5, 48, asked, INK.ink, 148);
+      } else hints(s, 5, 48, asked, INK.ink, 148, true);
       return;
     }
     anywhere();
@@ -1080,18 +1085,22 @@ export class Journey {
     });
   }
 
+  /** Open water the Quiet can go down through, with something in it that would come to a lantern: looked at first, and then either. */
+  private get overDeep(): boolean {
+    return this.quiet && this.deep && this.awake && this.cell.terrain === 'sea';
+  }
+
   /** The view from here: the cell's own vista, going back into the distance. */
   private drawView(s: Screen, t: number): void {
     const c = this.cell;
     const v = { cell: c, light: this.light, outside: this.air(c), act: world.act };
-    if (!litView(s, v, t, this.mode === 'look', this.mode === 'memory')) {
+    const here: HeroKey[] = ['sera', ...roadCompany.filter((k) => k !== 'sera')];
+    if (!litView(s, v, t, this.mode === 'look' ? here : [], this.mode === 'memory')) {
       drawVista(s, v, t);
       drawFooting(s, v, t);
       weather.drawFogBack(s, 16, 38);
       if (this.mode === 'look') {
-        drawHero(s, 'sera', 104, 17, t, 'idle');
-        drawHero(s, 'bryn', 122, 18, t + 0.3, 'idle');
-        drawHero(s, 'linnet', 140, 19, t + 0.6, 'idle');
+        here.slice(0, 3).forEach((k, i) => drawHero(s, k, 104 + i * 18, 17 + i, t + i * 0.3, 'idle'));
       }
       weather.drawFront(s, 3, 38, [33, 37], false);
     }
@@ -1119,10 +1128,10 @@ export class Journey {
       if (!this.printing) s.text(140, 56, Math.sin(t * 5) > 0 ? said('Z  ...') : '', INK.lilac);
       anywhere();
     } else {
-      const used = s.paragraph(4, 42, 150, (c.landmark === 'clock' && !this.quiet && this.beaten.has('hourkeeper') ? undefined : SIGHTS[c.landmark ?? '']) ?? `${c.name}. The party stops, and looks.`, INK.bone, 5);
+      const used = s.paragraph(4, 42, 150, ((c.landmark === 'clock' && !this.quiet && this.beaten.has('hourkeeper')) || (this.quiet && (c.terrain === 'sea' || c.landmark === 'watchtower')) ? undefined : SIGHTS[c.landmark ?? '']) ?? `${c.name}. The party stops, and looks.`, INK.bone, 5);
       if (this.lookNote) s.paragraph(4, 43 + used, 150, this.lookNote, INK.gold, 54 - 43 - used);
       anywhere();
-      hints(s, 4, 56, this.quiet ? `Z  back to the boat${this.awake ? '        DOWN  hold the lantern out over the side' : ''}` : 'Z  back to the road', INK.lilac);
+      hints(s, 4, 56, this.overDeep ? 'Z  go down        DOWN  hold the lantern out over the side        X  back to the boat' : this.quiet ? `Z  back to the boat${this.awake ? '        DOWN  hold the lantern out over the side' : ''}` : 'Z  back to the road', INK.lilac, 0, true);
     }
   }
 }

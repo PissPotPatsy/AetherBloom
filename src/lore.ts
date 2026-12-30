@@ -60,7 +60,7 @@ export const LORE: Record<string, Lore> = {
     what: 'A cantor of the Choir who is gone, leaving the veil and the mouth. Nine rows of veil fall from it and are replaced. It guards the Drowned Court with two Hollow Sentries and swings a censer of grey smoke.',
     why: 'The Choir sang so long that their voices stopped needing singers. The Warden is a mouth, not a speaker, which is why silence cannot touch it: there is no one in there to be made quiet.',
     attacks: [
-      a('Hush', 'SILENCE 2T · ONE', 'Once a fight, at whoever has the most to cast. The censer rises first.'),
+      a('Hush', 'SILENCE 2T · ONE', 'Once a fight, at anyone who has something to cast. The censer rises first.'),
       a('Keen', 'HASTE 3T · ITS SIDE', 'Once a fight: a high note that quickens everything on its side.'),
       a('Lament', 'UMBRAL 9 · ONE', 'A grief sung at one of you. The veil goes still first.'),
       a('Strike', 'PHYS · ONE', 'The censer, swung.'),
@@ -70,7 +70,7 @@ export const LORE: Record<string, Lore> = {
     what: 'A Choir Warden Vespera keeps for gardens. Where the censer was it holds a pair of long shears ground out of orchard glass, and it walks the rows behind her cutting back whatever she has been refused.',
     why: 'Vespera does not ask twice. When a grove will not let her unmake it, she leaves the Pruner to do what gardeners do to a tree that has grown wrong: take off the new growth, a little at a time, until it is ready to be asked again.',
     attacks: [
-      a('Hush', 'SILENCE 2T · ONE', 'Once a fight, at whoever has the most to cast. The veil lifts first.'),
+      a('Hush', 'SILENCE 2T · ONE', 'Once a fight, at anyone who has something to cast. The veil lifts first.'),
       a('Cuts Back', 'PHYS 14, SLOW 2T · ONE', 'At whoever is warded, hastened or mending first. The shears open wide before it.'),
       a('Lament', 'UMBRAL 9 · ONE', 'A grief sung at one of you. The veil goes still first.'),
       a('Strike', 'PHYS · ONE', 'The shears, closed, swung like a club.'),
@@ -160,7 +160,7 @@ export const LORE: Record<string, Lore> = {
   // ---------------------------------------------------------------- the Ember Downs
   nameburnt: {
     what: 'Cinder’s people, charcoal-dark, cracked like burnt wood, faceless and gentle. They burned their own names into ash so that nothing could unsing them, and they fight to keep them.',
-    why: 'Ash cannot be unwritten because it can no longer change. That made the Ashbinders safe from the Reading, and it also burned the faces off them. They are still people, and some can be talked down.',
+    why: 'Ash cannot be unwritten because it can no longer change. That made them safe from the Reading, and it also burned the faces off them. They are still people, and some can be talked down.',
   },
   ashhound: {
     what: 'Dogs made of cinder that follow the wind across the Downs and leave burning pawprints in the heather.',
@@ -715,7 +715,7 @@ export function bestiaryEntry(id: string): Entry {
   const ruin = k0 && !k0.regions.length ? Object.values(OLD_PLACES).find((o) => o.fights.some((f) => f.foes.includes(id))) : undefined;
   const met = ruin?.level ?? wet ?? (k0 ? Math.min(...k0.regions.map((r) => REGION_LEVEL[r] ?? Infinity)) : Infinity);
   const level = Number.isFinite(met) ? met : foeLevel(id);
-  const st = (wet !== undefined ? foeInWater(id, wet) : KIN[id] ? foeAt(id, level) : BOSSES[id] ? bossAt(id) : FOES[id]).stats;
+  const st = (wet !== undefined ? foeInWater(id, wet) : KIN[id] ? foeAt(id, level) : BOSSES[id] ? bossAt(id, id, true) : FOES[id]).stats;
   const base = { id, level, hp: st.hp, def: st.def, res: st.res, spd: st.spd, what: lore?.what ?? '', why: lore?.why ?? '', armour: `${lore?.armour ?? ''}${hushLine(id)}` };
   const k = KIN[id];
   if (k) {

@@ -7,6 +7,7 @@
 //
 // Weight comes from what is low, what is slow, and the quiet round it. Nothing here is only loud.
 
+import { atOnce } from './breath';
 import { MORE, type MoreMoments } from './moments';
 import type { Kit } from './moments/kit';
 import type { Desk, TakeOpts } from './desk';
@@ -210,29 +211,35 @@ export class Foley {
 
   /** The sheets come in as one long take each: cut them up as soon as they are here. */
   unpack(): void {
-    const { ctx, takes } = this.desk;
+    const { takes } = this.desk;
     for (const [sheet, table] of Object.entries(SHEETS)) {
       const whole = takes.get(sheet)?.[0];
       if (!whole) continue;
       takes.delete(sheet);
-      for (const [key, marks] of Object.entries(table)) {
-        takes.set(
-          key,
-          marks.map(([at, len]) => {
-            const from = Math.round(at * whole.sampleRate);
-            const n = Math.max(1, Math.min(whole.length - from, Math.round(len * whole.sampleRate)));
-            const b = ctx.createBuffer(1, n, whole.sampleRate);
-            b.copyToChannel(whole.getChannelData(0).subarray(from, from + n), 0);
-            // (Cut out of the middle of a file: a thousandth of a second to come in, and a little more to go, so no edge is heard.)
-            const d = b.getChannelData(0);
-            const on = Math.min(n >> 2, Math.round(whole.sampleRate * 0.001));
-            const off = Math.min(n >> 2, Math.round(whole.sampleRate * 0.004));
-            for (let i = 0; i < on; i++) d[i] *= i / on;
-            for (let i = 0; i < off; i++) d[n - 1 - i] *= i / off;
-            return b;
-          }),
-        );
-      }
+      atOnce(this.cut(whole, table));
+    }
+  }
+  /** One sheet, cut up: a thing at a time, for whoever would rather not wait for all of it. */
+  *cut(whole: AudioBuffer, table: Record<string, Array<[number, number]>>): Generator<void, void, void> {
+    const { ctx, takes } = this.desk;
+    for (const [key, marks] of Object.entries(table)) {
+      takes.set(
+        key,
+        marks.map(([at, len]) => {
+          const from = Math.round(at * whole.sampleRate);
+          const n = Math.max(1, Math.min(whole.length - from, Math.round(len * whole.sampleRate)));
+          const b = ctx.createBuffer(1, n, whole.sampleRate);
+          b.copyToChannel(whole.getChannelData(0).subarray(from, from + n), 0);
+          // (Cut out of the middle of a file: a thousandth of a second to come in, and a little more to go, so no edge is heard.)
+          const d = b.getChannelData(0);
+          const on = Math.min(n >> 2, Math.round(whole.sampleRate * 0.001));
+          const off = Math.min(n >> 2, Math.round(whole.sampleRate * 0.004));
+          for (let i = 0; i < on; i++) d[i] *= i / on;
+          for (let i = 0; i < off; i++) d[n - 1 - i] *= i / off;
+          return b;
+        }),
+      );
+      yield;
     }
   }
 
@@ -582,17 +589,23 @@ export class Foley {
     };
     // The waver: a slow, uneven shape, 7 s of it, that leans on how loud the flame is. When the oil is low it is given
     // room to lean until the flame is all but out, and that is the guttering.
-    const rate = 3000;
+    // (8000 a second is far more than it needs, and the least that every browser will take. It is worked out at every sixteenth, and drawn straight between.)
+    const rate = 8000;
     const shape = ctx.createBuffer(1, rate * 7, rate);
     const d = shape.getChannelData(0);
     const P = [2, 5, 9, 17, 31, 52, 71].map((k) => [k, R() * 6.283] as const);
-    for (let i = 0; i < d.length; i++) {
+    const leaning = (i: number): number => {
       const u = (i / d.length) * 6.28318;
       let v = 0;
       for (const [k, p] of P) v += Math.sin(u * k + p) / (1 + k * 0.03);
       // Mostly a little; now and then a long lean away.
       const s = v / 4.2;
-      d[i] = s < 0 ? -Math.min(1, s * s * 1.9) : s * 0.25;
+      return s < 0 ? -Math.min(1, s * s * 1.9) : s * 0.25;
+    };
+    for (let i = 0, a = leaning(0); i < d.length; i += 16) {
+      const b = leaning(i + 16);
+      for (let j = 0; j < 16; j++) d[i + j] = a + ((b - a) * j) / 16;
+      a = b;
     }
     // A tick of warm brass, four in seven seconds, none on a beat.
     const ticks = ctx.createBuffer(1, 8000 * 11, 8000);

@@ -1,4 +1,4 @@
-import { Spot as Pointed, anywhere, halts, hints, hit, pointed, route, row } from './hands';
+import { Spot as Pointed, answer, anywhere, halts, hints, hit, pointed, route } from './hands';
 import { UNDER_PACKS, packSize } from './waters';
 import { COLS, INK, Screen, scriptOf } from './render';
 import { audio } from './audio';
@@ -1249,7 +1249,7 @@ export class Explore {
         line.options.forEach((o, i) => {
           const x = 5 + i * per;
           const on = i === this.choiceSel;
-          row(x - 2, 54.5, x + per - 3, 58, on, () => (this.choiceSel = i));
+          answer(x - 2, 54.5, x + per - 3, 58, on, () => (this.choiceSel = i));
           if (on) s.set(x - 2, 56, Math.sin(t * 7) > -0.4 ? '>' : ' ', INK.gold);
           s.text(x, 56, o, on ? INK.ink : INK.dust);
         });
@@ -1258,7 +1258,7 @@ export class Explore {
     }
     const near = this.target();
     halts.under = () => (this.goal = null);
-    if (!this.queue.length && !this.battle && !this.leaving) hit(0, 3, COLS, 46, undefined, (c) => this.aim(c), { hold: (c) => this.aim(c), plain: (c) => !this.tileAt(c)?.act });
+    if (!this.queue.length && !this.battle && !this.leaving) hit(0, 3, COLS, 46, undefined, (c) => this.aim(c), { hold: (c) => this.aim(c), plain: (c) => !this.tileAt(c)?.act, touch: true });
     // Whatever the pointer is on is named, near or not: a click goes to it.
     const at = this.tileAt(pointed());
     const far = at?.act && !(near && near.x === at.x && near.y === at.y) ? { ch: this.grid[at.y][at.x] } : null;
