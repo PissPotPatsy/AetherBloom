@@ -2966,6 +2966,10 @@ export class Walk {
       course.set(c.x + this.camAt - 7);
       return;
     }
+    this.goTo(n);
+  }
+  /** Up to someone or something, and then what Z does with them. */
+  private goTo(n: NonNullable<ReturnType<Walk['nearest']>>): void {
     const at = n.x + (n.spot ? 0 : 6);
     const side = this.x + 7 <= at ? 1 : -1;
     const then = (): void => {
@@ -3270,6 +3274,11 @@ export class Walk {
     if (k === 'confirm') {
       const n = this.nearest();
       if (n) this.talk(n.id);
+      else if (!this.running) {
+        // Asked for a few steps too soon, with them in plain sight: she goes over, rather than nothing happening.
+        const far = this.nearest(this.x + 7, 26);
+        if (far) this.goTo(far);
+      }
     }
   }
 
@@ -3411,7 +3420,8 @@ export class Walk {
     // Walking.
     const st = STREETS[this.street];
     const free = !this.queue.length && !this.fight && this.fadeDir === 0 && !this.fallen && (this.street !== 'court' || this.courtStage === 0);
-    if (!free) course.stop();
+    // (Her own feet come first: a direction held is a change of mind, on a pad as on the keys.)
+    if (!free || held.left || held.right) course.stop();
     const dir = free ? (held.left || held.right ? (held.left ? -1 : 0) + (held.right ? 1 : 0) : course.steer(this.x, dt * (this.running ? SPEED * 1.15 : SPEED))) : 0;
     this.moving = dir !== 0;
     if (dir !== 0) {
