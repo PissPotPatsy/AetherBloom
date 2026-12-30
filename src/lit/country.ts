@@ -261,6 +261,27 @@ export function countryCell(x: number, y: number, act: number, up = 0): [number,
   const [px, py] = countryAt(x, y, act, up);
   return [max(0, min(COLS - 1, floor(px / 6))), max(3, min(ROWS - 1, floor(py / 9)))];
 }
+const PRINTED = new Map<number, Float32Array>();
+/** The other way about: the cell of the country that is printed nearest a place on the page (in its cells), if one is. */
+export function countryUnder(at: { x: number; y: number }, act: number): [number, number] | null {
+  const k = act >= 3 ? 3 : 1;
+  let all = PRINTED.get(k);
+  if (!all) {
+    all = new Float32Array(WORLD_W * WORLD_H * 2);
+    for (let i = 0; i < WORLD_W * WORLD_H; i++) all.set(countryAt(i % WORLD_W, floor(i / WORLD_W), k), i * 2);
+    PRINTED.set(k, all);
+  }
+  let best = -1;
+  let near = 1;
+  for (let i = 0; i < WORLD_W * WORLD_H; i++) {
+    const d = ((at.x * 6 - all[i * 2]) / 14) ** 2 + ((at.y * 9 - all[i * 2 + 1]) / 14) ** 2;
+    if (d < near) {
+      near = d;
+      best = i;
+    }
+  }
+  return best < 0 ? null : [best % WORLD_W, floor(best / WORLD_W)];
+}
 
 // ---------------------------------------------------------------- the chisel
 
@@ -1180,6 +1201,8 @@ export interface CountryIn {
   flood?: number;
   /** Moves the whole table along the page (px). */
   offset?: number;
+  /** Somebody is talking over it. */
+  heads?: boolean;
 }
 
 export function countryModel(f: CountryIn): Model {
@@ -1202,6 +1225,7 @@ export function countryModel(f: CountryIn): Model {
     wind: f.wind,
     rain: 0.9 * s,
     cloud: 0.25 + 0.5 * s,
+    heads: f.heads,
   };
 }
 

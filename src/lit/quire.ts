@@ -6,6 +6,7 @@ import { Shelf } from './shelf';
 import { CAM, MAT, Mesh, P3, PointLight, RGB, metre, toPage } from './gl';
 import { C, Fig, mixc, mul } from './body';
 import { GROUND } from './ground';
+import { written } from './letters';
 import { sheet } from './cast3';
 import { hull, quay } from './fronts';
 import type { Land } from './land';
@@ -595,18 +596,9 @@ function canal(s: Yard, cells: number): Live {
       g.rod([[-0.9, 0.4, 0], [-0.98, 2.3, 0.1]], 0.022, { c: mul(C.brass, 0.9), mat: MAT.wood });
       g.rod([[0.95, 0.5, 0.15], [1.2, 0.25, 0.5], [1.45, 0.4, 0.62]], 0.014, { c: C.brass, mat: MAT.cloth });
     }
-    word('REGISTRY', at(306), 3.2, -1.94, 0.33, 19, mul(C.gold, night ? 1.3 : 1.7), letter);
+    written('registry', 'REGISTRY', at(306), 3.2, -1.94, 0.33);
   };
 }
-/** A word cut into something, letter by letter. */
-function word(w: string, x: number, y: number, z: number, gap: number, size: number, c: RGB, letter: Parameters<Live>[0]['letter']): void {
-  if (abs(x - CAM.x) > 9) return;
-  for (let i = 0; i < w.length; i++) {
-    const p = toPage([x + (i - (w.length - 1) / 2) * gap, y, z]);
-    letter(p[0], p[1], size, w[i], c, 0, 1);
-  }
-}
-
 // ---------------------------------------------------------------- the bell towns
 
 interface Hung { x: number; y: number; z: number; r: number; seed: number }

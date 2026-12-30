@@ -61,6 +61,8 @@ export interface Unit {
 export interface LogLine {
   text: string;
   tone: Tone;
+  /** It has quotation marks in it and nobody is speaking (main.ts, hearFoes). */
+  noise?: boolean;
 }
 
 export interface FxEvent {
@@ -79,7 +81,17 @@ export interface FxEvent {
     | 'tell'
     | 'release'
     | 'together'
-    | 'book';
+    | 'book'
+    // Only heard (main.ts battleSound): nothing in the fight waits on these, or knows of them.
+    | 'count' // a machine's count goes on by one, or back: the hours, the tones
+    | 'peal' // all three bells at once
+    | 'layer' // the Everkept, a country less
+    | 'peel' // a name read off the Leviathan, and that length of it coming away
+    | 'recalls' // the name that ends it comes to somebody
+    | 'shout'
+    | 'crumble'
+    | 'stands' // a hero gets up off the ground
+    | 'ground'; // the tide, or lightning: nobody's doing
   unit?: Unit;
   target?: Unit;
   element?: Element;
@@ -94,6 +106,12 @@ export interface FxEvent {
   swing?: boolean;
   /** Who struck the blow (for its sound). */
   by?: Unit;
+  /** The name being said aloud to somebody. */
+  name?: string;
+  /** Let go of, or only gone: false if nobody said their name. */
+  named?: boolean;
+  /** Why it came to nothing, where that is not simply that it did no harm: they are not there, or it is not their name. */
+  why?: 'dark' | 'name';
 }
 
 export interface ItemStack {
@@ -598,7 +616,7 @@ export class Battle {
     for (const u of this.party) this.fought.add(u.def.id);
     this.api = {
       b: this,
-      log: (text, tone = 'ink') => this.pushLog(text, tone),
+      log: (text, tone = 'ink', noise) => this.pushLog(text, tone, noise),
       emit: (ev) => this.emit(ev),
       rng: () => this.rng(),
       hit: (actor, target, base, element, physical) => this.damage(actor, target, base, element, physical),
@@ -689,7 +707,7 @@ export class Battle {
       this.foes = roadSetup.foes.map((id, i) => makeUnit(sized(foeAt(id, this.foeLevel)), 'foes', `${id}${i}`, spots[i][0], spots[i][1]));
       this.pushLog(roadSetup.lead, 'lilac');
       this.old = many === 1;
-      if (this.old) this.pushLog(`${this.foes[0].def.name} is alone, and old. There is more to it than to the ones that go about together.`, 'dust');
+      if (this.old) this.pushLog(`${this.foes[0].def.name} is alone, and old, and stronger than the ones that go about together.`, 'dust');
     } else if (encounter === 'under' || encounter === 'guild' || encounter === 'wake' || encounter === 'clock' || encounter === 'downs' || encounter === 'old' || encounter === 'salt' || encounter === 'glass' || encounter === 'quire' || encounter === 'bell') {
       const spots: Array<[number, number]> = belowSetup.foes.length === 2 ? [[24, 19], [56, 17]] : [[16, 19], [40, 16], [64, 19]];
       // (Under-Vell's own stand at their tier's level, until it is drowned: then at the sea's, for who is aboard.)
@@ -720,7 +738,7 @@ export class Battle {
       ilm.guard = true;
       ilm.pose = 'cast';
       this.ward = ilm;
-      this.pushLog('Ilm reads. The Row comes up out of the water, a house at a time. Keep him standing.', 'lilac');
+      this.pushLog('The old man is Ilm. He reads, and the Row comes up out of the water, a house at a time. Keep him standing.', 'lilac');
     } else if (encounter === 'ferry') {
       this.foes = [
         makeUnit(forStory(FOES.sentry, 'ferry'), 'foes', 'sentryA', 17, 21),
@@ -776,8 +794,8 @@ export class Battle {
     return side === 'party' ? this.party : this.foes;
   }
 
-  pushLog(text: string, tone: Tone = 'ink'): void {
-    this.log.push({ text, tone });
+  pushLog(text: string, tone: Tone = 'ink', noise = false): void {
+    this.log.push(noise ? { text, tone, noise } : { text, tone });
     if (this.log.length > 40) this.log.shift();
   }
 
@@ -907,7 +925,7 @@ export class Battle {
       this.givenBack.push(as ?? (f.nameId ? NAMES[f.nameId].name : f.def.name));
       this.endedByName = this.foes.every((x) => x.hp <= 0);
     }
-    this.emit({ kind: 'release', unit: f, element: 'radiant' });
+    this.emit({ kind: 'release', unit: f, element: 'radiant', named });
   }
 
   /** Something comes toward the light wearing a borrowed voice. */
@@ -1001,6 +1019,7 @@ export class Battle {
     const living = [...this.living('party'), ...this.living('foes')];
     if (this.hazard === 'tide' && this.round % 3 === 0) {
       this.pushLog('The tide surges up the steps.', 'frost');
+      this.emit({ kind: 'ground', fx: 'tide', target: living[0] });
       for (const u of living) {
         if (u.guard) continue;
         addStatus(u, 'slow', 1);
@@ -1019,6 +1038,7 @@ export class Battle {
       u.hp = Math.max(0, u.hp - dmg);
       u.hurt = 0.5;
       this.pushLog(`Lightning strikes the field. ${u.def.short} takes ${dmg}.`, 'frost');
+      this.emit({ kind: 'ground', fx: 'bolt', target: u });
       this.emit({ kind: 'hit', target: u, element: 'storm', amount: dmg });
       if (u.hp <= 0) this.kill(u);
     }
@@ -1381,7 +1401,7 @@ export class Battle {
       r.at(0, () => {
         actor.pose = 'cast';
         this.pushLog(action.target ? `${actor.def.short}: "${nm}."` : `${actor.def.short} holds ${nm} up to the lantern.`, 'gold');
-        this.emit({ kind: 'cast', unit: actor, element: 'radiant', target: action.target ?? undefined });
+        this.emit({ kind: 'cast', unit: actor, element: 'radiant', target: action.target ?? undefined, name: action.target ? action.id : undefined });
       });
       r.at(0.7, () => this.landName(actor, action.id, action.target));
       r.at(1.2, () => {
@@ -1454,7 +1474,7 @@ export class Battle {
     if (boss?.named && boss.named(this.api, target, id, actor)) return;
     if (target.def.id === 'vespera1' || target.def.id === 'vespera2') {
       this.pushLog('She has no use for names. Not yet.', 'lilac');
-      this.emit({ kind: 'resist', target });
+      this.emit({ kind: 'resist', target, why: 'name', by: actor, name: id });
       return;
     }
     if (target.isEcho) {
@@ -1488,7 +1508,7 @@ export class Battle {
       return;
     }
     this.pushLog(`${target.def.short} does not know that name.`, 'dust');
-    this.emit({ kind: 'resist', target });
+    this.emit({ kind: 'resist', target, why: 'name', by: actor, name: id });
   }
 
   private landTeam(a: Unit, b: Unit, goal: Goal, target: Unit | null): void {
@@ -1573,7 +1593,7 @@ export class Battle {
         this.emit({ kind: 'buff', target: f, element: 'umbral' });
       }
       if (gifts.has('mend')) for (const u of party) addStatus(u, 'regen', 2);
-      this.pushLog('The foes come apart at the edges.', 'lilac');
+      this.pushLog('The foes come apart at the edges, and slow.', 'lilac');
       return;
     }
     // Light.
@@ -1650,7 +1670,8 @@ export class Battle {
             t.hp = Math.round(t.def.stats.hp * 0.5);
             t.pose = 'idle';
             this.emit({ kind: 'heal', target: t, amount: t.hp });
-            this.pushLog(`${t.def.short} asked. The fire keeps ${t.def.short}, who stands.`, 'gold');
+            this.emit({ kind: 'stands', unit: t });
+            this.pushLog(`${t.def.short} asked, and the fire keeps the name. ${t.def.short} stands.`, 'gold');
           } else {
             this.heal(actor, t, skill.power);
             this.pushLog(back ? `${t.def.short} asked. What was unmade is given back.` : `${t.def.short} asked, and is kept.`, 'gold');
@@ -1772,7 +1793,7 @@ export class Battle {
     // The dark: a blow at something past the lantern's reach may find nothing there.
     if (actor.side === 'party' && target.side === 'foes' && !this.sure && !this.lit(target) && element !== 'radiant' && this.rng() < 0.35) {
       this.pushLog(`${actor.def.short} strikes at a shape in the dark, and finds nothing.`, 'dust');
-      this.emit({ kind: 'resist', target });
+      this.emit({ kind: 'resist', target, why: 'dark' });
       return;
     }
     const variance = 0.92 + this.rng() * 0.16;
@@ -1850,7 +1871,7 @@ export class Battle {
     target.flash = 0.08;
     this.emit({ kind: 'hit', target, element, amount, crit, by: actor });
     const tag = crit ? ' CRIT' : affinity > 1 ? ' weak' : affinity < 1 ? ' resist' : '';
-    this.pushLog(paid ? `${target.def.short} takes ${amount}${tag}, and pays ${paid} in words.` : `${target.def.short} takes ${amount}${tag}.`, paid ? 'lilac' : affinity > 1 ? 'gold' : 'ink');
+    this.pushLog(paid ? `${target.def.short} takes ${amount}${tag}, and pays ${paid} MP in words.` : `${target.def.short} takes ${amount}${tag}.`, paid ? 'lilac' : affinity > 1 ? 'gold' : 'ink');
     if (target.hp > 0 && target.thorns > 0 && physical && actor.hp > 0 && actor.side !== target.side) {
       addStatus(actor, 'burn', 2);
       this.pushLog(`${actor.def.short} catches fire on the ward.`, 'ember');
@@ -1895,6 +1916,7 @@ export class Battle {
           t.pose = 'idle';
           this.pushLog(`${t.def.short} is kindled back.`, 'gold');
           this.emit({ kind: 'heal', target: t, amount: t.hp });
+          this.emit({ kind: 'stands', unit: t });
         } else {
           const before = t.hp;
           t.hp = Math.min(t.def.stats.hp, t.hp + 38);
@@ -2005,7 +2027,7 @@ export class Battle {
     const boss = BOSSES[actor.def.id];
     // A silenced boss has only its body for as long as the silence holds.
     if (boss && hasStatus(actor, 'silence')) {
-      this.pushLog(`${actor.def.short} opens its mouth, and nothing comes.`, 'dust');
+      this.pushLog(`${actor.def.short} tries to speak, and nothing comes.`, 'dust');
       const target = this.pick(this.targetPartyByTaunt());
       // (Hesk, asking, has put the brand down: silenced or not, she does not lift a hand.)
       return this.spared(actor) ? { kind: 'defend' } : { kind: 'attack', target };
@@ -2272,7 +2294,7 @@ export class Battle {
     }
     if (!partyAlive.length) {
       this.outcome = 'lose';
-      this.pushLog('The lantern gutters. The page begins to turn.', 'dust');
+      this.pushLog('The lantern gutters. The page begins to close.', 'dust');
       return;
     }
     if (this.ward && this.ward.hp <= 0) {
@@ -2285,7 +2307,7 @@ export class Battle {
     if (this.encounter !== 'court') {
       if (!this.living('foes').length) {
         this.outcome = 'win';
-        this.pushLog(this.encounter === 'road' ? 'The road is quiet again.' : this.encounter === 'boss' ? 'It is over.' : 'The street holds its light.', 'gold');
+        this.pushLog(this.encounter === 'road' ? 'The road is quiet again.' : this.encounter === 'boss' ? 'It is over.' : 'It is quiet again. The light holds.', 'gold');
         return;
       }
       this.nextTurn();
@@ -2314,7 +2336,7 @@ export class Battle {
     this.awaiting = false;
     const r = new Runner();
     r.at(0, () => {
-      this.pushLog('The bells fall silent, one cell at a time.', 'lilac');
+      this.pushLog('The bells fall silent, one at a time.', 'lilac');
       for (const f of this.foes) {
         if (f.def.id === 'sentry' && f.hp > 0) {
           f.hp = 0;

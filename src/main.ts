@@ -1,7 +1,7 @@
 import { lookOf } from './looks';
 import { Marks, bareVoice, voiceOf } from './magic';
 import { MapNode, deathOf, FOLK_H, FOLK_W, drawTitleWords, drawVellMap, foeArt, heroArt, Sprite } from './art';
-import { OUTER_PAY, UNDER_LEVEL, WATERS, WaterId } from './waters';
+import { OUTER_PAY, UNDER_LEVEL, WATERS, WaterId, waterAt } from './waters';
 import { KIN, KIN_TUNE, KIN_TUNE_ID, registerKin } from './kin';
 import { BOSSES, BOSS_ORDER, BOSS_TUNE, BOSS_TUNE_ID, bossState, registerBosses } from './bosses';
 import { Journey, JourneySnap, companyLevel, setRoadCompany, setRoadMorning } from './journey';
@@ -35,7 +35,8 @@ import type { SceneSpec } from './walk';
 import { Explore, UnderState, restoreUnderSeen, underSeen, zoneOf } from './explore';
 import { cellRoom, underRoom } from './acoustics';
 import { cellFloor, roofed } from './cues';
-import { AirOf, cellAir, streetAir, underAir } from './ambience';
+import { AirOf, cellAir, letGo, seaAir, streetAir, underAir } from './ambience';
+import { SIGHTS_HEARD } from './moments/between';
 import { TRACKS } from './score';
 import { Dive, DiveKind, Relight, THE_ROW } from './dive';
 import { BOOK_PAGES, NAMES, fateOf, learn, ledgerSnapshot, restoreLedger, returnedCount, setFate, setTraced } from './ledger';
@@ -64,9 +65,11 @@ import { AUTO, SLOTS, SaveData, WalkSnap, latestSlot, peekSlot, readSlot, slotLa
 import type { FolkStyle, PoseBlend } from './fine';
 import { env, wrenGlass } from './fine';
 import { COLS, INK, NO_BG, PALETTE_HEX, ROWS, Screen, toScript } from './render';
+import { BEAT, readFresh, reader, readings } from './reading';
 import {
   HudState, MenuKind, drawCommandWindow, commandHits, touchMenu, drawFooter, drawHeader, drawLogWindow, drawPartyWindow, drawQueue, autoBattle, autoHit,
 } from './ui';
+import { anywhere, clearHits, drawControls, halt, handsFrame, hints, hit, keyed, listFrom, mapKey, row as rowHit, said, wire } from './hands';
 
 type Scene = 'title' | 'walk' | 'prologue' | 'map' | 'plate' | 'battle' | 'results' | 'defeat' | 'codex' | 'shop' | 'atlas' | 'explore' | 'journey' | 'gallery' | 'dive';
 
@@ -133,6 +136,7 @@ const companyNames = (): string[] => rosterNow().map((k) => k.toUpperCase());
 function startUnder(state: UnderState): void {
   // After the Flood Sera goes down alone, or with whoever she has found: nobody else speaks down there.
   explore = new Explore(state, storyFlags, true, companyNames());
+  if (state === 'drowned') audio.scene('goUnder');
   go('explore');
 }
 
@@ -256,7 +260,8 @@ function foundInWater(id: WaterId): void {
     inv.pack.push(find.loot);
     journey.note = `In the pack: ${gear(find.loot)?.name ?? 'something of somebody’s'}.`;
   }
-  audio.sfx(find.loot.startsWith('tome:') ? 'tome' : 'trace');
+  if (find.loot === 'tome:t_cradle') audio.scene('fiveNotes', 1);
+  else audio.sfx(find.loot.startsWith('tome:') ? 'tome' : 'trace');
   syncWorld();
   autosave();
 }
@@ -313,8 +318,48 @@ function relightAt(x: number, y: number): Relight | null {
 /** The walk a dive was made from (Chapter 19), to go back to. */
 let diveBack: Walk | null = null;
 
+/** What of a dive has been heard: whether she is under, when she last went through the surface, and how long until her next hand on the rope, and her next heartbeat. */
+let divedAs: Dive | null = null;
+let under = false;
+let brokeAt = -9;
+let ropeIn = 0;
+let heartIn = 0;
+/** Every frame of one: the surface, going down through it and coming up; the rope, while she is on it; and her heart, once there is under a quarter of the light left. */
+function hearDive(d: Dive, from: number, dt: number): void {
+  if (divedAs !== d) {
+    divedAs = d;
+    under = false;
+    brokeAt = -9;
+    ropeIn = 0.7;
+    heartIn = 0;
+  }
+  const wet = d.depth >= 0.03 && d.out !== 'hauled';
+  if (wet !== under && d.out !== 'hauled') {
+    under = wet;
+    if (t - brokeAt > 1) audio.scene(wet ? 'goUnder' : 'surface');
+    brokeAt = t;
+  }
+  if (d.depth !== from) {
+    ropeIn -= dt;
+    if (ropeIn <= 0 && under && !d.out) {
+      ropeIn = 1.2;
+      audio.scene('ropeHand');
+    }
+  }
+  if (d.light < 0.25 && !d.reading && !d.out) {
+    heartIn -= dt;
+    if (heartIn <= 0) {
+      heartIn = 0.85 + 2.6 * d.light;
+      audio.sfx('heart');
+    }
+  }
+}
+
 function finishDive(): void {
   if (!dive) return;
+  if (dive.out === 'hauled') audio.scene('hauled');
+  // (What she has in her hand is looked at when she has her breath.)
+  const aboard = (what: 'trace' | 'coins'): number => window.setTimeout(() => audio.sfx(what), 1900);
   if (diveBack) {
     const back = diveBack;
     const found = dive.questUp;
@@ -330,7 +375,9 @@ function finishDive(): void {
   const lostId = traceAt(journey.x, journey.y);
   if (lostId && dive.seen) foundTrace(lostId);
   // Relighting Vell: what was lit on the bottom stays lit, whether or not she got up.
+  const whole = storyFlags.has('relit:all');
   const relit = relightDone(dive);
+  if (!whole && storyFlags.has('relit:all')) audio.scene('cityLit');
   if (dive.out === 'hauled') {
     lightBy(-8);
     journey.note = 'The light goes. Pell hauls her up by the rope, hand over hand, and says nothing about it.';
@@ -348,7 +395,7 @@ function finishDive(): void {
       inv.marks += dive.marks;
       storyFlags.add(`dive:${journey.x},${journey.y}`);
     }
-    audio.sfx('trace');
+    aboard('trace');
     journey.note = 'Back aboard, with Aubel’s Shade across her knees. Linnet reads every name on the guard aloud, the whole Row. (In the pack: Aubel’s Shade.)';
   } else if (dive.questUp && diveQuest === 'jar') {
     storyFlags.add('tamsin:jar');
@@ -356,12 +403,13 @@ function finishDive(): void {
       inv.marks += dive.marks;
       storyFlags.add(`dive:${journey.x},${journey.y}`);
     }
+    aboard('trace');
     journey.note = 'Back aboard, with an empty jar and a ferry ticket. A fare goes where every fare goes: the Tollhouse.';
   } else if (dive.found) {
     inv.marks += dive.marks;
     storyFlags.add(`dive:${journey.x},${journey.y}`);
     journey.note = `Back aboard, with ${dive.marks} marks out of ${dive.name}.`;
-    audio.sfx('coins');
+    aboard('coins');
   } else journey.note = 'Back aboard. Pell coils the rope.';
   dive = null;
   journey.mode = 'map';
@@ -449,70 +497,18 @@ const keys: string[] = [];
 
 // ------------------------------------------------------------------ input
 
-function mapKey(k: string): string | null {
-  switch (k) {
-    case 'ArrowUp':
-    case 'w':
-    case 'W':
-      return 'up';
-    case 'ArrowDown':
-    case 's':
-    case 'S':
-      return 'down';
-    case 'ArrowLeft':
-    case 'a':
-    case 'A':
-      return 'left';
-    case 'ArrowRight':
-    case 'd':
-    case 'D':
-      return 'right';
-    case 'Enter':
-    case ' ':
-    case 'z':
-    case 'Z':
-      return 'confirm';
-    case 'Escape':
-    case 'Backspace':
-    case 'x':
-    case 'X':
-      return 'cancel';
-    case 'c':
-    case 'C':
-      return 'codex';
-    case 'f':
-    case 'F':
-      return 'still';
-    case 'b':
-    case 'B':
-      return 'shop';
-    case 'g':
-    case 'G':
-      return 'atlas';
-    case 'r':
-    case 'R':
-      return 'retry';
-    case 'l':
-    case 'L':
-      return 'ledger';
-    case 'j':
-    case 'J':
-      return 'journey';
-    case 'q':
-    case 'Q':
-      return 'auto';
-    default:
-      return null;
-  }
-}
+// (Which key is which: hands.ts, mapKey.)
 
 // A finger's pointerdown is not a gesture a phone's browser will start sound on; lifting it is.
 for (const ev of ['pointerup', 'touchend', 'click'] as const) window.addEventListener(ev, () => audio.unlock(), { passive: true });
 
 canvas.tabIndex = 0;
-canvas.addEventListener('pointerdown', () => {
+canvas.addEventListener('pointerdown', (e) => {
   audio.unlock();
-  canvas.focus();
+  // (At 1:1 the page may be bigger than the window: it must not jump to its own top.)
+  canvas.focus({ preventScroll: true });
+  // A mouse is hands.ts's: what it can click is laid down as each screen is drawn.
+  if (!isTouch() && e.pointerType !== 'touch') return;
   if (scene === 'title' && !tr && !overlay) titleConfirm();
 });
 
@@ -546,7 +542,12 @@ function setOrientation(): void {
   document.body.classList.toggle('landscape', !portrait);
 }
 if (window.matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('touch')) setTouch(true);
-window.addEventListener('touchstart', () => !isTouch() && setTouch(true), { passive: true, once: true });
+window.addEventListener('touchstart', () => !isTouch() && setTouch(true), { passive: true });
+// A laptop with both: the mouse moved again, or a key of its own, takes the page back from the finger. (Never on a phone.)
+if (window.matchMedia('(pointer: fine)').matches && !new URLSearchParams(location.search).has('touch')) {
+  window.addEventListener('pointermove', (e) => isTouch() && e.pointerType === 'mouse' && (e.movementX || e.movementY) && setTouch(false));
+  window.addEventListener('keydown', (e) => isTouch() && e.isTrusted && mapKey(e) && setTouch(false));
+}
 window.addEventListener('orientationchange', () => {
   setOrientation();
   fitSoon();
@@ -605,6 +606,22 @@ function pageCell(e: PointerEvent): { x: number; y: number } {
   return { x: Math.floor(((e.clientX - r.left) / r.width) * 160), y: Math.floor(((e.clientY - r.top) / r.height) * 60) };
 }
 
+/** Which of those who can be aimed at is at a place on the page (-1: nobody). */
+function aimedAt(c: { x: number; y: number }): number {
+  // Where two of them overlap, the one whose middle is nearer the finger.
+  let at = -1;
+  let near = Infinity;
+  targetList().forEach((u, i) => {
+    const a = spriteFor(u);
+    if (c.x < u.x - 2 || c.x > u.x + a.w + 2 || c.y < u.y - 3 || c.y > u.y + a.h + 1) return;
+    const d = Math.hypot((c.x - u.x - a.w / 2) / a.w, (c.y - u.y - a.h / 2) / a.h);
+    if (d >= near) return;
+    near = d;
+    at = i;
+  });
+  return at;
+}
+
 /** In battle the page is the control: touch an action to take it, a foe or a friend to aim at them,
  *  anywhere else to guard or go on. The header opens the codex. */
 function battleTap(c: { x: number; y: number }): void {
@@ -637,20 +654,9 @@ function battleTap(c: { x: number; y: number }): void {
     return;
   }
   if (menu === 'target') {
-    const list = targetList();
-    // Where two of them overlap, the one whose middle is nearer the finger.
-    let hit = -1;
-    let near = Infinity;
-    list.forEach((u, i) => {
-      const a = spriteFor(u);
-      if (c.x < u.x - 2 || c.x > u.x + a.w + 2 || c.y < u.y - 3 || c.y > u.y + a.h + 1) return;
-      const d = Math.hypot((c.x - u.x - a.w / 2) / a.w, (c.y - u.y - a.h / 2) / a.h);
-      if (d >= near) return;
-      near = d;
-      hit = i;
-    });
-    if (hit >= 0) {
-      targetIdx = hit;
+    const at = aimedAt(c);
+    if (at >= 0) {
+      targetIdx = at;
       keys.push('confirm');
     } else if (c.x <= 38 && c.y >= 38) keys.push('cancel');
     return;
@@ -673,17 +679,12 @@ function battleTap(c: { x: number; y: number }): void {
 }
 
 canvas.addEventListener('pointerdown', (e) => {
+  if (!isTouch() && e.pointerType !== 'touch') return;
   // A card over the page: a click anywhere goes on (on AUTO it also switches Auto), with a mouse as with a finger.
   if (overlay?.kind === 'lesson') {
     if (isTouch()) e.preventDefault();
     const c = pageCell(e);
     keys.push(scene === 'battle' && c.x >= autoHit.x0 && c.x <= autoHit.x1 && c.y >= autoHit.y0 ? 'auto' : 'confirm');
-    return;
-  }
-  // A mouse click on the AUTO switch works without a phone, too.
-  if (!isTouch() && scene === 'battle') {
-    const c = pageCell(e);
-    if (c.x >= autoHit.x0 && c.x <= autoHit.x1 && c.y >= autoHit.y0) keys.push('auto');
     return;
   }
   if (!isTouch() || scene !== 'battle') return;
@@ -696,47 +697,67 @@ if ('serviceWorker' in navigator && location.protocol === 'https:' && location.h
   navigator.serviceWorker.register('./sw.js').catch(() => undefined);
 }
 
-window.addEventListener('keyup', (e) => {
-  const a = mapKey(e.key);
-  if (a === 'left' || a === 'right' || a === 'up' || a === 'down') held[a] = false;
+/** At a computer: the mouse, and what it may do just now (hands.ts). */
+wire({
+  canvas,
+  stage,
+  shut: () => !!tr,
+  // (In the atlas F is the Flood, and in a page of lists nothing is waiting to go on.)
+  still: () => still && scene !== 'atlas' && !(overlay && overlay.kind !== 'lesson'),
+  wheel: () => (overlay ? overlay.kind !== 'lesson' : scene === 'title' || scene === 'map' || scene === 'shop' || scene === 'codex' || scene === 'results' || scene === 'defeat' || (scene === 'battle' && battle.awaiting) || (scene === 'atlas' && atlas.preview) || (scene === 'explore' && !!explore?.ledgerOpen)),
+  strolling: () => !overlay && ((scene === 'walk' && !walk.busy) || (scene === 'explore' && !!explore && !explore.busy && !explore.ledgerOpen) || (scene === 'gallery' && !!gallery && !gallery.busy)),
+  // (X there turns past the whole of it.)
+  noBack: () => scene === 'prologue' || (scene === 'title' && !overlay),
+  pans: () => oneToOne && (document.documentElement.scrollHeight > window.innerHeight || document.documentElement.scrollWidth > window.innerWidth),
+  press: pressed,
 });
-window.addEventListener('blur', () => {
+
+/** Something asked for, by a key or by a click on what names it. */
+function pressed(k: string): void {
+  // M mutes and unmutes the sound and the music.
+  if (k === 'mute') toast(audio.toggleMute() ? 'Sound off. M to turn it back on.' : 'Sound on.');
+  else if (k === 'full') void toggleExpand();
+  else keys.push(k);
+}
+
+const isHeld = (a: string): a is keyof typeof held => a in held;
+window.addEventListener('keyup', (e) => {
+  const a = mapKey(e);
+  if (a && isHeld(a)) held[a] = false;
+});
+// A key let go of where the game cannot hear it was let go of all the same.
+function dropKeys(): void {
   held.left = false;
   held.right = false;
   held.up = false;
   held.down = false;
-});
+}
+window.addEventListener('blur', dropKeys);
+document.addEventListener('visibilitychange', dropKeys);
+// The game has the keyboard whenever its window has: never a button on the bar somebody clicked.
+window.addEventListener('focus', () => canvas.focus({ preventScroll: true }));
+viewBar.addEventListener('click', () => canvas.focus({ preventScroll: true }));
 
 window.addEventListener('keydown', (e) => {
   audio.unlock();
-  // M mutes and unmutes the sound and the music.
-  if ((e.key === 'm' || e.key === 'M') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+  // Full screen, in and out. (Esc leaves it by itself: the browser sees to that, or this does.)
+  if ((e.key === 'Enter' && e.altKey) || (document.fullscreenElement && e.key === 'Escape')) {
     e.preventDefault();
-    toast(audio.toggleMute() ? 'Sound off. M to turn it back on.' : 'Sound on.');
+    if (!e.repeat) void toggleExpand();
     return;
   }
-  // Esc leaves the expanded view first, rather than backing out of a game menu.
-  if (document.fullscreenElement && e.key === 'Escape' && !e.repeat) {
-    e.preventDefault();
-    void toggleExpand();
-    return;
-  }
-  // E is a view key, not a game key, so it works even while a control has focus.
-  if ((e.key === 'e' || e.key === 'E') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    e.preventDefault();
-    void toggleExpand();
-    return;
-  }
-  // Let Tab/Enter work on the view controls; clicks return focus to the page.
-  if (document.activeElement instanceof HTMLButtonElement) return;
   // Ctrl+C, Ctrl+D and the rest belong to the browser.
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  const a = mapKey(e.key);
+  // A button come to with Tab is pressed with Enter or Space; any other key is the game's.
+  if (document.activeElement instanceof HTMLButtonElement && (e.key === 'Enter' || e.key === ' ')) return;
+  const a = mapKey(e);
   if (!a) return;
-  if (a === 'left' || a === 'right' || a === 'up' || a === 'down') held[a] = true;
-  if (['up', 'down', 'left', 'right', 'confirm'].includes(a)) e.preventDefault();
+  // The page never scrolls under it, nor goes back a page, nor starts looking for the letter.
+  e.preventDefault();
+  if (isHeld(a)) held[a] = true;
   if (e.repeat) return;
-  keys.push(a);
+  keyed(a);
+  pressed(a);
 });
 
 // ------------------------------------------------------------------ scaling
@@ -771,8 +792,9 @@ function fit(): void {
   const availW = window.innerWidth - pad * 2;
   const availH = window.innerHeight - chrome - pad * 2 - 12;
   const raw = Math.min(availW / 960, availH / 540);
-  // Keep the inline page at whole-number scales for crisp print; fullscreen fills the screen.
-  const snap = raw >= 1 && !document.fullscreenElement;
+  // The page fills the window it is given, as it does the whole screen: on a big one it was a small thing in the middle.
+  // (Where a whole number of times is nearly as big, it is that, and the print is crisp.)
+  const snap = raw >= 1 && raw - Math.floor(raw) < 0.06;
   const scale = snap ? Math.floor(raw) : Math.max(0.3, raw);
   const w = Math.round(960 * scale);
   const h = Math.round((w * 540) / 960);
@@ -812,7 +834,7 @@ function updateViewChrome(): void {
     : 'Show the page at native 960 × 540; scroll to pan';
   expandBtn.textContent = full ? 'EXIT' : 'EXPAND';
   expandBtn.setAttribute('aria-pressed', String(full));
-  expandBtn.title = full ? 'Leave fullscreen (E)' : 'Fullscreen the game (E)';
+  expandBtn.title = full ? 'Leave fullscreen (V)' : 'Fullscreen the game (V)';
 }
 
 function setOne(on: boolean): void {
@@ -833,7 +855,7 @@ function setOne(on: boolean): void {
   } else {
     clearToast();
     fit();
-    canvas.focus();
+    canvas.focus({ preventScroll: true });
   }
 }
 
@@ -848,21 +870,17 @@ async function toggleExpand(): Promise<void> {
   }
   try {
     if (!document.fullscreenEnabled || !stage.requestFullscreen) throw new Error('unavailable');
+    await stage.requestFullscreen();
+    // (Only once it is given: refused, nothing about the page has changed.)
     oneBeforeFull = oneToOne;
     if (oneToOne) setOne(false);
-    await stage.requestFullscreen();
-    toast('Fullscreen. Press Esc or E to return.');
+    toast('Fullscreen. Press Esc or V to return.');
   } catch {
-    oneBeforeFull = false;
-    // On a phone the page fills the window already, and at 1:1 it could be neither scrolled nor put back.
-    if (isTouch()) {
-      toast('Fullscreen is blocked here.');
-      return;
-    }
-    if (!oneToOne) setOne(true);
-    toast('Fullscreen is blocked here. 1:1 is on — or use NEW TAB.');
+    // On a phone the page fills the window already, and there is no bar with NEW TAB on it.
+    toast(isTouch() ? 'Fullscreen is blocked here.' : 'Fullscreen is blocked here. NEW TAB opens the game by itself, where it is not.');
+    if (isTouch()) return;
   }
-  canvas.focus();
+  canvas.focus({ preventScroll: true });
 }
 
 sharpBtn.addEventListener('click', () => {
@@ -888,7 +906,7 @@ newTabBtn.addEventListener('click', () => {
   a.target = '_blank';
   a.rel = 'noopener';
   a.click();
-  canvas.focus();
+  canvas.focus({ preventScroll: true });
 });
 document.addEventListener('fullscreenchange', () => {
   const on = !!document.fullscreenElement;
@@ -1002,24 +1020,31 @@ function newBattle(): void {
 const REGION_TRACK: Partial<Record<string, TrackId>> = { reedways: 'reedways', wilds: 'wilds', downs: 'downs', saltmere: 'saltmere', orchard: 'orchard', quire: 'quire', bellwold: 'bellwold', mouth: 'mouth', sea: 'sea', inksea: 'inksea', edge: 'inksea' };
 /** Aboard the Quiet: the sea, and far down in it whatever country it took. Off the Drowned Choir, and out by the Ink Sea and the edge, their own. */
 const SEA_OVER: Partial<Record<string, TrackId>> = { vell: 'sea_vell', reedways: 'sea_reedways', downs: 'sea_downs', saltmere: 'sea_saltmere', quire: 'sea_quire', bellwold: 'sea_bellwold' };
-const seaMusic = (): TrackId => Math.hypot(journey.x - PLACES.choir.x, journey.y - PLACES.choir.y) <= 3 ? 'mouth' : journey.x >= 59 ? 'inksea' : SEA_OVER[journey.cell.region] ?? 'sea';
-const roadMusic = (): TrackId => journey.mode === 'memory' ? 'letting' : journey.quiet ? seaMusic() : REGION_TRACK[journey.cell.region] ?? 'map';
+/** The outer waters have something of their own down there, by the water the panel names and not by the column. (Off the Choir, its own bells and not the steeples’.) */
+const WATER_OVER: Partial<Record<WaterId, TrackId>> = { low: 'sea_low', still: 'sea_still', steeples: 'sea_steeples', unsung: 'sea_unsung', unmade: 'sea_unmade', ink: 'inksea' };
+const waterHere = (): WaterId | undefined => waterAt(journey.x, journey.y)?.id;
+const seaMusic = (): TrackId => Math.hypot(journey.x - PLACES.choir.x, journey.y - PLACES.choir.y) <= 3 ? 'mouth' : WATER_OVER[waterHere() ?? 'lee'] ?? (journey.x >= 59 ? 'inksea' : SEA_OVER[journey.cell.region] ?? 'sea');
+// (What the cradle’s water kept is told to nothing at all: there is a song in it.)
+const roadMusic = (): TrackId | null => journey.mode === 'memory' ? (waterHere() === 'unsung' ? null : 'kept_below') : journey.quiet ? seaMusic() : REGION_TRACK[journey.cell.region] ?? 'map';
 
 /** A boss's own piece: those a name can end, those that count, and the ones that are more like weather. The rest are 'boss'. */
 const BOSS_TRACK: Partial<Record<string, TrackId>> = {
   wickmother: 'mourned', register: 'mourned_ink', voices: 'mourned_voices', hesk: 'hesk', hesk2: 'hesk',
-  hourkeeper: 'engine', censor: 'engine', concordance: 'engine', sentrychoir: 'engine',
-  leviathan: 'deep', firstname: 'deep', everkept: 'everkept',
+  hourkeeper: 'engine', censor: 'engine', concordance: 'engine', sentrychoir: 'canon',
+  leviathan: 'deep', firstname: 'deep', everkept: 'everkept', overfedkiln: 'kilnfed', overgraft: 'graft',
 };
 /** Foes who are sorry, or are asking for something: a fight with a company that is mostly them is slower, and has no edge on it. */
 const SORRY = new Set(['brined', 'grafted', 'thedeaf', 'drowned', 'smoothface', 'hearthsitter', 'sitter', 'lowing']);
+/** Vespera at the rose window, and not in the Court. */
+const vesperaAlone = (): boolean => encounter !== 'court' && battle.foes.some((f) => f.def.id === 'vespera2');
 /** Which piece a fight is fought to: by the boss, then by who is there, then by whether the world is under water. */
 function fightMusic(): TrackId {
-  if (encounter === 'court') return battle.phase === 1 ? 'boss' : 'court';
+  if (encounter === 'court') return battle.phase === 1 ? 'office' : 'court';
   if (encounter === 'row') return 'row_fight';
   if (encounter === 'oil') return 'mourned';
-  if (encounter === 'guild') return 'boss';
+  if (encounter === 'guild') return 'watchkept';
   if (encounter === 'boss') return BOSS_TRACK[bossSetup.id] ?? 'boss';
+  if (vesperaAlone()) return 'choir';
   if (battle.foes.filter((f) => SORRY.has(f.def.id)).length * 2 >= battle.foes.length) return 'battle_low';
   return storyFlags.has('ch15') || (encounter === 'under' && explore?.state === 'drowned') ? 'battle2' : 'battle';
 }
@@ -1064,7 +1089,9 @@ function fightStrain(): number {
   const piece = fightMusic();
   // The Everkept's music is its layers; and a fight that a name can end empties as the end comes near.
   if (piece === 'everkept') return party > 0.8 ? party : lost * 0.98;
-  if (piece === 'deep' || piece.startsWith('mourned')) return Math.max(party, lost * 0.98);
+  // The Sentries ring by the bell: a line for each that is standing, whatever state it is in.
+  if (piece === 'canon') return party > 0.8 ? party : [1, 0.75, 0.45, 0.1][battle.foes.filter((f) => f.def.id === 'sentrychoir' && f.hp > 0).length] ?? 0.1;
+  if (piece === 'deep' || piece === 'choir' || piece === 'graft' || piece.startsWith('mourned')) return Math.max(party, lost * 0.98);
   // Any other boss leans in as it goes down, but only the company can bring it to the quiet.
   return Math.max(party, Math.min(0.78, party + 0.4 * lost * (1 - party)));
 }
@@ -1144,6 +1171,9 @@ function sceneMusic(to: Scene): TrackId | null | undefined {
   if (to === 'explore') return 'under';
   if (to === 'gallery') return 'lethe';
   if (to === 'journey') return roadMusic();
+  // Two fights nobody won. Hesk's runs down to the two of them; Vespera has stopped, and everybody is waiting to find out why.
+  if (to === 'results' && !battle.endedByName && vesperaAlone()) return null;
+  if (to === 'results' && !battle.endedByName && encounter === 'boss' && bossSetup.id === 'hesk') return 'hesk_after';
   if (to === 'results') return battle.endedByName ? 'given' : 'victory';
   if (to === 'defeat') return 'defeat';
   return undefined;
@@ -1249,18 +1279,20 @@ function placeBattle(): void {
 
 /** A hall of Old Lethe: the cavern with the city hanging in it, but for the sealed room behind its last door. */
 const hallRoom = (): Room => (gallery?.hall.grand && gallery.x <= 1380 ? 'vast' : 'hall');
+/** The tunnels, part by part; and with the sea in them, all one. */
+const exploreRoom = (x: number, y: number): Room => (explore?.state === 'drowned' ? 'underwater' : underRoom(zoneOf(x, y)));
 /** How the place the company is in sounds. (The rooms, and which place is which: acoustics.ts.) */
 function roomFor(to: Scene): Room {
   if (to === 'walk') return walk.room;
   if (to === 'battle') {
     if (battleHall) return hallRoom();
-    if ((battle.encounter === 'under' || battle.encounter === 'guild') && explore) return underRoom(zoneOf(explore.x, explore.y));
+    if ((battle.encounter === 'under' || battle.encounter === 'guild') && explore) return exploreRoom(explore.x, explore.y);
     // Hesk, and the Kiln itself, are met in the Kiln's mouth.
     if (walkFightOn) return battle.encounter === 'boss' && (bossSetup.id === 'hesk' || bossSetup.id === 'overfedkiln') ? 'kiln' : walk.room;
     return battleVista ? cellRoom(battleVista.cell, battleVista.act, true) : 'street';
   }
   if (to === 'gallery') return hallRoom();
-  if (to === 'explore') return explore ? underRoom(zoneOf(explore.x, explore.y)) : 'tunnel';
+  if (to === 'explore') return explore ? exploreRoom(explore.x, explore.y) : 'tunnel';
   if (to === 'dive') return dive && dive.depth >= 0.03 ? 'underwater' : 'sea';
   if (to === 'journey') return journey.mode === 'memory' || journey.cell.terrain === 'edge' ? 'void' : journey.quiet ? 'sea' : cellRoom(journey.cell, world.act);
   if (to === 'title') return 'drowned';
@@ -1299,7 +1331,7 @@ function roomsNear(): Room[] {
   if (scene === 'walk') return walk.roomsNear();
   // A fight is always followed by the page that says how it went, and then by where it was.
   if (scene === 'battle') return ['parlour'];
-  if (scene === 'explore' && explore) return [[6, 0], [-6, 0], [0, 5], [0, -5]].map(([dx, dy]) => underRoom(zoneOf(explore!.x + dx, explore!.y + dy)));
+  if (scene === 'explore' && explore) return [[6, 0], [-6, 0], [0, 5], [0, -5]].map(([dx, dy]) => exploreRoom(explore!.x + dx, explore!.y + dy));
   if (scene === 'gallery') return gallery?.hall.grand && Math.abs(gallery.x - 1380) < 90 ? ['vast', 'hall'] : [];
   if (scene === 'dive') return ['underwater', 'sea'];
   if (scene === 'journey' && !journey.quiet && journey.mode !== 'memory') {
@@ -1312,20 +1344,26 @@ function roomsNear(): Room[] {
 /** What it was doing outside when the company came in out of it: in there the same weather goes on, through the wall. */
 const sky = { wind: 0, rain: 0, known: false };
 const airNow: AirOf = { place: 'title', wind: 0, rain: 0, fog: 0, indoors: false, hour: 'night', fight: false, paused: false, hush: false, stir: 0 };
+/** Aboard the Quiet, over whatever water she is over. */
+const seaHere = (): string => seaAir(waterAt(journey.x, journey.y)?.id);
 function airFor(to: Scene): string | null {
   if (to === 'title') return 'title';
   if (to === 'map' || to === 'atlas') return 'height';
   if (to === 'shop') return shopKeeper === 'nan' ? 'stall' : 'jars';
-  if (to === 'walk') return streetAir(walk.street, walk.room, walk.x, walk.floor === 'shallow', walk.kilnCold);
+  if (to === 'walk') {
+    const at = streetAir(walk.street, walk.room, walk.x, walk.floor === 'shallow', walk.kilnCold);
+    return walk.groveEmpty ? letGo(at) : at;
+  }
   if (to === 'gallery') return hallRoom() === 'vast' ? 'lethevast' : 'lethe';
-  if (to === 'explore' && explore) return underAir(zoneOf(explore.x, explore.y), explore.state === 'drowned');
-  if (to === 'dive') return dive && dive.depth >= 0.03 ? 'under' : 'sea';
-  if (to === 'journey') return journey.mode === 'memory' ? 'page' : journey.quiet && journey.cell.terrain !== 'inksea' && journey.cell.terrain !== 'edge' ? 'sea' : cellAir(journey.cell, world.act);
+  if (to === 'explore' && explore) return underAir(zoneOf(explore.x, explore.y), explore.state === 'drowned', explore.quiet);
+  if (to === 'dive') return !dive || dive.depth < 0.03 ? seaHere() : dive.kind === 'deep' ? 'deep' : 'under';
+  if (to === 'journey') return journey.mode === 'memory' ? 'under' : journey.quiet && journey.cell.terrain !== 'inksea' && journey.cell.terrain !== 'edge' ? seaHere() : storyFlags.has('grove:let') ? letGo(cellAir(journey.cell, world.act)) : cellAir(journey.cell, world.act);
   if (to === 'battle' || to === 'results' || to === 'defeat') {
     if (battleHall) return hallRoom() === 'vast' ? 'lethevast' : 'lethe';
-    if ((battle.encounter === 'under' || battle.encounter === 'guild') && explore) return underAir(zoneOf(explore.x, explore.y), explore.state === 'drowned');
+    if ((battle.encounter === 'under' || battle.encounter === 'guild') && explore) return underAir(zoneOf(explore.x, explore.y), explore.state === 'drowned', explore.quiet);
     if (walkFightOn) return roomFor('battle') === 'kiln' ? 'kiln' : airFor('walk');
-    return battleVista ? cellAir(battleVista.cell, battleVista.act, true) : 'row';
+    const over = battleVista ? cellAir(battleVista.cell, battleVista.act, true) : 'row';
+    return over === 'sea' && journey.quiet && battle.encounter === 'road' ? seaHere() : over;
   }
   // The two endings nothing comes after have no air in them either.
   return roomFor(to) === 'void' ? null : 'page';
@@ -1353,6 +1391,7 @@ function breatheAir(to: Scene): void {
   a.paused = overlay !== null && overlay.kind !== 'lesson' && to !== 'title';
   a.hush = walking && walk.hushed;
   a.stir = walking ? walk.stirring : 0;
+  a.hearth = walking ? walk.hearth : null;
   audio.air(a);
 }
 
@@ -1380,6 +1419,7 @@ const ACT_ENDS = new Set<PlateKind>(['actEnd', 'act2End', 'act3End']);
 let tuneUnder: { id: TrackId | null; asked: TrackId | null } = { id: null, asked: null };
 
 function applyScene(to: Scene): void {
+  halt();
   const from = scene;
   // The map is cloth, and has to be opened out; the atlas is folded up again after.
   if (to === 'atlas' || ((to === 'map' || to === 'journey') && ['title', 'walk', 'plate', 'explore', 'prologue'].includes(scene))) audio.sfx('mapOpen');
@@ -1585,7 +1625,7 @@ function startReedways(): void {
     journey.y = PLACES.reedways.y;
     journey.seen.add('reedways');
     // The chapter's Waystone night (docs/CRAFT.md rule 6), then the road.
-    journey.note = 'North, up the Cinder Path: the Kilnhold. Hesk will be there first.';
+    journey.note = 'North, up the Cinder Path: the Kilnhold, to hear Hesk out. She will be there first.';
     restAtWaystone('knot', nightKnot(waking()));
   };
   nextWalk = w;
@@ -1866,7 +1906,7 @@ function startStill(): void {
  * on her own. Leaving by the doors before the end keeps nothing but what was learned.
  */
 function startChoir(): void {
-  const w = Walk.choir(rosterNow().filter((k) => k !== 'sera'), seaLevel(islesDone()), storyFlags.has('cinder:held'), [...storyFlags].filter((f) => f === 'ch2:score' || f.startsWith('reg:gave:')));
+  const w = Walk.choir(rosterNow().filter((k) => k !== 'sera'), seaLevel(islesDone()), storyFlags.has('cinder:held'), [...storyFlags].filter((f) => f === 'ch2:score' || f === 'tamsin:done' || f.startsWith('reg:gave:')));
   w.onDone = () => {
     isleSync();
     journey.mode = 'map';
@@ -2061,7 +2101,7 @@ function startShoal(): void {
     for (const f of w.flags) if (f.startsWith('lamps:')) storyFlags.add(f);
     journey.launchNear(PLACES.everbell.x, PLACES.everbell.y);
     journey.mode = 'map';
-    journey.note = 'Aboard the Quiet. Open water is hers, and nothing at sea can see a boat that was never named.';
+    journey.note = 'Aboard the Quiet, to look for the others on the islands. Nothing at sea can see a boat that was never named.';
     go('journey');
   };
   nextWalk = w;
@@ -2253,14 +2293,14 @@ function plateText(): { kicker: string; title: string; body: string } {
     return {
       kicker: 'HOLD',
       title: 'Nothing is lost.',
-      body: 'Sera lifted the lantern, and every name came back at once. The aether fell. Vell stands on its delta exactly as it was on the evening of the Reading, lit at every window, and it will stand there like that for as long as somebody holds it. Nothing is lost, and nothing closes. Safe, and heavy, and quietly wrong; and she is home.',
+      body: 'Sera lifted the lantern, and every name came back at once. The aether fell. Vell stands on its delta exactly as it was on the evening of the Reading, lit at every window, and it will stand there like that for as long as somebody holds it. Nothing is lost, and nothing closes. Safe, and heavy; and she is home.',
     };
   }
   if (plate === 'bloom') {
     return {
       kicker: 'BLOOM',
       title: 'Say the name and it stays lit.',
-      body: 'Sera let the lantern go out, and trimmed her own wick to do it. Vell\u2019s names went back to the aether as seeds, and she went with them; that was the price. A year later there are flowers on the delta with letters on their petals, a child called Sera who keeps her name, and one new lamp, cut with a name nobody is shown. A page of light, laid open, with room on it.',
+      body: 'Sera let the lantern go out, and trimmed her own wick to do it. Vell\u2019s names went back to the aether as seeds, and she went with them. A year later there are flowers on the delta with letters on their petals, a child called Sera who keeps her name, and one new lamp, cut with a name nobody is shown. A page of light, laid open, with room on it.',
     };
   }
   if (plate === 'credits') {
@@ -2322,6 +2362,13 @@ function openCodex(): void {
   go('codex');
 }
 
+/** A leaf of the prologue or a story page laid over, the last of the prologue's more slowly; or the codex, thumbed back or on. */
+function turnPage(k: string): void {
+  if (scene === 'codex') audio.scene('thumbed', k === 'left' ? -1 : 1);
+  // (Where the page gives onto a map, the map is what is heard: applyScene.)
+  else if (scene === 'prologue' || !['rowEnd', 'oilEnd', 'act3End'].includes(plate)) audio.scene('leafOver', scene === 'prologue' && prologueIdx === PROLOGUE.length - 1 ? 1 : 0);
+}
+
 function prologueLines(): { title: string[]; body: string[]; total: number } {
   const card = PROLOGUE[prologueIdx];
   const title = screen.wrap(card.title, 80);
@@ -2367,8 +2414,12 @@ function update(dt: number): void {
       overlayKey(k);
       continue;
     }
-    if (scene !== 'walk') {
-      if (k === 'up' || k === 'down' || k === 'left' || k === 'right') audio.sfx('move');
+    // (On the way down the rope, the rope is what is heard.)
+    if (scene !== 'walk' && !(scene === 'dive' && (k === 'up' || k === 'down'))) {
+      // (A page that is turned has a sound of its own, below: a leaf laid over, or a thumb down the edge of the book.)
+      const turns = scene === 'codex' ? k === 'left' || k === 'right' : k === 'confirm' && (scene === 'prologue' ? reveal >= prologueLines().total : scene === 'plate' && plateReveal >= plateLines().total);
+      if (turns) turnPage(k);
+      else if (k === 'up' || k === 'down' || k === 'left' || k === 'right') audio.sfx('move');
       else if (k === 'confirm') audio.sfx('confirm');
       else if (k === 'cancel') audio.sfx('back');
     }
@@ -2503,8 +2554,16 @@ function update(dt: number): void {
       go('gallery');
     }
   }
+  if (scene === 'journey' && !tr) journey.update(overlay ? 0 : dt, still);
+  if (scene === 'journey' && !tr && !overlay && !still) {
+    // On the way to where a click sent them: each step is a key, and does all that one does.
+    const way = journey.onward(t);
+    if (way) keys.push(way);
+  }
   if (scene === 'dive' && dive && !tr) {
+    const from = dive.depth;
     dive.update(still || overlay ? 0 : dt, held);
+    hearDive(dive, from, still || overlay ? 0 : dt);
     if (dive.out) finishDive();
   }
   if (scene === 'gallery' && gallery && !tr) {
@@ -2584,12 +2643,13 @@ function update(dt: number): void {
   if (scene === 'map') mapTalkT += still ? 0 : dt;
 
   for (const ev of battle.fx) handleFx(ev);
-  if (scene === 'battle') markSounds();
+  // (After a wave, what it laid on them waits until it has gone back down.)
+  if (scene === 'battle' && !(t >= lately.surge && t - lately.surge < 1.3)) markSounds();
   battle.fx.length = 0;
 }
 
 /** What a press on the road or the water made happen: a step or the pole, a landing, a night's rest, the lantern covered while something goes by. */
-function roadSound(was: number[], tired: boolean, said: string, landed: boolean): void {
+function roadSound(was: number[], tired: boolean, said: string, landed: boolean, seen?: string): void {
   if (journey.x !== was[0] || journey.y !== was[1]) {
     if (journey.quiet) audio.sfx('pole');
     else audio.step(1);
@@ -2599,6 +2659,7 @@ function roadSound(was: number[], tired: boolean, said: string, landed: boolean)
   if (journey.note !== said && journey.note.startsWith('Sera puts her coat')) {
     audio.sfx('cloth');
     audio.sfx('lampDown');
+    if (seen) audio.sign(seen, true);
   }
 }
 
@@ -2613,16 +2674,30 @@ function handleKey(k: string): void {
     case 'dive':
       {
         const cut = dive?.cut ?? 0;
+        const seen = !!dive?.seen;
+        const read = !!dive?.reads;
         dive?.key(k);
-        if (dive && dive.cut > cut) audio.sfx('nameKept');
+        if (dive && dive.cut > cut) {
+          audio.sfx('nameKept');
+          if (dive.cut === 3) audio.scene('streetLit');
+        }
+        if (dive?.seen && !seen) audio.scene('bottom', dive.bottom);
+        if (dive?.reads && !read) audio.scene('traceBelow');
       }
       break;
     case 'journey': {
       const was = [journey.x, journey.y];
       const tired = Object.keys(inv.mana).length > 0;
       const said = journey.note;
+      // What is coming up toward the lantern, and the place being looked at, before this key and after it.
+      const coming = journey.trouble?.foes[0];
+      const shown = journey.showing;
+      const line = journey.mode === 'memory' ? journey.lineAt : -1;
       const out = journey.key(k);
-      roadSound(was, tired, said, out?.kind === 'land');
+      // The cradle: as it says so, it is heard.
+      if (line >= 0 && journey.lineAt > line && waterHere() === 'unsung' && journey.lineAt === (WATERS.unsung.find?.lines.length ?? 0) - 1) audio.scene('fiveNotes');
+      roadSound(was, tired, said, out?.kind === 'land', coming);
+      if (!coming && journey.trouble) audio.sign(journey.trouble.foes[0]);
       // Every step is kept: whatever comes next (a fight, a chapter, the codex), a closed tab loses none of the road.
       if (journey.x !== was[0] || journey.y !== was[1]) autosave();
       // Crossing into another country changes the music.
@@ -2668,6 +2743,7 @@ function handleKey(k: string): void {
         startSaltmere();
         break;
       }
+      if (journey.showing && !shown) audio.scene('sight', SIGHTS_HEARD.indexOf(journey.showing));
       if (out?.kind === 'leave') {
         overlay = { kind: 'pause', sel: 0 };
         audio.sfx('packDown');
@@ -2696,7 +2772,7 @@ function handleKey(k: string): void {
         playScene(tollhouseLedger(rosterNow().filter((k) => k !== 'sera')), () => {
           storyFlags.add('tamsin:name');
           journey.mode = 'map';
-          journey.note = 'Posy. Sera says it over to herself, going out through the stilts, so as to have it when she gets there.';
+          journey.note = 'Posy. Sera says it over to herself, going out through the stilts, so as to have it ready for Tamsin.';
           go('journey');
         });
       } else if (out?.kind === 'land') (storyFlags.has('ch16') ? startKilnAfter : startKilnIsland)();
@@ -3006,7 +3082,7 @@ function lastRoadKept(): boolean {
   if (slots.some((d) => d && d.when >= auto.when && auto.story.every((f) => d.story.includes(f)))) return true;
   const empty = slots.findIndex((d) => !d);
   if (empty < 0 || !writeSlot(empty, auto)) return false;
-  toast(`The road you were on is kept in slot ${empty + 1}.`);
+  toast(`Your last game is kept in slot ${empty + 1}.`);
   return true;
 }
 
@@ -3180,6 +3256,9 @@ function loadSlot(slot: number): void {
 
 function drawOverlay(): void {
   if (!overlay) return;
+  // What is under it cannot be clicked.
+  clearHits();
+  const over = overlay;
   if (overlay.kind === 'lesson') {
     drawLesson(overlay);
     return;
@@ -3202,30 +3281,32 @@ function drawOverlay(): void {
     pauseOptions().forEach((o, i) => {
       const y = 15 + i * 3;
       const on = i === pauseSel;
+      rowHit(59, y - 1.4, 101, y + 1.6, on, () => ((over as { sel: number }).sel = i));
       if (on) {
         screen.fill(61, y - 1, 38, 2, INK.ink);
         screen.set(60, y, Math.sin(t * 7) > -0.4 ? '>' : ' ', INK.gold);
       }
       screen.text(63, y, o.label, !o.ok ? INK.dust : on ? INK.paper : INK.slate);
     });
-    screen.text(61, 40, 'Z  choose     X  back', INK.dust);
+    hints(screen, 61, 40, 'Z  choose     X  back', INK.dust);
     return;
   }
   if (overlay.kind === 'begin') {
     screen.window(38, 16, 84, 21, 'THE LAST ROAD');
-    screen.paragraph(42, 19, 76, 'The road you were on is in the lantern, and every slot is full. Begin again, and the first lamp you light burns over it.', INK.slate, 3);
+    screen.paragraph(42, 19, 76, 'Your last game is only in the AUTO save, and every slot is full. Begin again, and the next AUTO save writes over it.', INK.slate, 3);
     const auto = peekSlot(AUTO);
     if (auto) screen.paragraph(42, 23, 76, slotLabel(auto).replace(/ {2,}/g, '   '), INK.brass, 2);
     const beginSel = overlay.sel;
     ['Not yet', 'Begin again, and let it go'].forEach((label, i) => {
       const y = 27 + i * 3;
+      rowHit(40, y - 1.4, 82, y + 1.6, i === beginSel, () => ((over as { sel: number }).sel = i));
       if (i === beginSel) {
         screen.fill(41, y - 1, 40, 2, INK.ink);
         screen.set(40, y, Math.sin(t * 7) > -0.4 ? '>' : ' ', INK.gold);
       }
       screen.text(43, y, label, i === beginSel ? INK.paper : INK.slate);
     });
-    screen.text(42, 34, 'Z  choose     X  back', INK.dust);
+    hints(screen, 42, 34, 'Z  choose     X  back', INK.dust);
     return;
   }
   const title = overlay.mode === 'save' ? 'SAVE' : 'LOAD';
@@ -3235,6 +3316,7 @@ function drawOverlay(): void {
   for (let i = 0; i < rows; i++) {
     const y = 21 + i * 4;
     const on = i === overlay.sel;
+    rowHit(20, y - 1.5, 140, y + 2.5, on, () => ((over as { sel: number }).sel = i));
     const d = peekSlot(i);
     if (on) {
       screen.fill(21, y - 1, 118, 3, INK.ink);
@@ -3243,11 +3325,11 @@ function drawOverlay(): void {
     screen.text(23, y, i === AUTO ? 'AUTO' : `SLOT ${i + 1}`, on ? INK.gold : INK.brass);
     screen.text(33, y, slotLabel(d), d ? (on ? INK.paper : INK.ink) : on ? INK.lilac : INK.dust);
   }
-  screen.text(22, 37, 'Z  choose     X  back', INK.dust);
+  hints(screen, 22, 37, 'Z  choose     X  back', INK.dust);
 }
 
 function tabLength(): number {
-  return codexTab === 0 ? CODEX_HEROES.length : codexTab === 1 ? CREATURE_IDS.length : codexTab === 3 ? BOSS_ORDER.length : codexTab === 4 ? SOUND_TEST.length : codexTab === GUIDE_TAB ? LESSONS.length : codexTab === TESTIMONY_TAB ? TELLINGS.length : codexTab === BOOK_TAB ? BOOK_ORDER.length : 1;
+  return codexTab === 0 ? CODEX_HEROES.length : codexTab === 1 ? CREATURE_IDS.length : codexTab === 3 ? BOSS_ORDER.length : codexTab === 4 ? SOUND_TEST.length : codexTab === GUIDE_TAB ? guide().length : codexTab === TESTIMONY_TAB ? TELLINGS.length : codexTab === BOOK_TAB ? BOOK_ORDER.length : 1;
 }
 
 /** Someone's turn has just come: the menu starts from the top. (Asked by the keys too, so one pressed in the very frame counts.) */
@@ -3677,7 +3759,7 @@ function hearFoes(): void {
   for (let i = battle.log.length - 1; i >= 0; i--) {
     const l = battle.log[i];
     if (l === lineHeard) break;
-    if (!/["\u201c]/.test(l.text)) continue;
+    if (l.noise || !/["\u201c]/.test(l.text)) continue;
     lineHeard = l;
     lineUntil = t + Math.min(4, 1.2 + l.text.length * 0.03);
     break;
@@ -3709,7 +3791,116 @@ function foeHurt(u: Unit, hard: boolean): void {
   foeCry(u, 'hurt');
 }
 
+/** Who gets up with what in their hands (moments/fights.ts, risen). */
+const RISEN = ['sera', 'bryn', 'linnet', 'odalys', 'ilm', 'wren', 'tollen'];
+/** Whose name it is that comes to somebody (moments/fights.ts, recalls). */
+const RECALLED: Record<string, number> = { wickmother: 0, voices: 1, hesk2: 2 };
+/** Vespera's own people, on the Leviathan. */
+const VEYS = ['vesp_mother', 'vesp_father', 'vesp_brother'];
+/** When somebody last went unnamed, everybody was last weighed on, the dark was last struck at, the machine last rang everything, and the tide last came up. */
+const lately = { went: -9, weighed: -9, dark: -9, rang: -9, surge: -9 };
+
+/** About how many syllables there are in a name, for the saying of it. */
+function syllables(id: string): number {
+  const words = (NAMES[id]?.name ?? id).toLowerCase().split(/[^a-z]+/).filter(Boolean);
+  return words.reduce((n, w) => n + Math.max(1, (w.replace(/e$/, '').match(/[aeiouy]+/g) ?? []).length), 0);
+}
+
+/** The moments of a fight that have a sound made for them alone (moments/fights.ts). True: it has been heard, and there is no more to say. */
+function fightMoment(ev: FxEvent, ox: number): boolean {
+  const who = ev.unit?.def.id ?? '';
+  switch (ev.kind) {
+    case 'count':
+      // The hour, struck or wound; the Concordance's tones, one more, or one stifled, or one shaken loose.
+      if (who === 'hourkeeper') audio.scene('chimeCount', ev.amount);
+      else audio.scene(ev.element === 'frost' ? 'toneHeld' : ev.element === 'storm' ? 'toneLoose' : 'toneUp', ev.amount);
+      return true;
+    case 'peal':
+      audio.scene('threeBells');
+      return true;
+    case 'layer':
+      audio.scene('layer', ev.amount);
+      return true;
+    case 'peel':
+      audio.scene('peel', ev.spell === 'forty_one' ? 2 : VEYS.includes(ev.spell ?? '') ? 1 : 0);
+      return true;
+    case 'recalls':
+      audio.sfx('nameRead');
+      audio.scene('recalls', RECALLED[who] ?? 0);
+      return true;
+    case 'shout':
+      audio.scene('kilnShout');
+      return true;
+    case 'crumble':
+      audio.scene('crumbles', ev.amount);
+      // (It is quicker for it. That has been said.)
+      if (marksOf === battle && ev.unit) marks.changes([ev.unit]);
+      return true;
+    case 'stands':
+      audio.scene('risen', RISEN.indexOf(who));
+      return true;
+    case 'ground':
+      if (ev.fx === 'tide') {
+        audio.scene('surge');
+        lately.surge = t;
+      } else {
+        // The light and the sound of it together: it is here.
+        weather.bolt(0.1, false);
+        audio.scene('skySplits', audio.where().indoors ? 1 : 0);
+      }
+      return true;
+    case 'release':
+      if (ev.named !== false) return false;
+      // Nobody said their names. They go, and that is all (and several of them go as one).
+      if (t !== lately.went) audio.scene(who === 'hesk' ? 'brandDown' : 'goes', who === 'wickman' ? 1 : 0);
+      lately.went = t;
+      return true;
+    case 'telegraph':
+      // The Court's last beat: the veil parts, and they look.
+      if (battle.glimpse <= 0) return false;
+      audio.scene('glimpse');
+      return true;
+    case 'resist':
+      if (ev.why === 'name' && ev.by && ev.name) return audio.called(ev.by.def.id, syllables(ev.name), true, ox);
+      if (ev.why !== 'dark') return false;
+      if (t !== lately.dark) {
+        audio.sfx('early');
+        audio.scene('elsewhere', ox < 40 ? 1 : -1);
+      }
+      lately.dark = t;
+      return true;
+    case 'cast':
+      // Said aloud, by whoever is saying it.
+      if (!ev.name || !ev.unit) return false;
+      return audio.called(ev.unit.def.id, syllables(ev.name));
+    case 'impact':
+      if (ev.fx !== 'b:Every Name at Once') return false;
+      // One stroke, however many of them are under it.
+      if (t !== lately.rang) audio.scene('everyTone');
+      lately.rang = spokeAt = t;
+      return true;
+    case 'hit':
+      if (ev.fx === 'weight') {
+        // On all of them at once, and it is one weight.
+        if (t !== lately.weighed) audio.scene('weighs');
+        lately.weighed = t;
+        return true;
+      }
+      // A length of itself, coming away: that was heard (peel), and nobody struck it.
+      return !!ev.by && ev.by === ev.target && who === '' && ev.by.def.id === 'leviathan';
+    case 'buff':
+      // The wave first; what it has hung on them, when it has gone down again (update).
+      return t === lately.surge && ev.element === 'frost';
+    default:
+      return false;
+  }
+}
+
 function battleSound(ev: FxEvent): void {
+  {
+    const u = ev.target ?? ev.unit;
+    if (fightMoment(ev, u ? u.x + spriteFor(u).w / 2 : 80)) return;
+  }
   // The wind-up is always heard (it is what a guard answers), a blow of theirs one time in three, and each one's going.
   if (ev.kind === 'tell' && foeCry(ev.unit, 'windup')) return;
   if (ev.kind === 'cast' && ev.swing && ev.unit?.side === 'foes' && Math.random() < 0.34) foeCry(ev.unit, 'strike');
@@ -4137,7 +4328,8 @@ function handleFx(ev: FxEvent): void {
       fx.telegraph(cx, cy);
       break;
     case 'resist':
-      fx.float(sayAt(target).x, sayAt(target).y, 'null', INK.dust);
+      // (A boss that will not hear a name says so itself: there is no blow come to nothing.)
+      if (ev.target) fx.float(sayAt(target).x, sayAt(target).y, 'null', INK.dust);
       break;
     case 'dissolve':
       fx.death(b.x, b.y, b.w, b.h);
@@ -4149,9 +4341,11 @@ function handleFx(ev: FxEvent): void {
       fx.flashInk = INK.frost;
       break;
     case 'release':
-      // Let go by name: no death, only the shape loosening and going up as light.
-      fx.ring(cx, cy, INK.gold, 4, 18, "'");
-      fx.float(cx, b.y - 1, 'LET GO', INK.gold);
+      // Let go by name: no death, only the shape loosening and going up as light. (Unnamed, only the shape loosening.)
+      if (ev.named !== false) {
+        fx.ring(cx, cy, INK.gold, 4, 18, "'");
+        fx.float(cx, b.y - 1, 'LET GO', INK.gold);
+      }
       fx.death(b.x, b.y, b.w, b.h);
       break;
     case 'together':
@@ -4175,6 +4369,7 @@ function render(): void {
   litField = 0;
   litPage.want = scene !== 'walk' && scene !== 'battle' && lit.ready(canvas);
   litPage.rows = 0;
+  reader.t = t;
   if (scene === 'title') drawTitle();
   else if (scene === 'walk') {
     litStage.used = false;
@@ -4230,7 +4425,9 @@ function drawTitle(): void {
   lit.start();
   lit.title({ t, wind: 0.22 + 0.16 * Math.sin(t * 0.31) + 0.1 * Math.sin(t * 0.83 + 1), up: Math.min(1, (t - titleAt) / 1.6) });
   litField = ROWS;
-  if (t - titleAt > 0.35) drawTitleWords(screen, t, { options, sel: titleSel, touch: isTouch() });
+  // A click anywhere on it takes whatever is chosen, as it always has.
+  anywhere(true);
+  if (t - titleAt > 0.35) drawTitleWords(screen, t, { options, sel: titleSel, touch: isTouch(), choose: (i) => (titleSel = i) });
 }
 
 /** Between two pages: a veil of ink laid over everything there is, words and scene, smoothly down and up again. */
@@ -4253,6 +4450,14 @@ const PROLOGUE_HOMES: Home[] = [
   { v: { cell: cellAt(PLACES.steps.x, PLACES.steps.y, 1), light: 'night', outside: PRESETS.mist, act: 1 }, indoor: false, sunk: 0 },
   { v: { cell: cellAt(PLACES.saltmere.x, PLACES.saltmere.y, 1), light: 'dusk', outside: PRESETS.mist, act: 1 }, indoor: false, sunk: 0 },
 ];
+/** A page's title, a line or two, read as the page comes up. */
+function cardTitle(lines: string[], title: string): void {
+  let left = readFresh('card', title, t, 0, 0.35);
+  lines.forEach((line, i) => {
+    screen.sweep(18, 17 + i, line, left, INK.ink, INK.brass);
+    left -= line.length + 1;
+  });
+}
 function drawPrologue(): void {
   if (prologueIdx === 0) {
     // The whole city lit at once, from above, on the last evening that it was.
@@ -4268,10 +4473,10 @@ function drawPrologue(): void {
   screen.window(12, 10, 136, 36);
   screen.text(18, 12, `PLATE ${['I', 'II', 'III', 'IV'][prologueIdx]}`, INK.brass);
 
-  screen.tracked(18, 14, card.kicker, INK.brass, 1);
+  screen.sweep(18, 14, card.kicker, readFresh('kicker', card.kicker, t), INK.brass, INK.brass, INK.ember, 1);
 
   const { title, body, total } = prologueLines();
-  title.forEach((line, i) => screen.text(18, 17 + i, line, INK.ink));
+  cardTitle(title, card.title);
   const bodyTop = 17 + title.length + 2;
   let left = Math.min(total, Math.floor(reveal));
   body.forEach((line, i) => {
@@ -4288,15 +4493,16 @@ function drawPrologue(): void {
   screen.set(142, 41, "'", INK.dust);
   const captions = ['VELL, AT DUSK', 'THE READING, BACKWARDS', 'SERA VELL', 'BRYN AND LINNET'];
   const cap = captions[prologueIdx];
-  screen.text(103 + Math.floor((40 - cap.length) / 2), 43, cap, INK.dust);
+  screen.sweep(103 + Math.floor((40 - cap.length) / 2), 43, cap, readFresh('caption', cap, t, 0, 0.6), INK.dust, INK.brass);
 
   const done = reveal >= total;
+  anywhere();
   if (!done) {
-    screen.text(18, 42, 'PRESS Z TO FINISH THE LINE', INK.dust);
+    screen.text(18, 42, said('PRESS Z TO FINISH THE LINE'), INK.dust);
   } else if (prologueIdx < PROLOGUE.length - 1) {
-    screen.text(18, 42, 'Z  TURN THE PAGE', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
+    hints(screen, 18, 42, 'Z  TURN THE PAGE', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   } else {
-    screen.text(18, 42, 'Z  BEGIN', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
+    hints(screen, 18, 42, 'Z  BEGIN', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   }
   for (let i = 0; i < PROLOGUE.length; i++) {
     screen.set(120 + i * 2, 44, i === prologueIdx ? '*' : 'o', i === prologueIdx ? INK.gold : INK.dust);
@@ -4575,7 +4781,7 @@ function drawBattle(): void {
     const cx = u.x + Math.floor(a.w / 2);
     if (now >= battle.tell.open - 0.3 && now <= battle.tell.close) {
       const open = now >= battle.tell.open;
-      const call = isTouch() ? 'TOUCH  GUARD' : 'Z  GUARD';
+      const call = isTouch() ? 'TOUCH  GUARD' : said('Z  GUARD');
       litMarks.push({ k: 'tell', x: cx, y: Math.max(7, u.y - 2.4), open, call });
     }
   }
@@ -4638,6 +4844,33 @@ function drawBattle(): void {
   drawLogWindow(screen, battle);
   drawCommandWindow(screen, battle, hudState(), t);
   drawFooter(screen);
+  battleHits();
+}
+
+/** What a mouse can do in a fight, as the page stands: the rows of the menu, whoever can be aimed at, and AUTO. */
+function battleHits(): void {
+  if (isTouch()) return;
+  const own = battle.awaiting && !battle.runner && !battle.outcome && battle.active?.side === 'party';
+  if (autoBattle.on && !battle.outcome) hit(1, 38, 38, 58, undefined, () => keys.push('auto'));
+  // While a blow is on its way, a click anywhere is the hand that turns it.
+  else if (!own) hit(0, 0, COLS, 58, undefined, () => keys.push('confirm'), { plain: true });
+  else if (menu === 'target') {
+    // (The menu itself, as for a finger: back.)
+    hit(1, 38, 38, 54, undefined, () => keys.push('cancel'));
+    const aim = (i: number): void => {
+      if (i === targetIdx) return;
+      targetIdx = i;
+      audio.sfx('move');
+    };
+    const cell = (c: { x: number; y: number }): { x: number; y: number } => ({ x: Math.floor(c.x), y: Math.floor(c.y) });
+    hit(0, 3, COLS, 38, (c) => aim(aimedAt(cell(c))), () => keys.push('confirm'), { is: (c) => aimedAt(cell(c)) >= 0 });
+    // The company's names in their own window are the company, too.
+    targetList().forEach((u, i) => {
+      const at = battle.party.indexOf(u);
+      if (at >= 0) hit(41, 40 + at * 4, 96, 43 + at * 4, () => aim(i), () => keys.push('confirm'));
+    });
+  } else for (const h of commandHits) rowHit(h.x0, h.y0, h.x1 + 1, h.y1 + 1, h.idx === sel, () => (sel = h.idx));
+  hit(autoHit.x0, 58, autoHit.x1 + 1, 60, undefined, () => keys.push('auto'));
 }
 
 /** Whether a foe carries its name and its health over its head all the time. */
@@ -4705,7 +4938,7 @@ function hudState(): HudState {
       { label: 'Burn it', ok: !burnt },
       { label: 'Back', ok: true },
     ];
-    hint = sel === 0 ? 'Whoever it belongs to, or whoever loved them, can go.' : sel === 1 ? 'Hits harder and lights further for three turns. Something comes to see.' : 'Back.';
+    hint = sel === 0 ? 'Say it to whoever it belongs to, or whoever loved them: they can go.' : sel === 1 ? 'Hits harder and lights further for three turns. Something comes to see.' : 'Back.';
   } else if (menu === 'lantern') {
     const oil = battle.items.find((st) => st.item.id === 'oil')?.count ?? 0;
     rows = [
@@ -4720,7 +4953,7 @@ function hudState(): HudState {
   const list = targetList();
   const target = menu === 'target' ? list[Math.min(targetIdx, Math.max(0, list.length - 1))] ?? null : null;
   const reserves = battle.waiting().map((u) => ({ name: u.def.short, hp: `${u.hp}/${u.def.stats.hp}` }));
-  return { menu, sel, active, target, skills, items, hint, reserves, rows };
+  return { menu, sel, active, target, skills, items, hint, reserves, rows, choose: (i) => (sel = i) };
 }
 
 /** A place as the header has it, in capitals, said in a sentence: FERROW GREEN, Ferrow Green. */
@@ -4801,7 +5034,7 @@ function drawResults(win: boolean): void {
     screen.text(100, 26, `${inv.marks}`, INK.ink);
     if (victoryLine) {
       screen.text(90, 28, victoryLine.who, INK.brass);
-      screen.paragraph(90, 29, 40, `"${victoryLine.text}"`, INK.ink, 2);
+      screen.readParagraph(90, 29, 40, `"${victoryLine.text}"`, readFresh('victory', victoryLine.text, t, 60) + 2, INK.ink, INK.brass, 2);
     }
     const rowStep = rows.length > 4 ? 1 : 2;
     rows.forEach(([k, v], i) => {
@@ -4846,7 +5079,7 @@ function drawResults(win: boolean): void {
       const tally: Record<string, number> = {};
       for (const u of battle.foes) for (const [el, v] of Object.entries(u.def.affinities ?? {})) if ((v as number) > 1.2) tally[el] = (tally[el] ?? 0) + (v as number);
       const best = Object.entries(tally).sort((a, b) => b[1] - a[1])[0];
-      return best ? ` They break to ${best[0]}.` : '';
+      return best ? ` They are weak to ${best[0]}.` : '';
     };
     const advice =
       old
@@ -4858,7 +5091,7 @@ function drawResults(win: boolean): void {
         : battle.encounter === 'oil'
         ? 'Light hurts them and fire does nothing. Ward Salt gives back what Gutter unwrites.'
         : battle.encounter === 'ferry'
-          ? 'Bring Odalys in with Switch. Brine Hook slows the bells; Salt Line gives back what the wick unwrites.'
+          ? 'Bring Odalys in with Switch. Brine Hook slows the bells; Salt Line clears the slow their tolling leaves.'
           : battle.encounter === 'row'
             ? 'Keep Ilm standing while he reads. He can be healed like anyone in the party.'
           : battle.phase === 1
@@ -4873,13 +5106,14 @@ function drawResults(win: boolean): void {
   options.forEach((label, i) => {
     const y = 46 + i * 2;
     const active = i === optSel;
+    rowHit(28, y - 1, 53, y + 1, active, () => (optSel = i));
     if (active) {
       screen.fill(29, y - 1, 22, 2, INK.ink);
       screen.set(29, y, Math.sin(t * 7) > -0.4 ? '>' : ' ', INK.gold);
     }
     screen.text(31, y, label, active ? INK.paper : INK.slate);
   });
-  screen.text(56, 48, win ? 'Z  choose     X  go on' : rehearsing ? 'Z  choose     X  the codex     R  retry' : onRoad ? (afloat ? 'Z  choose     X  the boat' : 'Z  choose     X  the road') : fromWalk() ? 'Z  stand again' : 'Z  choose     X  map     R  retry', INK.dust);
+  hints(screen, 56, 48, win ? 'Z  choose     X  go on' : rehearsing ? 'Z  choose     X  the codex     R  retry' : onRoad ? (afloat ? 'Z  choose     X  the boat' : 'Z  choose     X  the road') : fromWalk() ? 'Z  stand again' : 'Z  choose     X  map     R  retry', INK.dust);
 }
 
 // ------------------------------------------------------------------ Act I: the map and the story pages
@@ -5065,7 +5299,7 @@ function shopKey(k: string): void {
     if (k === 'confirm') {
       const h = shopParty()[shopPick.sel];
       equipPiece(h, shopPick.id);
-      shopLine = `There. That suits ${h === 'sera' ? 'you' : h === 'odalys' ? 'her, whatever she says' : h === 'wren' ? 'her. Mind the glass, love' : 'them'}.`;
+      shopLine = `There. That suits ${h === 'sera' ? 'you' : h === 'odalys' ? 'her, whatever she says' : h === 'wren' ? 'her. Mind the glass' : 'them'}.`;
       shopPick = null;
     }
     return;
@@ -5130,7 +5364,7 @@ function shopKey(k: string): void {
   }
   if (!row.ok || row.price === undefined) {
     audio.sfx('deny');
-    shopLine = "That's more brass than you're carrying, love.";
+    shopLine = "That's more brass than you're carrying.";
     return;
   }
   inv.marks -= row.price;
@@ -5166,7 +5400,8 @@ function drawShop(): void {
   const nan = shopKeeper === 'nan';
   // After the Flood she is on a crate of jars on the Kiln Island, by no boat anyone has seen.
   const crate = !nan && storyFlags.has('ch15');
-  screen.text(2, 1, nan ? "NAN TOLLY'S STALL" : crate ? "TAMSIN QUILL'S CRATE" : "TAMSIN QUILL'S BOAT", INK.gold);
+  const board = nan ? "NAN TOLLY'S STALL" : crate ? "TAMSIN QUILL'S CRATE" : "TAMSIN QUILL'S BOAT";
+  screen.sweep(2, 1, board, readFresh('shop', board, t), INK.gold, INK.brass, INK.paper);
   screen.text(nan ? 21 : crate ? 24 : 23, 1, nan ? "THE LAMPLIGHTERS' HALL" : crate ? 'ON THE KILN ISLAND' : 'MOORED AT THE REEDWAYS', INK.lilac);
   const purse = `${inv.marks} MARKS`;
   screen.text(157 - purse.length, 1, purse, INK.brass);
@@ -5187,13 +5422,18 @@ function drawShop(): void {
   litPage.rows = ROWS;
   screen.hole(3, 5, 38, 34);
   screen.text(5, 41, nan ? 'NAN TOLLY' : 'TAMSIN QUILL', INK.brass);
-  screen.paragraph(5, 43, 34, `"${shopLine}"`, INK.ink, 8);
+  screen.readParagraph(5, 43, 34, `"${shopLine}"`, readFresh('keeper', shopLine, t, 60) + 2, INK.ink, INK.brass, 8);
 
   // The list.
   screen.window(44, 4, 60, 52);
   let tx = 47;
   SHOP_TABS.forEach((tab, i) => {
     const on = i === shopTab;
+    if (!shopPick && !on) hit(tx - 2, 5, tx + tab.length + 2, 8, undefined, () => {
+      shopTab = i;
+      shopSel = 0;
+      audio.sfx('move');
+    });
     if (on) screen.fill(tx - 1, 6, tab.length + 2, 1, INK.ink);
     screen.text(tx, 6, tab, on ? INK.paper : INK.slate);
     tx += tab.length + 4;
@@ -5203,6 +5443,7 @@ function drawShop(): void {
   rows.forEach((row, i) => {
     const y = 10 + i * 2;
     const on = i === shopSel && !shopPick;
+    if (!shopPick) rowHit(45, y - 0.5, 103, y + 1.5, on, () => (shopSel = i));
     if (on) {
       screen.fill(46, y, 56, 1, INK.ink);
       screen.set(45, y, Math.sin(t * 7) > -0.4 ? '>' : ' ', INK.gold);
@@ -5215,7 +5456,7 @@ function drawShop(): void {
     }
   });
   screen.hline(46, 50, 56, '-', INK.slate);
-  screen.text(47, 52, shopPick?.spell ? 'UP/DOWN  who     Z  learn it     X  not yet' : shopPick ? 'UP/DOWN  who     Z  put it on     X  pack' : shopTab === TAB_EQUIP ? 'UP/DOWN  choose     Z  change     X  leave' : 'UP/DOWN  choose     Z  buy     X  leave', INK.dust);
+  hints(screen, 47, 52, shopPick?.spell ? 'UP/DOWN  who     Z  learn it     X  not yet' : shopPick ? 'UP/DOWN  who     Z  put it on     X  pack' : shopTab === TAB_EQUIP ? 'UP/DOWN  choose     Z  change     X  leave' : 'UP/DOWN  choose     Z  buy     X  leave', INK.dust);
   screen.text(47, 54, 'LEFT/RIGHT  items, weapons, wearables, spells, equip', INK.dust);
 
   // The details: what a thing does, and for gear, what it would change for each of them.
@@ -5244,6 +5485,7 @@ function drawShop(): void {
       const y = 21 + i * 2;
       const pickIdx = left.indexOf(h);
       const on = shopPick?.spell && shopPick.sel === pickIdx && pickIdx >= 0;
+      if (shopPick?.spell && pickIdx >= 0) rowHit(107, y - 0.5, 157, y + 1.5, !!on, () => (shopPick!.sel = pickIdx));
       if (on) {
         screen.fill(108, y, 48, 1, INK.ink);
         screen.set(107, y, '>', INK.gold);
@@ -5254,6 +5496,7 @@ function drawShop(): void {
     if (shopPick?.spell) {
       const y = 21 + tome.who.length * 2;
       const on = shopPick.sel === left.length;
+      rowHit(107, y - 0.5, 157, y + 1.5, on, () => (shopPick!.sel = left.length));
       if (on) {
         screen.fill(108, y, 48, 1, INK.ink);
         screen.set(107, y, '>', INK.gold);
@@ -5291,6 +5534,7 @@ function drawShop(): void {
   shopParty().forEach((h, i) => {
     const y = 21 + i * shopGap();
     const on = shopPick?.sel === i;
+    if (shopPick) rowHit(107, y - 0.5, 157, y + shopGap() - 0.5, on, () => (shopPick!.sel = i));
     if (on) {
       screen.fill(108, y, 48, 1, INK.ink);
       screen.set(107, y, '>', INK.gold);
@@ -5314,6 +5558,7 @@ function drawShop(): void {
   if (shopPick) {
     const y = 21 + shopParty().length * shopGap();
     const on = shopPick.sel === shopParty().length;
+    rowHit(107, y - 0.5, 157, y + 1.5, on, () => (shopPick!.sel = shopParty().length));
     if (on) {
       screen.fill(108, y, 48, 1, INK.ink);
       screen.set(107, y, '>', INK.gold);
@@ -5343,6 +5588,13 @@ function drawMap(): void {
   lit.model(cityModel({ t, wind: weather.gusting, rain: weather.rain, nodes: mapNodes(), paths: roads }));
   litPage.rows = ROWS;
   drawVellMap(screen, t, mapNodes());
+  // Its streets: the name, and the houses over it. (One still in the dark can no more be chosen than with the keys.)
+  mapNodes().forEach((n, i) => {
+    if (n.state === 'locked') return;
+    const w = Math.max(12, n.name.length + 4);
+    const x0 = Math.max(0, Math.min(101 - w, n.x - w / 2));
+    rowHit(x0, n.y - 4, x0 + w, n.y + 3.5, n.selected, () => (mapSel = i));
+  });
 
   const d = DISTRICTS[mapSel];
   const state = districtState(d.id);
@@ -5368,10 +5620,11 @@ function drawMap(): void {
   screen.text(106, 17, 'IN THE DARK', INK.gold);
   screen.paragraph(106, 19, 49, d.foes, INK.slate, 2);
   screen.text(106, 23, 'THE STREET', INK.gold);
-  screen.paragraph(106, 25, 49, d.id === 'court' ? 'The cathedral where the Choir sang the reading backwards. Vespera waits inside.' : d.body, INK.slate, 9);
+  screen.paragraph(106, 25, 49, d.id === 'court' ? 'The cathedral where the Choir sang the Reading backwards. Vespera waits inside.' : d.body, INK.slate, 9);
   screen.hline(105, 48, 50, '-', INK.slate);
   screen.text(106, 50, 'ARROWS  district', INK.dust);
-  screen.text(106, 52, state === 'locked' ? 'Z  (dark)     X  pause' : d.id === 'oil' && state === 'lit' ? 'Z  go down under the market' : 'Z  enter     X  pause', d.id === 'oil' && state === 'lit' ? INK.gold : INK.dust);
+  if (!isTouch()) hints(screen, 131, 50, 'C  the codex', INK.dust);
+  hints(screen, 106, 52, state === 'locked' ? 'Z  (dark)     X  pause' : d.id === 'oil' && state === 'lit' ? 'Z  go down under the market' : 'Z  enter     X  pause', d.id === 'oil' && state === 'lit' ? INK.gold : INK.dust);
   if (d.id === 'oil' && state === 'lit') {
     screen.paragraph(106, 14, 49, storyFlags.has('under:done') ? (storyFlags.has('under:let') ? 'LIT. Below it, the Keeper keeps the living lines.' : 'LIT. Below it, the dead lines are still fed.') : 'LIT. A stair behind the vats goes down. Something below is still pumping.', INK.brass, 2);
   }
@@ -5380,25 +5633,25 @@ function drawMap(): void {
   // Only by whoever is still with Sera; and nobody has seen Ilm read the widow's lamp if its wick was never trimmed.
   const talk = MAP_TALK[stage].filter(([k, line]) => rosterNow().includes(k as Hero) && (storyFlags.has('wick') || !line.includes('widow')));
   const no = roadNo >= 0 && mapTalkT - roadNo < 6;
-  const ln = no ? ['bryn', 'The road can wait. There is still someone out on the Ferry Steps, and that lamp of yours is going past them first.'] : talk[Math.floor(mapTalkT / 7) % talk.length];
+  const ln = no ? ['bryn', 'Road’ll keep. There’s still someone out on the Ferry Steps, and that lamp of yours is going past them first.'] : talk[Math.floor(mapTalkT / 7) % talk.length];
   const age = no ? mapTalkT - roadNo : mapTalkT % 7;
   const who = PERSONAS[ln[0]];
   screen.hline(105, 36, 50, '-', INK.slate);
-  screen.text(106, 38, ln[0].toUpperCase(), INK.brass);
+  screen.sweep(106, 38, ln[0].toUpperCase(), readFresh('map talk', ln[0], t, 24, 0.05), INK.brass, INK.brass);
   const talkLines = screen.wrap(ln[1], 48);
-  let leftTalk = age * 60 * (who?.pace ?? 1);
+  let leftTalk = (age - BEAT) * 60 * (who?.pace ?? 1);
   talkLines.slice(0, 4).forEach((tl, i) => {
     screen.sweep(106, 40 + i * 2, tl, Math.max(0, leftTalk), INK.ink, INK.brass);
     leftTalk -= tl.length;
   });
-  const spoken = Math.floor(age * 60 * (who?.pace ?? 1));
+  const spoken = Math.floor((age - BEAT) * 60 * (who?.pace ?? 1));
   if (spoken < ln[1].length && spoken > mapTalkSpoken) audio.voice(who?.voice ?? NARRATOR);
   mapTalkSpoken = spoken;
   // (There is no B on a phone's pad: it is on the page X opens.)
-  screen.text(106, 54, `${isTouch() ? 'X' : 'B'}  Nan Tolly's stall`, INK.brass);
+  hints(screen, 106, 54, `${isTouch() ? 'X' : 'B'}  Nan Tolly's stall`, INK.brass);
   screen.text(106, 56, `THE LANTERN ${inv.light}`, inv.light < 25 ? INK.ember : INK.gold);
-  screen.text(131, 54, 'G  the atlas', INK.dust);
-  screen.text(131, 56, roadOpen() ? 'J  the road' : 'J  (the Steps first)', roadOpen() ? INK.gold : INK.dust);
+  hints(screen, 131, 54, 'G  the atlas', INK.dust);
+  hints(screen, 131, 56, roadOpen() ? 'J  the road' : 'J  (the Steps first)', roadOpen() ? INK.gold : INK.dust);
   const purse = `${inv.marks} MARKS`;
   screen.text(155 - purse.length, 46, purse, INK.brass);
 }
@@ -5531,9 +5784,9 @@ function drawPlate(): void {
   screen.window(12, 10, 136, 36);
   const label = plate === 'release' || plate === 'hold' || plate === 'bloom' ? 'AN ENDING' : plate === 'credits' ? 'THE END' : plate === 'act3End' ? 'ACT III' : plate === 'act2End' ? 'ACT II' : 'ACT I';
   screen.text(18, 12, label, INK.brass);
-  screen.tracked(18, 14, card.kicker, INK.brass, 1);
+  screen.sweep(18, 14, card.kicker, readFresh('kicker', card.kicker, t), INK.brass, INK.brass, INK.ember, 1);
   const { title, body, total } = plateLines();
-  title.forEach((line, i) => screen.text(18, 17 + i, line, INK.ink));
+  cardTitle(title, card.title);
   const bodyTop = 17 + title.length + 2;
   let left = Math.min(total, Math.floor(plateReveal));
   body.forEach((line, i) => {
@@ -5548,29 +5801,34 @@ function drawPlate(): void {
   let caption = '';
   screen.hole(104, 14, 38, 27);
   caption = plateCaption();
-  screen.text(103 + Math.floor((40 - caption.length) / 2), 43, caption, INK.dust);
+  screen.sweep(103 + Math.floor((40 - caption.length) / 2), 43, caption, readFresh('caption', caption, t, 0, 0.6), INK.dust, INK.brass);
 
   const done = plateReveal >= total;
+  anywhere();
   if (!done) {
-    screen.text(18, 42, 'PRESS Z TO FINISH THE LINE', INK.dust);
+    screen.text(18, 42, said('PRESS Z TO FINISH THE LINE'), INK.dust);
     return;
   }
   if (plate === 'court') {
-    screen.text(18, 42, 'Z  FACE THE BELLS     X  MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
+    hints(screen, 18, 42, 'Z  FACE THE BELLS     X  MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   } else if (plate === 'district') {
-    screen.text(18, 42, 'Z  ENTER THE STREET     X  MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
+    hints(screen, 18, 42, 'Z  ENTER THE STREET     X  MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   } else if (plate === 'release' || plate === 'hold' || plate === 'bloom') {
-    screen.text(18, 42, 'Z  THE END', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
+    hints(screen, 18, 42, 'Z  THE END', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   } else if (plate === 'credits') {
-    screen.text(18, 42, 'Z  BACK TO THE TITLE', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
+    hints(screen, 18, 42, 'Z  BACK TO THE TITLE', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   } else if (plate === 'act2End' || plate === 'act3End') {
-    screen.text(18, 42, 'Z  GO ON', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
+    hints(screen, 18, 42, 'Z  GO ON', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   } else if (plate === 'rowEnd' || plate === 'oilEnd') {
-    screen.text(18, 42, 'Z  BACK TO THE MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
+    hints(screen, 18, 42, 'Z  BACK TO THE MAP', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   } else {
-    screen.text(18, 42, 'Z  GO ON DOWNRIVER', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
+    hints(screen, 18, 42, 'Z  GO ON DOWNRIVER', Math.sin(t * 2.5) > -0.3 ? INK.ink : INK.dust);
   }
 }
+
+/** A row of the codex, and which row its long lists start at: for a mouse. */
+const codexRow = (x0: number, y: number, x1: number, i: number): void => rowHit(x0, y - 1, x1, y + 1, i === codexIdx, () => (codexIdx = i));
+const codexFrom = (first: number, shown: number, n: number, x1: number): number => listFrom(`codex:${codexTab}`, first, codexIdx, shown, n, (i) => (codexIdx = i), [8, 11, x1, 51]);
 
 function drawCodex(): void {
   litCodex();
@@ -5581,11 +5839,16 @@ function drawCodex(): void {
   let tx = 10;
   CODEX_TABS.forEach((tab, i) => {
     const active = i === codexTab;
+    if (!active) hit(tx - 2, 8, tx + tab.length + 2, 11, undefined, () => {
+      codexTab = i;
+      codexIdx = Math.min(codexIdx, tabLength() - 1);
+      audio.sfx('move');
+    });
     screen.text(tx, 9, tab, active ? INK.ink : INK.dust);
     if (active) screen.hline(tx, 10, tab.length, '-', INK.gold);
     tx += tab.length + 6;
   });
-  screen.text(136, 9, 'X  CLOSE', INK.dust);
+  hints(screen, 136, 9, 'X  CLOSE', INK.dust);
   screen.hline(8, 11, 144, '-', INK.slate);
 
   if (codexTab === 0) drawCodexParty();
@@ -5597,7 +5860,7 @@ function drawCodex(): void {
   else if (codexTab === BOOK_TAB) drawReturnedBook();
   else drawCodexPlates();
 
-  if (codexTab !== 2) screen.text(8, 52, codexTab === 3 ? 'ARROWS  select      Z  rehearse the fight      LEFT / RIGHT  tabs      X  close' : codexTab === 4 ? 'ARROWS  select      Z  play it      LEFT / RIGHT  tabs      X  close' : codexTab === GUIDE_TAB || codexTab === TESTIMONY_TAB || codexTab === BOOK_TAB ? 'ARROWS  select      LEFT / RIGHT  tabs      X  close' : 'ARROWS  select      LEFT / RIGHT  plates      X  close', INK.dust);
+  if (codexTab !== 2) hints(screen, 8, 52, codexTab === 3 ? 'ARROWS  select      Z  rehearse the fight      LEFT / RIGHT  tabs      X  close' : codexTab === 4 ? 'ARROWS  select      Z  play it      LEFT / RIGHT  tabs      X  close' : codexTab === GUIDE_TAB || codexTab === TESTIMONY_TAB || codexTab === BOOK_TAB ? 'ARROWS  select      LEFT / RIGHT  tabs      X  close' : 'ARROWS  select      LEFT / RIGHT  plates      X  close', INK.dust, 145);
 }
 
 /** The long ones, whose bodies reach past the edge of their picture: how much smaller they stand in it, and how far over. */
@@ -5648,6 +5911,7 @@ function drawTestimonies(): void {
     const y = 14 + i * 2;
     const on = i === codexIdx;
     const found = storyFlags.has(op.flag);
+    codexRow(8, y, 54, i);
     if (on) screen.fill(8, y - 1, 46, 2, INK.ink);
     screen.text(10, y, found ? op.testimony.title : '. . .', on ? INK.paper : found ? INK.slate : INK.dust);
   });
@@ -5672,7 +5936,7 @@ function drawTestimonies(): void {
  */
 function drawReturnedBook(): void {
   const SHOWN = 17;
-  const from = Math.max(0, Math.min(BOOK_ORDER.length - SHOWN, codexIdx - 8));
+  const from = codexFrom(Math.max(0, Math.min(BOOK_ORDER.length - SHOWN, codexIdx - 8)), SHOWN, BOOK_ORDER.length, 54);
   if (from > 0) screen.text(46, 13, '^', INK.dust);
   if (from + SHOWN < BOOK_ORDER.length) screen.text(46, 48, 'v', INK.dust);
   BOOK_ORDER.slice(from, from + SHOWN).forEach((id, k) => {
@@ -5681,6 +5945,7 @@ function drawReturnedBook(): void {
     const on = i === codexIdx;
     const met = fateOf(id) !== undefined || storyFlags.has(`trace:${id}`);
     const given = fateOf(id) === 'given';
+    codexRow(8, y, 54, i);
     if (on) screen.fill(8, y - 1, 46, 2, INK.ink);
     screen.text(10, y, met ? pageName(id) : '. . .', on ? INK.paper : given ? INK.gold : met ? INK.slate : INK.dust);
     if (storyFlags.has(`trace:${id}`)) screen.text(48, y, '§', INK.gold);
@@ -5699,24 +5964,30 @@ function drawReturnedBook(): void {
   y += 2;
   const at = traceMap()[id];
   const lostToSea = at && !diveable(at[0], at[1]);
-  y += screen.paragraph(60, y, 90, found ? TRACES[id].thing : TRACES[id].region === 'sea' ? `Not found. It lies somewhere under the sea: look for § on the map, and dive there.` : `Not found. It lies somewhere in ${countryOf(id)}: look for § on the map and look around there${lostToSea ? '. The sea took that country whole; after the Flood it is gone with it.' : ', or dive for it after the Flood.'}`, found ? INK.ink : INK.dust) + 1;
+  y += screen.paragraph(60, y, 90, found ? TRACES[id].thing : TRACES[id].region === 'sea' ? `Not found. It lies somewhere under the sea: look for § on the map, and dive there.` : `Not found. It lies somewhere in ${countryOf(id)}: look for § on the map and look around there${lostToSea ? '. Go while the road there is open. Once that country is gone, so is this.' : ', or, where the water covers it, dive for it.'}`, found ? INK.ink : INK.dust) + 1;
   screen.paragraph(60, y, 90, fateOf(id) === 'given' ? 'Given back. They heard their own name, put down what they were, and walked out of the light.' : found ? 'Found. In a fight their name shows as soon as the light reaches them, and can be said sooner.' : 'Not yet given back.', fateOf(id) === 'given' ? INK.gold : INK.dust);
   screen.paragraph(8, 50, 145, '§ what they lost has been found      * given back. Ten pages teach Given Back, eighteen Remembered, and twenty-four, the whole book, First Light.', INK.dust, 1);
 }
 
+/** The guide's pages: at a computer, the keys and the mouse before the rest. (On a phone they are what is drawn on the pad.) */
+const CONTROLS_PAGE = { id: 'controls', title: 'CONTROLS', order: 0, lines: [] as string[] };
+const guide = (): typeof LESSONS => [...(isTouch() ? [] : [CONTROLS_PAGE]), ...[...LESSONS].sort((a, b) => a.order - b.order)];
+
 /** The guide in the codex: every lesson, in the order a player meets them, to read again. */
 function drawGuide(): void {
-  const list = [...LESSONS].sort((a, b) => a.order - b.order);
+  const list = guide();
   list.forEach((l, i) => {
     const y = 14 + i * 2;
     const on = i === codexIdx;
+    codexRow(8, y, 54, i);
     if (on) screen.fill(8, y - 1, 46, 2, INK.ink);
-    screen.text(10, y, l.title, on ? INK.paper : tips.due(l.id) ? INK.dust : INK.slate);
+    screen.text(10, y, l.title, on ? INK.paper : l.id !== 'controls' && tips.due(l.id) ? INK.dust : INK.slate);
   });
   const l = list[Math.min(codexIdx, list.length - 1)];
   screen.text(60, 14, l.title, INK.brass);
   let y = 17;
-  for (const para of lessonParagraphs(l.id)) y += screen.paragraph(60, y, 90, para, INK.ink) + 1;
+  if (l.id === 'controls') drawControls(screen, 60, 17);
+  else for (const para of lessonParagraphs(l.id)) y += screen.paragraph(60, y, 90, para, INK.ink) + 1;
   screen.text(60, 48, tips.on ? 'Tips are on: each shows the first time it comes up. Turn them off in the pause menu.' : 'Tips are off. Turn them back on in the pause menu.', INK.dust);
 }
 
@@ -5739,7 +6010,7 @@ function lessonParagraphs(id: string): string[] {
 function lessonLines(id: string): string[] {
   const l = lesson(id);
   if (!l) return [];
-  return isTouch() && l.touch ? l.touch : l.lines;
+  return isTouch() && l.touch ? l.touch : l.lines.map((line) => said(line));
 }
 
 /** The cards about a page rather than a fight. */
@@ -5823,7 +6094,9 @@ function drawLesson(o: { id: string; extra?: string }): void {
   screen.window(x, y, w, h, lesson(o.id)?.title ?? '');
   rows.forEach((r, i) => screen.text(x + 3, y + 3 + i, r.text, r.ink));
   const left = scene === 'battle' && autoBattle.on ? Math.max(0, Math.ceil(LESSON_AUTO - (t - (overlay?.kind === 'lesson' ? overlay.at : t)))) : -1;
-  screen.text(x + 3, y + h - 2, `${isTouch() ? 'TOUCH  go on' : 'Z or a click  go on'}${left >= 0 ? `      AUTO goes on in ${left}` : ''}`, INK.brass);
+  screen.text(x + 3, y + h - 2, `${isTouch() ? 'TOUCH  go on' : said('Z or a click  go on')}${left >= 0 ? `      AUTO goes on in ${left}` : ''}`, INK.brass);
+  anywhere();
+  if (scene === 'battle') hit(autoHit.x0, 58, autoHit.x1 + 1, 60, undefined, () => keys.push('auto'));
   screen.text(x + w - 44, y + h - 2, 'tips can be turned off in the pause menu', INK.dust);
 }
 
@@ -5850,15 +6123,18 @@ const TRACK_NAMES: Record<TrackId, string> = {
   tollen: 'Tollen', tollen_cracked: 'Tollen, cracked', battle: 'a fight', battle2: 'a fight, after the Flood', battle_low: 'a fight nobody wants',
   row_fight: 'a fight, and Ilm reading', boss: 'something large', court: 'the Drowned Court', mourned: 'one a name can end', mourned_ink: 'the same, in ink',
   mourned_voices: 'the same, in three voices', engine: 'one that counts', deep: 'one like weather', everkept: 'the Everkept', victory: 'won',
+  choir: 'Vespera, heard', kilnfed: 'the Kiln, fed', graft: 'the Overgraft', canon: 'the Sentries, in canon', watchkept: 'the watch, still kept', office: 'a service with nobody at it', hesk_after: 'Hesk, gone',
+  sea_low: 'over Low Sedge', sea_still: 'behind the Still', sea_steeples: 'over the steeples', sea_unsung: 'the Unsung Water', sea_unmade: 'the Unmade Sea', kept_below: 'what a water kept',
   given: 'a name given back', defeat: 'lost', night_linnet: 'a night: Linnet', night_bryn: 'a night: Bryn', night_odalys: 'a night: Odalys',
   night_ilm: 'a night: Ilm', night_wren: 'a night: Wren', night_tollen: 'a night: Tollen', flood1: 'the Flood, one', flood2: 'the Flood, two',
   flood3: 'the Flood, three', flood4: 'the Flood, four', under_water: 'under it', ilm_last: 'the last pages', ilm_held: 'the last of them, held',
   ves: 'the first sound', per: 'the second', a_: 'the third', act1_end: 'the end of Act I', act2_end: 'the end of Act II',
   act3_end: 'the end of Act III', hold_loop: 'holding', unloved: 'forgetting', lullaby: 'a lullaby', hymn: 'the hymn, whole',
+  ama: 'a name, for a night', downs_cold: 'the Downs, put down', eleven: 'eleven who stay',
 };
 const FLOOR_NAMES: Record<Surface, string> = {
   stone: 'stone', wood: 'boards', wet: 'wet stone', shallow: 'water to the ankle', mud: 'mud', gravel: 'gravel, or loose type',
-  grass: 'grass and heather', ash: 'ash', salt: 'salt crust', metal: 'bronze', glass: 'glass',
+  grass: 'grass and heather', ash: 'ash', salt: 'salt crust', metal: 'bronze', glass: 'glass', swim: 'nothing, under water',
 };
 const named = <K extends string>(r: Record<K, string>): Array<[K, string]> => Object.entries(r) as Array<[K, string]>;
 
@@ -5941,11 +6217,12 @@ function drawSoundTest(): void {
     recAt = performance.now();
   }
   const playing = audio.tune();
-  const first = Math.max(0, Math.min(SOUND_TEST.length - 18, codexIdx - 9));
+  const first = codexFrom(Math.max(0, Math.min(SOUND_TEST.length - 18, codexIdx - 9)), 18, SOUND_TEST.length, 68);
   SOUND_TEST.slice(first, first + 18).forEach((e, j) => {
     const i = first + j;
     const y = 14 + j * 2;
     const on = i === codexIdx;
+    codexRow(8, y, 68, i);
     if (on) screen.fill(8, y - 1, 60, 2, INK.ink);
     screen.text(10, y, e.label, on ? INK.paper : e.kind === 'room' ? INK.teal : e.kind === 'music' ? INK.lilac : e.kind === 'step' || e.kind === 'cast' || e.kind === 'blow' ? INK.brass : INK.slate);
     if (e.kind === 'sfx' || e.kind === 'step' || e.kind === 'blow') {
@@ -6086,13 +6363,14 @@ function drawList(labels: string[]): void {
   // A long list scrolls: sixteen rows round the one selected.
   const spacing = labels.length > 10 ? 2 : 3;
   const rows = spacing === 2 ? 16 : 10;
-  const first = Math.max(0, Math.min(labels.length - rows, codexIdx - Math.floor(rows / 2)));
+  const first = codexFrom(Math.max(0, Math.min(labels.length - rows, codexIdx - Math.floor(rows / 2))), rows, labels.length, 36);
   if (first > 0) screen.text(10, 11, '^ more', INK.dust);
   if (first + rows < labels.length) screen.text(10, 13 + rows * spacing, 'v more', INK.dust);
   labels.slice(first, first + rows).forEach((label, j) => {
     const i = first + j;
     const y = 13 + j * spacing;
     const active = i === codexIdx;
+    codexRow(8, y, 36, i);
     if (active) {
       screen.fill(8, y - 1, 27, 2, INK.ink);
       screen.set(8, y, '>', INK.gold);
@@ -6214,7 +6492,9 @@ function frame(now: number): void {
   }
   // How far the glass has climbed Wren's arms, by what was chosen in the Glass Orchard (and, in it, as it is chosen).
   env.glass = wrenGlass({ has: (k: string) => storyFlags.has(k) || (scene === 'walk' && walk.mode === 'glass' && walk.flags.has(k)) });
+  clearHits();
   render();
+  handsFrame();
 }
 requestAnimationFrame(frame);
 
@@ -6234,6 +6514,7 @@ const debugHook =
 if (debugHook) {
   (window as unknown as { __aether: unknown }).__aether = {
     busts,
+    lit,
     startBattle: () => {
       newBattle();
       applyScene('battle');
@@ -6453,6 +6734,7 @@ if (debugHook) {
       applyScene('battle');
     },
     walk: () => walk,
+    readings,
     explore: () => explore,
     gallery: () => gallery,
     /** Straight into a gallery under Under-Vell (dry), for tests and pictures. */

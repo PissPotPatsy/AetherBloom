@@ -3,8 +3,8 @@
 // the same list the page is printed from); this stands it up, once a street and an hour, in front of the painted city.
 
 import { C, Fig, mixc, mul } from './body';
-import { CAM, LitGL, MAT, Mesh, P3, PointLight, RGB, metre, toPage } from './gl';
-import { toScript } from '../render';
+import { CAM, MAT, Mesh, P3, PointLight, RGB, metre, toPage } from './gl';
+import { written } from './letters';
 
 interface Front {
   x: number;
@@ -38,8 +38,6 @@ export const fronts = {
   pell: false,
   /** The barge with the drowned on it is burning. */
   pyre: false,
-  /** How many letters of each house's sign have been read. */
-  read: [] as number[],
 };
 
 /** Where a cell of the street is on the ground: the same place somebody standing at it stands. */
@@ -203,14 +201,15 @@ function house(mesh: Mesh, h: Front, light: string): void {
 
   if (h.sign) {
     // The board its name is painted on.
-    const half = h.sign.length * SIGN * 0.5 + 0.09;
+    const half = h.sign.length * signStep(h.sign) * 0.5 + 0.09;
     const sx = signX(h, X, half);
-    g.box([sx - X, SIGN_Y, 0.075], [half, 0.12, 0.022], { c: mul(C.panel, 1.5), mat: MAT.wood });
-    for (const s of [-1, 1]) g.box([sx - X, SIGN_Y + s * 0.13, 0.085], [half + 0.02, 0.018, 0.03], { c: mul(C.brass, 0.6), mat: MAT.wood });
+    g.box([sx - X, SIGN_Y, 0.075], [half, 0.15, 0.022], { c: mul(C.panel, 1.5), mat: MAT.wood });
+    for (const s of [-1, 1]) g.box([sx - X, SIGN_Y + s * 0.16, 0.085], [half + 0.02, 0.018, 0.03], { c: mul(C.brass, 0.6), mat: MAT.wood });
   }
 }
-const SIGN = 0.09;
-const SIGN_Y = 2.26;
+/** From letter to letter of a sign: a short one is painted larger, a long one has to fit between two lamps. */
+const signStep = (sign: string): number => (sign.length > 8 ? 0.135 : 0.165);
+const SIGN_Y = 2.24;
 /** Over the door, but kept on its own wall, and out from behind any lamp. */
 const signX = (h: Front, X: number, half: number): number => {
   const w = h.w * 3 * metre(0);
@@ -411,10 +410,12 @@ function court(mesh: Mesh, x: number, light: string): void {
   }
   for (let k = 0; k < 3; k++) g.box([0, 0.04 + k * 0.05, 0.62 - k * 0.2], [1.35 - k * 0.13, 0.05, 0.2], { c: mul(dress, 0.8 + k * 0.1), mat: MAT.stone });
   // The board over them.
-  g.box([0, 2.33, 0.07], [0.98, 0.1, 0.03], { c: mul(C.panel, 1.4), mat: MAT.stone });
+  g.box([0, COURT_Y, 0.07], [COURT.length * COURT_STEP * 0.5 + 0.1, 0.15, 0.03], { c: mul(C.panel, 1.4), mat: MAT.stone });
 }
 const COURT = 'THE COURT OF NAMES';
 const COURT_X = 293;
+const COURT_Y = 2.36;
+const COURT_STEP = 0.135;
 
 /** The street, built. Its people, its rain and its light are somebody else's. */
 export function buildFronts(mesh: Mesh, street: string, light: string): Mesh {
@@ -511,25 +512,13 @@ export function ferrymen(m: Mesh, lights: PointLight[], t: number): void {
   }
 }
 
-/** The names over the doors: Vellish, until somebody stands near enough to read them. */
-export function frontSigns(g: LitGL, street: string, hidden: (px: number, py: number) => boolean, ink: (i: number) => RGB): void {
-  const word = (x: number, y: number, z: number, text: string, n: number, step: number): void => {
-    for (let k = 0; k < text.length; k++) {
-      if (text[k] === ' ') continue;
-      const [px, py] = toPage([x + (k - (text.length - 1) / 2) * step, y, z]);
-      if (px < -8 || px > 968 || hidden(px, py)) continue;
-      g.letter(px, py, 10.5, k < n ? text[k] : toScript(text[k]), mul(k < n ? ink(k >= n - 1 && n < text.length ? 14 : 13) : ink(12), 0.95));
-    }
-  };
+/** The names over the doors: Vellish, until somebody comes near enough to read them. */
+export function frontSigns(street: string): void {
   if (street === 'steps') {
-    word(at(COURT_X), 2.33, Z + 0.02, COURT, COURT.length, 0.1);
+    written('court board', COURT, at(COURT_X), COURT_Y, Z + 0.02, COURT_STEP);
     return;
   }
-  fronts.houses.forEach((h, i) => {
-    if (!h.sign) return;
-    const X = at(h.x + h.w / 2);
-    word(signX(h, X, h.sign.length * SIGN * 0.5 + 0.09), SIGN_Y, Z + 0.1, h.sign, Math.floor(fronts.read[i] ?? 0), SIGN);
-  });
+  for (const h of fronts.houses) if (h.sign) written(h, h.sign, signX(h, at(h.x + h.w / 2), h.sign.length * signStep(h.sign) * 0.5 + 0.09), SIGN_Y, Z + 0.1, signStep(h.sign));
 }
 
 /** Whether a cell of the page has a house in front of the sky in it (lightning goes behind them). */

@@ -33,7 +33,7 @@ export interface HallView {
   cut: (k: number, c: Chisel) => void;
   shown: (k: number) => boolean;
   /** What is written over a panel: letters by line, already in the script or in English, and how each is inked. */
-  words: (k: number) => { title: string; read: boolean; lines: string[]; upTo: number };
+  words: (k: number) => { title: string; /** How many letters of the title are in English. */ titled: number; read: boolean; lines: string[]; upTo: number };
   script: (s: string) => string;
   woke: (k: number) => boolean;
   /** The round door: how far its word has been read, 0 to 1, and whether it has gone aside. */
@@ -328,7 +328,7 @@ export function hallModel(v: HallView): Model {
   roll.t = v.t;
   roll.k = v.open ? min(1, roll.k + step / 2.6) : 0;
   return {
-    key: `hall:${p.id}`,
+    key: `hall:${p.id}`, heads: true,
     view: 'walk',
     camX: v.cam * CELL,
     hz: 0,
@@ -394,7 +394,8 @@ function live(g: LitGL, lights: PointLight[], v: HallView, stone: HallStone, R: 
     };
     const mid = px(q.x + q.w / 2);
     const gold = mixc(C.gold, C.brass, 0.35);
-    print(w.read ? w.title : v.script(w.title), mid, 31.5, 9.5, () => (w.read ? C.gold : gold));
+    const n0 = Math.floor(w.titled);
+    print([...w.title].map((ch, n) => (n < n0 ? ch : v.script(ch))).join(''), mid, 31.5, 9.5, (n) => (n < n0 ? (n === n0 - 1 && n0 < w.title.length ? mul(C.paper, 1.7) : w.read ? C.gold : C.bone) : gold));
     let left = w.upTo;
     w.lines.forEach((ln, j) => {
       const s = [...ln].map((ch, n) => (n < left ? ch : v.script(ch))).join('');

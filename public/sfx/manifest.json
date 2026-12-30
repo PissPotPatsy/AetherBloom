@@ -80,6 +80,9 @@
   "air_under_0.ogg",
   "air_under_1.ogg"
  ],
+ "air_voice": [
+  "../bank/voice.ogg"
+ ],
  "air_whisper": [
   "air_whisper_0.ogg",
   "air_whisper_1.ogg"

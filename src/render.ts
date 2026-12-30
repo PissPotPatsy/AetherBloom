@@ -105,9 +105,18 @@ export function toScript(s: string): string {
   return out;
 }
 
+const SCRIPT_OF: Record<string, string> = {};
+/** One letter's own in Vellish, without making a new string of it. */
+export const scriptOf = (ch: string): string => SCRIPT_OF[ch] ?? (SCRIPT_OF[ch] = toScript(ch));
+
 /** The same table by character code: every cell printed asks for one, thousands a frame. */
 const GLYPH_BY_CODE = new Uint16Array(65536).fill(GLYPH_INDEX.get('?') ?? 0);
 for (const [ch, id] of GLYPH_INDEX) if (ch.length === 1) GLYPH_BY_CODE[ch.charCodeAt(0)] = id;
+/** The script glyph of a character code: its letter in Vellish, or itself. */
+function scriptGlyph(code: number): number {
+  const c = code >= 65 && code <= 90 ? code + 32 : code;
+  return GLYPH_BY_CODE[c >= 97 && c <= 122 ? 0xe000 + c - 97 : code];
+}
 
 export function glyphIndex(ch: string): number {
   return ch && ch.length === 1 ? GLYPH_BY_CODE[ch.charCodeAt(0)] : GLYPH_INDEX.get(ch) ?? GLYPH_INDEX.get('?') ?? 0;
@@ -242,15 +251,22 @@ export class Screen {
 
   /**
    * A line of the world's own writing, being read: the first `english` characters are in English, the
-   * rest still in the Vellish script, and the letter at the front of the reading glints as it turns.
+   * rest still in the Vellish script, and the letters at the front of the reading glint as they turn. On paper, where
+   * a pale letter would not show, the glint is a gold mark that runs along the line. `gap`: cells between the letters.
    */
-  sweep(x: number, y: number, line: string, english: number, fg: number, scriptFg: number, glint: number = INK.ember): void {
+  sweep(x: number, y: number, line: string, english: number, fg: number, scriptFg: number, glint: number = INK.ember, gap = 0): void {
     const n = Math.max(0, Math.min(line.length, Math.floor(english)));
     for (let k = 0; k < line.length; k++) {
-      const ch = line[k];
-      if (ch === ' ') continue;
-      if (k < n) this.set(x + k, y, ch, k >= n - 1 && n < line.length ? glint : fg);
-      else this.set(x + k, y, toScript(ch), scriptFg);
+      const code = line.charCodeAt(k);
+      const cx = x + k * (1 + gap);
+      const front = n < line.length ? n - 1 - k : 99;
+      if (cx < 0 || cx >= COLS || y < 0 || y >= ROWS) continue;
+      const under = this.bg[y * COLS + cx];
+      const pale = under === INK.paper || under === INK.bone || under === INK.gold;
+      if (front === 0 && pale) this.setGlyph(cx, y, GLYPH_BY_CODE[code], INK.ink, under === INK.gold ? INK.paper : INK.gold);
+      else if (code === 32) continue;
+      else if (k >= n) this.setGlyph(cx, y, scriptGlyph(code), scriptFg);
+      else this.setGlyph(cx, y, GLYPH_BY_CODE[code], front === 0 ? glint : front > 0 && front < 3 ? (pale ? INK.ember : INK.gold) : fg);
     }
   }
 
@@ -294,8 +310,8 @@ export class Screen {
     this.text(Math.floor((COLS - this.textWidth(s)) / 2), y, s, fg);
   }
 
-  /** Paper window with an ASCII frame. */
-  window(x: number, y: number, w: number, h: number, title?: string, opts?: { paper?: number; ink?: number; rule?: number }): void {
+  /** Paper window with an ASCII frame. `read`: how many letters of its title are in English yet. */
+  window(x: number, y: number, w: number, h: number, title?: string, opts?: { paper?: number; ink?: number; rule?: number }, read = Infinity): void {
     const paper = opts?.paper ?? INK.paper;
     const ink = opts?.ink ?? INK.ink;
     const rule = opts?.rule ?? INK.slate;
@@ -315,7 +331,7 @@ export class Screen {
     this.set(x + w - 1, y + h - 1, '+', rule);
     if (title) {
       // The heading is printed inside the stock, with its own rule beneath.
-      this.text(x + 3, y + 1, title, INK.brass);
+      this.sweep(x + 3, y + 1, title, read, INK.brass, INK.brass);
       this.hline(x + 2, y + 2, w - 4, '-', INK.dust);
     }
     // Printed shadow on the plate.
@@ -494,6 +510,18 @@ export class Screen {
       if (line !== '') out.push(line);
     }
     return out;
+  }
+
+  /** A paragraph being read (see sweep): `english` letters of it, counted through its lines, `step` rows apart. */
+  readParagraph(x: number, y: number, width: number, s: string, english: number, fg: number, scriptFg: number, maxLines = 99, step = 1): number {
+    const lines = this.wrap(s, width);
+    const n = Math.min(lines.length, maxLines);
+    let left = english;
+    for (let i = 0; i < n; i++) {
+      this.sweep(x, y + i * step, lines[i], left, fg, scriptFg);
+      left -= lines[i].length + 1;
+    }
+    return n;
   }
 
   paragraph(x: number, y: number, width: number, s: string, fg: number, maxLines = 99): number {

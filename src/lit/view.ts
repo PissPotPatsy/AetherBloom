@@ -13,7 +13,7 @@ import { litPage } from './stage';
 
 const still = new Fx();
 /** Draws it under rows 3 to 37 of the page and leaves them clear. False when the page is in print. */
-export function litView(s: Screen, v: Vista, t: number, company: boolean): boolean {
+export function litView(s: Screen, v: Vista, t: number, company: boolean, heads = false): boolean {
   if (!litPage.want) return false;
   const c = v.cell;
   const indoor = indoorsAt(c);
@@ -27,7 +27,7 @@ export function litView(s: Screen, v: Vista, t: number, company: boolean): boole
   if (!indoor) lit.rainOn(t, rain, weather.gusting);
   lit.battle({
     t, place: { terrain: c.terrain, region: c.region, landmark: c.landmark, seed: c.seed, light: v.light as LitFrame['place']['light'], rain, fog: v.outside.fog, act: v.act, indoor },
-    placeKey: `view:${c.x},${c.y},${v.act},${v.light},${v.facing ?? ''},${v.outside.fog},${rain}`, stands, wind: weather.gusting, rain, flame: 3, edge: null, flash: 0, flashInk: INK.paper, houses: [], fx: still,
+    placeKey: `view:${c.x},${c.y},${v.act},${v.light},${v.facing ?? ''},${v.outside.fog},${rain}`, stands, wind: weather.gusting, rain, flame: 3, edge: null, flash: 0, flashInk: INK.paper, houses: [], heads, fx: still,
     matte: (p) => drawVista(p, v, t),
   });
   litPage.rows = 38;

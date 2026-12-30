@@ -1506,6 +1506,10 @@ export class LitGL {
     gl.disable(gl.BLEND);
     // Whoever is talking, over the scene.
     if (f.heads) this.heads.draw(main, f.t);
+    if (!this.heads.primed) {
+      this.heads.prime(f, main, st.shade, st.looks);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, main.f);
+    }
     gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
     // The glow: down five times, and back up.
     gl.bindVertexArray(this.emptyA);

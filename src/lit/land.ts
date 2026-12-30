@@ -8,6 +8,7 @@ import { Shelf } from './shelf';
 import { CAM, MAT, Mesh, P3, PointLight, RGB, metre, toPage } from './gl';
 import { C, Fig, mixc, mul } from './body';
 import { GROUND } from './ground';
+import { GILT, PALE, written } from './letters';
 
 export const land = {
   /** This frame's street is one of ours, and the lit look is taking it. */
@@ -138,8 +139,8 @@ export class Site {
     for (const s of [-1, 0, 1]) g.box([x, y + s * h, z + 0.03], [w + 0.03, 0.022, 0.018], { c: frame, mat: MAT.wood });
   }
 
-  /** A standing stone: a slab split from the hill, one shoulder higher than the other, let into the turf. `names`: pressed with them as high as a woman can reach. */
-  stone(x: number, z: number, h: number, w: number, o: { names?: boolean; c?: RGB; lean?: number; yaw?: number; y?: number } = {}): Fig {
+  /** A standing stone: a slab split from the hill, one shoulder higher than the other, let into the turf. `names`: pressed with them as high as a woman can reach ('lettered': somebody else writes on it, letters.ts). */
+  stone(x: number, z: number, h: number, w: number, o: { names?: boolean | 'lettered'; c?: RGB; lean?: number; yaw?: number; y?: number } = {}): Fig {
     const r = this.r;
     const g = this.fig(x, z, o.yaw ?? (r() - 0.5) * 0.5, 1, o.y ?? 0);
     const ln = o.lean ?? (r() - 0.5) * 0.14 * h;
@@ -193,7 +194,8 @@ export class Site {
           const l = Math.min(0.78 - u, 0.22 + r() * 0.42);
           const a = p(u, (y + 0.2) / (h + 0.2));
           const b = p(u + l, (y + 0.2) / (h + 0.2));
-          g.strip([[a[0], y, a[2] + 0.014], [(a[0] + b[0]) / 2, y, face(u + l / 2, y / h) + 0.018], [b[0], y + (r() - 0.5) * 0.012, b[2] + 0.014]], 0.098, [0, 1, 0], { c: mul(mixc(C.bone, C.ember, 0.1), this.night ? 0.62 : 0.8), mat: MAT.script, glow: this.night ? 0.05 : 0.02, g: 1.35, rim: 0 });
+          const dip = (r() - 0.5) * 0.012;
+          if (o.names !== 'lettered') g.strip([[a[0], y, a[2] + 0.014], [(a[0] + b[0]) / 2, y, face(u + l / 2, y / h) + 0.018], [b[0], y + dip, b[2] + 0.014]], 0.098, [0, 1, 0], { c: mul(mixc(C.bone, C.ember, 0.1), this.night ? 0.62 : 0.8), mat: MAT.script, glow: this.night ? 0.05 : 0.02, g: 1.35, rim: 0 });
           u += l + 0.1 + r() * 0.1;
         }
       }
@@ -531,16 +533,11 @@ function reedways(s: Site, cells: number): Live {
     const reed = r() > 0.8;
     s.blade(bx + e * bw, z, (reed ? 0.95 : 0.6) + r() * 0.5, mul(mixc(C.teal, C.sage, r()), 0.4 + r() * 0.65), reed ? 1 : 0);
   }
-  const sign = 'TOLLHOUSE';
   return ({ m, t, wind, letter, disc }) => {
     if (night) stars(m, t);
     if (night) disk(m, 250, 74, 19, mul(C.bone, 1.1), 1.35);
-    // The name over the Tollhouse door, printed sharp.
-    const px = 1 / metre(-4.9);
-    for (let i = 0; i < sign.length; i++) {
-      const [x, y] = toPage([at(263) + (i - 4) * 0.235, 0.72 + 2.95 - 0.34, -4.88]);
-      if (x > -20 && x < 980) letter(x, y, 0.29 * px, sign[i], mul(C.gold, night ? 1.5 : 1.15), 0, 0.9);
-    }
+    // The name over the Tollhouse door, in Vellish until she is near it.
+    written('tollhouse', 'TOLLHOUSE', at(263), 0.72 + 2.95 - 0.34, -4.88, 0.235);
     if (land.more) for (const [cell, z] of [[293, -3.7], [317, -5.0], [337, -6.6]]) smoke([at(cell) + 0.25, 1.95, z], t, wind, 7, 0.55, mul(C.dust, 0.16), disc);
     else smoke([at(90) + 0.6, 3.9, -5.5], t, wind, 5, 0.4, mul(C.bone, night ? 0.05 : 0.1), disc);
   };
@@ -793,7 +790,9 @@ function heather(s: Site, n: number, tall: number, a: RGB, b: RGB, h?: (x: numbe
   }
 }
 
+const FENNS = ['fenn 1', 'fenn 2', 'fenn 3', 'fenn 4', 'fenn 5'];
 function kilnhold(s: Site, cells: number): Live {
+  const fenn: P3[] = [];
   const { r, night } = s;
   s.turf = mul(mixc(C.dust, C.sage, 0.3), night ? 0.3 : 0.34);
   const hill = downs(s, cells, { from: 8.5, near: 0.9, far: 4.4, a: mul(mixc(C.plum, C.dust, 0.4), night ? 0.27 : 0.46), b: mul(mixc(C.sage, C.brass, 0.5), night ? 0.25 : 0.42), pale: night ? mul(C.panel, 0.9) : mul(C.lilac, 0.55), seed: 1 });
@@ -806,7 +805,12 @@ function kilnhold(s: Site, cells: number): Live {
   beehive(s, at(44), -3.7, 0.8, 1.45, 1);
   beehive(s, at(186), -3.9, 0.85, 1.5, 1);
   beehive(s, at(132), -7.2, 0.9, 1.6, 0.8);
-  for (const [cell, h, w] of [[32, 2.3, 0.47], [68, 1.95, 0.42], [103, 2.6, 0.58], [128, 2.0, 0.42], [177, 2.45, 0.52], [206, 1.95, 0.43], [242, 2.35, 0.48]]) s.stone(at(cell), -2.75 - r() * 0.35, h, w, { names: true, yaw: (r() - 0.5) * 0.24 });
+  for (const [cell, h, w] of [[32, 2.3, 0.47], [68, 1.95, 0.42], [103, 2.6, 0.58], [128, 2.0, 0.42], [177, 2.45, 0.52], [206, 1.95, 0.43], [242, 2.35, 0.48]]) {
+    const fenns = cell === 103;
+    s.stone(at(cell), -2.75 - r() * 0.35, h, w, { names: fenns ? 'lettered' : true, yaw: (r() - 0.5) * 0.24 });
+    // Fenn after Fenn after Fenn, down the face of it, and a space left at the bottom.
+    if (fenns) for (let i = 0; i < 5; i++) fenn.push(s.onStone(0, 2.0 - i * 0.24));
+  }
   for (let i = 0; i < 15; i++) {
     const x = at(-20 + i * 25 + r() * 16);
     const z = -7.2 - r() * 5;
@@ -847,6 +851,7 @@ function kilnhold(s: Site, cells: number): Live {
   return ({ m, lights, t, wind, letter, disc }) => {
     if (night) stars(m, t);
     if (night) disk(m, 730, 70, 17, mul(C.bone, 1.0), 1.3);
+    fenn.forEach((p, i) => written(FENNS[i], 'FENN', p[0], p[1], p[2] + 0.03, 0.17, PALE, GILT, 0.95, i * 5));
     const w = Math.max(-0.7, Math.min(0.7, wind));
     if (Math.abs(tx - CAM.x) < 9.5) {
       const g = new Fig(m, lights, [tx, 0, tz], 1, 1, 0, 0.09);

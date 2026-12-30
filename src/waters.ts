@@ -115,7 +115,7 @@ export const WATERS: Record<WaterId, Water> = {
     packs: [['lowing'], ['lowing', 'reedwraith'], ['lowing', 'lowing'], ['lowing', 'reedwraith', 'reedwraith'], ['lowing', 'lowing', 'reedwraith']],
     find: {
       title: 'The gate at Low Sedge',
-      who: 'Bess Tarry, dairy-girl, fifteen, the morning of the water',
+      who: 'Bess Tarry, dairy-girl, fifteen, the day of the water',
       lines: [
         ['', 'A field, forty feet down, with its hedge still on. In the corner a gate stands wide open, tied back with a hair-ribbon.'],
         ['BESS', 'Everybody ran up the hill, and I ran down it. I’d shut them in, see. I’d shut them in the night before, against the fox.'],
@@ -135,7 +135,7 @@ export const WATERS: Record<WaterId, Water> = {
     packs: [['thedeaf'], ['steepleback', 'thedeaf'], ['thedeaf', 'thedeaf'], ['steepleback', 'thedeaf', 'thedeaf'], ['steepleback', 'steepleback', 'thedeaf']],
     find: {
       title: 'The last peal at Hollin',
-      who: 'Jude Hollin, tower-captain, the morning of the water',
+      who: 'Jude Hollin, tower-captain, the day of the water',
       lines: [
         ['', 'Down through the louvres of a tower there is a ringing-room. Six ropes hang in it, going up. The ends have been knotted short, and then shorter.'],
         ['JUDE', 'We had it to our knees when we started. There’s a stay you stand on. You stand on that.'],
@@ -180,8 +180,8 @@ export const WATERS: Record<WaterId, Water> = {
         ['', 'A cradle goes by under the boat, the right way up. It is carved from one piece, by someone who had not seen one before.'],
         ['A WOMAN', 'We didn’t call them anything. You wouldn’t. You’d only say, come here, and the one you meant would come.'],
         ['A WOMAN', 'Then people began to. They said it was so they could be found. I thought, found by what?'],
-        ['A WOMAN', 'This one never came to come here. She lay and looked at me. Five days. I sang to her, and not the song everyone was singing. A little one. It had her in it.'],
-        ['A WOMAN', 'It wasn’t a name. It was only a noise I made that nobody else was.'],
+        ['A WOMAN', 'This one never came to “come here.” She lay and looked at me. Five days. I sang to her, and not the song everyone was singing. A little one. It had her in it.'],
+        ['A WOMAN', 'It wasn’t a name. It was only a noise I made for her and for nobody else.'],
         ['A WOMAN', 'I put her on the water, after. I had the noise left over. I’ve still got it. I don’t know who I would give it to.'],
         ['', 'The song comes up through the planks into the soles of their feet. It has five notes, and it stops where someone would answer.'],
       ],
@@ -265,7 +265,7 @@ export const LEADS: Record<string, string> = {
   ferryghost: 'The empty boat comes alongside, and its lamp asks for the fare.',
   sitter: 'They have brought the chair with them. They set it down on the water, and wait to be asked how they are.',
   mudmourner: 'The mud comes up over the side, weeping, and holds on.',
-  lowing: 'She comes up out of the sea as she would through a gate, swinging her head. The lamp is inside her.',
+  lowing: 'She comes up out of the sea as she would through a gate, swinging her head. There is a lamp lit inside her.',
   reedwraith: 'The reeds stand up out of the water, and one of them has shoulders.',
   steepleback: 'The steeple rises out of the water, streaming, and there are legs under it.',
   thedeaf: 'They haul themselves aboard shouting, with the wax shining in their ears, and hit the first thing that moves.',

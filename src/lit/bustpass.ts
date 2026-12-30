@@ -157,6 +157,32 @@ export class BustPass {
     this.prog = { main: make(VS, FS), deep: make(VS, FS_NONE), shade: make(VS_SHADE, FS_NONE), dark: make(VS_DARK, FS_DARK) };
   }
 
+  /**
+   * One head, drawn where nobody can see it, before anybody has spoken. Many machines finish building a program only when
+   * it is first drawn with, and stop everything while they do it: that was the first word of the first conversation,
+   * and it could be seconds. It is done over the title instead, or in the first quiet moment there is.
+   */
+  primed = false;
+  prime(f: Lamps, target: { f: WebGLFramebuffer; w: number; h: number }, shade: number, looks: number): void {
+    if (this.primed || this.live.length || busts.sheet) return;
+    // (Where the machine can say whether they are finished without being made to wait, it is asked first.)
+    const soonDone = (this.gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null)?.COMPLETION_STATUS_KHR;
+    if (soonDone && Object.values(this.prog).some((p) => !this.gl.getProgramParameter(p, soonDone))) return;
+    if (!this.ready('sera', 'calm')) return;
+    this.primed = true;
+    const l = this.come('sera', -1);
+    l.here = 0.5;
+    l.x = -4000;
+    this.live.push(l);
+    this.asked = true;
+    this.lamps(f, 0.016);
+    this.warm = false;
+    this.before(shade, looks, f.t);
+    this.draw(target, f.t);
+    this.live.length = 0;
+    this.asked = false;
+  }
+
   /** Anyone there at all? */
   get any(): boolean {
     return this.live.length > 0;
@@ -253,10 +279,11 @@ export class BustPass {
   }
 
   private come(key: PortraitKey, side: number): Live {
+    const k = FOLK_BUSTS[key].small ?? 1;
     const seed = [...key].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7);
     return {
       key, expr: 'calm', side, here: 0, going: false, lit: 0.3, w: new Float32Array(MOVES.length), k: new Float32Array(MOVES.length), bow: 0, roll: 0, yaw: side < 0 ? 0.5 : -0.5,
-      tear: 0, tearAt: 0, tears: 0, glow: 0, blinkAt: 1 + (seed % 7) * 0.4, look: [0, 0], lookAt: 0, seed, talk: 0, x: side < 0 ? 122 : VIEW_W - 122, y: 212, size: 62, fixed: false,
+      tear: 0, tearAt: 0, tears: 0, glow: 0, blinkAt: 1 + (seed % 7) * 0.4, look: [0, 0], lookAt: 0, seed, talk: 0, x: side < 0 ? 122 : VIEW_W - 122, y: 212 + (1 - k) * 96, size: 62 * k, fixed: false,
     };
   }
 
@@ -271,7 +298,7 @@ export class BustPass {
       this.live.length = 0;
       for (const s of busts.sheet) {
         const l = this.come(s.key, s.side);
-        Object.assign(l, { x: s.x, y: s.y, size: 62 * s.k, here: 1, fixed: true, expr: s.expr, lit: s.speaking ? 1 : 0, glow: s.glow ? 1 : 0, tear: s.tear ? 1 : 0, tearAt: 0.45, talk: s.talking ? 1 : 0, blinkAt: 9 });
+        Object.assign(l, { x: s.x, y: s.y + (l.y - 212) * s.k, size: l.size * s.k, here: 1, fixed: true, expr: s.expr, lit: s.speaking ? 1 : 0, glow: s.glow ? 1 : 0, tear: s.tear ? 1 : 0, tearAt: 0.45, talk: s.talking ? 1 : 0, blinkAt: 9 });
         for (let i = 0; i < 40; i++) this.act(l, s, 0.1, t);
         this.live.push(l);
       }

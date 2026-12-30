@@ -1,3 +1,4 @@
+import { Spot as Pointed, anywhere, course, hints, hit, row } from './hands';
 import { COLS, INK, ROWS, Screen, bayerAt, toScript } from './render';
 import { drawHero, foeArt, heroArt } from './art';
 import { bookAt, drawReadingBook } from './book';
@@ -10,6 +11,8 @@ import type { Chisel, HallPlan } from './lit/hallstone';
 import { lit } from './lit/index';
 import type { Stand } from './lit/index';
 import { litPage } from './lit/stage';
+import { Company, type Look } from './talk';
+import { Telling, readFresh, readIf } from './reading';
 
 /**
  * Galleries: the grand places under the world, walked side-on like the streets of Vell, where the
@@ -191,7 +194,7 @@ const LETTING: Hall = {
     lines: [
       { who: 'LINNET', text: 'Give me a minute. No, give me ten. I’m copying it. All of it, in the old script, the way it’s cut.' },
       { text: 'Linnet copies the gallery into the back of her ledger, every line, in Vellish. Pages Off the Wall: a weapon for whoever can read the old script aloud. It goes into the pack.' },
-      { who: 'LINNET', text: 'Someone who reads the old script could do something with these. I can only copy them.' },
+      { who: 'LINNET', text: '(Somebody ought to read it aloud. All I can do is copy.)' },
     ],
   },
   arrive: [
@@ -241,7 +244,7 @@ const LETTING: Hall = {
         c(cx - 1, CARVE_H - 2, '(');
         c(cx + 1, CARVE_H - 2, ')');
       },
-      after: [{ who: 'LINNET', text: 'The first name of all, hidden under the sea. That isn’t in any register I’ve ever copied. And I’ve copied all of them.' }],
+      after: [{ who: 'LINNET', text: 'The first name of all, hidden under the sea. That isn’t in any register I’ve ever copied. And I’ve copied all of them. (Nearly.)' }],
     },
     {
       x: P(204),
@@ -357,7 +360,7 @@ const LETTING: Hall = {
         line(c, w / 2 - 14, 3, w / 2 + 14, 3);
         c(Math.round(w / 2 - 15), 3, '<', 1);
       },
-      after: [{ who: 'SERA', text: 'The Reading. It’s this song, backwards. We sang it every year and never knew what it was.' }],
+      after: [{ who: 'SERA', text: 'The Reading. It’s this song, backwards. We sang it every year.' }],
     },
     {
       x: P(540),
@@ -417,7 +420,7 @@ const SOUNDING: Hall = {
         { who: 'BRYN', text: 'I’ve seen the sea from the top of the Bellwold. I thought that was the biggest thing there was.' },
         { who: 'ODALYS', text: 'All those windows. Somebody lit every one of them, once.' },
         { who: 'LINNET', text: 'There isn’t a register big enough. There isn’t a ledger. They let all of it go and it’s still here.' },
-        { who: 'SERA', text: 'It’s beautiful.' },
+        { who: 'SERA', text: 'I can’t count it.' },
         { who: 'SERA', text: 'Remember it. All of you. However this goes.' },
       ],
     },
@@ -431,7 +434,7 @@ const SOUNDING: Hall = {
       lead: 'The Kept come off the bridge rail, heavy with names.',
       meet: [
         { text: 'Two shapes stand on the bridge, the soft people of Lethe, but not soft: gone hard and dark and crusted over with letters, as if the city had been rained on by every name the surface ever kept.' },
-        { who: 'LINNET', text: 'That’s our weight. That’s what comes down through the stone when we hold on. It landed on them.' },
+        { who: 'LINNET', text: 'That’s ours. (The weight, I mean. What comes down through the stone when we hold on.) It landed on them.' },
       ],
     },
     {
@@ -447,9 +450,9 @@ const SOUNDING: Hall = {
       x: 1356,
       id: 'names',
       opened: [
-        { who: 'ILM', text: 'It is not locked. It is waiting for a word. They wrote doors the way they wrote everything: to be said, not kept.' },
-        { text: 'Ilm lets the book go. It opens in the air in front of him and the pages run, and stop; he puts out his hand, palm to the stone, and says one word in the old voice, the cantor’s voice he gave up. The ring of letters on the door lights, letter by letter, and the door rolls aside into the wall like a held breath let out.' },
-        { who: 'ILM', text: '...I had not said a word like that since I left them.' },
+        { who: 'ILM', text: 'It is not locked. It wants a word. They wrote a door as they wrote everything, to be said aloud.' },
+        { text: 'Ilm lets the book go. It opens in the air in front of him and the pages run, and stop; he puts out his hand, palm to the stone, and says one word in an old voice nobody there has heard him use. The ring of letters on the door lights, letter by letter, and the door rolls aside into the wall.' },
+        { who: 'ILM', text: '...It is a long time since I said a word like that.' },
       ],
       shut: [
         { text: 'A round door, taller than the Bellwold gate, with no handle and no keyhole: only one ring of letters cut deep into the stone, all the way round.' },
@@ -464,20 +467,20 @@ const SOUNDING: Hall = {
   bowls: [],
   arrive: [
     { text: 'The great stair comes down into a dark so big the lantern finds no wall. Standing stones go off into it, carved on every face. In the middle of the floor something catches the light and gives none back.' },
-    { who: 'LINNET', text: 'This was a hall for a lot of people. A lot of people.' },
+    { who: 'LINNET', text: 'This was a hall for thousands. (Why am I whispering?)' },
   ],
   lit: [
     { text: 'The light goes out of the Lens along the floor, up every carved line, across every stone, and on into the dark beyond them. And the dark is not empty. Lethe is out there: the whole city, hanging from the roof of the world, every window answering.' },
     { who: 'BRYN', text: '...Oh.' },
     { who: 'ODALYS', text: 'Nobody up there is ever going to believe this. I don’t believe this.' },
-    { who: 'LINNET', text: 'A thousand years, and it waited in the dark for someone to bring a light down.' },
+    { who: 'LINNET', text: 'I’ve stopped writing. (I didn’t notice I’d stopped.)' },
     { who: 'SERA', text: 'Then let’s look at it. All of it. Slowly.' },
   ],
   reward: {
     gear: 'lensglass',
     lines: [
       { text: 'Where the light went into the Lens, a sliver of its glass has worked loose from the rim. It is warm, and it keeps a little of the light.' },
-      { who: 'SERA', text: 'Lens-glass. We’ll carry it. Someone should carry something of this up.' },
+      { who: 'SERA', text: 'Lens-glass. We’ll take it up with us.' },
     ],
   },
   end: [
@@ -696,7 +699,7 @@ export const HALLS: Record<string, Hall> = { letting: LETTING, sounding: SOUNDIN
 
 type Step =
   | { kind: 'pause'; s: number }
-  | { kind: 'say'; who?: string; text: string }
+  | { kind: 'say'; who?: string; text: string; look?: Look }
   | { kind: 'choice'; who?: string; text: string; options: string[]; on: (i: number) => void }
   | { kind: 'do'; fn: () => void };
 
@@ -744,6 +747,7 @@ export class Gallery {
   private readonly flags: Set<string>;
   private queue: Step[] = [];
   private reveal = 0;
+  private readonly telling = new Telling();
   private choiceSel = 0;
   private moving = false;
   private stepT = 0;
@@ -882,16 +886,28 @@ export class Gallery {
   }
 
   /** What is within reach: a sleeping bowl, the way back up, or the stair down. */
-  private near(): { kind: 'bowl'; k: number } | { kind: 'lens' } | { kind: 'door'; id: string } | { kind: 'up' } | { kind: 'down' } | null {
-    const cx = this.x + 7;
+  private near(cx = this.x + 7): { kind: 'bowl'; k: number } | { kind: 'lens' } | { kind: 'door'; id: string } | { kind: 'up' } | { kind: 'down' } | null {
     const b = this.hall.bowls.findIndex((bw, k) => !this.woke(k) && Math.abs(bw.x - cx) < 9);
     if (b >= 0) return { kind: 'bowl', k: b };
     if (this.hall.lens !== undefined && this.radiant < 0 && Math.abs(this.hall.lens - cx) < 12) return { kind: 'lens' };
     const door = this.features('door').find((d) => !this.opened(d.id) && Math.abs(d.x - cx) < 32);
     if (door) return { kind: 'door', id: door.id };
-    if (this.x < 10) return { kind: 'up' };
-    if (this.x > this.hall.length - 26) return { kind: 'down' };
+    if (cx < 17) return { kind: 'up' };
+    if (cx > this.hall.length - 19) return { kind: 'down' };
     return null;
+  }
+
+  /** A click in the hall (hands.ts): to that place, or up to whatever is there, and then what Z does with it. */
+  private aim(c: Pointed): void {
+    const wx = c.x + this.cam();
+    const n = this.near(wx);
+    if (!n) {
+      course.set(wx - 7);
+      return;
+    }
+    const at = n.kind === 'bowl' ? this.hall.bowls[n.k].x : n.kind === 'lens' ? this.hall.lens! : n.kind === 'up' ? 12 : n.kind === 'down' ? this.hall.length - 15 : wx;
+    const same = (): boolean => JSON.stringify(this.near()) === JSON.stringify(n);
+    course.set(same() ? this.x : at - 7, () => same() && this.interact(), 999);
   }
 
   private interact(): void {
@@ -899,7 +915,7 @@ export class Gallery {
     if (!n) return;
     if (n.kind === 'bowl') {
       this.flags.add(`${this.hall.id}:bowl:${n.k}`);
-      audio.sfx('lampLit');
+      audio.scene('bowlWakes');
       this.say(undefined, this.flags.has(`${this.hall.id}:bowl:any`) ? 'Sera holds the lantern up to the bowl. It takes the light, and keeps it.' : 'A bowl of old glass set in the wall, dark. Sera holds the lantern up to it and the glass takes the light like a held breath, and keeps it: pale, steady, cold. The carvings around it come out of the stone.');
       this.flags.add(`${this.hall.id}:bowl:any`);
       return;
@@ -1004,10 +1020,11 @@ export class Gallery {
     if (head && (head.kind === 'say' || head.kind === 'choice')) {
       const before = Math.floor(this.reveal);
       const who = personaOf(head.who);
-      this.reveal = Math.min(head.text.length, this.reveal + dt * 60 * (who?.pace ?? 1));
+      this.reveal = this.telling.tell(head, this.reveal, dt, who?.pace ?? 1);
       if (Math.floor(this.reveal) > before && head.text[before] !== ' ') audio.voice(voiceOfSpeaker(head.who));
-    }
-    const dir = this.busy || this.leaving || this.next ? 0 : held.left ? -1 : held.right ? 1 : 0;
+    } else if (!this.queue.length) this.telling.rest();
+    const dir = this.busy || this.leaving || this.next ? 0 : held.left ? -1 : held.right ? 1 : course.steer(this.x, SPEED * dt);
+    if (this.busy) course.stop();
     this.moving = dir !== 0;
     const wasStill = this.still;
     this.still = this.moving ? 0 : this.still + dt;
@@ -1053,7 +1070,7 @@ export class Gallery {
       if (this.read[k] >= len + 1) {
         this.read[k] = 999;
         this.flags.add(`${this.hall.id}:read:${k}`);
-        if (R <= 0.5) audio.sfx('nameRead');
+        if (R <= 0.5) audio.scene('wallRead');
         // Behind the round door the names are read long after the bloom, when the hall is all light.
         if (R <= 0.5 || p.behind) for (const l of p.after ?? []) this.say(l.who, l.text);
         if (this.hall.panels.every((q, j) => q.behind || this.read[j] >= 999)) this.finish();
@@ -1113,7 +1130,7 @@ export class Gallery {
     });
     this.queue.push({ kind: 'pause', s: 3.5 });
     for (const l of o.scene.slice(2)) this.say(l.who, l.text);
-    if (this.ilm) this.say('ILM', 'I sang in a choir of three hundred once and thought it was the whole world singing. It was not even the first verse.');
+    if (this.ilm) this.say('ILM', 'I heard three hundred voices sing at once, long ago, and thought it was the whole world singing. It was not even the first verse.');
     this.queue.push({
       kind: 'do',
       fn: () => {
@@ -1345,7 +1362,7 @@ export class Gallery {
       shown: (k) => this.shown(k),
       words: (k) => {
         const p = this.hall.panels[k];
-        return { title: p.title, read: this.read[k] >= 999, lines: s.wrap(p.words, p.w - 2).slice(0, 3), upTo: this.read[k] };
+        return { title: p.title, titled: this.titled(k), read: this.read[k] >= 999, lines: s.wrap(p.words, p.w - 2).slice(0, 3), upTo: this.read[k] };
       },
       script: toScript,
       woke: (k) => this.woke(k),
@@ -1362,12 +1379,23 @@ export class Gallery {
       if (!this.woke(k) && Math.abs(this.x + 7 - b.x) < 12 && Math.sin(t * 4) > 0) s.set(bx, b.y - 3, '?', INK.bone);
     });
     this.drawHead(s);
+    this.table.sit(s, this.queue, this.reveal, true, this.wait > 0);
     this.drawBox(s, t);
+  }
+
+  /** How many letters of the name over a panel are in English: as the light and Sera come to it, and for good once all of it is read. */
+  private titled(k: number): number {
+    const p = this.hall.panels[k];
+    const done = this.read[k] >= 999;
+    const mid = p.x + p.w / 2;
+    const near = Math.abs(this.x + 7 - mid) < p.w / 2 + 14 && this.lightAt(Math.round(mid - this.camX), TOP - 1) > 0.3;
+    return readIf(p, p.title.length, done || near, this.t, done);
   }
 
   /** Where we are. */
   private drawHead(s: Screen): void {
-    s.text(1, 0, `${this.hall.place}  ${this.hall.name}`, INK.dust);
+    s.text(1, 0, this.hall.place, INK.dust);
+    s.sweep(this.hall.place.length + 3, 0, this.hall.name, readFresh('hall', this.hall.name, this.t), INK.dust, INK.brass, INK.paper);
     const n = this.readCount();
     const of = this.hall.panels.filter((_, k) => this.shown(k)).length;
     s.text(COLS - 1 - `${n}/${of} READ`.length, 0, `${n}/${of} READ`, n === of ? INK.gold : INK.dust);
@@ -1493,8 +1521,7 @@ export class Gallery {
       if (tl < 0.3 || !this.shown(k)) return;
       const tx = Math.round(px + (p.w - p.title.length) / 2);
       s.fill(tx - 1, TOP - 1, p.title.length + 2, 1, INK.ink);
-      if (this.read[k] >= 999) s.text(tx, TOP - 1, p.title, tl > 0.7 ? INK.bone : INK.dust);
-      else s.text(tx, TOP - 1, toScript(p.title), tl > 0.7 ? INK.gold : INK.brass);
+      s.sweep(tx, TOP - 1, p.title, this.titled(k), tl > 0.7 ? INK.bone : INK.dust, tl > 0.7 ? INK.gold : INK.brass, INK.paper);
     });
 
     // The writing, along the top of each panel: Vellish until it is read, and English sweeping through it
@@ -1977,12 +2004,13 @@ export class Gallery {
     }
   }
 
+  private table = new Company();
   private drawBox(s: Screen, t: number): void {
     const top = FEET + 5;
     s.fill(0, top, COLS, ROWS - top, INK.ink);
     const head = this.wait > 0 ? undefined : this.queue[0];
     const line = head && (head.kind === 'say' || head.kind === 'choice') ? head : null;
-    s.window(2, 48, 156, 11, line?.who ? line.who : undefined);
+    s.window(2, 48, 156, 11, line?.who ? line.who : undefined, undefined, this.telling.name(line?.who?.length ?? 0));
     if (line) {
       const lines = s.wrap(line.text, 148);
       let left = Math.floor(this.reveal);
@@ -1991,16 +2019,19 @@ export class Gallery {
         left -= ln.length;
       });
       const done = this.reveal >= line.text.length;
+      if (line.kind !== 'choice' || !done) anywhere();
       if (line.kind === 'choice' && done) {
         line.options.forEach((o, i) => {
           const x = 5 + i * 24;
           const on = i === this.choiceSel;
+          row(x - 2, 55.5, x + 21, 59, on, () => (this.choiceSel = i));
           if (on) s.set(x - 2, 57, Math.sin(t * 7) > -0.4 ? '>' : ' ', INK.gold);
           s.text(x, 57, o, on ? INK.ink : INK.dust);
         });
       } else if (done) s.set(153, 57, Math.sin(t * 5) > 0 ? 'v' : ' ', INK.gold);
       return;
     }
+    if (!this.busy && this.wait <= 0) hit(0, 3, COLS, top, undefined, (c) => this.aim(c), { hold: (c) => this.aim(c), plain: (c) => !this.near(c.x + this.cam()) });
     const n = this.near();
     const hint = this.hall.lens === undefined
       ? 'Carvings cover the walls. Light shows them: the lantern, the aether, the old glass bowls. Stand still and Sera lifts the lantern to read.'
@@ -2009,7 +2040,7 @@ export class Gallery {
         : 'Standing stones, carved on every face, and the dark between them. The lantern shows a little. Stand still to read.';
     s.text(5, 51, hint, INK.slate);
     if (this.wait > 0) return;
-    if (n) s.text(5, 54, n.kind === 'bowl' ? 'Z  hold the lantern up to the bowl' : n.kind === 'lens' ? 'Z  the ring of glass in the floor' : n.kind === 'door' ? 'Z  the round door' : n.kind === 'up' ? 'Z  the stair back up' : 'Z  the stair on', INK.ink);
-    s.text(112, 57, 'ARROWS  walk     X  pause', INK.dust);
+    if (n) hints(s, 5, 54, n.kind === 'bowl' ? 'Z  hold the lantern up to the bowl' : n.kind === 'lens' ? 'Z  the ring of glass in the floor' : n.kind === 'door' ? 'Z  the round door' : n.kind === 'up' ? 'Z  the stair back up' : 'Z  the stair on', INK.ink);
+    hints(s, 112, 57, 'ARROWS  walk     X  pause', INK.dust, 44);
   }
 }

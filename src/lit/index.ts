@@ -30,6 +30,7 @@ import { buildFronts, clearOf, farSheet, ferrymen, frontLights, frontSigns, fron
 import { land, landLamps, landOf } from './land';
 import { grove, groveClear, groveOf } from './glass';
 import { sea, seaOf } from './sea';
+import { pen } from './letters';
 import { town as quarter, townOf } from './quire';
 import { Shelf, type Steps } from './shelf';
 import { litStage, openSky, type Actor } from './stage';
@@ -87,6 +88,8 @@ export interface Stand {
 
 export interface LitFrame {
   t: number;
+  /** Somebody's side of it is being told over it: their head is drawn beside the words. */
+  heads?: boolean;
   place: PlaceIn;
   placeKey: string;
   stands: Stand[];
@@ -144,6 +147,8 @@ export interface Model {
   cloud?: number;
   stands?: Stand[];
   ripples?: Array<[number, number, number, number]>;
+  /** People talk here: their heads are drawn beside the words. */
+  heads?: boolean;
   up?: number;
 }
 
@@ -240,7 +245,7 @@ function blurLine(src: Uint8Array, dst: Uint8Array, at: number, step: number, n:
   }
 }
 
-const LETTER = /[A-Za-z]/;
+const LETTER = /[A-Za-z\uE000-\uE019]/;
 /** Which glyphs are letters: 0 not looked at yet, 1 no, 2 yes. */
 const letters = new Uint8Array(DOT_BASE);
 function isLetter(g: number): boolean {
@@ -542,6 +547,8 @@ class Lit {
   private lastT = 0;
   private frameNo = 0;
 
+  /** Whether whoever is standing there is in a fight. */
+  private armed = false;
   /** Put everyone where they stand; returns where their feet part the grass. */
   private stand(stands: Stand[], t: number, wind: number, wet: number, flame: number): FrameIn['push'] {
     const g = this.gl!;
@@ -611,7 +618,7 @@ class Lit {
         moving.seed = seed;
         // Cloth trails whatever the body does.
         const drag = (rig.rootV * 0.5 + (dt > 0 ? (gone * face) / dt : 0) * 0.32) * (rig.lay < 0.5 ? 1 : 0);
-        const act: Act = { t: t + seed, pose: st.pose === 'walk' ? 'walk' : st.pose, from: st.from, k: st.k, wind: Math.max(-1.6, Math.min(2.2, wind * -f + drag)), flame: st.key === 'sera' ? (st.flame ?? flame) * (1 - rig.lay) : 1 - rig.lay, palms: st.palms, weapon: st.weapon, seed, style: st.style, going: rig.going, phase: rig.phase, state: st.state, hp: st.hp };
+        const act: Act = { t: t + seed, pose: st.pose === 'walk' ? 'walk' : st.pose, from: st.from, k: st.k, wind: Math.max(-1.6, Math.min(2.2, wind * -f + drag)), flame: st.key === 'sera' ? (st.flame ?? flame) * (1 - rig.lay) : 1 - rig.lay, palms: st.palms, weapon: st.weapon, seed, style: st.style, going: rig.going, phase: rig.phase, armed: this.armed, state: st.state, hp: st.hp };
         body.draw(fig, act);
         moving.rig = null;
       }
@@ -901,6 +908,16 @@ class Lit {
     const inCourt = st.street === 'court';
     const wet = inCourt ? now.wet : Math.min(1, spec.wet + (indoor ? 0 : f.rain * 0.45));
     const push = this.stand(stands, f.t, room?.wind ? room.wind(f.t) : indoor ? f.wind * 0.15 : f.wind, wet, st.flame);
+    // Whoever writes on the street this frame has the pen, and does not write over anyone stood in front.
+    pen.g = g;
+    pen.hidden = (px, py) => {
+      for (const a of stands) {
+        const down = (py - a.y * 9) / (a.h * 9);
+        // (One of the company is narrow at the head and wide at the hem; anything else is taken for as wide as it stands.)
+        if (down >= 0 && down < 1 && Math.abs(px - (a.x + a.w / 2) * 6) < (a.side === 'foes' ? a.w / 2 - 1 : a.w * (0.15 + 0.22 * down)) * 6) return true;
+      }
+      return false;
+    };
     if (country) {
       landLamps(country, this.lights, f.t);
       country.live({ m: g.dyn, lights: this.lights, t: f.t, wind: f.wind, letter: (x, y2, size, ch, c, turn, solid) => g.letter(x, y2, size, ch, c, turn, solid), disc: (x, y2, size, c) => g.disc(x, y2, size, c) });
@@ -908,7 +925,7 @@ class Lit {
     if (town) {
       if (st.street === 'steps') ferrymen(g.dyn, this.lights, f.t);
       frontLights(this.lights, st.street, st.light, f.t);
-      frontSigns(g, st.street, (px, py) => stands.some((a) => px >= (a.x + 1) * 6 && px < (a.x + a.w - 1) * 6 && py >= a.y * 9 && py < (a.y + a.h) * 9), byInk);
+      frontSigns(st.street);
     }
     if (inside) insideMoves(g.dyn, this.lights, st.street, st.light, f.t);
     if (!room && !inside) for (const q of this.signs) {
@@ -1014,7 +1031,9 @@ class Lit {
     // Indoors there is only a draught.
     const wind = f.place.indoor ? f.wind * 0.15 : f.wind;
     const gust = gustOf(f.t, wind);
+    this.armed = !f.placeKey.startsWith('view:');
     const push = this.stand(f.stands, f.t, wind, pl.ground.wet, f.flame / 3);
+    this.armed = false;
     // The houses Ilm has read stand up behind the street, lit.
     f.houses.forEach((k, i) => {
       const e = 1 - (1 - k) ** 3;
@@ -1070,6 +1089,7 @@ class Lit {
       air: struck({ ...pl.air, matteK: pl.air.matteK * Math.max(0, Math.min(1, (f.t - this.skyAt) / 0.5)), tint: f.up === undefined ? pl.air.tint : mul(pl.air.tint, f.up) }, hit),
       ground: pl.ground,
       gap: pl.gap,
+      heads: f.heads,
       lights: this.lights,
       wind: f.wind,
       rain: f.rain,
@@ -1225,7 +1245,7 @@ class Lit {
     const e = (f.up ?? 1) * Math.max(0, Math.min(1, (f.t - this.risen) / 0.35));
     g.draw({
       t: f.t, air: struck({ ...f.air, tint: mul(f.air.tint, e) }, f.cloud ? strike() * 0.7 : 0), ground: f.ground, lights: this.lights, wind: f.wind, rain: f.rain ?? 0, push: push.slice(0, 8), ripples: f.ripples ?? [], shake: [0, 0], gust,
-      sky: f.cloud ? this.sky(f.t, f.rain ?? 0, f.cloud, f.wind) : [0, 0, 0, 0], flash: 0, flashC: [0, 0, 0], gap: f.gap,
+      sky: f.cloud ? this.sky(f.t, f.rain ?? 0, f.cloud, f.wind) : [0, 0, 0, 0], flash: 0, flashC: [0, 0, 0], gap: f.gap, heads: f.heads,
     });
   }
 

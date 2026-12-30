@@ -7,6 +7,8 @@
 //
 // Weight comes from what is low, what is slow, and the quiet round it. Nothing here is only loud.
 
+import { MORE, type MoreMoments } from './moments';
+import type { Kit } from './moments/kit';
 import type { Desk, TakeOpts } from './desk';
 import { SHEETS } from './foleysheet';
 
@@ -91,7 +93,7 @@ export type Material = 'flesh' | 'soft' | 'stone' | 'metal' | 'wood' | 'glass' |
 export type Weapon = 'blade' | 'hook' | 'pen' | 'brand' | 'book' | 'shears' | 'bell';
 
 /** What the company is walking on: footsteps are recorded per surface. */
-export type Surface = 'stone' | 'wood' | 'wet' | 'gravel' | 'mud' | 'ash' | 'grass' | 'salt' | 'shallow' | 'metal' | 'glass';
+export type Surface = 'stone' | 'wood' | 'wet' | 'gravel' | 'mud' | 'ash' | 'grass' | 'salt' | 'shallow' | 'metal' | 'glass' | 'swim';
 
 /** Four bells: one on a post, Tollen (himself, or a piece of him), a tower's, and the Ever-Bell. 'knuckles' is Tollen again, small and close. */
 export type Bell = 'hand' | 'patched' | 'knuckles' | 'tower' | 'ever';
@@ -123,12 +125,13 @@ export type Set =
   | 'ilmComes'
   | 'treesGo'
   | 'poleFalls'
-  | 'firstBreath';
+  | 'firstBreath'
+  | MoreMoments;
 
 /** How loud a step on each floor is, and how much of it goes into the room. */
 const FLOOR: Record<Surface, [number, number]> = {
   stone: [0.072, 0.5], wood: [0.08, 0.35], wet: [0.115, 0.45], gravel: [0.115, 0.3], mud: [0.1, 0.25], ash: [0.085, 0.2], grass: [0.135, 0.2],
-  salt: [0.105, 0.3], shallow: [0.092, 0.5], metal: [0.115, 0.55], glass: [0.105, 0.5],
+  salt: [0.105, 0.3], shallow: [0.092, 0.5], metal: [0.115, 0.55], glass: [0.105, 0.5], swim: [0.34, 0.4],
 };
 
 /** One layer of a blow: which take, how loud, how fast, when, and anything else. */
@@ -206,7 +209,7 @@ export class Foley {
   // ---------------------------------------------------------------- what they are made with
 
   /** The sheets come in as one long take each: cut them up as soon as they are here. */
-  private unpack(): void {
+  unpack(): void {
     const { ctx, takes } = this.desk;
     for (const [sheet, table] of Object.entries(SHEETS)) {
       const whole = takes.get(sheet)?.[0];
@@ -505,6 +508,7 @@ export class Foley {
   /** One foot: the heel, and then the ball of it, a little lighter and a little higher. */
   private tread(gain: number, at: number, far = 0): void {
     this.unpack();
+    if (this.surface === 'swim') return this.stroke(gain, at, far);
     const ground = this.desk.takes.has(`step_${this.surface}`) ? this.surface : 'stone';
     const [level, send] = FLOOR[ground];
     const key = `step_${ground}`;
@@ -516,6 +520,19 @@ export class Foley {
     if (!this.t(key, g, rate, at, { pan, send: send + far * 0.15, lp })) this.air('lowpass', 700, 240, 0.07, 0.05 * gain, at);
     // Boards and flags are struck twice by one boot. (On loose ground the two run into each other, and are in the take.)
     if (ground === 'stone' || ground === 'wood') this.t(key, g * (0.32 + R() * 0.16), rate * 1.14, at + 0.07 + R() * 0.03, { pan, send, hp: 260, lp });
+  }
+
+  /** Not a step: a slow push off the bottom, and the silt it lifts; a sleeve, dragged through water; a little of her air. One to three or four yards. */
+  private stroke(gain: number, at: number, far: number): void {
+    if (!this.due(far ? 'strokeBehind' : 'stroke', 0.85)) return;
+    this.foot ^= 1;
+    const pan = (this.foot ? 0.18 : -0.18) * (1 + far);
+    const [level, send] = FLOOR.swim;
+    const g = level * gain * about(1, 0.12);
+    this.t('m_swing', 0.17 * g, 0.42, at, { attack: 0.12, lp: 900, send, pan, take: 1 });
+    this.t('cloth', 0.13 * g, 0.5, at + 0.12, { lp: 1000, send, pan });
+    this.t('step_mud', 0.1 * g, 0.5, at + 0.04, { lp: 700, send });
+    if (R() < 0.55) this.t('bubbles', 0.1 * g, 0.9, at + 0.35, { attack: 0.08, hold: 0.6, release: 0.3, lp: 1300, send, pan: -pan });
   }
 
   /** Whoever is behind her, one or two of them at most: the same ground, a little late, and further off. */
@@ -1045,8 +1062,24 @@ export class Foley {
   /** One of the story's large moments. `n` is which stage of it, or which of them, where there is more than one. */
   scene(what: Set, n = 0): void {
     this.unpack();
-    this.level(what, () => this.moment(what, n));
+    const made = MORE[what];
+    if (!made) return this.level(what, () => this.moment(what, n));
+    const was = this.trim;
+    this.trim = made.trim;
+    // (The desk is handed over here: a field is set before the constructor has given it one.)
+    made.make({ ...this.kit, desk: this.desk }, n);
+    this.trim = was;
   }
+  /** What a recipe in moments/ is made with. */
+  private readonly kit: Kit = {
+    desk: this.desk,
+    t: (...a) => this.t(...a),
+    weight: (...a) => this.weight(...a),
+    air: (...a) => this.air(...a),
+    sink: (...a) => this.sink(...a),
+    beat: (...a) => this.beat(...a),
+    pinch: (...a) => this.pinch(...a),
+  };
   private moment(what: Set, n: number): void {
     const { desk } = this;
     switch (what) {

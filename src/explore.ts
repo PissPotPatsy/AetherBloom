@@ -1,9 +1,12 @@
+import { Spot as Pointed, anywhere, halts, hints, hit, pointed, route, row } from './hands';
 import { UNDER_PACKS, packSize } from './waters';
-import { COLS, INK, Screen, toScript } from './render';
+import { COLS, INK, Screen, scriptOf } from './render';
 import { audio } from './audio';
 import { personaOf, voiceOfSpeaker } from './personality';
 import { CLOSE, drawUnder, type UnderWalker } from './lit/under';
 import { litPage } from './lit/stage';
+import { Company, type Look } from './talk';
+import { Telling, readFresh, readIf } from './reading';
 import { NAMES, count, drawLedger, fateOf, held, knows, learn, sayable, setFate } from './ledger';
 
 /**
@@ -40,8 +43,8 @@ const DX: Record<Dir, number> = { up: 0, down: 0, left: -1, right: 1 };
 const DY: Record<Dir, number> = { up: -1, down: 1, left: 0, right: 0 };
 
 type Step =
-  | { kind: 'say'; who?: string; text: string }
-  | { kind: 'choice'; who?: string; text: string; options: string[]; on: (i: number) => void }
+  | { kind: 'say'; who?: string; text: string; look?: Look }
+  | { kind: 'choice'; who?: string; text: string; options: string[]; on: (i: number) => void; look?: Look }
   | { kind: 'do'; fn: () => void };
 
 // ------------------------------------------------------------------ the map
@@ -193,9 +196,16 @@ export class Explore {
   private safe = { x: 3, y: 5 };
   private queue: Step[] = [];
   private reveal = 0;
+  private readonly telling = new Telling();
   private choiceSel = 0;
   private t = 0;
   private story: Set<string>;
+  /** She has just taken her hands off the wheel, and it is not heard again. */
+  private stilled = false;
+  /** Whether there is nobody at the wheel any more, and nothing lit on the lines. */
+  get quiet(): boolean {
+    return this.stilled || this.flags.has('cut');
+  }
 
   /** Who is with Sera (their names as the dialogue has them). Lines by anyone else are not said. Null: everyone. */
   company: string[] | null = null;
@@ -237,9 +247,9 @@ export class Explore {
     return !this.busy && this.nextToLitLamp();
   }
 
-  /** What is underfoot: the sea, over all of it; else stone, and wet where the channel, the cistern or the drain is beside her. */
-  get floor(): 'shallow' | 'wet' | 'stone' {
-    if (this.state === 'drowned') return 'shallow';
+  /** What is underfoot: nothing, with the sea over all of it, and they swim; else stone, and wet where the channel, the cistern or the drain is beside her. */
+  get floor(): 'swim' | 'wet' | 'stone' {
+    if (this.state === 'drowned') return 'swim';
     const near = [[0, -1], [0, 1], [-1, 0], [1, 0]].some(([dx, dy]) => this.grid[this.y + dy]?.[this.x + dx] === '~');
     return near || zoneOf(this.x, this.y) === 'THE LETTING DRAIN' ? 'wet' : 'stone';
   }
@@ -288,7 +298,7 @@ export class Explore {
     this.stepsSinceFight = 0;
     if (kind === 'guild') {
       this.flags.add('guild');
-      this.say('ODALYS', this.flags.has('corin') ? 'Two. Whoever the third was, he went quietly. Thank you for that.' : 'They were lamplighters. They were still doing their rounds.');
+      this.say('ODALYS', this.flags.has('corin') ? 'Two. The one by the pipes would have made three. At least he got some sleep.' : 'Somebody might have told them they could stop.');
       this.say('SERA', 'Somebody’s at the wheel. Come on.');
     }
   }
@@ -310,9 +320,9 @@ export class Explore {
 
   // ------------------------------------------------------------------ the script
 
-  private say(who: string | undefined, text: string): void {
+  private say(who: string | undefined, text: string, look?: Look): void {
     if (who && this.company && ['BRYN', 'LINNET', 'ODALYS', 'ILM', 'WREN', 'TOLLEN'].includes(who) && !this.company.includes(who)) return;
-    this.queue.push({ kind: 'say', who, text });
+    this.queue.push({ kind: 'say', who, text, look });
   }
 
   private here(who: string): boolean {
@@ -339,7 +349,7 @@ export class Explore {
       return;
     }
     this.say(undefined, 'Under the Oil Market a stair goes down that the street never talks about. The air is lamp oil and wet brick. Somewhere ahead, valves are turning.');
-    this.say('LINNET', '(The Lamplighters’ feed. I’ve seen it on the Registry’s plans. Never down here.) Every lamp in Vell is on a line, and every line has a name on it.');
+    this.say('LINNET', 'The Lamplighters’ feed. (I’ve only seen it on the Registry’s plans.) Every lamp in Vell is on a line, and every line has a name on it.');
     this.say('ODALYS', 'And someone’s still pumping. Listen.');
     this.say('BRYN', 'Smells like a bilge with ambitions.');
     this.say('SERA', 'Stay in the light. If the lantern runs low, say so.');
@@ -402,17 +412,91 @@ export class Explore {
     if (head && (head.kind === 'say' || head.kind === 'choice')) {
       const before = Math.floor(this.reveal);
       const who = personaOf(head.who);
-      this.reveal = Math.min(head.text.length, this.reveal + dt * 60 * (who?.pace ?? 1));
+      this.reveal = this.telling.tell(head, this.reveal, dt, who?.pace ?? 1);
       if (Math.floor(this.reveal) > before && head.text[before] !== ' ') audio.voice(voiceOfSpeaker(head.who));
-    }
+    } else if (!this.queue.length) this.telling.rest();
     if (this.move < 1) {
       this.move = Math.min(1, this.move + dt / (this.state === 'drowned' ? 0.2 : 0.11));
       return;
     }
-    if (this.busy || this.ledgerOpen || this.battle || this.leaving || this.descend) return;
-    const dir: Dir | null = held4.up ? 'up' : held4.down ? 'down' : held4.left ? 'left' : held4.right ? 'right' : null;
+    if (this.busy || this.ledgerOpen || this.battle || this.leaving || this.descend) {
+      this.goal = null;
+      return;
+    }
+    const dir: Dir | null = held4.up ? 'up' : held4.down ? 'down' : held4.left ? 'left' : held4.right ? 'right' : dt > 0 ? this.onward() : null;
     if (!dir) return;
     this.tryStep(dir);
+  }
+
+  // ------------------------------------------------------------------ the mouse (hands.ts)
+
+  /** The tile at the page's left and top edge, as last drawn. */
+  private cam = { x: 0, y: 0 };
+  /** Where a click has sent her, and whether it is something to walk up to and look at. */
+  private goal: { x: number; y: number; act: boolean } | null = null;
+  /** How far toward it what has been seen will take her. More is seen as she goes. */
+  private leg: { x: number; y: number } | null = null;
+
+  /** The thing or the floor under a place on the page: the middle of it is (camX + 20, camY + 10.5), and a tile CLOSE times four cells by two. */
+  private tileAt(c: Pointed | null): { x: number; y: number; act: boolean } | null {
+    if (!c || c.y < 3 || c.y >= 46) return null;
+    const x = this.cam.x + VW / 2 + (c.x - COLS / 2) / (4 * CLOSE);
+    const y = this.cam.y + VH / 2 + (c.y - 25) / (2 * CLOSE);
+    // Whatever is there to be looked at is easily missed by a little, and stands up from its tile.
+    let best: { x: number; y: number; act: boolean } | null = null;
+    let near = 0.6;
+    for (let ty = Math.max(0, Math.floor(y) - 1); ty <= Math.floor(y) + 1; ty++) for (let tx = Math.floor(x) - 1; tx <= Math.floor(x) + 1; tx++) {
+      // (A tag is seen on its wall as soon as the floor under it is.)
+      if (!this.isThing(this.grid[ty]?.[tx]) || ![[0, 0], [0, 1], [0, -1], [1, 0], [-1, 0]].some(([dx, dy]) => this.seen[(ty + dy) * W + tx + dx])) continue;
+      const d = Math.hypot(tx + 0.5 - x, Math.max(0, ty - 0.4 - y, y - ty - 0.8));
+      if (d < near) {
+        near = d;
+        best = { x: tx, y: ty, act: true };
+      }
+    }
+    const fx = Math.floor(x);
+    const fy = Math.floor(y);
+    return best ?? (fx < 0 || fy < 0 || fx >= W || fy >= H ? null : { x: fx, y: fy, act: false });
+  }
+  private isThing(ch: string | undefined): boolean {
+    return !!ch && /[a-hA-Z0-9]/.test(ch) && ch !== 'S' && ch !== 'U' && ch !== 'K' && ch !== 'Y';
+  }
+  private aim(c: Pointed): void {
+    const at = this.tileAt(c);
+    if (!at || (this.goal && this.goal.x === at.x && this.goal.y === at.y)) return;
+    this.goal = at;
+    this.leg = null;
+  }
+
+  /** The next step of the way there. She goes by what she has seen, and no further than it leads. */
+  private onward(): Dir | null {
+    const g = this.goal;
+    if (!g) return null;
+    if (g.act && Math.abs(g.x - this.x) + Math.abs(g.y - this.y) === 1) {
+      this.goal = null;
+      this.facing = g.x > this.x ? 'right' : g.x < this.x ? 'left' : g.y < this.y ? 'up' : 'down';
+      this.interact();
+      return null;
+    }
+    // (The stairs and the ladder ask, whoever treads on them: only if it was them she was sent to.)
+    const open = (x: number, y: number): boolean => this.walkable(x, y) && !!this.seen[y * W + x] && ((x === g.x && y === g.y) || !'SUY'.includes(this.grid[y][x]));
+    const far = (x: number, y: number): number => (g.act ? (Math.abs(x - g.x) + Math.abs(y - g.y) === 1 ? 0 : Math.hypot(x - g.x, y - g.y)) : Math.hypot(x - g.x, y - g.y));
+    if (this.leg && this.leg.x === this.x && this.leg.y === this.y) this.leg = null;
+    const whole = route(this.x, this.y, W, H, open, far);
+    if (whole.far > 0) {
+      if (!this.leg) {
+        if (whole.far > far(this.x, this.y) - 0.01) {
+          this.goal = null;
+          return null;
+        }
+        this.leg = { x: whole.x, y: whole.y };
+      }
+      const leg = this.leg;
+      return route(this.x, this.y, W, H, open, (x, y) => Math.hypot(x - leg.x, y - leg.y)).steps[0] ?? null;
+    }
+    this.leg = null;
+    if (whole.steps.length <= 1 && !g.act) this.goal = null;
+    return whole.steps[0] ?? null;
   }
 
   private tryStep(dir: Dir): void {
@@ -497,7 +581,7 @@ export class Explore {
       this.say(undefined, `${n === 3 ? 'Three' : 'Two'} wick-men stand at the cistern’s edge in guild coats, their wicks bowed, keeping the Keeper’s watch. They turn toward the lantern.`);
       if (n === 2) this.say('BRYN', 'There’s a gap in the line where a third should be.');
       this.act(() => {
-        this.battle = { kind: 'guild', foes: n === 3 ? ['wickman', 'wickman', 'wickman'] : ['wickman', 'wickman'], lead: 'The guild who stayed: they keep the Keeper’s watch.' };
+        this.battle = { kind: 'guild', foes: n === 3 ? ['wickman', 'wickman', 'wickman'] : ['wickman', 'wickman'], lead: 'The guild who stayed below. Nobody has come to relieve them.' };
       });
       return;
     }
@@ -619,9 +703,9 @@ export class Explore {
         this.say('ODALYS', 'I wasn’t going to say anything.');
         break;
       case 'dace':
-        this.say('SERA', '…That’s Dace.');
-        this.say('BRYN', 'Somebody down here knew him by tonight.');
-        this.say('SERA', 'He hated the dark. He said it was cheaper. He wouldn’t want a line.');
+        this.say('SERA', '…That’s Dace.', { exprL: 'sad' });
+        this.say('BRYN', 'Word gets down here fast.');
+        this.say('SERA', 'He hated the dark. He’d still say it was cheaper. He wouldn’t want a line.');
         this.say('LINNET', '(Do you want me to write him down?)');
         this.say('SERA', 'Write him down.');
         break;
@@ -638,8 +722,8 @@ export class Explore {
         this.say('SERA', 'Both, I think.');
         break;
       case 'crane':
-        this.say('LINNET', '(Cut. This one’s cut. It’s the only one I’ve seen.)');
-        this.say('SERA', 'She asked for it.');
+        this.say('LINNET', 'Cut. This one’s cut. (It’s the only one I’ve seen.)');
+        this.say('SERA', 'She asked them to cut it.');
         break;
     }
   }
@@ -665,7 +749,7 @@ export class Explore {
         this.say(undefined, 'Tally marks in fives, all along the wall and round the corner. Eleven years of nights, if they are nights.');
         if (!this.flags.has('l4')) {
           this.flags.add('l4');
-          this.say('LINNET', '(Four thousand and some. I counted the first wall. Sorry. I count when I’m nervous.)');
+          this.say('LINNET', 'Four thousand and some. I counted the first wall. (Sorry. I count when I’m nervous.)');
           this.say('SERA', 'So do I.');
         }
         break;
@@ -762,7 +846,7 @@ export class Explore {
       } else {
         this.say('SERA', `${NAMES[ids[i]].name}.`);
         this.say(undefined, 'The plate does not move. Whoever set this door set it to one name only.');
-        if (!knows('tobin')) this.say('LINNET', '(Someone this close to the Keeper. Someone she’d set a door to. We passed a little room off the Feeds.)');
+        if (!knows('tobin')) this.say('LINNET', 'It’ll be someone close to the Keeper. Someone she’d set a door to. (We passed a little room off the Feeds.)');
       }
     });
   }
@@ -781,8 +865,9 @@ export class Explore {
         if (i !== 0) return;
         this.say('SERA', 'Corin Ash.');
         this.say(undefined, 'The wax of his face fills in for a moment: a broad man with bad teeth, kind about the eyes.');
+        this.act(() => audio.sfx('nameGiven'));
         this.say('CORIN ASH', 'Is it morning? …Tell Hesper I’ve gone up. Tell her it’s all right to.');
-        this.say(undefined, 'He goes out the way you turn a lamp down in a room where someone is sleeping.');
+        this.say(undefined, 'He goes out the way the guild teaches it: turned down slowly, with no smoke.');
         this.act(() => {
           setFate('corin', 'given');
           this.flags.add('corin');
@@ -824,9 +909,9 @@ export class Explore {
       });
       const lines: Record<string, Array<[string, string]>> = {
         dace: [['SERA', 'Go on, Dace. Run.']],
-        pip: [['ODALYS', 'There. You’re not five any more. You’re the river.']],
+        pip: [['ODALYS', 'There. You can stay up as late as you like.']],
         tobin: [['SERA', 'I’m sorry. She’ll have to do the rest herself.']],
-        ellis: [['SERA', 'Maud can stop trimming it now. She won’t know why it went out. I hope it’s easier.']],
+        ellis: [['SERA', 'Maud can stop trimming it now. She won’t know why it went out.']],
         hesper: [['BRYN', 'Didn’t think she’d want carrying.'], ['SERA', 'No.']],
         crane: [['LINNET', '(Second time. Agnes Crane, let go twice. I think she’d laugh.)']],
       };
@@ -850,13 +935,13 @@ export class Explore {
       return;
     }
     if (this.flags.has('met')) {
-      this.say('HESPER VANE', this.flags.has('cut') ? 'Go on up. I know where the living lines are. I’ll keep those.' : 'Mind the pool on your way out. Tell him— no. There’s no one up there to tell.');
+      this.say('HESPER VANE', this.flags.has('cut') ? 'Go on up. I’m busy. There’s the whole hill to write down.' : 'Mind the pool on your way out. Tell him— no. There’s no one up there to tell.');
       return;
     }
     if (!this.flags.has('guild')) return;
     this.flags.add('met');
     this.say(undefined, 'At the great wheel a woman in a lamplighter’s coat turns a valve a quarter turn, writes in a book, and turns another. She does not look up.');
-    this.say('HESPER VANE', 'Mind the pool. It’s deeper than it looks. Everything down here is.');
+    this.say('HESPER VANE', 'Mind the pool. It’s deeper than it looks.');
     this.say('SERA', 'You’re the Keeper.');
     this.say('HESPER VANE', 'Hesper Vane. Somebody should know it, for when I’m wax. The guild’s all wax now, upstairs. They kept walking their rounds.');
     this.act(() => {
@@ -865,8 +950,8 @@ export class Explore {
     });
     this.say(undefined, 'Hesper Vane is in the ledger, held.');
     this.say('SERA', 'The lines. You never cut them.');
-    this.say('HESPER VANE', 'I cut Agnes Crane’s. She asked me. Then I went home, and Tobin had a fever, and by the morning he had a line.');
-    this.say('HESPER VANE', 'I couldn’t. Not his. And if not his, how could I cut anyone else’s? Everyone down here is somebody’s Tobin.');
+    this.say('HESPER VANE', 'I cut Agnes Crane’s. She asked me. Then I went home, and Tobin had a fever, and by the morning he had a line.', { exprR: 'sad' });
+    this.say('HESPER VANE', 'I couldn’t cut his. After that I couldn’t cut anyone’s. Everyone down here is somebody’s Tobin.', { exprR: 'sad' });
     this.say('LINNET', '(The poor quarter went dark for it.)');
     this.say('HESPER VANE', 'I know what it cost. I have it written down to the drop.');
     this.say('ODALYS', 'Then cut them. The river’s coming whether you do or not.');
@@ -877,21 +962,25 @@ export class Explore {
   }
 
   private letLines(): void {
-    this.say('SERA', 'Let them go, Hesper. Not because they don’t matter. Because the oil is for whoever is still in the dark up there.');
+    this.say('SERA', 'Let them go, Hesper. There are people up there sitting in the dark.');
     this.say('HESPER VANE', '…You’ll have to say his. I can turn the wheel or I can say his name. I’ve never once managed both.');
     const tf = fateOf('tobin');
     if (tf === 'let') {
-      this.say('HESPER VANE', 'No. You said it already, at the drain. I heard it go past. He’s gone on ahead, then.');
+      this.say('HESPER VANE', 'No. You said it already, at the drain. I heard it go past. He’s gone on ahead, then.', { exprR: 'sad', tearR: true });
     } else if (tf) {
       this.say('SERA', 'Tobin Vane.');
-      this.say('HESPER VANE', 'Tobin Vane. Seven. My boy.');
+      this.act(() => audio.sfx('nameGiven'));
+      this.say('HESPER VANE', 'Tobin Vane. Seven. My boy.', { exprR: 'sad', tearR: true });
       this.act(() => setFate('tobin', 'given'));
     } else {
       this.say('SERA', 'I don’t know his name. I’m sorry.');
-      this.say('HESPER VANE', 'Tobin. It was Tobin.');
+      this.say('HESPER VANE', 'Tobin. It was Tobin.', { exprR: 'sad', tearR: true });
       this.say(undefined, 'It is the first time she has said it aloud in eleven years. It comes out quite ordinary.');
     }
-    this.act(() => audio.scene('linesCut'));
+    this.act(() => {
+      this.stilled = true;
+      audio.scene('linesCut');
+    });
     this.say(undefined, 'She turns the wheel all the way round. Down the Gallery the lamps go out one by one, very gently, the way you close doors in a house where people are sleeping.');
     this.act(() => {
       this.flags.add('cut');
@@ -900,7 +989,7 @@ export class Explore {
       this.lightDirty = true;
     });
     this.say(undefined, 'Then, through every grating, the street lamps of the poor quarter take the oil and flare, one after another, all the way up the hill.');
-    this.say('BRYN', 'Would you look at that.');
+    this.say('BRYN', 'Would you look at that.', { exprR: 'smile' });
     this.say('ODALYS', '…Huh.');
     this.say('HESPER VANE', 'Go on up. I’ll stay. Somebody has to keep the lines for the living, and I know where every one of them runs.');
     this.say('SERA', 'Eleven. Twelve. Thirteen… I’ll lose count. Good.');
@@ -912,7 +1001,7 @@ export class Explore {
     this.say('HESPER VANE', 'No. They aren’t.');
     this.act(() => audio.sfx('valve'));
     this.say(undefined, 'She goes back to the wheel. A quarter turn, a line in the book, another quarter turn.');
-    this.say('HESPER VANE', 'If you pass his room on the way out, trim the wick. Just a little. He never liked it smoking.');
+    this.say('HESPER VANE', 'If you pass his room on the way out, trim the wick. Just a little. He never liked it smoking.', { exprR: 'sad' });
     this.act(() => {
       this.flags.add('kept');
       this.story.add('under:held');
@@ -938,7 +1027,7 @@ export class Explore {
       this.say('SERA', 'Maud has a granddaughter.');
       this.say('BRYN', 'Course she has. People are stubborn.');
       this.say('ODALYS', 'She went up. The Keeper. She cut her own line and went up.');
-      this.say('SERA', 'She kept one for the living first.');
+      
       return;
     }
     this.say(undefined, 'Hesper is at the wheel. The wax has her to the shoulders, and she is still turning it: a quarter turn, and another. The lines go nowhere now. The lamps they feed are under the sea.');
@@ -961,28 +1050,31 @@ export class Explore {
       if (i >= ids.length) return;
       if (ids[i] === 'tobin') {
         this.say('SERA', 'Tobin Vane.');
-        this.say('HESPER VANE', '…Tobin?');
+        this.say('HESPER VANE', '…Tobin?', { exprR: 'shock' });
         this.say(undefined, 'Her hands stop. For a moment there is a face in the wax, listening very hard to something a long way off.');
-        this.say('HESPER VANE', 'Oh. He isn’t down here, is he. He never was.');
+        this.say('HESPER VANE', 'Oh. He isn’t down here, is he. He never was.', { exprR: 'sad', tearR: true });
         this.act(() => {
           setFate('tobin', 'given');
           audio.sfx('nameGiven');
         });
       } else {
         this.say('SERA', 'Hesper Vane.');
-        this.say('HESPER VANE', 'Somebody… knew it.');
+        this.say('HESPER VANE', 'Somebody… knew it.', { exprR: 'sad' });
         this.act(() => {
           setFate('hesper', 'given');
           audio.sfx('nameGiven');
         });
       }
+      this.act(() => {
+        this.stilled = true;
+        audio.scene('lastLines');
+      });
       this.say(undefined, 'She lets go of the wheel. Along the drowned Gallery the last lamps go out, gently, one by one, and the water is only water.');
-      this.say('SERA', 'It isn’t too late. It’s only later.');
+      this.say('SERA', 'Go on up. It’s all right to.');
       this.act(() => {
         this.flags.add('cut');
         this.story.add('under:latelet');
         this.lightDirty = true;
-        audio.sfx('lampOut');
       });
     });
   }
@@ -1079,12 +1171,13 @@ export class Explore {
     // (Nearer than the print stood, so that who is walking can be made out on a phone.)
     const near = (at: number, all: number, span: number): number => Math.max(span / 2 / CLOSE, Math.min(all - span / 2 / CLOSE, at + 0.5)) - span / 2;
     // The lit look builds the same tiles, in the same places, and lights them by the same lantern.
-    this.drawLit(t, k, fx, fy, near(fx, W, VW), near(fy, H, VH));
+    this.cam = { x: near(fx, W, VW), y: near(fy, H, VH) };
+    this.drawLit(t, k, fx, fy, this.cam.x, this.cam.y);
     s.hole(0, 3, COLS, 43);
     litPage.rows = 46;
     this.drawHeader(s);
     this.drawBox(s, t);
-    if (this.ledgerOpen) drawLedger(s, this.ledgerSel);
+    if (this.ledgerOpen) drawLedger(s, this.ledgerSel, (i) => (this.ledgerSel = i));
   }
 
   private lampList: ReturnType<Explore['sources']> = [];
@@ -1112,7 +1205,9 @@ export class Explore {
         const a = nm[0];
         const b = nm.split(' ')[1]?.[0] ?? '';
         const read = knows(id);
-        return read ? { a, b, read, let: fateOf(id) === 'let' } : { a: toScript(a.toLowerCase()), b: toScript((b || 'a').toLowerCase()), read, let: false };
+        // (Once it is read, its two letters turn one after the other.)
+        const n = readIf(id, 2, read, t, read);
+        return { a: n >= 1 ? a : scriptOf(a), b: n >= 2 ? b : scriptOf(b || 'a'), read, let: read && fateOf(id) === 'let' };
       },
       lamps: this.lampList, oil: this.oil, reach: this.reach, camX, camY, who,
     });
@@ -1122,7 +1217,7 @@ export class Explore {
     s.fill(0, 0, COLS, 3, INK.panel);
     s.text(2, 1, this.state === 'drowned' ? 'UNDER-VELL, UNDER THE SEA' : 'UNDER-VELL · THE LONG FEED', INK.gold);
     const zone = zoneOf(this.x, this.y);
-    s.text(Math.floor((COLS - zone.length) / 2), 1, zone, INK.bone);
+    s.sweep(Math.floor((COLS - zone.length) / 2), 1, zone, readFresh('under', zone, this.t), INK.bone, INK.gold, INK.paper);
     s.text(112, 1, 'LANTERN', INK.dust);
     const w = 16;
     const filled = Math.round((this.oil / 100) * w);
@@ -1133,11 +1228,13 @@ export class Explore {
     s.hline(0, 2, COLS, '-', INK.slate);
   }
 
+  private table = new Company();
   private drawBox(s: Screen, t: number): void {
+    this.table.sit(s, this.queue, this.reveal, true);
     const head = this.queue.find((q) => q.kind !== 'do') as Step | undefined;
     const line = head && (head.kind === 'say' || head.kind === 'choice') ? head : null;
     s.fill(0, 46, COLS, 14, INK.ink);
-    s.window(2, 47, 156, 12, line?.who ? line.who : undefined);
+    s.window(2, 47, 156, 12, line?.who ? line.who : undefined, undefined, this.telling.name(line?.who?.length ?? 0));
     if (line) {
       const lines = s.wrap(line.text, 148);
       let left = Math.floor(this.reveal);
@@ -1146,18 +1243,26 @@ export class Explore {
         left -= ln.length;
       });
       const done = this.reveal >= line.text.length;
+      if (line.kind !== 'choice' || !done) anywhere();
       if (line.kind === 'choice' && done) {
         const per = Math.max(22, Math.floor(148 / line.options.length));
         line.options.forEach((o, i) => {
           const x = 5 + i * per;
           const on = i === this.choiceSel;
+          row(x - 2, 54.5, x + per - 3, 58, on, () => (this.choiceSel = i));
           if (on) s.set(x - 2, 56, Math.sin(t * 7) > -0.4 ? '>' : ' ', INK.gold);
           s.text(x, 56, o, on ? INK.ink : INK.dust);
         });
       } else if (done) s.set(153, 56, Math.sin(t * 5) > 0 ? 'v' : ' ', INK.gold);
       return;
     }
-    const tg = this.target();
+    const near = this.target();
+    halts.under = () => (this.goal = null);
+    if (!this.queue.length && !this.battle && !this.leaving) hit(0, 3, COLS, 46, undefined, (c) => this.aim(c), { hold: (c) => this.aim(c), plain: (c) => !this.tileAt(c)?.act });
+    // Whatever the pointer is on is named, near or not: a click goes to it.
+    const at = this.tileAt(pointed());
+    const far = at?.act && !(near && near.x === at.x && near.y === at.y) ? { ch: this.grid[at.y][at.x] } : null;
+    const tg = far ?? near;
     const zone = zoneOf(this.x, this.y);
     const drowned = this.state === 'drowned';
     const cut = this.flags.has('cut');
@@ -1170,7 +1275,7 @@ export class Explore {
       'THE CISTERN': drowned ? (cut ? 'The wheel is still.' : 'Someone is still turning the wheel.') : this.flags.has('met') ? 'The ladder at the far end goes up into the market.' : 'The great wheel turns. Someone is turning it.',
     };
     s.text(5, 50, hint[zone] ?? '', INK.slate);
-    if (tg) s.text(5, 54, `Z  ${this.label(tg.ch)}`, INK.ink);
-    s.text(96, 56, 'ARROWS  walk     L  ledger     X  pause', INK.dust);
+    if (tg) hints(s, 5, 54, `${far ? 'CLICK' : 'Z'}  ${this.label(tg.ch)}`, INK.ink);
+    hints(s, 96, 56, 'ARROWS  walk     L  ledger     X  pause', INK.dust, 60);
   }
 }

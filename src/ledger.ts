@@ -1,3 +1,4 @@
+import { clearHits, hints, listFrom, row } from './hands';
 import { COLS, INK, Screen } from './render';
 
 /**
@@ -70,7 +71,7 @@ export const NAMES: Record<string, NameDef> = {
     name: 'Ysolde Ashgraft',
     where: 'The Mother Pane, the Glass Orchard',
     tag: 'YSOLDE ASHGRAFT \u00b7 GRAFTED \u00b7 THE YEAR WREN WAS BORN',
-    note: "Wren's mother, grafted into the first tree the year her daughter was born. She hummed four notes to her every evening for twenty-six years. When the grove was unmade she opened her eyes once, at Wren. Wren sings the four notes now, so they aren't lost.",
+    note: "Wren's mother, grafted into the first tree the year her daughter was born. She hummed four notes to her every evening for twenty-six years. When the grove was unmade she opened her eyes once, at Wren. Wren sings the four notes now.",
   },
   // Chapter 10: the first who ever asked to go (walk.ts grandfatherSalt). Only in the ledger if he was let go.
   amos: {
@@ -83,13 +84,13 @@ export const NAMES: Record<string, NameDef> = {
     name: 'Ellis Ferrow',
     where: 'Under the Oil Market, by the stair',
     tag: 'ELLIS FERROW · LANE TWELVE · FOR MAUD · NOT CUT',
-    note: "Maud Ferrow's husband. His lamp in her window guttered all through the evening of the Reading. Fed three years past the spring fever.",
+    note: "Maud Ferrow's husband. His lamp in her window guttered all through the evening of the Reading. Still fed, three years after the fever took him.",
   },
   hask: {
     name: 'Wenna Hask',
     where: 'The Feeds',
     tag: 'WENNA HASK · BAKERS ROW · NINETY YEARS · NOT CUT',
-    note: "The baker's mother. Her lamp hung over the oven, beside the one with his six. She died in her sleep. He never asked for her line to be cut, and nobody told him it hadn't been.",
+    note: "The baker's mother. Her lamp hung over the oven, beside the one with his six names on it. She died in her sleep. He never asked for her line to be cut, and nobody told him it hadn't been.",
   },
   pip: {
     name: 'Pip Lisle',
@@ -252,7 +253,9 @@ export function restoreLedger(data?: Record<string, Fate>): void {
 }
 
 /** The ledger as a page: names down the left, the chosen one's tag and story on the right. */
-export function drawLedger(s: Screen, sel: number): void {
+export function drawLedger(s: Screen, sel: number, choose: (i: number) => void = () => undefined): void {
+  // (It lies over whatever is under it.)
+  clearHits();
   s.window(6, 5, COLS - 12, 50, 'THE LEDGER');
   const ids = ledger.order;
   s.text(9, 8, `${count('held')} HELD   ${count('kept')} KEPT IN A LAMP   ${count('given')} GIVEN BACK   ${count('let')} LET GO`, INK.dust);
@@ -264,7 +267,7 @@ export function drawLedger(s: Screen, sel: number): void {
   }
   // Eleven fit the page: past that, the list scrolls with the cursor.
   const SHOWN = 11;
-  const from = Math.max(0, Math.min(ids.length - SHOWN, sel - 5));
+  const from = listFrom('ledger', Math.max(0, Math.min(ids.length - SHOWN, sel - 5)), sel, SHOWN, ids.length, choose, [6, 11, 60, 46]);
   if (from > 0) s.text(34, 11, '^ more', INK.dust);
   if (from + SHOWN < ids.length) s.text(34, 44, 'v more', INK.dust);
   ids.slice(from, from + SHOWN).forEach((id, k) => {
@@ -272,6 +275,7 @@ export function drawLedger(s: Screen, sel: number): void {
     const y = 12 + k * 3;
     const on = i === sel;
     const fate = ledger.fates[id];
+    row(6, y - 1, 60, y + 2, on, () => choose(i), () => undefined);
     if (on) s.set(8, y, '>', INK.gold);
     s.text(10, y, NAMES[id].name, on ? INK.ink : INK.slate);
     s.text(34, y, FATE_LABEL[fate], FATE_INK[fate]);
@@ -285,5 +289,5 @@ export function drawLedger(s: Screen, sel: number): void {
     s.paragraph(62, 21, 86, d.note, INK.slate, 10);
   }
   s.paragraph(9, 46, COLS - 20, 'Held names burn in the lantern: it reaches further and burns faster, and the Echoes come for what you carry. Cut one into a dead lamp to light a Waystone. Say one to whoever it belongs to. Let one go at a drain.', INK.dust, 4);
-  s.text(9, 52, 'UP/DOWN  names      L or X  close', INK.dust);
+  hints(s, 9, 52, 'UP/DOWN  names      L or X  close', INK.dust);
 }

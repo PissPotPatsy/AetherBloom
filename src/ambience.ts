@@ -13,6 +13,7 @@
 import { bytesOf, deaf } from './bank';
 import type { Desk } from './desk';
 import { ROOMS, Room } from './acoustics';
+import { LATE_LOOPS } from './moments/late';
 
 export type Hour = 'night' | 'dusk' | 'dawn' | 'day';
 
@@ -33,8 +34,10 @@ export interface AirOf {
   paused?: boolean;
   /** A beat of the story that wants quiet: the far things only. */
   hush?: boolean;
-  /** How far the place is doing what it does, 0 to 1: the Bell Towns ringing, the tower's clock going. */
+  /** How far the place is doing what it does, 0 to 1: the Bell Towns ringing, the tower's clock going, the Great Kiln across the moor. */
   stir?: number;
+  /** A fire in the open, near by: how near, 0 to 1, and which side. Or the pyre on the river, which is a greater one and further off. */
+  hearth?: { level: number; pan: number; pyre: boolean } | null;
 }
 
 // ------------------------------------------------------------------ the beds
@@ -43,6 +46,8 @@ export interface AirOf {
 const LOOPS = {
   wind: 16, howl: 18, reeds: 14, gap: 14, rainlight: 14, rainheavy: 14, rainroof: 14, river: 15, lap: 18, seafar: 18, seanear: 18, under: 18, cellar: 16, hall: 18,
   timber: 17, fire: 12, furnace: 15, bellfar: 20, glass: 18, paper: 12, pens: 14, clockwork: 7.85, chain: 18, ash: 12, hum: 20, room: 12,
+  // (Laid here out of short takes, and not fetched: moments/late.ts.)
+  pen: LATE_LOOPS.pen.secs, hammers: LATE_LOOPS.hammers.secs,
 } as const;
 type Loop = keyof typeof LOOPS;
 const PAD = 0.1;
@@ -67,9 +72,11 @@ interface Bed {
   pan?: number;
   /** Added when the place does what it does (AirOf.stir). */
   stir?: number;
+  /** When it stops it stops dead, in the middle of what it was doing, and the rest of the place holds its breath. */
+  dead?: boolean;
   /** It goes round the company, once in so many seconds. */
   turn?: number;
-  /** It breathes: seconds to a breath, and by how much (0 to 1). */
+  /** It breathes: seconds to a breath, and by how much (0 to 1; over that, it stops altogether for a while in each). */
   breath?: readonly [number, number];
 }
 
@@ -91,10 +98,14 @@ interface Ev {
   wind?: number;
   /** Not in the rain. */
   dry?: boolean;
+  /** Only when the place is doing what it does (AirOf.stir) more than this. */
+  stir?: number;
   /** So many of them in a row, this many seconds apart. */
   n?: number;
   gap?: number;
   back?: boolean;
+  /** What follows it, each time: which take, how many seconds after, how much louder or quieter than it, and how fast. */
+  then?: ReadonlyArray<readonly [k: string, after: number, db: number, rate: number]>;
 }
 
 interface Place {
@@ -120,6 +131,10 @@ const e = (k: string, lo: number, hi: number, db: number, more: Omit<Ev, 'k' | '
 
 const DRIP = (db: number, lo = 4, hi = 13): Ev => e('air_drip', lo, hi, db, { far: 0.5 });
 const PLANK = (db: number, lo = 11, hi = 30): Ev => e('air_plank', lo, hi, db, { far: 0.3 });
+/** The Keeper at her work: a quarter turn of iron, and a stop; and after it, a pen. About every nine seconds, and never hurried. */
+const WHEEL = (db: number, far: number, pan: number): Ev => e('wheel', 8.5, 9.5, db, { far, pan, rate: 0.5, then: [['creak', 0.12, 1, 0.72], ['steel', 0.95, -2, 0.3], ['write', 2.3, -5, 0.82]] });
+/** The same wheel under the sea, with nothing on the end of it, and nobody writing it down. */
+const WHEEL_BELOW = (db: number, far: number): Ev => e('wheel', 8.5, 9.5, db, { far, rate: 0.36, then: [['creak', 0.15, 3, 0.52], ['steel', 1.3, -1, 0.22]] });
 
 export const PLACES: Record<string, Place> = {
   // ---------------------------------------------------------------- pages
@@ -163,8 +178,8 @@ export const PLACES: Record<string, Place> = {
   tollhouse: { beds: [b('paper', -15, { gale: -10 }), b('timber', -15), o('lap', -7), o('reeds', -12, { gale: -3 })], ev: [PLANK(-15, 9, 25), e('pageTurn', 16, 50, -19, { far: 0.3 })], once: e('doorShut', 35, 80, -22, { far: 1, rate: 0.7 }), rain: 'roof', sky: [0.25, 0] },
   /** The Kilnhold: ash ticking on wool, wind off high ground. A crow, at half speed. */
   kilnhold: { beds: [b('wind', -13, { gale: -4, night: -7 }), b('ash', -20, { gale: -12, night: -10 }), b('furnace', -21, { rate: 0.9 })], ev: [e('air_ember', 9, 26, -14, { far: 0.3 }), e('air_ember', 20, 60, -15, { far: 0.5, rate: 0.6 })], once: e('air_crow', 25, 70, -26, { far: 0.8 }) },
-  /** The High Moor. Somebody else's boots, when the company has stopped. */
-  moor: { beds: [b('wind', -11, { gale: -2 }), b('howl', -20, { gale: -6 }), b('reeds', -21, { gale: -11, rate: 0.8 })], ev: [e('air_crow', 45, 120, -27, { far: 1, at: DAYS })], once: e('air_step', 30, 80, -10, { far: 0.5, n: 5, gap: 0.68, pan: -0.7 }) },
+  /** The High Moor. Somebody else's boots, when the company has stopped. And at the end of it the Great Kiln, breathing (stir): seven seconds to a breath, and brick ticking. */
+  moor: { beds: [b('wind', -11, { gale: -2 }), b('howl', -20, { gale: -6 }), b('reeds', -21, { gale: -11, rate: 0.8 }), b('furnace', -44, { stir: 40, near: true, breath: [7, 0.5] }), b('fire', -102, { stir: 89, near: true })], ev: [e('air_crow', 45, 120, -27, { far: 1, at: DAYS }), e('air_ember', 3, 11, -17, { rate: 0.6, far: 0.4, pan: 0.6, stir: 0.75 })], once: e('air_step', 30, 80, -10, { far: 0.5, n: 5, gap: 0.68, pan: -0.7 }) },
   /** The Blank Parish. There is nothing. It is the only place with no air in it but this. A hearth settles. */
   parish: { beds: [b('room', -19, { rate: 0.8 })], once: e('air_ember', 25, 60, -27, { rate: 0.55, n: 3, gap: 0.5 }), rain: 'none' },
   /** What the Parish was: roofs, a street of people, a song. */
@@ -184,6 +199,11 @@ export const PLACES: Record<string, Place> = {
   /** The oldest grove: one great tree of glass, under strain; and four notes, every twenty seconds, always the same. */
   motherpane: { beds: [b('glass', -16, { rate: 0.6 }), b('hall', -17), o('wind', -13, { gale: -6 })], ev: [e('air_four', 19.8, 20.2, -25, { far: 0.7, pan: 0.15 }), e('air_groan', 20, 50, -20, { far: 0.6, rate: 2.1 })], once: e('air_glass', 40, 90, -21, { far: 0.4, rate: 0.42 }) },
 
+  /** The rows, the reef and the oldest grove once they have been let go: wind through clear glass, and hardly a tick out of it. Nothing hums, and nobody has the four notes. One bird, that has not been here for eighty years. */
+  orchardclear: { beds: [b('wind', -14, { gale: -6 }), b('gap', -22, { gale: -13, rate: 1.3 }), b('reeds', -22, { gale: -14 })], ev: [e('air_glass', 45, 110, -31, { far: 0.9, rate: 1.2 })], once: e('air_bird', 3, 6, -23, { far: 0.5, pan: -0.45, at: ['dawn', 'day'] }) },
+  reefclear: { beds: [b('seanear', -13), b('wind', -17, { gale: -8 }), b('gap', -23, { gale: -14, rate: 1.3 })], ev: [e('air_glass', 40, 100, -31, { far: 0.9, rate: 1.2 }), e('air_under', 25, 60, -21)] },
+  paneclear: { beds: [b('gap', -16, { gale: -9, rate: 1.15, breath: [16, 0.5] }), b('hall', -20), o('wind', -9, { gale: -4 })], ev: [e('air_glass', 45, 110, -30, { far: 0.9, rate: 0.8 })] },
+
   // ---------------------------------------------------------------- Quire, the Bellwold
   /** Ledger Canal: still water, pens behind walls, and the weather on the other side of the glass. */
   canal: { beds: [b('lap', -15), b('pens', -19), b('hall', -17), o('wind', -12, { gale: -4 })], ev: [e('pageTurn', 9, 26, -21, { far: 0.6 }), e('air_cough', 30, 90, -17, { far: 0.8, at: DAYS }), e('air_groan', 14, 40, -19, { far: 0.7, rate: 1.7, at: NIGHTS })], once: e('air_gull', 30, 80, -20, { out: true, far: 0.7 }), rain: 'roof', sky: [0.25, 0] },
@@ -191,8 +211,8 @@ export const PLACES: Record<string, Place> = {
   registry: { beds: [b('pens', -12, { night: -14 }), b('hall', -16), b('paper', -23)], ev: [e('pageTurn', 6, 18, -16, { far: 0.5 }), PLANK(-12), e('air_cough', 30, 80, -22, { far: 0.8, at: DAYS })], once: e('air_knock', 30, 80, -16, { rate: 0.72, far: 0.4 }), rain: 'roof' },
   /** The Stacks: shelves, and damp climbing. One register slides out by itself. */
   stacks: { beds: [b('timber', -13), b('cellar', -18), b('paper', -21), o('lap', -9)], ev: [PLANK(-18, 6, 18), DRIP(-16, 10, 30), e('pageTurn', 20, 50, -27, { far: 0.8 })], once: e('air_groan', 25, 70, -20, { far: 0.3, rate: 2.4 }), rain: 'none' },
-  /** The Registry and the Stacks with the sea leaning on them. Pages turn themselves. */
-  paperdrowned: { beds: [b('under', -14), b('lap', -14, { rate: 0.75 }), b('paper', -18, { rate: 0.7 })], ev: [DRIP(-14, 3, 10), e('air_groan', 14, 35, -20, { far: 0.7, rate: 0.8 }), e('pageTurn', 8, 22, -23, { far: 0.5, rate: 0.7 })], once: e('air_breath', 25, 60, -17, { far: 0.6, rate: 0.8 }), rain: 'none' },
+  /** The Registry and the Stacks with the sea leaning on them. Pages turn themselves. And below, one pen, that stops. */
+  paperdrowned: { beds: [b('under', -14), b('lap', -14, { rate: 0.75 }), b('paper', -18, { rate: 0.7 }), b('pen', -70, { stir: 62, near: true, dead: true, pan: 0.4 })], ev: [DRIP(-14, 3, 10), e('air_groan', 14, 35, -20, { far: 0.7, rate: 0.8 }), e('pageTurn', 8, 22, -23, { far: 0.5, rate: 0.7 })], once: e('air_breath', 25, 60, -17, { far: 0.6, rate: 0.8 }), rain: 'none' },
   /** The Lantern Room: soot, a draught going up a pipe, a ring of desks. A nail goes down the inside of the glass. */
   lanternroom: { beds: [b('fire', -13), b('gap', -18, { rate: 0.7, breath: [12, 0.5] }), b('pens', -20)], ev: [PLANK(-16), e('air_ember', 9, 28, -15)], once: e('air_glass', 25, 70, -19, { back: true, rate: 1.3, pan: 0.3 }), rain: 'none' },
   /** In the case, under the hood: everything through glass, and her own breath. */
@@ -200,9 +220,9 @@ export const PLACES: Record<string, Place> = {
   /** The Bell Towns: thirty towers on every hill, and none of them agrees. One of them answers late, and flat. */
   belltown: { beds: [b('wind', -14, { gale: -4 }), b('bellfar', -16, { stir: 11 }), b('timber', -23, { gale: -15 })], ev: [e('air_bell', 14, 40, -26, { far: 0.9 }), e('air_chain', 30, 80, -32, { far: 0.6 })], once: e('air_bell', 30, 80, -24, { far: 0.9, rate: 0.83 }) },
   /** The Ever-Bell's stair: black water below. The rope has a weight on it. */
-  evertower: { beds: [b('timber', -14), b('gap', -16, { rate: 0.8, gale: -9 }), b('cellar', -19), o('bellfar', -6)], ev: [PLANK(-18, 8, 22), DRIP(-16, 6, 20)], once: e('air_groan', 25, 70, -21, { far: 0.4, n: 3, gap: 3.1, rate: 0.9 }), rain: 'roof', sky: [0.45, 0] },
+  evertower: { beds: [b('timber', -14), b('gap', -16, { rate: 0.8, gale: -9 }), b('cellar', -19), o('bellfar', -6), b('hammers', -70, { stir: 64, near: true })], ev: [PLANK(-18, 8, 22), DRIP(-16, 6, 20)], once: e('air_groan', 25, 70, -21, { far: 0.4, n: 3, gap: 3.1, rate: 0.9 }), rain: 'roof', sky: [0.45, 0] },
   /** Under the bell itself. It is not ringing. It is very nearly not ringing. */
-  everbell: { beds: [b('chain', -17, { rate: 0.7 }), b('gap', -14, { rate: 0.8, gale: -7 }), b('hum', -19, { rate: 0.75, breath: [19, 0.5] })], ev: [PLANK(-21), e('air_chain', 14, 40, -25, { far: 0.6 })], once: e('air_bell', 20, 60, -23, { far: 0.8, rate: 0.5 }), rain: 'roof', sky: [0.5, 0] },
+  everbell: { beds: [b('chain', -17, { rate: 0.7 }), b('gap', -14, { rate: 0.8, gale: -7 }), b('hum', -19, { rate: 0.75, breath: [19, 0.5] }), b('hammers', -70, { stir: 64, near: true })], ev: [PLANK(-21), e('air_chain', 14, 40, -25, { far: 0.6 })], once: e('air_bell', 20, 60, -23, { far: 0.8, rate: 0.5 }), rain: 'roof', sky: [0.5, 0] },
 
   // ---------------------------------------------------------------- the sea
   /** The Shoal: grey sea, no shore for it to break on. Far down a door turns over. */
@@ -211,6 +231,19 @@ export const PLACES: Record<string, Place> = {
   shards: { beds: [b('chain', -16, { rate: 0.85 }), b('seafar', -12), b('hum', -20, { rate: 0.89, breath: [14, 0.6] }), b('wind', -18, { gale: -7 })], ev: [e('air_bell', 18, 50, -23, { far: 0.6, rate: 0.9 }), e('air_drip', 9, 25, -20, { far: 0.3 })], once: e('air_knock', 30, 80, -17, { far: 0.7, n: 2, gap: 0.62, rate: 0.7 }) },
   /** Aboard the Quiet, or what is left of the world for it to sail on. A bell under the keel, forty feet down. */
   sea: { beds: [b('seafar', -11), b('lap', -12, { near: true }), b('timber', -16), b('wind', -16, { gale: -4 })], ev: [PLANK(-15, 6, 18), e('air_groan', 14, 40, -20, { far: 0.2 }), e('air_under', 35, 90, -17)], once: e('air_bell', 30, 90, -21, { far: 1, rate: 0.62 }) },
+  // (The outer waters, each a little further out than the last. The boat is the same boat. What is round her is less and less.)
+  /** The Still Water: no wind, and no lap. The hull, far too loud. */
+  seastill: { beds: [b('timber', -10, { near: true }), b('room', -17), b('under', -23)], ev: [PLANK(-11, 6, 16), e('air_groan', 14, 34, -17, { far: 0.1 })], once: e('air_glass', 30, 80, -24, { far: 0.7, rate: 0.7, n: 2, gap: 0.6 }) },
+  /** The Low Water: fields. A bell with a cow on the end of it, forty feet down; and again; and that is all the cows. */
+  sealow: { beds: [b('seafar', -14), b('lap', -12, { near: true }), b('timber', -16), b('wind', -18, { gale: -5 })], ev: [PLANK(-15, 7, 20), e('air_under', 35, 90, -18)], once: e('hit_bell', 24, 60, -17, { far: 0.9, rate: 0.82, n: 2, gap: 2.3, pan: -0.3 }) },
+  /** The Drowned Steeples: six ropes, each taking its turn, and no bell on any of them. */
+  seasteeples: { beds: [b('seafar', -13), b('lap', -14, { near: true }), b('timber', -16), b('wind', -19, { gale: -6 })], ev: [e('m_rope', 14, 26, -16, { far: 0.75, rate: 0.62, n: 6, gap: 1.75 }), PLANK(-17, 12, 30)], once: e('air_knock', 30, 80, -19, { far: 0.8, rate: 0.6, n: 5, gap: 0.62 }) },
+  /** The Ink Shallows: the lap at half its pace, and nibs, in a current. */
+  seaink: { beds: [b('lap', -12, { rate: 0.5, near: true }), b('pens', -20, { rate: 0.6, breath: [13, 0.7] }), b('timber', -18), b('under', -21)], ev: [PLANK(-18, 12, 34), e('air_under', 20, 50, -20, { rate: 0.7 })], once: e('air_whisper', 30, 80, -25, { far: 0.4, rate: 0.8 }) },
+  /** The Unsung Water: one slow swell. It is somebody breathing, a long way under the boat, and asleep. */
+  seaunsung: { beds: [b('seafar', -9, { rate: 0.8, breath: [14, 0.92] }), b('hum', -23, { rate: 0.67, breath: [14, 0.95] }), b('timber', -19, { breath: [14, 0.5] })], ev: [PLANK(-19, 13, 36)], once: e('air_plank', 40, 90, -17, { far: 0.6, n: 5, gap: 1.75, rate: 0.8 }) },
+  /** The Unmade Sea: a lap, as at the side of any boat; and then for whole seconds none, as if there were no water there. */
+  seaunmade: { beds: [b('lap', -11, { near: true, breath: [13, 1.7] }), b('timber', -21), b('room', -20, { rate: 0.7 })], ev: [PLANK(-20, 16, 44)], once: e('air_step', 30, 80, -15, { far: 0.3, n: 4, gap: 0.42, rate: 1.2 }) },
   /** The Kiln Island: a line of people shifting their feet, and the Kiln, that has eaten too much. */
   kilnisle: { beds: [b('furnace', -11), b('seafar', -16), b('ash', -22)], ev: [e('air_ember', 6, 18, -12, { far: 0.3 }), e('air_step', 14, 40, -17, { far: 0.4, n: 2, gap: 0.5 }), e('air_groan', 30, 80, -16, { far: 0.5, rate: 0.6 })], once: e('air_whisper', 25, 60, -22, { far: 0.7 }) },
   /** The same with the Kiln out. The first quiet here in two hundred years. */
@@ -240,7 +273,17 @@ export const PLACES: Record<string, Place> = {
 
   // ---------------------------------------------------------------- Under-Vell and Old Lethe
   /** The tunnels: the river overhead, oil in the pipes. Three knocks, in the lead. */
-  feeds: { beds: [b('cellar', -12), b('hall', -18), o('river', -4)], ev: [DRIP(-13, 3, 10), e('air_drip', 9, 26, -23, { rate: 0.6, far: 1 }), e('air_chain', 40, 100, -29, { far: 0.9 })], once: e('air_knock', 30, 80, -15, { n: 3, gap: 0.7, rate: 1.25, far: 0.9 }), rain: 'none' },
+  feeds: { beds: [b('cellar', -12), b('hall', -18), o('river', -4)], ev: [DRIP(-13, 3, 10), e('air_drip', 9, 26, -23, { rate: 0.6, far: 1 }), e('air_chain', 40, 100, -29, { far: 0.9 }), WHEEL(-22, 0.9, 0.35)], once: e('air_knock', 30, 80, -15, { n: 3, gap: 0.7, rate: 1.25, far: 0.9 }), rain: 'none' },
+  /** The Gallery of Lines: two hundred and twelve small flames, as one warm breath; and nearer, the wheel. */
+  lines: { beds: [b('cellar', -15), b('hall', -17), b('fire', -14), o('river', -7)], ev: [DRIP(-17, 5, 16), WHEEL(-18.5, 0.55, 0.3)], once: e('air_ember', 20, 60, -16, { far: 0.3, rate: 0.7, n: 3, gap: 0.7 }), rain: 'none' },
+  /** The cistern, with the wheel in it, and her. */
+  wheel: { beds: [b('cellar', -12), b('lap', -14, { rate: 0.65 }), b('under', -17)], ev: [DRIP(-14, 2.5, 9), e('air_under', 16, 45, -18), WHEEL(-15, 0.2, 0.15)], once: e('air_breath', 20, 60, -19, { far: 0.5 }), rain: 'none' },
+  /** The lines cut: no flame, no wheel. Drips; and it is a very great deal larger than it was. */
+  linescut: { beds: [b('hall', -10), b('cellar', -15), o('river', -5)], ev: [e('air_drip', 4, 14, -14, { far: 1 }), e('air_drip', 9, 26, -20, { rate: 0.6, far: 1 })], once: e('air_ember', 20, 60, -17, { far: 0.6, rate: 0.6, n: 2, gap: 1.4 }), rain: 'none' },
+  /** All of it under the sea, and Hesper still at it: brass tags, touching; and a quarter turn, and another, of a wheel with nothing on the end of it. */
+  linesdrowned: { beds: [b('under', -8), b('hum', -24, { rate: 0.75, breath: [16, 0.7] })], ev: [e('hit_tin', 11, 28, -23, { rate: 0.55, n: 3, gap: 0.42, far: 0.6 }), WHEEL_BELOW(-18, 0.5), e('air_under', 14, 40, -20)], once: e('air_breath', 25, 70, -20, { far: 0.8, rate: 0.8 }), rain: 'none' },
+  /** And after her: the tags, now and then, and water. */
+  linesempty: { beds: [b('under', -9)], ev: [e('hit_tin', 16, 44, -25, { rate: 0.5, n: 3, gap: 0.5, far: 0.8 }), e('air_under', 14, 40, -20)], once: e('air_knock', 30, 80, -24, { rate: 0.5, far: 0.9 }), rain: 'none' },
   /** Where the river comes in. */
   drain: { beds: [b('river', -11, { rate: 0.85 }), b('cellar', -13)], ev: [DRIP(-12, 3, 9), e('air_under', 20, 50, -18)], once: e('air_breath', 25, 70, -20, { far: 1 }), rain: 'none' },
   /** The cistern, or all of it, drowned. */
@@ -278,7 +321,10 @@ const TRIM: Record<string, readonly [number, number]> = {
   undercroft: [-2.3, -2.3], cell: [-2.9, -2.9], loft: [-0.6, -0.6], inksea: [-1.5, -1.5], deep: [-1.4, -1.4], edge: [-0.5, -0.5],
   delta: [-2.4, -2.9], under: [-2, -2], feeds: [-3.9, -3.9], drain: [-2.9, -2.9], cistern: [-2.5, -2.5], lethe: [-2.3, -2.3],
   lethevast: [-1.9, -1.9], road: [-2.4, -4.5], marsh: [-4.2, -3.7], water: [-2.9, -2.7], woods: [-4.2, -4], hamlet: [-2.1, -2.8], shore: [-3.9, -3.1],
+  orchardclear: [-2.5, -3.5], reefclear: [-2.5, -2.5], paneclear: [-2.5, -4.5],
   kiln: [-2, -2],
+  seastill: [-3, -3], sealow: [-3, -3], seasteeples: [-3, -3], seaink: [-2, -2], seaunsung: [-2, -2], seaunmade: [-2, -2],
+  lines: [-3, -3], wheel: [-2.5, -2.5], linescut: [-4.2, -4.2], linesdrowned: [-2, -2], linesempty: [-2, -2],
 };
 
 /** The small rooms, and how small, 0 to 1. The weather is a long way off in them, and what is left to hear is the company: a breath, a sleeve. */
@@ -286,6 +332,10 @@ const TIGHT: Partial<Record<Room, number>> = { cupboard: 1, cabin: 0.6, kiln: 0.
 const BREATH: Ev = { k: 'air_breath', every: [3.6, 4.6], db: -21, far: 0.05, pan: 0.05 };
 /** A storm, to somebody under a roof: the light is not seen, and what comes through the wall is only the bottom of it. */
 const ROLL: Ev = { k: 'thunder_far', every: [22, 60], db: -17, far: 0.6, rate: 0.82, out: true };
+/** A fire's own: a tick; a log settling; and, on a pyre, something giving way. */
+const EMBER: Ev = { k: 'air_ember', every: [3.5, 12], db: -19, far: 0.3, rate: 0.7 };
+const LOG: readonly Ev[] = [{ k: 'air_ember', every: [15, 40], db: -20, far: 0.35, rate: 0.5, n: 3, gap: 0.24 }, { k: 'hit_wood', every: [15, 40], db: -29, far: 0.5, rate: 0.46 }];
+const GIVES: readonly Ev[] = [{ k: 'splinter', every: [15, 40], db: -27, far: 0.8, rate: 0.5 }, { k: 'crumble', every: [15, 40], db: -29, far: 0.8, rate: 0.6 }];
 const SLEEVE: Ev = { k: 'cloth', every: [8, 17], db: -21, far: 0.25, rate: 0.72 };
 
 // ------------------------------------------------------------------ which place the company is in
@@ -310,25 +360,40 @@ export function streetAir(street: string, room: Room, x: number, wet: boolean, c
   }
 }
 
+/** The same place with nobody left in its glass (the grove let go, Chapter 11). */
+const CLEAR: Record<string, string> = { orchard: 'orchardclear', reef: 'reefclear', motherpane: 'paneclear' };
+export const letGo = (place: string): string => CLEAR[place] ?? place;
+
 const GROUND: Record<string, string> = {
   street: 'row', canal: 'market', quay: 'steps', river: 'water', shore: 'shore', island: 'shore', cathedral: 'court', tower: 'tower', marsh: 'marsh', stilts: 'reedways',
   moor: 'moor', saltpan: 'pans', brine: 'pans', hill: 'moor', stones: 'kilnhold', hamlet: 'hamlet', kiln: 'kilnhold', orchard: 'orchard', reef: 'reef', glasscanal: 'canal',
   stacks: 'canal', belltower: 'belltown', fields: 'road', road: 'road', woods: 'woods', sea: 'sea', shallows: 'sea', inksea: 'inksea', edge: 'edge',
 };
+/** The outer waters (waters.ts), each with an air of its own. The rest are the sea. */
+const OUTER: Partial<Record<string, string>> = { still: 'seastill', low: 'sealow', steeples: 'seasteeples', ink: 'seaink', unsung: 'seaunsung', unmade: 'seaunmade' };
+/** Aboard the Quiet, over this water. */
+export const seaAir = (water?: string): string => OUTER[water ?? ''] ?? 'sea';
 const WITHIN: Record<string, string> = {
   hall: 'stall', tollhouse: 'tollhouse', clock: 'loftbell', court: 'court', choir: 'nave', stacks: 'stacks', lanternroom: 'lanternroom', everbell: 'everbell', brinehouses: 'cellars', greatkiln: 'kiln',
 };
-const LANDMARK: Record<string, string> = { parish: 'parish', ring: 'ring', motherpane: 'motherpane', still: 'still' };
+const LANDMARK: Record<string, string> = { parish: 'parish', ring: 'ring', motherpane: 'motherpane', still: 'still', choir: 'nave' };
 /** A cell of the world: crossed on the road, or, `inside`, fought in. */
 export function cellAir(cell: { terrain: string; landmark?: string }, act = 1, inside = false): string {
   const lm = cell.landmark ?? '';
+  // (Fought over, from the boat: what it was is under the keel.)
+  if (inside && act >= 3 && cell.terrain === 'shallows') return 'sea';
   if (inside && WITHIN[lm]) return act >= 3 && lm === 'stacks' ? 'paperdrowned' : WITHIN[lm];
   if (LANDMARK[lm]) return LANDMARK[lm];
   if (act >= 3 && (lm === 'steps' || lm === 'bridge')) return 'sea';
   return GROUND[cell.terrain] ?? 'road';
 }
-/** Under-Vell, by the room its part of it is. */
-export const underAir = (zone: string, drowned: boolean): string => (drowned || zone === 'THE CISTERN' ? 'cistern' : zone === 'THE LETTING DRAIN' ? 'drain' : 'feeds');
+/** Under-Vell, by the room its part of it is; whether it is under the sea; and whether there is anybody at the wheel (`quiet`: there is not). */
+export const underAir = (zone: string, drowned: boolean, quiet = false): string =>
+  drowned ? (quiet ? 'linesempty' : 'linesdrowned')
+    : zone === 'THE LETTING DRAIN' ? 'drain'
+      : zone === 'THE CISTERN' ? (quiet ? 'cistern' : 'wheel')
+        : quiet ? 'linescut'
+          : zone === 'THE GALLERY OF LINES' ? 'lines' : 'feeds';
 
 // ------------------------------------------------------------------ the air itself
 
@@ -343,6 +408,8 @@ interface Live {
   hz: number;
   side: number;
   born: number;
+  /** How it is to stop (Bed.dead). */
+  dead?: boolean;
   /** Whether this look round asked for it. */
   wanted: boolean;
 }
@@ -377,13 +444,17 @@ export class Air {
   private breathAt = 0;
   private sleeveAt = 0;
   private rollAt = 0;
+  /** When the fire next ticks, and when a log in it next settles. */
+  private emberAt = 0;
+  private logAt = 0;
   /** The things that are heard once, and have been. */
   private readonly told = new Set<string>();
   /** Rendering ahead of time: nothing may start until every loop it wants is in. */
   private readonly offline: OfflineAudioContext | null;
   private holding: Promise<unknown>[] | null = null;
 
-  constructor(private readonly desk: Desk) {
+  /** `ready`: the short takes that are in are cut up and to hand, for the beds that are laid out of them. */
+  constructor(private readonly desk: Desk, private readonly ready: () => void = () => undefined) {
     this.out = desk.ctx.createGain();
     this.out.connect(desk.air);
     this.offline = desk.ctx instanceof OfflineAudioContext ? desk.ctx : null;
@@ -413,6 +484,7 @@ export class Air {
     const level = a.paused ? 0.22 : a.fight ? 0.63 : 1;
     if (level !== this.level) {
       this.level = level;
+      this.out.gain.cancelScheduledValues(t);
       this.out.gain.setTargetAtTime(level, t, a.paused ? 0.2 : 0.6);
     }
     for (const l of this.live) l.wanted = false;
@@ -434,16 +506,19 @@ export class Air {
       const turned = still + (wild - still) * blow;
       const how = door ? 0.22 : t - this.came < 3 ? 0.75 : 0.3;
       for (const x of here.beds) {
+        // (On the moor the one fire is Cinder's until it is the Kiln's: they are the same loop.)
+        if (x.f === 'fire' && x.stir && a.hearth) continue;
         let db = x.gale === undefined ? x.db : x.db + (x.gale - x.db) * Math.pow(wind, 0.8);
         if (x.night && a.hour === 'night') db += x.night;
         if (x.stir && a.stir) db += x.stir * a.stir;
         if (a.hush && !x.near) db -= 7;
-        if (x.breath) db += 20 * Math.log10(1 - x.breath[1] * (0.5 + 0.5 * Math.cos((2 * Math.PI * t) / x.breath[0])) + 0.02);
+        if (x.breath) db += 20 * Math.log10(Math.max(0, 1 - x.breath[1] * (0.5 + 0.5 * Math.cos((2 * Math.PI * t) / x.breath[0]))) + 0.02);
         const side = x.turn ? Math.sin((2 * Math.PI * t) / x.turn) * 0.75 : x.pan ?? 0;
         if (x.turn) db -= 1.5 - 1.5 * Math.cos((2 * Math.PI * t) / x.turn);
         const through = !!x.out && a.indoors;
         db += a.indoors && !through ? still : turned;
         this.ask(x.f, through ? db - 3 : x.near ? db + 2 * fog : db, through ? wall : x.near ? 20000 : haze, side, x.rate ?? 1, how, t);
+        if (x.dead) for (const l of this.live) if (l.f === x.f) l.dead = true;
       }
       const on = here.rain ?? 'open';
       if (rain > 0.03 && on !== 'none') {
@@ -454,9 +529,17 @@ export class Air {
           if (rain > 0.42) this.ask('rainheavy', turned - 15 + 11.5 * rain - (rain < 0.55 ? (0.55 - rain) * 90 : 0), haze, 0, 1, how, t);
         }
       }
+      if (a.hearth && !here.beds.some((x) => x.f === 'fire' && !x.stir)) this.tend(a.hearth, a, how, t);
       if (!a.paused) this.things(here, a, wind, rain, wall, haze, t);
     }
-    for (let i = this.live.length - 1; i >= 0; i--) if (!this.live[i].wanted) this.end(i, t, door ? 0.3 : 0.7);
+    for (let i = this.live.length - 1; i >= 0; i--) if (!this.live[i].wanted) {
+      const dead = this.live[i].dead && !moved && !a.fight;
+      if (dead) {
+        this.out.gain.setTargetAtTime(this.level * 0.2, t, 0.05);
+        this.out.gain.setTargetAtTime(this.level, t + 1.7, 0.6);
+      }
+      this.end(i, t, dead ? 0.006 : door ? 0.3 : 0.7);
+    }
   }
 
   /** What is sounding, for the suite and the bench. */
@@ -484,10 +567,36 @@ export class Air {
     this.breathAt = t + between(1.5, 3.5);
     this.sleeveAt = t + between(3, 9);
     this.rollAt = t + between(6, 40);
+    this.emberAt = t + between(2, 7);
+    this.logAt = t + between(8, 24);
     const p = place !== null ? PLACES[place] : undefined;
     if (!p) return;
     for (const v of p.ev ?? []) this.due.push(t + 1.5 + Math.random() * v.every[1]);
     if (p.once && !this.told.has(place!)) this.onceAt = t + between(p.once.every[0], p.once.every[1]);
+  }
+
+  /**
+   * A fire somebody has made, two or three steps off: low and uneven, mostly air, a tick now and then, and a log settling. It is
+   * near, so a hush leaves it alone. The pyre is slower and lower, and something in it gives way.
+   */
+  private tend(h: { level: number; pan: number; pyre: boolean }, a: AirOf, tau: number, t: number): void {
+    const down = 20 * Math.log10(Math.max(0.05, h.level));
+    if (h.pyre) {
+      this.ask('furnace', -13 + down, 1500, h.pan, 0.8, tau, t);
+      this.ask('fire', -16 + down, 1500, h.pan, 0.7, tau, t);
+    } else {
+      this.ask('fire', -17 + down, 2100, h.pan, 0.84, tau, t);
+      this.ask('furnace', -16 + down + 1.5 * Math.sin(t * 0.61) + 1.2 * Math.sin(t * 1.7 + 1), 1800, h.pan, 1.5, tau, t);
+    }
+    if (a.paused) return;
+    if (t >= this.emberAt) {
+      if (t - this.emberAt < 2) this.sound({ ...EMBER, pan: h.pan, db: EMBER.db + down, far: h.pyre ? 0.6 : 0.3 }, 20000, 20000);
+      this.emberAt = t + between(EMBER.every[0], EMBER.every[1]);
+    }
+    if (t >= this.logAt) {
+      if (t - this.logAt < 2) for (const v of h.pyre ? GIVES : LOG) this.sound({ ...v, pan: h.pan, db: v.db + down }, 20000, 20000);
+      this.logAt = t + between(LOG[0].every[0], LOG[0].every[1]);
+    }
   }
 
   /** The single things, each in its own time. */
@@ -500,7 +609,7 @@ export class Air {
         // Late by more than a look round (the page was hidden, the game was paused): it is not caught up with.
         const late = t - this.due[i] > 2;
         this.due[i] = t + between(v.every[0], v.every[1]) + (v.n ?? 1) * (v.gap ?? 0) * (v.n ? 1 : 0);
-        if (late || (v.at && !v.at.includes(a.hour)) || (v.wind !== undefined && wind < v.wind) || (v.dry && rain > 0.1)) continue;
+        if (late || (v.at && !v.at.includes(a.hour)) || (v.wind !== undefined && wind < v.wind) || (v.dry && rain > 0.1) || (v.stir !== undefined && !((a.stir ?? 0) > v.stir))) continue;
         this.sound(v, a.indoors ? wall : 20000, haze);
       }
     }
@@ -515,7 +624,7 @@ export class Air {
     }
     if (t >= this.onceAt && p.once) {
       // Not in a fight, and not under a line that matters.
-      if (a.fight || a.hush) this.onceAt = t + 6;
+      if (a.fight || a.hush || (p.once.at && !p.once.at.includes(a.hour))) this.onceAt = t + 6;
       else {
         this.onceAt = Infinity;
         this.told.add(this.place!);
@@ -542,6 +651,7 @@ export class Air {
       const at = i * (v.gap ?? 1) * (i ? between(0.95, 1.07) : 1);
       this.desk.take(v.k, { gain: g * (n > 1 ? 1 - 0.1 * (n - 1 - i) / n : 1), rate: v.rate ?? 1, loose: n > 1 ? 0.03 : 0.07, at, pan, send: 0.3 + 0.7 * far, lp, back: v.back });
     }
+    for (const [k, after, db, rate] of v.then ?? []) this.desk.take(k, { gain: g * amp(db), rate, at: after, pan, send: 0.3 + 0.7 * far, lp });
   }
 
   /** This loop, at this level, through this much wall. It is started if it is not sounding, and only told what has changed. */
@@ -617,6 +727,7 @@ export class Air {
     if (!this.resting) {
       this.resting = true;
       this.at = t;
+      this.out.gain.cancelScheduledValues(t);
       this.out.gain.setTargetAtTime(0, t, 0.25);
     } else if (t - this.at > 5) for (let i = this.live.length - 1; i >= 0; i--) this.end(i, t, 0.05);
   }
@@ -624,6 +735,13 @@ export class Air {
   private load(f: Loop): Promise<AudioBuffer | null> {
     let p = this.coming.get(f);
     if (p) return p;
+    if (f in LATE_LOOPS) {
+      this.ready();
+      const made = LATE_LOOPS[f as keyof typeof LATE_LOOPS].lay(this.desk, PAD);
+      if (made) this.bufs.set(f, made);
+      else this.lost.set(f, this.desk.now + 1);
+      return Promise.resolve(made);
+    }
     p = (async () => {
       try {
         const bytes = await bytesOf(`sfx/air/${f}.ogg`, 2);

@@ -1,6 +1,8 @@
 import { COLS, INK, Screen } from './render';
 import { drawDive } from './lit/dive';
 import { litPage } from './lit/stage';
+import { readFresh } from './reading';
+import { anywhere, hints, hit, press, said } from './hands';
 
 /**
  * A dive from the Quiet into the aether shallows over a sunken place (Act III): down a rope with the lantern, on
@@ -21,7 +23,7 @@ function bottomLines(kind: DiveKind, name: string): string[] {
     case 'registry':
       return ['Shelves, as far as the lantern goes. The registers have opened like flowers.', 'Every page is blank now, and every page is turning.'];
     case 'shards':
-      return ['Bronze, in pieces the size of houses, lying where they fell. The lip of the Ever-Bell, with the dust washed off it.', 'One of the pieces is still humming. She can feel it in her teeth.'];
+      return ['Bronze, in pieces the size of carts, lying where they fell. The lip of the Ever-Bell, with the dust washed off it.', 'One of the pieces is still humming. She can feel it in her teeth.'];
     case 'vell':
       if (name === THE_ROW) return ['Lampwrights’ Row, lamp by lamp, and every one of them lit, forty feet down. He read them back once, and they have not forgotten it.', 'She can feel each of them in her hands.'];
       return ['A street of Vell, lamp by lamp, and every one of them out. She knows whose each one was.', 'She does not read them. She has not the breath.'];
@@ -59,6 +61,8 @@ export class Dive {
   found = false;
   private looked = false;
   private gone = false;
+  /** A mouse's button held down: down the rope (1) or up it (-1), asked again every frame. */
+  private pull = 0;
   private lines: string[] = [];
   private lineAt = 0;
   private t = 0;
@@ -89,6 +93,17 @@ export class Dive {
     return this.looked;
   }
 
+  /** What there is to be heard on this bottom (moments/between.ts, bottom): by the kind of place, but that a street with its lamps lit is not a dead one. */
+  get bottom(): number {
+    if (this.name === THE_ROW || (this.relight && this.cut >= 3)) return 6;
+    return (['hamlet', 'registry', 'shards', 'vell', 'road', 'deep'] as const).indexOf(this.kind);
+  }
+
+  /** What somebody lost is in the lantern's light, being read. */
+  get reads(): boolean {
+    return this.told.length > 0 && this.lines[this.lineAt] === this.told[0];
+  }
+
   /** Lamps of the street lit, counting those lit on earlier dives. */
   cut = 0;
   /** When the last lamp took, for its flare. */
@@ -111,8 +126,10 @@ export class Dive {
   update(dt: number, held: { up: boolean; down: boolean; left?: boolean; right?: boolean }): void {
     this.t += dt;
     if (this.out || this.reading) return;
-    if (held.down) this.depth = Math.min(1, this.depth + dt * 0.2);
-    if (held.up) this.depth = Math.max(0, this.depth - dt * 0.28);
+    const pull = this.pull;
+    this.pull = 0;
+    if (held.down || pull > 0) this.depth = Math.min(1, this.depth + dt * 0.2);
+    if (held.up || pull < 0) this.depth = Math.max(0, this.depth - dt * 0.28);
     if (this.depth > 0.08) this.gone = true;
     // Deeper water takes the light faster.
     this.light = Math.max(0, this.light - (dt * (0.03 + this.depth * 0.035)) / this.breath);
@@ -145,7 +162,7 @@ export class Dive {
         const r = this.relight;
         this.lines = r.lit >= 3
           ? [`${r.street}, forty feet down, with its three lamps burning. The fish keep out of the light the way people used to keep out of the rain.`]
-          : [`${r.street}, under the sea: house fronts, and lamps on their brackets, out. She knows whose each one was.`, r.lit ? `${r.lit} of its lamps are lit already, where she cut them. Linnet’s ledger has the rest.` : `Linnet copied this street’s names the night of the Reading, lamp by lamp. Aubel’s knife is in Sera’s belt. There is breath enough, if she is quick.`];
+          : [`${r.street}, under the sea: house fronts, and lamps on their brackets, out. She knows whose each one was.`, r.lit ? `Lamps lit already, where she cut them: ${r.lit}. Linnet’s ledger has the rest.` : `Linnet copied this street’s names the night of the Reading, lamp by lamp. Aubel’s knife is in Sera’s belt. There is breath enough, if she is quick.`];
       }
       if (this.marks > 0) {
         this.lines.push(`Wedged under a stone, a purse the water has not opened: ${this.marks} marks. She takes it up with her, if she gets up.`);
@@ -176,7 +193,7 @@ export class Dive {
     s.fill(0, 0, COLS, 60, INK.ink);
     s.text(2, 1, 'THE QUIET', INK.gold);
     s.text(13, 1, 'a dive, on a held breath of light', INK.lilac);
-    s.text(COLS - 2 - this.name.length, 1, this.name, INK.frost);
+    s.sweep(COLS - 2 - this.name.length, 1, this.name, readFresh('dive', this.name, t), INK.frost, INK.brass, INK.paper);
     this.drawLit(t);
     s.hole(0, 3, COLS, 45);
     litPage.rows = 48;
@@ -207,17 +224,28 @@ export class Dive {
     s.text(141, 7, ' .----. ', INK.brass);
     s.text(141, 16, " '----' ", INK.brass);
     s.text(134, 19, `${Math.round(this.light * 100)}`.padStart(3) + ' of 100', this.light < 0.25 ? INK.ember : INK.ink);
-    s.text(134, 21, `depth ${Math.round(this.depth * 14)} fathoms`, INK.slate);
+    s.text(134, 21, `depth ${Math.round(this.depth * 7)} fathoms`, INK.slate);
 
     if (this.reading) {
       s.fill(0, 48, COLS, 12, INK.ink);
       s.window(2, 48, 156, 10);
-      s.paragraph(5, 51, 148, this.lines[this.lineAt], INK.ink, 4);
-      s.text(140, 56, Math.sin(t * 5) > 0 ? 'Z  ...' : '', INK.slate);
+      const line = this.lines[this.lineAt];
+      let read = readFresh('dive:line', line, t, 60);
+      s.wrap(line, 148).slice(0, 4).forEach((ln, i) => {
+        s.sweep(5, 51 + i, ln, Math.max(0, read), INK.ink, INK.brass);
+        read -= ln.length + 1;
+      });
+      s.text(140, 56, Math.sin(t * 5) > 0 ? said('Z  ...') : '', INK.slate);
+      anywhere();
     } else {
       const onBottom = this.depth > 0.9;
       const cutting = this.canCut;
-      s.text(2, 50, `DOWN  go down     UP  climb the rope${onBottom && !this.looked ? '     Z  look' : cutting ? '     Z  cut a name into the lamp' : ''}${this.gone ? '' : '     X  not this time'}`, (onBottom && !this.looked) || cutting ? INK.gold : INK.bone);
+      // The button held down is a hand on the rope: under the middle of the water she goes down it, over it up. On the
+      // bottom, a click where she is does what there is to do.
+      hit(0, 3, 131, 48, undefined, () => press('confirm'), { hold: (at) => (this.pull = at.y > 26 ? 1 : -1), plain: !((onBottom && !this.looked) || cutting) });
+      hints(s, 2, 50, `DOWN  go down     UP  climb the rope${onBottom && !this.looked ? '     Z  look' : cutting ? '     Z  cut a name into the lamp' : ''}${this.gone ? '' : '     X  not this time'}`, (onBottom && !this.looked) || cutting ? INK.gold : INK.bone);
+      hit(1, 49.6, 16, 51.4, undefined, () => undefined, { hold: () => (this.pull = 1) });
+      hit(19, 49.6, 39, 51.4, undefined, () => undefined, { hold: () => (this.pull = -1) });
       const note = this.relight && this.looked ? `${this.relight.street}: ${this.cut} of 3 lamps lit. What is lit stays lit, whether or not she gets up.` : this.found ? 'She has something in her hand. It only counts if she gets it up the rope.' : 'The light is the breath. Deeper water takes it faster. If it goes out, Pell hauls her up by the rope with nothing.';
       s.paragraph(2, 53, 128, note, INK.lilac, 2);
     }

@@ -78,7 +78,11 @@ interface Who {
   /** How deep the face is in the shade of what is over it. */
   shade?: number;
   gone?: 'blank' | 'mouth';
+  /** What the face itself is made of, when it isn't skin. */
+  waxen?: boolean;
   give?: number;
+  /** A child: how big beside a grown head. They sit lower at the page. */
+  small?: number;
   kind?: Bust['kind'];
   bare?: boolean;
   /** Hair, clothes and what is carried: none of it moves with the face. */
@@ -314,7 +318,9 @@ export class Sculpt {
       const t = (i / NU) * 2 - 1;
       es.push(Math.sign(t) * (0.62 * abs(t) + 0.38 * abs(t) ** 2.2) * 1.9);
     }
-    const upper = [1.1, 0.98, 0.86, 0.75, 0.66, 0.58, 0.5, 0.43, 0.37, 0.32, 0.275, 0.235, 0.2, 0.165, 0.13, 0.095, 0.06, 0.025, -0.01, -0.045, -0.08, -0.115, -0.15, -0.19, -0.23, -0.265, -0.295, -0.325, -0.355, -0.385, -0.415, -0.445, -0.475].concat([0.115, 0.095, 0.078, 0.062, 0.046, 0.032, 0.02, 0.01, 0].map((d) => my + d));
+    const upper = [1.1, 0.98, 0.86, 0.75, 0.66, 0.58, 0.5, 0.43, 0.37, 0.32, 0.275, 0.235, 0.2, 0.165, 0.13, 0.095, 0.06, 0.025, -0.01, -0.045, -0.08, -0.115, -0.15, -0.19, -0.23, -0.265, -0.295, -0.325, -0.355, -0.385, -0.415, -0.445, -0.475]
+      // (A short chin lifts the mouth: the rows above it are kept above it, or they cross.)
+      .map((y, i, all) => max(y, my + 0.115 + 0.004 * (all.length - i))).concat([0.115, 0.095, 0.078, 0.062, 0.046, 0.032, 0.02, 0.01, 0].map((d) => my + d));
     const lower = [0, 0.01, 0.022, 0.036, 0.052, 0.07, 0.09, 0.11, 0.135, 0.165, 0.2].map((d) => my - d);
     for (let k = 1; k <= 6; k++) lower.push(lerp(my - 0.2, chinY, k / 6));
     const make = (ys: number[], low: 0 | 1, tail: number): number => {
@@ -335,7 +341,7 @@ export class Sculpt {
           y -= 0.1 * k;
         }
         const c = this.tone(p[0], y);
-        m.vert(p, [0, 0, 1], e * 0.7, -p[1] + (j >= ys.length ? 0.1 * (j - ys.length + 1) : 0), c, 0, w.gone ? MAT.wax : MAT.skin, this.gs * 0.86, 1, 0.8);
+        m.vert(p, [0, 0, 1], e * 0.7, -p[1] + (j >= ys.length ? 0.1 * (j - ys.length + 1) : 0), c, 0, w.gone || w.waxen ? MAT.wax : MAT.skin, this.gs * 0.86, 1, 0.8);
         this.skin.push([p[0], y, low]);
       }
       for (let j = 0; j + 1 < rows; j++) for (let i = 0; i < NU; i++) {

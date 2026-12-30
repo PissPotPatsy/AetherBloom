@@ -324,7 +324,7 @@ export const KIN: Record<string, KinDef> = {
     stats: [494, 66, 20, 21, 18, 16], aff: { ember: 1.4, storm: 0.55 }, death: 'collapse',
     moves: [hit('Hits Anything That Speaks', 11, 3), hex('Shouts', 'slow', 2, 1, 'all', 'storm')],
     tell: 'It turns toward the last thing said.',
-    names: [['kin_tollen2', 'Edda Tollen', 'Tollen’s mother. She plugged her ears with wax the morning the bells stopped saying her name.'], ['kin_harl', 'Brother Harl', 'Rang the noon bell, and asked to be let off it.']],
+    names: [['kin_tollen2', 'Edda Tollen', 'Tollen’s mother. She had wax in her ears the morning the bells stopped saying her name, and never knew.'], ['kin_harl', 'Brother Harl', 'Rang the noon bell, and asked to be let off it.']],
   },
   belfrybat: {
     id: 'belfrybat', name: 'Belfry-bat', short: 'BAT', role: 'Shrieks on the hour', regions: ['bellwold'], plan: 'flyer',

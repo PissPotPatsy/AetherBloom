@@ -15,7 +15,8 @@ import { toScript } from './render';
 /** What a boss can do to the fight, handed to it by the battle. */
 export interface BossApi {
   b: Battle;
-  log(text: string, tone?: 'ink' | 'gold' | 'ember' | 'lilac' | 'sage' | 'dust' | 'frost'): void;
+  /** `noise`: there are quotation marks in it, but nobody is speaking, and the foes need not hold their tongues for it. */
+  log(text: string, tone?: 'ink' | 'gold' | 'ember' | 'lilac' | 'sage' | 'dust' | 'frost', noise?: boolean): void;
   emit(ev: FxEvent): void;
   rng(): number;
   hit(actor: Unit, target: Unit, base: number, element: Element, physical: boolean): void;
@@ -92,7 +93,7 @@ function addName(id: string, name: string, where: string, note: string): void {
 
 addName('aubel', 'Mother Aubel', "Sera's own memory", 'The lampwright who cut half the names on the Row, and Sera’s. Lampwrights never cut their own names, so there is no shade to read it from. Only Sera knows it.');
 addName('benedek', 'Benedek Quaire', 'The Tollhouse wall, in the water’s own hand', 'Ottilie Quaire’s son. A flood lifted his name off its page when he was a baby, and she has not been able to picture him since.');
-addName('hesk', 'Hesk Fenn', 'Her own asking', 'Odalys’s sister, the Kiln-mother. She asked for her name to be burned into a stone before it went, freely and without fear.');
+addName('hesk', 'Hesk Fenn', 'Her own asking', 'Odalys’s sister, the Kiln-mother. She asked for her name to be burned into a stone before it went. She wasn’t frightened, and she wanted that known.');
 addName('ione', 'Ione Vell', 'The Choir’s roll', 'Vespera’s choir-sister, first voice at the Reading. She sang the names of the drowned.');
 addName('mabyn', 'Mabyn Rush', 'The Choir’s roll', 'Second voice at the Reading. She laughed in the loft and was told off for it every year.');
 addName('cassia', 'Cassia Thorne', 'The Choir’s roll', 'Third voice. She held the longest notes, and held Vespera’s hand when the fever came.');
@@ -121,7 +122,8 @@ export const BOSSES: Record<string, BossDef> = {
       if (api.b.round === 4 && !st(me).known) {
         st(me).known = 1;
         api.learn('aubel');
-        api.log('Sera knows her. Lampwrights never cut their own names, so there is no shade to read. Only Sera knows it. (NAME: Aubel)', 'gold');
+        api.emit({ kind: 'recalls', unit: me });
+        api.log('Sera knows those hands. No lampwright cuts her own name, so there is no shade to read it from. Only Sera has it. (NAME: Aubel)', 'gold');
       }
     },
     act(api, me) {
@@ -141,8 +143,8 @@ export const BOSSES: Record<string, BossDef> = {
     },
     named(api, me, id) {
       if (id !== 'aubel') return false;
-      api.log('"Aubel." The face comes back. It looks at Sera’s lamp, and reads it.', 'gold');
-      api.log('"Oh. There it is. It suits you." She goes out gently, into ash and cooling wax.', 'gold');
+      api.log('"Aubel." The knife stops in the air.', 'gold');
+      if (api.b.foes.some((w) => w.def.id === 'wickman' && w.hp > 0)) api.log('Behind her, the wick-men go out.', 'gold');
       api.b.saidBack.push(id);
       // Her wick-men go out with her; nobody said their names.
       for (const w of api.b.foes) if (w.def.id === 'wickman' && w.hp > 0) api.release(w, undefined, false);
@@ -159,6 +161,7 @@ export const BOSSES: Record<string, BossDef> = {
     act(api, me) {
       const s = st(me);
       s.chime = (s.chime ?? 0) + 1;
+      api.emit({ kind: 'count', unit: me, amount: s.chime % 3 || 3 });
       if (s.chime % 3 === 0) {
         api.log(`The bell strikes ${['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][(s.chime / 3 - 1) % 12]}.`, 'ember');
         return all(api, move('The Hour', 'phys', 'storm', 16, 'foes'));
@@ -170,7 +173,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   hesk: {
     id: 'hesk', hush: 0.5, name: 'Hesk Fenn', short: 'HESK', role: 'The Kiln-mother, Odalys’s sister', actNo: 2, place: 'greatkiln', where: 'The Great Kiln',
-    lead: 'Hesk Fenn stands at the Kiln’s mouth with the lantern in her hand. "Let me keep her, Odalys. Ash doesn’t forget."', w: 26, h: 25, stats: [1998, 58, 26, 58, 28, 24], aff: { frost: 1.5, ember: 0 }, death: 'collapse',
+    lead: 'Hesk Fenn draws a brand out of the Kiln’s mouth. "Let me keep her. Ash doesn’t forget."', w: 26, h: 25, stats: [1998, 58, 26, 58, 28, 24], aff: { frost: 1.5, ember: 0 }, death: 'collapse',
     tell: 'She raises the brand before she feeds the Kiln; she draws back before she strikes.',
     note: 'She feeds the lantern to the Kiln: each time, the oil drains and the flame drops. Odalys hits her twice as hard: her sister is the one person she won’t guard against. When she is low, she steps back into the smoke.',
     start(api) {
@@ -187,8 +190,8 @@ export const BOSSES: Record<string, BossDef> = {
       const m = by.def.id === 'odalys' ? 2 : 1;
       if (me.hp - amount * m <= me.def.stats.hp * 0.25 && !st(me).gone) {
         st(me).gone = 1;
-        api.log('Hesk steps back into the smoke. "You’ll come home when it’s your own name burning."', 'ember');
-        api.end('The lantern lies in the heather where she dropped it. It is still lit.');
+        api.log('Hesk’s arm comes down. She looks round at the smoke.', 'ember');
+        api.end('The brand lies in the heather where she dropped it. It is still lit.');
         return 0;
       }
       return amount * m;
@@ -196,7 +199,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   censor: {
     id: 'censor', hush: 0.3, name: 'The Censor', short: 'CENSOR', role: 'A living blot of ink that erases', actNo: 2, place: 'stacks', where: 'The Stacks',
-    lead: 'Between the shelves the ink has stood up. Where it touches the pages, the names go white.', w: 32, h: 24, stats: [1949, 61, 28, 85, 32, 22], aff: { ember: 1.4, radiant: 1.4, umbral: 0.4 }, death: 'unravel',
+    lead: 'Between the shelves the ink has grown a pair of shears. It looks you over like a page, for mistakes.', w: 32, h: 24, stats: [1949, 61, 28, 85, 32, 22], aff: { ember: 1.4, radiant: 1.4, umbral: 0.4 }, death: 'unravel',
     tell: 'The shears open wide before it cuts a word.',
     note: 'It cuts the party’s commands out of their menus, one by one. Every quarter of its ink you take off gives a word back, and radiant light shows a word again where it was cut.',
     act(api, me) {
@@ -237,6 +240,7 @@ export const BOSSES: Record<string, BossDef> = {
         return all(api, move('Every Name at Once', 'mag', 'storm', 18 + weight * 2, 'foes'));
       }
       api.log(`The gauge climbs: ${s.tones} of 5.`, 'dust');
+      api.emit({ kind: 'count', unit: me, amount: s.tones });
       return api.rng() < 0.5 ? one(api, move('Hammer', 'phys', 'none', 13, 'foe')) : all(api, move('Ink Spray', 'mag', 'umbral', 8, 'foes'));
     },
     round(api, me) {
@@ -244,12 +248,14 @@ export const BOSSES: Record<string, BossDef> = {
       if (guards && (st(me).tones ?? 0) > 0) {
         st(me).tones = Math.max(0, (st(me).tones ?? 0) - guards);
         api.log(`The party leans on the bell. The gauge drops to ${st(me).tones}.`, 'frost');
+        api.emit({ kind: 'count', unit: me, amount: st(me).tones, element: 'frost' });
       }
     },
     struck(api, me, _by, amount, element) {
       if (element === 'storm' && (st(me).tones ?? 0) > 0) {
         st(me).tones! -= 1;
         api.log('The storm jars a tone loose.', 'frost');
+        api.emit({ kind: 'count', unit: me, amount: st(me).tones, element: 'storm' });
       }
       return amount;
     },
@@ -261,8 +267,9 @@ export const BOSSES: Record<string, BossDef> = {
     tell: 'Its kiln-door mouth opens wide before it swallows.',
     note: 'It swallows: a party member loses a piece of their name and it heals. Every third of it you knock off crumbles away, and what is left is faster. Fire feeds it; frost cracks it.',
     act(api, me) {
-      const shouts = ['DACE', 'MARREN', 'HOLLIS', 'ADA', 'TAMSIN', 'PIP', 'OSK'];
-      api.log(`It shouts: "${shouts[Math.floor(api.rng() * shouts.length)]}!"`, 'ember');
+      api.emit({ kind: 'shout', unit: me });
+      const shouts = ['HALE', 'TOR', 'HOLLIS', 'ADA', 'SEF', 'PIP', 'OSK'];
+      api.log(`It shouts: "${shouts[Math.floor(api.rng() * shouts.length)]}!"`, 'ember', true);
       if (api.rng() < 0.35) return one(api, move('Swallows a Name', 'mag', 'ember', 10, 'foe', 'swallow'));
       if (api.rng() < 0.5) return all(api, move('Coughs Ash', 'mag', 'ember', 11, 'foes', 'none', 'burn', 2));
       return one(api, move('Kiln-stamp', 'phys', 'none', 18, 'foe'));
@@ -277,15 +284,16 @@ export const BOSSES: Record<string, BossDef> = {
         api.log('A third of it crumbles away into ash-letters. What is left moves faster.', 'ember');
         me.statuses = me.statuses.filter((x) => x.kind !== 'slow' && x.kind !== 'haste');
         me.statuses.push({ kind: 'haste', turns: 9 });
+        api.emit({ kind: 'crumble', unit: me, amount: s.crumble });
       }
       return amount;
     },
   },
   register: {
     id: 'register', hush: 0.45, name: 'The Register', short: 'REGISTER', role: 'What Ottilie Quaire became', actNo: 3, place: 'quire', where: 'The Drowned Registry',
-    lead: 'In the drowned halls a body of ink in a clerk’s collar is writing one name over every wall, and never spelling it the same way.', w: 28, h: 25, stats: [5455, 58, 26, 103, 36, 22], aff: { ember: 1.4, radiant: 1.3, frost: 0.7 }, death: 'unravel',
+    lead: 'A body of ink in a clerk’s collar is writing one name over every wall, spelt a new way each time. "Name, please. And spell it for me."', w: 28, h: 25, stats: [5455, 58, 26, 103, 36, 22], aff: { ember: 1.4, radiant: 1.3, frost: 0.7 }, death: 'unravel',
     tell: 'She lifts the quill before she writes someone down.',
-    note: 'She writes the party into her register: whoever is written down is held still for a turn. Once her ink is half spent, her son’s name, read off the Tollhouse wall, can be given back to her.',
+    note: 'She writes the party into her register: whoever is written down is slowed for two turns. Once her ink is half spent, her son’s name, read off the Tollhouse wall, can be given back to her.',
     start(api) {
       api.learn('benedek');
       api.log('You carry a name from the Tollhouse wall: Benedek Quaire.', 'gold');
@@ -300,10 +308,11 @@ export const BOSSES: Record<string, BossDef> = {
       if (id !== 'benedek') return false;
       if (me.hp > me.def.stats.hp * 0.5) {
         api.log('She is writing too fast to hear it. Not yet.', 'dust');
+        api.emit({ kind: 'resist', unit: me, why: 'name', by, name: id });
         return true;
       }
       api.log(`${by.def.id === 'linnet' ? 'Linnet' : by.def.short} reads it to her: "Benedek."`, 'gold');
-      api.log('"Benedek. Oh. Of course. Benedek." Her ink runs out into the canal, and she goes, at peace.', 'gold');
+      api.log('"Say that again," she says, and for once she does not write it down.', 'gold');
       api.b.saidBack.push(id);
       api.release(me, 'Ottilie Quaire');
       return true;
@@ -369,6 +378,7 @@ export const BOSSES: Record<string, BossDef> = {
       const bells = api.b.foes.filter((f) => f.def.id === 'sentrychoir' && f.hp > 0);
       if (bells.length === 3 && st(me).part === 0) {
         api.log('All three ring together.', 'ember');
+        api.emit({ kind: 'peal', unit: me });
         for (const u of api.b.living('party')) api.hit(me, u, 22, 'storm', false);
       }
     },
@@ -377,7 +387,7 @@ export const BOSSES: Record<string, BossDef> = {
     id: 'hesk2', hush: 0.45, name: 'Hesk Fenn, slipping', short: 'HESK', role: 'The Kiln-mother, losing her name', actNo: 3, place: 'greatkiln', where: 'The Kiln Island',
     lead: 'Hesk is burning the living to keep them. Her own name is slipping: the blank is on her too.', w: 26, h: 25, stats: [4913, 67, 26, 67, 28, 22], aff: { frost: 1.5, ember: 0 }, death: 'collapse',
     tell: 'She raises the brand before she burns someone.',
-    note: 'Every turn she loses a little more of herself. When she is low enough to listen, she asks Odalys to burn her name into a stone: say it, and it is kept, chosen rather than grabbed.',
+    note: 'Every turn she loses a little more of herself. When she is low enough to listen, she asks Odalys to burn her name into a stone: say it, and it is kept.',
     act(api, me) {
       if (st(me).peace) {
         const lines = ['Hesk waits. She has her hands folded, the way she taught the novices to stand at a pressing.', 'Hesk says the back half of her name, to see if it is still there. It is.', 'Hesk looks at the stone, and then at her sister.'];
@@ -408,12 +418,13 @@ export const BOSSES: Record<string, BossDef> = {
         }
       }
       api.learn('hesk');
-      api.log('Hesk has put the brand down. "Odalys. Burn mine into a stone, before it goes. I’m asking." (NAME: Hesk)', 'ember');
+      api.log('Hesk nods at the stone. "Go on, Odalys. Say it as you press it. I’d like to hear it whole." (NAME: Hesk)', 'ember');
     },
     round(api, me) {
       if (me.hp <= me.def.stats.hp * 0.45 && !st(me).asked) {
         st(me).asked = 1;
         api.learn('hesk');
+        api.emit({ kind: 'recalls', unit: me });
         api.log('Hesk lowers the brand. "Odalys. Burn mine into a stone, before it goes. I’m asking." (NAME: Hesk)', 'ember');
       }
     },
@@ -423,7 +434,7 @@ export const BOSSES: Record<string, BossDef> = {
         api.log(`Hesk shakes her head. "Not you, ${by.def.id === 'sera' ? 'lamp' : by.def.name.split(' ')[0]}. I asked her."`, 'ember');
         return true;
       }
-      api.log(by.def.id === 'odalys' ? 'Odalys burns her sister’s name into a stone, because she asked. It is the first holding chosen rather than grabbed.' : `${by.def.short} burns Hesk’s name into a stone, because she asked. It is the first holding chosen rather than grabbed.`, 'gold');
+      api.log(by.def.id === 'odalys' ? 'Odalys says it. Then she burns it into the stone, letter by letter, and Hesk watches every one.' : `${by.def.short} says it, and burns it into the stone, letter by letter. Hesk watches every one.`, 'gold');
       api.b.saidBack.push(id);
       api.release(me, 'Hesk Fenn');
       return true;
@@ -432,7 +443,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   voices: {
     id: 'voices', hush: 0, name: 'The three voices', short: 'VOICE', role: 'Vespera’s choir-sisters, masks on long throats', actNo: 4, place: 'choir', where: 'The Drowned Choir',
-    lead: 'In the organ loft three masks rise on long throats out of their veils, and take up the parts they sang at the Reading.', w: 18, h: 25, stats: [550, 45, 24, 64, 32, 24], aff: { radiant: 1.6, umbral: -1 }, death: 'unravel',
+    lead: 'Three masks look down from the organ loft on long throats. One hums a note, and the other two find theirs.', w: 18, h: 25, stats: [550, 45, 24, 64, 32, 24], aff: { radiant: 1.6, umbral: -1 }, death: 'unravel',
     adds: ['voices', 'voices'],
     tell: 'A mask opens its mouth wide before it sings at you.',
     note: 'Three linked voices. If one falls and the others still stand two rounds later, they sing it back. Bring them down close together, or say their names: after two rounds of listening, Ilm knows each one from the Choir’s roll.',
@@ -444,7 +455,7 @@ export const BOSSES: Record<string, BossDef> = {
         f.nameId = ['ione', 'mabyn', 'cassia'][i];
         i++;
       }
-      api.log(api.b.party.concat(api.b.reserve).some((u) => u.def.id === 'ilm') ? 'Ilm is listening to them. He has heard these voices before, in the Choir’s roll.' : 'Linnet is listening to them, pen up. She has the Choir’s roll in the ledger, from Quire.', 'dust');
+      api.log(api.b.party.concat(api.b.reserve).some((u) => u.def.id === 'ilm') ? 'Ilm has stopped to listen. He knows these parts. He used to know who sang them.' : 'Linnet is listening to them, pen up. She has the Choir’s roll in the ledger, from Quire.', 'dust');
     },
     act(api) {
       const r = api.rng();
@@ -460,6 +471,7 @@ export const BOSSES: Record<string, BossDef> = {
           st(v).heard = 1;
           if (v.nameId) api.learn(v.nameId);
         }
+        api.emit({ kind: 'recalls', unit: voices[0] });
         api.log(`${api.b.party.concat(api.b.reserve).some((u) => u.def.id === 'ilm') ? 'Ilm knows them now, from the Choir’s roll' : 'Linnet has found them in the roll'}: Ione, Mabyn and Cassia. (NAMES)`, 'gold');
       }
       const standing = voices.filter((v) => v.hp > 0);
@@ -479,14 +491,20 @@ export const BOSSES: Record<string, BossDef> = {
       if (me.nameId !== id) return false;
       st(me).named = 1;
       api.b.saidBack.push(id);
-      api.log(`"${NAMES[id].name}." The mask stops singing. It turns to look for Vespera, and goes quiet.`, 'gold');
+      // Each goes as the roll remembers her.
+      const went: Record<string, string> = {
+        ione: 'The mask stops singing, in the middle of somebody’s name. It turns to look for Vespera, and goes quiet.',
+        mabyn: 'The mask stops singing. It laughs, once, in quite the wrong place, and goes quiet.',
+        cassia: 'She holds her note a little longer than it is written, and then the mask stops singing.',
+      };
+      api.log(`"${NAMES[id].name}." ${went[id] ?? 'The mask stops singing, and goes quiet.'}`, 'gold');
       api.release(me);
       return true;
     },
   },
   leviathan: {
     id: 'leviathan', hush: 0.25, name: 'The Leviathan', short: 'LEVIATHAN', role: 'A serpent of every unmade name', actNo: 4, place: 'inksea', where: 'The Ink Sea',
-    lead: 'Out of the black water, under the red eclipse, a serpent rises written all over in names. Some of them you know.', w: 44, h: 25, stats: [5011, 103, 36, 103, 34, 20], aff: { radiant: 1.4 }, death: 'unravel',
+    lead: 'The Leviathan lifts its head and looks down at the lantern. The names on it move when it breathes.', w: 44, h: 25, stats: [5011, 103, 36, 103, 34, 20], aff: { radiant: 1.4 }, death: 'unravel',
     tell: 'It rears its head back before it bites; it opens its mouth of half-words before it speaks.',
     note: 'Its armour is names: while it wears them, blows do a third. Read a name you know off it (Name, to it) and that piece peels away with a blaze of light. Among them: Dace Rook, Aubel, Ellis Ferrow, Vespera’s family, and, if Odalys is with you, the forty-one on her arm.',
     start(api) {
@@ -522,17 +540,18 @@ export const BOSSES: Record<string, BossDef> = {
       s.readMask = read | (1 << bit);
       s.peeled = (s.peeled ?? 0) + 1;
       const line: Record<string, string> = {
-        dace: 'Dace Rook, read off it. Somewhere, his Echo’s line changes for the first and last time: "Sera. You ran."',
+        dace: 'Dace Rook. A long way off, an Echo that has only ever said "Sera, run" stops after her name.',
         aubel: 'Aubel. The piece of it that was her comes away like cooling wax.',
         ellis: 'Ellis Ferrow. Somewhere upriver, a lamp in Maud’s window steadies.',
         vesp_mother: 'Orla Vey. Vespera makes a sound, and does not know why.',
         vesp_father: 'Teague Vey. Vespera puts her hand to where her mouth was.',
-        vesp_brother: '"Little Wil." Vespera remembers them, and the pain comes back with them. "Oh. It’s heavy. I’d forgotten it was heavy because I loved them."',
-        ilm_whole: 'Ossian Vael Ilm. Sera reads it into the lantern, not out over the water, and it burns there with the rest. It will not be lost.',
-        forty_one: 'Odalys reads them herself: forty-one names, one after another, in the hand she pressed them in, and does not stop until they are all said. That whole flank of it comes away.',
+        vesp_brother: 'Little Wil. "He was six," Vespera says, at once. And then, "Who was?"',
+        ilm_whole: 'Ossian Vael Ilm. Sera reads it into the lantern, not out over the water, and it burns there with the rest.',
+        forty_one: 'Odalys reads them herself, forty-one, in her own handwriting, and does not stop until the last one is said. That whole flank of it comes away.',
       };
       api.b.readOff.push(id);
       api.log(line[id] ?? `${NAMES[id]?.name ?? id}. That piece of it peels away.`, 'gold');
+      api.emit({ kind: 'peel', unit: me, spell: id });
       api.hit(me, me, me.def.stats.hp * 0.1, 'radiant', false);
       return true;
     },
@@ -541,7 +560,7 @@ export const BOSSES: Record<string, BossDef> = {
   // A side story's superboss (The First Name, after Chapter 23): met at level 90, for a company that has grown that far.
   firstname: {
     id: 'firstname', hush: 0.12, name: 'The First Name', short: 'FIRST NAME', role: 'The first thing ever sung, held ten thousand years', actNo: 4, place: 'inksea', where: 'Under the Ink Sea',
-    lead: 'On the floor of the aether, the first thing ever sung opens one eye. It is very tired, and it is the size of the dark.', w: 46, h: 25, stats: [4200, 125, 44, 125, 44, 14], aff: { umbral: 0.5, radiant: 0.8 }, death: 'fold',
+    lead: 'The first thing ever sung has one eye open. It is very tired, and it is trying to make out who you are.', w: 46, h: 25, stats: [4200, 125, 44, 125, 44, 14], aff: { umbral: 0.5, radiant: 0.8 }, death: 'fold',
     tell: 'It draws breath before it sings: the aether goes still for a round. Every third turn it sleeps.',
     note: 'Sung by everyone at once, it barely hears one voice: blows struck alone do half, two together (Together) land in full and more. Every third turn it sleeps, and lies open. Halfway down it wakes and sings, drawing breath first. It cannot be named; fire goes out on it after a turn.',
     start(api) {
@@ -595,17 +614,18 @@ export const BOSSES: Record<string, BossDef> = {
       if (s.sleep) k *= 1.5;
       return amount * k;
     },
-    named(api) {
+    named(api, me, id, by) {
       api.log('It has no letters. Nobody ever knew it; it was only ever sung.', 'dust');
+      api.emit({ kind: 'resist', unit: me, why: 'name', by, name: id });
       return true;
     },
     meter: (me) => (st(me).sleep ? 'ASLEEP' : st(me).breath ? 'DRAWS BREATH' : st(me).awake ? 'AWAKE' : 'TIRED'),
   },
   everkept: {
     id: 'everkept', hush: 0.2, name: 'The Everkept', short: 'EVERKEPT', role: 'The weight itself', actNo: 4, place: 'edge', where: 'The Sea’s Edge',
-    lead: 'Out of the aether rises the weight itself: every lamp, ash-stone, glass tree, bell, register page and salted body the world would not put down, fused into one shape that wants nothing ever to end.', w: 42, h: 25, stats: [3570, 93, 34, 93, 34, 18], aff: {}, death: 'unravel',
+    lead: 'The Everkept leans in over the shore. Everything the world would not put down is in it, and it is reaching for the lantern.', w: 42, h: 25, stats: [3570, 93, 34, 93, 34, 18], aff: {}, death: 'unravel',
     tell: 'The layer that is speaking lights up before it acts.',
-    note: 'Its phases are the regions in reverse: ink, bells, glass, salt, ash, lamps. Each is weak to whoever learned that place’s lesson: ink to Linnet, salt to Bryn, ash to Odalys, lamps to Sera, bells to Tollen, glass to Wren (and both to storm). Whoever is not there, that layer gives to nobody. Every round everything the company carries gets heavier: a little health off everyone, never the last of it. In its last phase it speaks in every loving voice.',
+    note: 'Its phases are the regions in reverse: ink, bells, glass, salt, ash, lamps. Each is weak to whoever learned that place’s lesson: ink to Linnet, salt to Bryn, ash to Odalys, lamps to Sera, bells to Tollen, glass to Wren (and both to storm). If one of them is not with you, that layer gives to nobody. Every round everything the company carries gets heavier: a little health off everyone, never the last of it. In its last phase it speaks in every loving voice.',
     round(api, me) {
       // The weight: every round, everything the company carries gets heavier. It never kills; it wears.
       if (api.b.round < 2 || me.hp <= 0) return;
@@ -614,7 +634,7 @@ export const BOSSES: Record<string, BossDef> = {
         if (u.hp <= 1) continue;
         const dmg = Math.max(1, Math.round(u.def.stats.hp * 0.04));
         u.hp = Math.max(1, u.hp - dmg);
-        api.emit({ kind: 'hit', unit: u, element: 'none', amount: dmg });
+        api.emit({ kind: 'hit', unit: u, element: 'none', amount: dmg, fx: 'weight' });
         any = true;
       }
       if (any && api.b.round % 3 === 2) api.log('Everything they carry gets heavier.', 'dust');
@@ -623,7 +643,7 @@ export const BOSSES: Record<string, BossDef> = {
       const phase = st(me).phase ?? 0;
       const names = ['Every Page', 'Every Bell', 'Every Tree', 'Every Body Kept', 'Every Stone', 'Every Lamp'];
       if (phase === 5) {
-        const voices = ['"Don’t go. Stay as you are."', '"Keep me. Please keep me."', '"I can’t lose you too."', '"Remember me exactly."'];
+        const voices = ['"Stay. It’s late, and the water’s up."', '"Keep the coat, at least. Please."', '"Not you as well. I’ve only you left."', '"Look at me. Properly. For later."'];
         api.log(voices[Math.floor(api.rng() * voices.length)], 'lilac');
       }
       return api.rng() < 0.5 ? all(api, move(names[phase], 'mag', phase === 1 ? 'storm' : phase === 4 ? 'ember' : 'umbral', 14 + phase * 2, 'foes')) : one(api, move('The Weight', 'phys', 'none', 22, 'foe', 'none', 'slow', 2));
@@ -639,6 +659,7 @@ export const BOSSES: Record<string, BossDef> = {
         st(me).phase = next;
         const said = ['The ink runs off it. Under it, bells.', 'The bells crack. Under them, glass.', 'The glass breaks. Under it, salt, and the kept.', 'The salt falls away. Under it, ash-stones.', 'The stones split. Under them, every lamp anyone ever lit for anyone.'][next - 1];
         api.log(said, 'gold');
+        api.emit({ kind: 'layer', unit: me, amount: next });
       }
       return out;
     },

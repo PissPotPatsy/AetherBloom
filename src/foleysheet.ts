@@ -2,6 +2,8 @@
 // [start, length], seconds.
 
 export const SHEETS: Record<string, Record<string, Array<[number, number]>>> = {
+  // (By hand, and nothing new: the two lowest notes of the one voice in public/bank, for moments/waters.ts.)
+  air_voice: { oneVoice: [[0, 4.88], [4.935, 4.875]] },
   foley_steps: {
     step_gravel: [[0.02, 0.36], [0.4273, 0.3027], [0.75, 0.36], [1.13, 0.38], [1.5642, 0.3058]],
     step_grass: [[1.89, 0.34], [2.2664, 0.3236], [2.6283, 0.3217], [2.9886, 0.3214], [3.33, 0.34]],

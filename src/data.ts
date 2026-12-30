@@ -281,7 +281,7 @@ const OWN_NAME: Skill = {
   kind: 'heal',
   status: 'regen',
   turns: 2,
-  desc: 'TOL-LEN, twice, to stay himself. Heals him, then Regen 2, and everything turns toward the sound.',
+  desc: 'TOL-LEN, twice, to stay himself. Heals him, then Regen 2, and every foe turns toward the sound.',
   fx: 'glintward',
 };
 
@@ -525,9 +525,9 @@ export const FOES: Record<string, UnitDef> = {
 };
 
 export const ITEMS: Item[] = [
-  { id: 'tonic', name: 'Lantern Tonic', count: 3, desc: '38 HP, or revives a fallen ally at 25%.' },
+  { id: 'tonic', name: 'Lantern Tonic', count: 3, desc: 'Heals 38 HP, or revives a fallen ally at 25%.' },
   { id: 'ether', name: 'Ether', count: 2, desc: 'Restores 14 MP.' },
-  { id: 'salt', name: 'Ward Salt', count: 2, desc: 'Clears every status on one ally.' },
+  { id: 'salt', name: 'Ward Salt', count: 2, desc: 'One ally: clears every status and all Unmade.' },
   { id: 'draught', name: 'Tallow Draught', count: 0, desc: '90 HP. Thick, warm and awful.' },
   { id: 'oil', name: 'Lamp Oil', count: 0, desc: 'Restores 28 MP. Do not ask how it is taken.' },
 ];
@@ -536,7 +536,7 @@ export const PROLOGUE: Array<{ kicker: string; title: string; body: string }> = 
   {
     kicker: 'THE LANTERN CITY',
     title: 'Vell kept its names in lamps.',
-    body: "At a child's first dusk the lantern-makers cut its name into a shade and lit it from the family's oldest flame. At dusk the whole city lit at once, and the ferrymen read Vell from the water like a page.",
+    body: "At a child's first dusk the lampwrights cut its name into a shade and lit it from the family's oldest flame. At dusk the whole city lit at once, and the ferrymen read Vell from the water like a page.",
   },
   {
     kicker: 'THE READING',
@@ -546,7 +546,7 @@ export const PROLOGUE: Array<{ kicker: string; title: string; body: string }> = 
   {
     kicker: 'THE LAST NAME',
     title: 'One lamp would not go out.',
-    body: 'At dusk that same night the Lamplighters had cut one more name, for a foundling: Sera. The song unwound the city from its oldest name to its newest, and it never reached the last one.',
+    body: 'At dusk that same night one more name had been cut, for the Lamplighters\' foundling: Sera. The song unwound the city from its oldest name to its newest, and it never reached the last one.',
   },
   {
     kicker: 'THE LETHE-VELL',
@@ -576,7 +576,7 @@ export const DISTRICTS: Array<{
     title: 'A woman is burning the dead.',
     body: 'Odalys Fenn is lashing the drowned onto a pyre barge before the song can find them. Bell-headed things are coming down the steps, tolling for names nobody remembers. "If they\'re ash, they\'re kept," she says, not looking up. "If you want to stand there, stand downwind."',
     saved: 'The Ferry Steps stay lit. Odalys pays the ferryman with a stranger\'s name off her arm, and steps aboard with you. Odalys joins the party.',
-    foes: 'Hollow Sentries, a Wick-man',
+    foes: 'Hollow Sentries, an Echo',
     x: 58,
     y: 30,
   },
@@ -637,7 +637,7 @@ export const CODEX_HEROES: Array<{ key: HeroKey; title: string; text: string; qu
   {
     key: 'sera',
     title: 'SERA VELL · LANTERN KNIGHT',
-    text: 'Tallest of the party by one cell, though Ilm\'s staff rises above her helm. Pauldrons six wide. Cloak flares left, never across the sword arm. The lantern at her right hip is the only warm light on her outline.',
+    text: 'A hooded cloak, blue as the hour when the lamps are lit, a gold belt and a sword. The Lamplighters raised her and made her their knight. She carries the lantern out in front of her, and it is the only warm light on her.',
     quote: '"Hold the light steady. Everything else is arithmetic."',
   },
   {
@@ -655,20 +655,20 @@ export const CODEX_HEROES: Array<{ key: HeroKey; title: string; text: string; qu
   {
     key: 'ilm',
     title: 'ILM · WARDEN OF STORMS',
-    text: 'Narrow and stooped one cell forward. Hem eight wide. The staff is the tallest point in the party, a ring of frost spinning two cells above the shaft. He never steps; he drifts one cell.',
+    text: 'Narrow and stooped, in a long grey-green robe. He holds his book to his chest in both arms and leans on a plain staff with a ring of frost turning above it. He never steps; he drifts, an inch off the floor.',
     quote: '"A word is a door. Most people only ever knock."',
   },
   {
     key: 'odalys',
     title: 'ODALYS FENN · ASHBINDER',
-    text: 'Shortest by three cells, widest stance at eight. Left arm wrapped to the elbow. The scarf trails five cells right in every pose, and always reads as its own shape.',
+    text: 'The shortest of them, and the hardest to move. Left arm wrapped to the elbow, warm under the linen. An ember-coloured scarf that blows out behind her, wind or no wind.',
     quote: '"Everything burns. Some things just argue first."',
   },
   {
     key: 'wren',
     title: 'WREN ASHGRAFT · GLASS GARDENER',
     text: 'Tall and narrow, in a violet gardener’s smock with the sleeves rolled. Both arms glass from the fingertips to the elbows, clear, with the light going through them; she can’t feel her hands. A long pruning hook. She hears the grafted dead, and tends them.',
-    quote: '"They don’t want to be kept. They want to be remembered. It isn’t the same."',
+    quote: '"They hum, mostly. You get to know who’s who."',
   },
   {
     key: 'tollen',
@@ -704,7 +704,7 @@ export const CODEX_FOES: Array<{ key: FoeKey; title: string; stats: string; tell
     key: 'vespera1',
     title: 'VESPERA, THE VEIL',
     stats: 'HP 340 · ATK 30 · DEF 28 · MAG 30 · RES 30 · SPD 24',
-    tell: 'The veil drops three rows before Refrain. It gathers into a blade before Veil Rend.',
+    tell: 'The veil drops before Refrain. It gathers into a blade before Veil Rend.',
     note: 'A woman-shaped absence. Her veil is the spell list. Weak to radiant; umbral is absorbed.',
   },
   {

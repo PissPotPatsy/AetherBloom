@@ -21,6 +21,8 @@ export interface Act {
   /** In stride, 0 to 1, and where in it. */
   going: number;
   phase: number;
+  /** In a fight: what is worn at the belt on the road is in the hand. */
+  armed?: boolean;
   /** What a boss's fight has done to it (layers left, names on it, chimes counted), and how much of it is left. */
   state?: Record<string, number>;
   hp?: number;
@@ -105,6 +107,20 @@ function sword(g: Fig, hand: P3, d: P3, side: P3, a: Act): void {
   g.strip(pts, w, side, { c: (_u, v) => mixc(C.frost, lit ? C.gold : C.paper, v), mat: MAT.metal, glow: lit ? 0.5 : 0.22, g: 0.8 });
 }
 
+/** The same sword, put up: in its sheath, hung from the belt on the side she is seen from. It goes where her hips go. */
+function sheathed(g: Fig, w: P3, a: Act): void {
+  const d = dir(-122 + 2.5 * Math.sin(a.phase * 2) * a.going, 0.13);
+  const side = dir(-122 - 90);
+  const top: P3 = [w[0] + 0.075, w[1] + 0.015, 0.235];
+  const leather = (_u: number, v: number): RGB => (v < 0.09 || v > 0.93 || (v > 0.24 && v < 0.29) ? C.gold : mul(mixc(C.slate, C.brass, 0.42), 1.25));
+  g.tube([top, add(top, d, 0.08), add(top, d, 0.5), add(top, d, 0.92), add(top, d, 1.0)], [[0.03, 0.022], [0.032, 0.022], [0.029, 0.02], [0.024, 0.018], [0.008, 0.008]], { c: leather, mat: MAT.metal, seg: 9, g: 0.75 });
+  // Two straps to the belt, and what stands out of the top of it.
+  for (const k of [0.05, 0.26]) g.rod([add(top, d, k), [w[0] - 0.02 - k * 0.42, w[1], 0.19]], 0.011, { c: C.brass, mat: MAT.coat });
+  g.rod([add(add(top, d, -0.02), side, -0.085), add(add(top, d, -0.02), side, 0.085)], 0.014, { c: C.brass, mat: MAT.metal });
+  g.rod([add(top, d, -0.03), add(top, d, -0.17)], 0.014, { c: C.brass, mat: MAT.wood });
+  g.ball(add(top, d, -0.19), 0.022, { c: C.gold, mat: MAT.metal, seg: 6 });
+}
+
 function lantern(g: Fig, p: P3, a: Act): void {
   const f = a.flame;
   // It swings from the ring in her hand: behind when she sets off, on past when she stops, and off the wind.
@@ -142,8 +158,10 @@ const SERA: Poses = {
   cast:   [-0.04, 0.0, 0.1, 0.12, -0.10, 0.40, 1.78, 0.18,  -0.27, 0.92, -0.08,  -0.06, 86],
   walk:   [0.06, 0.0, 0.0,  0.06, -0.06, 0.34, 1.02, 0.17,  -0.20, 0.86, -0.10,  0.0,  110],
 };
+/** In a fight she waits with the blade up in front of her, past the lantern, where it can be seen. */
+const DRAWN: Poses = { ...SERA, idle: [0.0, 0.03, 0.0,  0.16, -0.16, 0.26, 1.00, 0.20,  0.36, 1.12, -0.14,  0.0,  62] };
 export const sera: Body = (g, a) => {
-  const r = posed(SERA, a.pose, a.from, a.k);
+  const r = posed(a.armed ? DRAWN : SERA, a.pose, a.from, a.k);
   const b = breath(a);
   stride(r, a, 0.26);
   g.turn(0.62 + r[P.twist] * 0.5);
@@ -170,7 +188,8 @@ export const sera: Body = (g, a) => {
   const slv = { c: mixc(CLOAK, C.lilac, 0.35), mat: MAT.script } as const;
   g.arm([n[0], n[1] - 0.09, 0.2], near, slv, { cuff: 0.035, skin: C.bone });
   g.arm([n[0], n[1] - 0.09, -0.2], far, slv, { cuff: 0.035, skin: C.bone, hint: [-0.6, -0.8, -0.3] });
-  sword(g, far, dir(r[P.wt]), dir(r[P.wt] - 90), a);
+  if (a.armed || (a.pose !== 'idle' && a.pose !== 'walk')) sword(g, far, dir(r[P.wt]), dir(r[P.wt] - 90), a);
+  else sheathed(g, w, a);
   lantern(g, [near[0], near[1] - 0.01, near[2]], a);
 };
 

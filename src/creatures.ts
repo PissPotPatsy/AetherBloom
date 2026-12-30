@@ -225,6 +225,16 @@ export function voiceFaults(ids: string[]): string[] {
   return out;
 }
 
+/**
+ * A sign at sea (Creatures.sign): how much of each voice is let up through the water (Hz; most of them 480), and how much more
+ * of it that takes: what is all ticks and wings has little left at the bottom. By measurement.
+ */
+const SIGN_LEVEL = 0.42;
+const SIGN_TOP: Record<string, number> = { mouth: 620, coral: 640, paper: 640, words: 700, salt: 760, bronze: 800, reed: 560, man: 560 };
+const SIGN_GAIN: Record<string, number> = { silt: 1.25, eel: 1.1, mouth: 1.6, coral: 1.6, glass: 1.2, paper: 1.6, beast: 0.65, reed: 1.5, words: 1.4, ink: 1.15, choir: 0.72, man: 2.1, salt: 1.8, bronze: 2.2, names: 1.15 };
+/** And one that is not under the water at all, but a long way off across it. */
+const FAR_OFF: Record<string, { lp: number; gain: number } | undefined> = { lowing: { lp: 1100, gain: 0.5 } };
+
 export class Creatures {
   constructor(private readonly desk: Desk) {}
 
@@ -260,6 +270,53 @@ export class Creatures {
     if (h.weight && (moment === 'appear' || moment === 'gone')) this.under(h.weight, moment === 'gone' ? 2.4 : 1.6, pan);
     if (h.weight && moment !== 'hurt' && moment !== 'windup') this.desk.giveWay(moment === 'strike' ? 0.2 : 0.35, moment === 'strike' ? 0.5 : 1.6);
     return true;
+  }
+
+  /**
+   * The same voice from under the boat, before anybody knows whose it is: slowed, rising, with its edges left behind in forty
+   * feet of water, and stopped short. `passing`: the lamp is covered, and it goes by, left to right, lower. Says how many
+   * seconds it is until it is over (0: nothing was heard).
+   */
+  sign(id: string, passing = false): number {
+    const { desk } = this;
+    const h = THROATS[id];
+    const buf = h && desk.takes.get(CRY_IN[h.v])?.[0];
+    const [from, len] = (h && CRIES[h.v]?.a) ?? [0, 0];
+    if (!buf || !len) return 0;
+    const { ctx } = desk;
+    const far = FAR_OFF[id];
+    const secs = passing ? 3.1 : 1.9;
+    const t = desk.now + (passing ? 0.8 : 0.6);
+    if (!passing) desk.giveWay(0.35, 2.2, 0.5);
+    // (Up through the water: twice, the second nearer. Going by: once, as long as it takes.)
+    const goes = passing ? [[0, 1]] : [[0, 0.4], [0.75, 1]];
+    for (const [at, k] of goes) {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const rate = (h.rate ?? 1) * (passing ? 0.5 : at ? 0.75 : 0.66);
+      src.playbackRate.setValueAtTime(rate * (passing ? 1.06 : 0.97), t + at);
+      src.playbackRate.linearRampToValueAtTime(rate * (passing ? 0.94 : 1.03), t + secs);
+      const f = desk.filter('lowpass', 300);
+      const top = far && !passing ? far.lp : (SIGN_TOP[h.v] ?? 480) * (passing ? 0.8 : 1);
+      f.frequency.setValueAtTime(top * 0.5, t + at);
+      f.frequency.linearRampToValueAtTime(top, t + at + (passing ? secs * 0.5 : 0.5));
+      if (passing) f.frequency.linearRampToValueAtTime(top * 0.45, t + secs);
+      const g = ctx.createGain();
+      const peak = SIGN_LEVEL * (SIGN_GAIN[h.v] ?? 1) * k * (far && !passing ? far.gain : 1) * (passing ? 0.8 : 1);
+      const over = Math.min(len / rate, secs - at);
+      g.gain.setValueAtTime(0, t + at);
+      g.gain.linearRampToValueAtTime(peak, t + at + (passing ? over * 0.4 : 0.35));
+      g.gain.setValueAtTime(peak, t + at + over * (passing ? 0.5 : 0.9));
+      g.gain.linearRampToValueAtTime(0, t + at + over);
+      const pan = ctx.createStereoPanner();
+      pan.pan.setValueAtTime(passing ? -0.8 : 0.2, t + at);
+      pan.pan.linearRampToValueAtTime(passing ? 0.8 : 0, t + secs);
+      // (The very bottom of it is left where it is: the sea has enough of that.)
+      src.connect(desk.filter('highpass', 130)).connect(f).connect(g).connect(pan).connect(desk.place(0, far && !passing ? 1 : 0.6));
+      src.start(t + at, from, len);
+      src.stop(t + at + over + 0.02);
+    }
+    return (passing ? 0.8 : 0.6) + secs;
   }
 
   /** A low note with no edge to it. */
@@ -331,8 +388,9 @@ export class Creatures {
    * Someone is talking: called for every letter that prints, and heard once a word, if that. A phrase falls as it goes,
    * its last word is longer, and there is a breath after it. Narration is only read, so it is the nib and nothing else.
    * (A reel, which is only text, asks for them by name.) False: nobody here is known by that voice, or their throat has not loaded.
+   * `below`: whoever it is is under the boat, and is heard through the planks of it.
    */
-  speak(voice: Voice | string): boolean {
+  speak(voice: Voice | string, below = false): boolean {
     const { desk } = this;
     if (voice === NARRATOR || voice === 'page') {
       this.talker = null;
@@ -364,9 +422,9 @@ export class Creatures {
     const fall = 1.03 - 0.07 * (this.word / Math.max(1, this.phrase - 1));
     const rate = about(s.rate * fall, s.v === 'sung' ? 0.004 : 0.018);
     const loud = 0.095 * (s.gain ?? 1) * about(end ? 0.8 : 0.95, 0.08);
-    const send = 0.12 + (s.far ?? 0) * 0.4;
-    this.piece('say', grains[i], { rate, gain: loud, send, lp: s.lp, hp: s.hp, fade: 0.03 });
-    if (s.air) this.piece('say', GRAINS.none?.[i], { rate: rate * (s.v === 'deep' || s.v === 'man' ? 1 : 1.16), gain: loud * s.air * 0.6, send, fade: 0.03 });
+    const send = 0.12 + ((s.far ?? 0) + (below ? 0.8 : 0)) * 0.4;
+    this.piece('say', grains[i], { rate, gain: loud, send, lp: below ? 1150 : s.lp, hp: s.hp, fade: 0.03 });
+    if (s.air) this.piece('say', GRAINS.none?.[i], { rate: rate * (s.v === 'deep' || s.v === 'man' ? 1 : 1.16), gain: loud * s.air * 0.6, send, lp: below ? 1500 : undefined, fade: 0.03 });
     if (s.nib && R() < 0.7) desk.take('nib', { rate: about(1, 0.12), gain: 0.03 * s.nib, send: 0.04 });
     if (s.ring) this.bronze(rate, s.ring * loud, end ? 0.9 : 0.45);
     this.word += 1;
@@ -376,6 +434,35 @@ export class Creatures {
       this.word = 0;
       this.phrase = Math.max(2, s.words + Math.floor(R() * 3) - 1);
     }
+    return true;
+  }
+
+  /**
+   * One of the company says a name aloud: their own voice, close, a grain to a syllable, `n` of them. `back`: it was not
+   * that one's name, and the same syllables come back off the dark, a tone lower, and stop short. There is nobody there.
+   */
+  called(who: string, n: number, back = false, x = 40): boolean {
+    const s = SPEECH[who];
+    const grains = s && GRAINS[s.v];
+    if (!grains || !this.desk.takes.get('say')?.length) return false;
+    const many = within(n, 2, 4);
+    // (All of it is out before the name lands: game.ts, landName, at 0.7.)
+    const gap = many === 2 ? 0.2 : many === 3 ? 0.165 : 0.135;
+    const near = { gain: 0.3 * (s.gain ?? 1), send: 0.06, lp: s.lp, pan: 0.12 };
+    const far = { gain: 0.24 * (s.gain ?? 1), send: 1.1, lp: 1500, pan: within((x - 80) / 110, -0.8, 0.8) };
+    const o = back ? far : near;
+    this.desk.giveWay(0.65, back ? 1.3 : 0.75);
+    // (The breath it is said with.)
+    if (!back) this.desk.take('breathIn', { gain: 0.1, rate: 1.35, send: 0.04, lp: 3000, hold: 0.2, release: 0.04 });
+    for (let i = 0; i < many; i++) {
+      const last = i === many - 1;
+      const rate = s.rate * (0.98 - 0.045 * i) * (back ? 0.8909 : 1);
+      const at = 0.12 + i * gap * (back ? 1.25 : 1);
+      const [from, len] = grains[last ? 6 : (i * 2 + 1) % 6];
+      this.piece('say', [from, last && back ? len * 0.34 : len], { rate, at, ...o, gain: o.gain * (last ? 0.85 : 1), fade: last && back ? 0.008 : 0.03 });
+      if (s.air && !back) this.piece('say', GRAINS.none?.[last ? 6 : i], { rate, at, gain: o.gain * s.air * 0.6, send: 0.06, fade: 0.03 });
+    }
+    if (s.ring && !back) this.bronze(s.rate, s.ring * o.gain, 0.7);
     return true;
   }
 

@@ -25,7 +25,7 @@ This is not a happy game, and the sound should know it before the words do.
 | `src/foley.ts` | Blows, steps, doors, paper, the lantern, bells, menus, and the story's large moments (`scene`) |
 | `src/magic.ts` | 29 gestures in 13 coats, which is every move in the game, and what is laid on people |
 | `src/creatures.ts` | Eighty foes in thirty-nine voices; how everybody talks |
-| `src/ambience.ts` | The air of sixty-four places, by weather and hour, and what of it comes through a wall |
+| `src/ambience.ts` | The air of seventy-eight places, by weather and hour, and what of it comes through a wall |
 | `src/cues.ts` | What each page plays, what each floor is made of, and which rooms have a roof |
 
 ## Indoors, and in tight places
@@ -36,7 +36,7 @@ Every place names a room (`streetRoom`, `cellRoom`, `underRoom` in `acoustics.ts
 2. The direct sound: a small room thickens it, water takes the top off it.
 3. The music: under a roof a country's piece loses its `open` lines and is heard partly through the room.
 4. The air: a storm goes low and dull through the wall, and drips, boards, cloth and breath come forward.
-5. The floor: eleven surfaces for a step, and a step or two behind Sera for whoever is with her.
+5. The floor: twelve surfaces for a step (the last is none: swimming), and a step or two behind Sera for whoever is with her.
 
 The next room is built before the company reaches the door, so that nothing stutters as they go through.
 

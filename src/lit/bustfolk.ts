@@ -5,70 +5,14 @@ import { MAT, P3, RGB } from './gl';
 import { C, mixc, mul } from './body';
 import { TAU, clamp, lerp, ramp, rnd } from './cast3';
 import type { Sculpt, Who, BustKey } from './bust';
+import { BONE, CLOAK, FAIR, WARM, beard, bun, buttons, combed, crossed, edge, flatcap, glassHand, knit, moustache, parted } from './bustkit';
+import { RIVER } from './crowd_river';
+import { ASH } from './crowd_ash';
+import { STILL } from './crowd_still';
+import { BELLS } from './crowd_bells';
+import { FAR } from './crowd_far';
 
 const { sin, cos, abs, max, min, exp, PI } = Math;
-
-const BONE = mul(C.bone, 0.94);
-const FAIR = mixc(BONE, C.rose, 0.10);
-const WARM = mixc(BONE, C.brass, 0.24);
-const CLOAK: RGB = [0.20, 0.27, 0.56];
-/** Where hair stops: low at the back, over the ears, and up at the brow. */
-const edge = (brow: number, side: number, nape: number, sideAt = 1.35) => (a: number): number => {
-  const q = abs(a);
-  return q < sideAt ? lerp(brow, side, ramp(0.55, sideAt, q)) : lerp(side, nape, ramp(sideAt, 2.5, q));
-};
-/** Parted in the middle, and drawn to either side. */
-const parted = (mid: number, side: number, nape: number) => (a: number): number => {
-  const q = abs(a);
-  return q < 1.45 ? lerp(mid, side, (q / 1.45) ** 1.35) : lerp(side, nape, ramp(1.45, 2.5, q));
-};
-/** A wound knot of hair: rings of it, one on another. */
-function bun(s: Sculpt, at: P3, r: number, c: RGB): void {
-  s.head.ball(at, [r, r * 0.92, r * 0.9], { c: (u, v) => mul(c, 0.7 + 0.35 * sin(u * 26 + v * 13)), mat: MAT.hair, seg: 13, g: 0.85 });
-  for (let i = 0; i < 3; i++) {
-    const pts: P3[] = [];
-    for (let k = 0; k <= 16; k++) {
-      const e = (k / 16) * TAU;
-      const t = 0.35 + i * 0.95;
-      pts.push([at[0] + cos(e) * r * 0.98, at[1] + sin(e) * r * 0.9 * cos(t) + 0.02, at[2] + sin(e) * r * 0.92 * sin(t) + 0.03]);
-    }
-    s.head.tube(pts, [r * 0.2], { c: (u, v) => mul(c, 0.72 + 0.4 * sin(v * 44 + u * 6)), mat: MAT.hair, seg: 6, g: 0.85 }, false);
-  }
-}
-/** Hair combed straight back from the brow. */
-const combed = (y: number, side = 0.02) => ({ edge: edge(y, side, -0.72), lift: (a: number, v: number): number => 0.075 + 0.05 * v * abs(sin(a)) });
-function buttons(s: Sculpt, x: number, y0: number, n: number, c: RGB, r = 0.045): void {
-  for (let i = 0; i < n; i++) s.body.ball([x, y0 - i * 0.42, 0.62 + 0.02 * i], r, { c, mat: MAT.metal, seg: 7, g: 0.7 });
-}
-/** A shawl or scarf crossed on the breast. */
-function crossed(s: Sculpt, c: RGB, edgeC: RGB, o: { y?: number; mat?: number; pin?: RGB } = {}): void {
-  const y0 = o.y ?? -1.22;
-  for (const q of [1, -1]) s.web(14, 8, (u, v) => {
-    // From behind the shoulder, over it, and down to the other side.
-    const e = lerp(2.5, -0.55, u) * q;
-    const r = lerp(0.52, 1.02 + 0.42 * abs(sin(e)), v);
-    const d = clamp((0.9 - abs(e)) / 1.4);
-    const yy = y0 - v * (0.44 + 0.14 * sin(e * 3)) - 0.95 * d * d - 0.05 * sin(u * 23 + v * 6);
-    return [sin(e) * r * 1.12, yy, -0.17 + cos(e) * (r * 0.72 + 0.10) + (q > 0 ? 0.06 : 0.02) + 0.03 * sin(v * 12 + u * 9)];
-  }, { c: (u, v) => (v > 0.9 ? edgeC : mul(c, 0.82 + 0.16 * sin(v * 15 + u * 8))), mat: o.mat ?? MAT.cloth, here: () => 0.04, rim: 1 }, q > 0);
-  if (o.pin) {
-    s.body.ball([0.03, y0 - 0.86, 0.74], [0.085, 0.085, 0.04], { c: o.pin, mat: MAT.metal, seg: 9, g: 0.6, glow: 0.15 });
-    s.body.rod([[-0.13, y0 - 0.93, 0.75], [0.19, y0 - 0.77, 0.75]], 0.014, { c: o.pin, mat: MAT.metal });
-  }
-}
-/** A hand and forearm made of glass, fingers up. */
-function glassHand(s: Sculpt, at: P3, k: number, side: number): void {
-  const sk = { c: (u: number, v: number): RGB => mixc(C.frost, C.lilac, 0.3 + 0.3 * sin(u * 9 + v * 7)), mat: MAT.glass, glow: 0.1, rim: 2.2 };
-  s.body.tube([[at[0] - side * 0.22 * k, at[1] - 1.35 * k, at[2] - 0.08], [at[0] - side * 0.1 * k, at[1] - 0.6 * k, at[2]], [at[0], at[1] - 0.18 * k, at[2]]], [0.2 * k, 0.16 * k, 0.105 * k], { ...sk, seg: 12 }, false);
-  s.body.ball([at[0] + side * 0.01, at[1], at[2]], [0.15 * k, 0.2 * k, 0.085 * k], { ...sk, seg: 11 });
-  for (let i = 0; i < 4; i++) {
-    const x = at[0] + (i - 1.5) * 0.083 * k;
-    const h = [0.30, 0.37, 0.35, 0.26][i] * k;
-    const bend = 0.05 + 0.03 * i;
-    s.body.tube([[x, at[1] + 0.12 * k, at[2]], [x + side * 0.01, at[1] + 0.12 * k + h * 0.55, at[2] + 0.03], [x + side * 0.03, at[1] + 0.12 * k + h, at[2] + bend + 0.03]], [0.042 * k, 0.037 * k, 0.018 * k], { ...sk, seg: 7 });
-  }
-  s.body.tube([[at[0] + side * 0.12 * k, at[1] - 0.06 * k, at[2] + 0.02], [at[0] + side * 0.22 * k, at[1] + 0.08 * k, at[2] + 0.07], [at[0] + side * 0.23 * k, at[1] + 0.21 * k, at[2] + 0.1]], [0.05 * k, 0.043 * k, 0.02 * k], { ...sk, seg: 7 });
-}
 
 /** Hesk, and the woman in ash-grey before she says her name: they are one person. */
 const HESK: Who = {
@@ -99,6 +43,7 @@ const HESK: Who = {
 
 /** Vespera and Tollen and Pell have no face to build; everyone else is a head with their own bones. */
 export const FOLK_BUSTS: Record<BustKey, Who> = {
+  ...RIVER, ...ASH, ...STILL, ...BELLS, ...FAR,
   // Nineteen or so. The hood is deep, and her face stays in the shade of it; the eyes find whatever light there is.
   sera: {
     skin: FAIR, temple: 0.95, cheek: 0.98, jaw: 0.9, chin: 0.97, gaunt: 0.34, ridge: 0.6, brow: mul(C.slate, 0.4), thick: 0.85, slope: 0.02, eye: mixc(mul(C.slate, 2.4), C.frost, 0.3), shine: 0.22, open: 0.95, big: 1.07, cant: 0.25,
@@ -491,6 +436,139 @@ export const FOLK_BUSTS: Record<BustKey, Who> = {
       for (let k = v0; k < s.m.nv; k++) s.m.v[k * 16 + 1] += 0.4;
     },
   },
+  // Seventy, with a lamplighter's shoulders. Everything she needs is pushed into her hair or down her nose.
+  nan: {
+    skin: mixc(mixc(FAIR, C.rose, 0.10), C.brass, 0.10), temple: 1.02, cheek: 1.2, jaw: 1.17, chin: 0.9, gaunt: 0.06, ridge: 0.7, brow: mul(C.bone, 0.62), thick: 1.1, browY: 0.022, slope: 0.06, eye: mul(C.frost, 0.95), shine: 0.12, open: 0.72, big: 1.0, cant: -0.5,
+    nose: 0.96, noseW: 1.28, tip: 0.9, mouth: 1.12, full: 0.7, blush: 1.45, age: 1, mood: { smile: 0.3, squint: 0.2 },
+    wear: (s) => {
+      s.coat(mixc(C.slate, C.lilac, 0.3), { wide: 1.06, edge: C.brass, open: mul(C.bone, 0.5), w0: 0.03 });
+      s.neck(1.08);
+      s.collar(mixc(C.slate, C.lilac, 0.42), { h: 0.2, r: 0.52, flare: 0.08, open: 0.5 });
+      // The kerchief every lamplighter ties the same way, and the brass badge of the hall.
+      const pts: P3[] = [];
+      for (let i = 0; i <= 24; i++) { const e = (i / 24) * TAU; pts.push([sin(e) * 0.56, -1.24 - 0.09 * cos(e) + 0.02 * sin(e * 4), -0.12 + cos(e) * 0.5]); }
+      s.body.tube(pts, [0.115], { c: (u, v) => mul(C.ember, 0.66 + 0.14 * sin(u * 17 + v * 26)), mat: MAT.cloth, seg: 10, g: 0.9 }, false);
+      s.body.ball([0.02, -1.36, 0.46], [0.13, 0.12, 0.1], { c: mul(C.ember, 0.74), mat: MAT.cloth, seg: 9 });
+      for (const [x, l] of [[-0.1, 0.6], [0.12, 0.5]]) s.body.strip([[x * 0.4, -1.38, 0.5], [x, -1.6, 0.68], [x * 1.7, -1.6 - l * 0.5, 0.8], [x * 2.1, -1.6 - l, 0.84]], [0.1, 0.2, 0.22, 0.04], [1, 0, 0], { c: (_u, v) => mul(C.ember, 0.72 - 0.14 * v), mat: MAT.cloth });
+      s.web(12, 8, (u, v) => { const x = (u - 0.5) * lerp(1.0, 1.7, v); return [x, -2.02 - 1.7 * v, 0.76 - 0.15 * x * x + 0.03]; }, { c: (u, v) => mul(C.brass, (v < 0.08 || abs(u - 0.5) > 0.46 ? 0.95 : 0.58) + 0.06 * sin(u * 30 + v * 17)), mat: MAT.coat, here: () => 0 });
+      for (const q of [-1, 1]) s.body.strip([[q * 0.44, -1.28, -0.05], [q * 0.52, -1.48, 0.34], [q * 0.48, -2.04, 0.74]], 0.15, [1, 0, 0], { c: mul(C.brass, 0.7), mat: MAT.coat });
+      s.body.ball([0.66, -1.92, 0.66], [0.1, 0.12, 0.04], { c: C.gold, mat: MAT.metal, seg: 9, g: 0.6, glow: 0.18 });
+      s.ears();
+      const h = mixc(C.bone, C.paper, 0.45);
+      s.hair(h, { edge: edge(0.82, 0.08, -0.72), lift: (a, v) => 0.13 + 0.07 * v * abs(sin(a)), strands: 20, streak: mul(C.dust, 1.1), rough: 1 });
+      bun(s, [-0.08, 1.28, -0.34], 0.38, h);
+      // A taper through the bun, and a pencil. She has been looking for the pencil.
+      s.head.rod([[-0.66, 1.52, -0.3], [0.44, 1.12, -0.06]], 0.026, { c: C.gold, mat: MAT.metal });
+      s.head.rod([[0.5, 1.62, -0.36], [-0.3, 1.16, -0.02]], 0.022, { c: mul(C.ember, 0.8), mat: MAT.wood });
+      for (const [q, k] of [[-1, 1], [1, 0.7]]) s.lock([[q * 0.54, 0.76, 0.38], [q * 0.77, 0.46, 0.36], [q * 0.8, 0.08 * k, 0.26], [q * 0.74, -0.24 * k, 0.3]], 0.034, h);
+      s.lock([[-0.12, 0.94, 0.52], [-0.34, 0.9, 0.68], [-0.46, 0.66, 0.68], [-0.42, 0.5, 0.7]], 0.026, h);
+      s.glasses(mul(C.gold, 0.95), 0.15);
+    },
+  },
+  // The Keeper of the Lines. Forty-odd and grey with it, exact, and no sleep in her; the wax has started at her collar.
+  hesper: {
+    skin: mixc(BONE, C.slate, 0.07), temple: 0.98, cheek: 0.96, jaw: 1.0, chin: 1.06, gaunt: 0.95, ridge: 0.9, brow: mul(C.dust, 0.62), thick: 1.0, browY: -0.006, slope: 0.055, eye: mul(C.slate, 1.7), shine: 0.1, open: 0.74, big: 1.0, cant: -0.45,
+    nose: 1.08, noseW: 0.94, hump: 0.35, mouth: 0.98, full: 0.62, lip: mixc(mul(C.rose, 0.4), C.slate, 0.25), blush: 0.1, age: 0.62, mood: { grief: 0.16, frown: 0.12 }, shade: 0.12,
+    wear: (s) => {
+      const wax = mixc(C.bone, C.gold, 0.14);
+      s.coat(mixc(C.slate, C.dust, 0.16), { wide: 0.94, drop: 0.06, edge: C.brass, open: mul(C.slate, 0.4), w0: 0.012 });
+      s.neck(0.92);
+      s.collar(mul(C.slate, 0.9), { h: 0.34, r: 0.46, flare: 0.02, open: 0.3, mat: MAT.coat });
+      s.ears();
+      const h = mixc(C.bone, C.dust, 0.42);
+      s.hair(h, { edge: parted(0.84, 0.02, -0.72), part: true, lift: () => 0.07, strands: 26, streak: mul(C.dust, 0.75) });
+      for (const q of [-1, 1]) s.lock([[q * 0.04, 0.96, 0.52], [q * 0.36, 0.78, 0.6], [q * 0.62, 0.36, 0.46], [q * 0.69, -0.1, 0.34]], 0.07, h, { flat: 0.4 });
+      s.hood(mixc(C.slate, C.lilac, 0.2), { deep: 0.4, wide: 1.0, high: 1.03, back: 1.14, slack: 0.04, rim: mul(C.brass, 0.85), lining: mul(C.slate, 0.42), join: 0.32 });
+      crossed(s, mixc(C.slate, C.lilac, 0.22), mul(C.brass, 0.85));
+      // The keys of the valves, on their ring, and the drip from every lamp she has ever trimmed.
+      const ring: P3[] = [];
+      for (let i = 0; i <= 18; i++) { const e = (i / 18) * TAU; ring.push([0.5 + cos(e) * 0.13, -2.1 + sin(e) * 0.13, 0.95]); }
+      s.body.tube(ring, [0.017], { c: C.brass, mat: MAT.metal, seg: 6 }, false);
+      for (let i = 0; i < 4; i++) { const x = 0.41 + i * 0.062; s.body.rod([[x, -2.22, 0.95 + 0.02 * i], [x + 0.02 * (i - 1.5), -2.52 - 0.05 * (i % 2), 0.99]], 0.02, { c: mul(C.brass, 0.7 + 0.12 * (i % 3)), mat: MAT.metal }); }
+      for (let i = 0; i < 9; i++) {
+        const e = lerp(0.5, 1.9, rnd(i, 1));
+        const y = -1.3 - 0.4 * rnd(i, 2);
+        const n = 0.25 + 0.5 * rnd(i, 3);
+        const run: P3[] = [0, 0.5, 1].map((v) => s.onCoat(e, y - n * v, 0.16 + 0.04 * v));
+        s.body.tube(run, [0.03, 0.036, 0.048], { c: wax, mat: MAT.wax, seg: 7, glow: 0.16 });
+      }
+    },
+    marks: (s) => {
+      // It has got as far as her jaw on the one side. She hasn't mentioned it.
+      const wax = mul(mixc(C.paper, C.gold, 0.14), 0.95);
+      const from = s.m.nv;
+      s.web(20, 12, (u, v) => {
+        const x = lerp(0.34, 0.66, u) + 0.02 * sin(v * 6);
+        const y = lerp(-0.42 + 0.26 * u + 0.05 * sin(u * 11 + 1), -0.93 + 0.05 * sin(u * 15), v);
+        return [x, y, s.over(x, y) + 0.006 + 0.03 * sin(clamp(v * 1.4) * PI * 0.5) * max(0, sin(u * PI)) ** 0.5];
+      }, { c: (u, v) => mul(wax, 0.86 + 0.1 * sin(u * 22 + v * 5)), mat: MAT.wax, glow: 0.14, g: 0.8, rim: 0.6 }, true);
+      s.cling(from);
+      for (const [x, y, l] of [[0.47, -0.22, 0.0], [0.56, -0.12, 0.05], [0.36, -0.5, 0.04]]) s.flecks(1, 91, () => [x, y + l], () => 0.026, wax);
+    },
+  },
+  // Wren's mother, in the heart of the pane: Wren's bones, thirty for good, and all of it gone to glass but the listening.
+  ysolde: {
+    skin: mixc(mul(C.frost, 0.95), C.paper, 0.35), waxen: true, temple: 0.97, cheek: 1.0, jaw: 0.88, chin: 0.96, gaunt: 0.4, ridge: 0.55, brow: mul(mixc(C.plum, C.lilac, 0.4), 0.6), thick: 0.8, browY: 0.014, slope: 0.045, eye: mul(C.teal, 1.35), shine: 0.6, open: 0.82, big: 1.08, cant: -0.2,
+    nose: 0.93, noseW: 0.9, tip: 0.5, mouth: 0.94, full: 0.95, lip: mixc(C.lilac, C.frost, 0.35), blush: 0.05, mood: { grief: 0.12, smile: 0.12 }, give: 0.45,
+    wear: (s) => {
+      const glass = (k: number) => (u: number, v: number): RGB => mul(mixc(C.frost, C.lilac, 0.35 + 0.35 * sin(u * 17 + v * 11)), k);
+      s.coat(mixc(C.lilac, C.frost, 0.45), { mat: MAT.glass, wide: 0.86, drop: 0.08, fold: 0.1, folds: 11, open: mul(C.plum, 0.3), w0: 0.02, edge: C.frost });
+      s.neck(0.85);
+      s.ears();
+      const h = mixc(mixc(C.plum, C.lilac, 0.45), C.frost, 0.2);
+      s.hair(h, { edge: parted(0.82, -0.1, -0.9), part: true, lift: () => 0.09, strands: 24, streak: mul(C.frost, 0.8) });
+      // Down either side of her, and on into the glass.
+      for (const q of [-1, 1]) for (let i = 0; i < 4; i++) s.lock([[q * (0.05 + i * 0.08), 0.95 - 0.02 * i, 0.55 - 0.06 * i], [q * (0.46 + 0.05 * i), 0.62, 0.56 - 0.1 * i], [q * (0.68 + 0.04 * i), -0.02, 0.4 - 0.1 * i], [q * (0.62 + 0.09 * i + 0.05 * rnd(i, q > 0 ? 8 : 9)), -0.9 - 0.1 * i, 0.44 - 0.1 * i], [q * (0.7 + 0.13 * i - 0.1 * rnd(i, q > 0 ? 6 : 7)), -1.8, 0.7 - 0.1 * i], [q * (0.66 + 0.2 * i), -2.8, 0.8 - 0.1 * i]], 0.085, h, { flat: 0.45, end: 0.35 });
+      // The pane she is in: facets behind her, their edges lit, and leaves of it at her shoulders.
+      const half = (v: number): number => 1.5 * sin(clamp(v * 1.06) * PI * 0.5) ** 0.62 * (1 - 0.12 * v);
+      const leaf = (u: number, v: number, z = 0): P3 => { const x = (u - 0.5) * 2; return [x * half(v), 1.72 - 4.9 * v, -0.62 + 0.30 * x * x + z]; };
+      s.web(18, 16, leaf, { c: (u, v) => {
+        const x = abs(u - 0.5) * 2;
+        return mixc(mixc(mul(C.plum, 0.32), mul(C.teal, 0.30), 0.5 + 0.5 * sin(v * 7 + u * 3)), C.frost, 0.05 + 0.4 * ramp(0.72, 1, x));
+      }, mat: MAT.glass, glow: 0.05, here: () => 0, rim: 1.2 });
+      // Its lit edge, and the lines it broke and healed along.
+      for (const q of [0, 1]) { const e: P3[] = []; for (let i = 0; i <= 16; i++) e.push(leaf(q, i / 16, 0.02)); s.body.tube(e, [0.026], { c: C.frost, mat: MAT.wax, seg: 5, glow: 0.5, rim: 0 }, false); }
+      for (const [u0, v0, u1, v1] of [[0.5, 0.0, 0.24, 0.2], [0.24, 0.2, 0.0, 0.34], [0.24, 0.2, 0.3, 0.42], [0.5, 0.0, 0.79, 0.24], [0.79, 0.24, 1, 0.3], [0.79, 0.24, 0.74, 0.5], [0.3, 0.42, 0.0, 0.62], [0.74, 0.5, 1, 0.6]]) {
+        const e: P3[] = []; for (let i = 0; i <= 4; i++) e.push(leaf(lerp(u0, u1, i / 4), lerp(v0, v1, i / 4), 0.02)); s.body.tube(e, [0.012], { c: C.lilac, mat: MAT.wax, seg: 4, glow: 0.35, rim: 0 }, false);
+      }
+      for (const q of [-1, 1]) for (let i = 0; i < 3; i++) {
+        const x = q * (0.74 + 0.2 * i);
+        const y = -1.34 - 0.1 * i;
+        s.body.strip([[x, y - 0.1, 0.2], [x + q * 0.08, y + 0.12, 0.26], [x + q * 0.13, y + 0.34 + 0.06 * (i % 2), 0.2]], [0.02, 0.14, 0.004], [1, 0, 0.3 * q], { c: glass(0.9), mat: MAT.glass, glow: 0.2, rim: 2 });
+      }
+    },
+    marks: (s) => {
+      // Where the grafts took: clear lines, and light in the bottom of them.
+      const seam = (pts: Array<[number, number]>): void => { s.line(pts, 0.022, mul(C.frost, 0.62), { even: true }); s.line(pts, 0.008, C.frost, { glow: 0.4, off: 0.011, even: true }); };
+      seam([[-0.52, 0.5], [-0.47, 0.3], [-0.52, 0.08], [-0.44, -0.14], [-0.48, -0.36], [-0.4, -0.6]]);
+      seam([[-0.47, 0.3], [-0.36, 0.42], [-0.3, 0.62]]);
+      seam([[-0.48, -0.36], [-0.34, -0.42], [-0.3, -0.5]]);
+      seam([[0.5, 0.16], [0.54, -0.1], [0.47, -0.36], [0.5, -0.58]]);
+    },
+  },
+  // Vespera Vey, with the veil put back. What the mask was over: a singer's face that nobody has used for nine years,
+  // herself among them, still coming in. The page's own words show through it at the edges.
+  vey: {
+    skin: mixc(BONE, C.lilac, 0.16), temple: 0.95, cheek: 1.0, jaw: 0.86, chin: 0.98, gaunt: 0.62, ridge: 0.6, brow: mul(mixc(C.plum, C.slate, 0.3), 0.42), thick: 0.85, browY: 0.012, slope: 0.05, eye: mixc(mul(C.plum, 1.25), C.lilac, 0.3), shine: 0.12, open: 0.8, big: 1.05, cant: 0.15,
+    nose: 1.02, noseW: 0.84, hump: 0.18, mouth: 1.04, full: 1.02, lip: mixc(mul(C.rose, 0.55), C.plum, 0.25), blush: 0.3, age: 0.3, mood: { grief: 0.34 }, shade: 0.1, give: 0.8,
+    wear: (s) => {
+      const cloth = mixc(C.plum, C.lilac, 0.24);
+      s.coat(mul(cloth, 0.8), { mat: MAT.script, wide: 0.82, drop: 0.16, fold: 0.12, folds: 9, open: mul(C.ink, 0.5), w0: 0.05, edge: mul(C.lilac, 1.2) });
+      s.neck(0.82);
+      s.ears();
+      const h = mixc(mul(C.plum, 0.5), C.slate, 0.35);
+      s.hair(h, { edge: parted(0.80, -0.16, -0.9), part: true, lift: () => 0.085, strands: 26, streak: mul(C.lilac, 0.7) });
+      for (const q of [-1, 1]) for (let i = 0; i < 2; i++) s.lock([[q * (0.05 + 0.1 * i), 0.94, 0.58], [q * (0.42 + 0.08 * i), 0.66, 0.62 - 0.1 * i], [q * (0.65 + 0.05 * i), 0.08, 0.46 - 0.12 * i], [q * (0.63 + 0.06 * i), -0.6, 0.42 - 0.08 * i], [q * (0.52 + 0.1 * i), -1.3, 0.5 - 0.08 * i]], 0.068, h);
+      // The same veil, put back off her brow: its seams are still lit, what is left of them.
+      const rim = s.hood(cloth, { mat: MAT.script, deep: 0.36, wide: 1.06, high: 1.13, back: 1.5, slack: 0.055, rim: mul(C.lilac, 1.3), lining: mul(C.plum, 0.2), low: -2.4, join: 0.72 });
+      for (const q of [-1, 1]) for (let i = 0; i < 9; i++) s.head.ball(rim(0.5 + q * lerp(0.09, 0.42, i / 8), 0.0), 0.019, { c: i % 3 ? C.lilac : C.paper, mat: MAT.wax, seg: 5, glow: i % 4 === 1 ? 0.1 : 0.7, rim: 0 });
+    },
+    marks: (s) => {
+      // The mend that ran down the mask runs down her as well, and the crying has been going on for some time.
+      s.line([[0.21, 0.62], [0.27, 0.46], [0.22, 0.32], [0.30, 0.2]], 0.014, mul(C.lilac, 0.6));
+      s.line([[0.44, -0.1], [0.42, -0.2], [0.45, -0.32]], 0.012, mul(C.lilac, 0.6));
+    },
+  },
   // Not a face either: a bell where the head was, one slit, and something warm that looks out of it.
   tollen: { skin: C.brass, brow: C.brass, eye: C.gold, bare: true, kind: 'bell', give: 0.4, wear: (s) => tollen(s), live: (s, st) => {
     // The slit's own light: narrow when he is sad, wide when he is startled.
@@ -526,60 +604,6 @@ function dace(s: Sculpt): void {
   // The cap, pushed to the back of it.
   s.head.ball([-0.08, 0.92, -0.32], [0.98, 0.46, 0.94], { c: (u, v) => mul(mixc(C.lilac, C.dust, 0.35), 0.8 + 0.12 * sin(u * 40) * v), mat: MAT.cloth, seg: 22, rim: 1.1 }, undefined, (n) => [n[0], n[1] * (n[1] < 0 ? 0.45 : 1) + 0.16 * n[2] * -1, n[2]]);
   s.web(18, 4, (u, v) => { const a = (u - 0.5) * 2.1; const r = 0.86 + 0.3 * v * cos(a * 0.8); return [sin(a) * r - 0.05, 0.92 - 0.05 * v - 0.07 * a * a + 0.12 * cos(a) * 0.4, -0.18 + cos(a) * (0.86 + 0.24 * v)]; }, { c: mul(mixc(C.lilac, C.dust, 0.35), 0.72), mat: MAT.cloth });
-}
-/** A knitted cap, its band turned up. */
-function knit(s: Sculpt, c: RGB, band: RGB, y0: number): void {
-  s.web(48, 9, (u, v) => {
-    const a = (u - 0.5) * TAU;
-    const y1 = y0 + 0.06 - 0.06 * abs(a) / PI;
-    const p = s.skull(a, y1, 0.13);
-    const e = v * PI * 0.5;
-    const slump = 0.05 * sin(v * 9 + a) * sin(v * PI);
-    return [p[0] * sin(e) ** 0.8 * (1 + slump), y1 + (1.50 - y1) * cos(e) + 0.02 * sin(a * 3) * (1 - v), (p[2] + 0.12) * sin(e) ** 0.8 * (1 + slump) - 0.12 - 0.1 * (1 - v)];
-  }, { c: (u, v) => mul(c, 0.78 + 0.18 * sin(u * 48 * PI) + 0.05 * sin(v * 40)), mat: MAT.cloth, rim: 1 }, true);
-  s.web(56, 5, (u, v) => {
-    const a = (u - 0.5) * TAU;
-    const e = (v - 0.5) * 2;
-    return s.skull(a, y0 + 0.13 + 0.15 * -e + 0.05 * cos(a), 0.135 + 0.055 * (1 - e * e));
-  }, { c: (u, v) => mul(band, 0.7 + 0.28 * sin(u * 56 * PI) * (0.6 + 0.4 * sin(v * PI))), mat: MAT.cloth, rim: 1 }, true);
-}
-/** A gardener's flat cap, its peak worn shiny. */
-function flatcap(s: Sculpt, c: RGB): void {
-  s.head.ball([0, 0.88, -0.1], [0.92, 0.42, 1.04], { c: (u, v) => mul(c, 0.72 + 0.08 * sin(u * 70) + 0.08 * sin(v * 50)), mat: MAT.coat, seg: 22, rim: 1.1 }, undefined, (n) => [n[0], n[1] * (n[1] < 0 ? 0.62 : 0.9) + 0.14 * max(0, n[2]) * (n[1] > 0 ? 0.5 : -0.6), n[2]]);
-  s.web(20, 5, (u, v) => { const a = (u - 0.5) * 2.3; const r = 0.84 + 0.36 * v * max(0, cos(a * 0.95)); return [sin(a) * min(r, 0.86) , 0.72 - 0.16 * v - 0.05 * a * a, -0.1 + cos(a) * (r + 0.1)]; }, { c: (_u, v) => mul(c, v > 0.8 ? 0.85 : 0.55), mat: MAT.coat, rim: 1.1 });
-  s.head.ball([0, 1.3, -0.12], 0.05, { c: mul(c, 0.6), mat: MAT.cloth, seg: 6 });
-}
-/** A moustache, lying over the lip: two sweeps of it, moving as the lip does. */
-function moustache(s: Sculpt, c: RGB, k: number): void {
-  for (const q of [-1, 1]) {
-    const from = s.m.nv;
-    s.web(10, 4, (u, v) => {
-      const x = lerp(0.0, 0.33 * (0.7 + 0.3 * k), u);
-      const top = s.my + 0.155 - 0.05 * u - 0.09 * u * u;
-      const y = top - v * (0.05 + 0.085 * k * sin(clamp(u * 0.9 + 0.25) * PI)) - 0.045 * u ** 3;
-      return [q * x, y, s.over(q * x, y) + 0.012 + 0.075 * k * sin(v * PI) * (1 - u * 0.6)];
-    }, { c: (u, v) => mul(c, 0.78 + 0.28 * sin(u * 26 - v * 6)), mat: MAT.hair, g: 0.7, rim: 0.7 }, q < 0);
-    s.cling(from, 0);
-  }
-}
-/** A beard: from ear to ear, and as long as he has been waiting. */
-function beard(s: Sculpt, c: RGB, long: number): void {
-  const from = s.m.nv;
-  s.web(34, 14, (u, v) => {
-    const t = (u - 0.5) * 2;
-    const a = abs(t);
-    const e = t * 1.38;
-    // Its upper edge goes down from the ear, along the cheek, and under the lip.
-    const y0 = lerp(s.my - 0.125, -0.12, a ** 2.4);
-    const y = y0 - v ** 0.9 * lerp(0.55 + 0.8 * long, 0.42 + 0.25 * long, a);
-    const chin = -1.02;
-    const p = s.at(e, max(y, chin));
-    const k = max(0, chin - y);
-    const n = 0.02 + 0.13 * sin(min(1, v * 1.7) * PI * 0.5) * (1 - 0.45 * a) + 0.025 * sin(t * 30 + v * 8) * (0.3 + v);
-    const q = 1 - 0.75 * clamp(k / (0.35 + 0.75 * long)) ** 0.8;
-    return [(p[0] + sin(e) * n) * q + 0.03 * sin(v * 9 + t * 11) * v, p[1] - k, lerp(p[2] + cos(e) * n, 0.55, clamp(k * 1.4))];
-  }, { c: (u, v) => mul(c, (0.78 + 0.26 * sin((u - 0.5) * 60 + v * 9)) * (1 - 0.22 * v)), mat: MAT.hair, rim: 0.9, g: 0.85 });
-  s.cling(from, 1);
 }
 
 /** The curve of her mask. */

@@ -1,6 +1,7 @@
 import type { Figure, SceneSpec } from './walk';
 import type { HeroKey } from './data';
 import { INK } from './render';
+import { audio } from './audio';
 
 /**
  * Act I's cutscenes, written as data and played by Walk.scene: the Court's offers that are not offers,
@@ -22,7 +23,7 @@ export function courtOffers(withOdalys: boolean): SceneSpec {
       { quiet: true },
       { text: 'The Court of Names. The pews the whole city sat in at the Reading are under the water now, and every lamp on the walls is dark.' },
       { wait: 1.6 },
-      { text: 'Vespera stands at the altar. She does not attack. She looks at each of them in turn, as if she were reading what they carry.' },
+      { text: 'Vespera stands at the altar. She looks at each of them in turn, as if she were reading what they carry.' },
       { who: 'VESPERA', text: 'You were named an hour before the end. You don’t owe this city a lifetime.', shot: { left: 'sera', right: 'vespera' } },
       ...(withOdalys ? [{ who: 'VESPERA', text: 'Your arm aches with people you never met.', shot: { left: 'odalys' as const, exprL: 'sad' as const, right: 'vespera' as const } }] : []),
       { who: 'VESPERA', text: 'Your Registrar wants every name kept forever. Ask her what forever weighs.', shot: { left: 'linnet', right: 'vespera' } },
@@ -31,7 +32,7 @@ export function courtOffers(withOdalys: boolean): SceneSpec {
       { who: 'SERA', text: 'Is that all?', shot: { left: 'sera', right: 'vespera' } },
       { who: 'VESPERA', text: 'Tonight. I’m not asking for anything yet.', shot: { left: 'sera', right: 'vespera' } },
       { quiet: false },
-      { text: 'Then the bells begin.' },
+      { do: () => audio.scene('sentries'), text: 'Then the bells begin.' },
     ],
   };
 }
@@ -121,7 +122,7 @@ function seedsLast(last: boolean): SceneSpec['lines'] {
   return [
     { wait: 1.2 },
     { text: 'That is the last of the three.' },
-    { who: 'WREN', text: 'There’ll be a glass tree on each of them by the time anyone is there to see it. That’s the whole idea of a tree.', shot: { left: 'wren', right: 'sera' } },
+    { who: 'WREN', text: 'There’ll be a glass tree on each of them by the time anyone comes to look. Trees are slow. I told them that’s all right.', shot: { left: 'wren', right: 'sera' } },
   ];
 }
 
@@ -148,7 +149,7 @@ export function tollhouseBenedek(party: HeroKey[]): SceneSpec {
       { who: 'PELL', text: 'We don’t read those either.', shot: { left: 'sera', right: 'pell' } },
       { wait: 1.6 },
       { who: 'PELL', text: 'I’ll be looking at the sea for a bit.', shot: { left: 'sera', right: 'pell' } },
-      { text: 'Sera lays Linnet’s clean sheet on the plank and rubs it with the flat of the lantern’s foot. The salt comes up on the paper, in the water’s own hand.' },
+      { do: () => audio.scene('saltRubbed'), text: 'Sera lays Linnet’s clean sheet on the plank and rubs it with the flat of the lantern’s foot. The salt comes up on the paper, in the water’s own hand.' },
       { quiet: false },
     ],
   };
@@ -167,7 +168,7 @@ export function tollhouseHall(withOdalys: boolean): SceneSpec {
       { quiet: true },
       { text: 'The Ferrymen’s hall is papered from the floor to the rafters with every name ever paid as a fare. In no order. Pinned over each other, a hundred deep.' },
       { wait: 1.4 },
-      { text: 'Linnet starts to read one, out of habit, and stops. They aren’t kept to be read. They’re kept so nobody has to.' },
+      { text: 'Linnet starts to read one, out of habit, and stops, and looks along the wall for where it begins.' },
       { who: 'LINNET', text: 'There’s no index. There isn’t even an order.', shot: { left: 'linnet', exprL: 'sad', right: 'pell' } },
       { who: 'PELL', text: 'Order is for finding. Nobody comes here to find.', shot: { left: 'linnet', right: 'pell' } },
       { wait: 1.2 },
@@ -198,9 +199,9 @@ export function maudAtHerWindow(): SceneSpec {
       { text: 'At the widow’s house the lamp in the window still holds a glow. Someone trimmed its wick.' },
       { text: 'Ilm stops reading the Row, and reads the lamp instead.' },
       { wait: 1.6 },
-      { who: 'ILM', text: 'Ellis Ferrow.', shot: { left: 'ilm', right: 'maud', exprR: 'blank' } },
+      { do: () => audio.sfx('nameRead'), who: 'ILM', text: 'Ellis Ferrow.', shot: { left: 'ilm', right: 'maud', exprR: 'blank' } },
       { wait: 1.2 },
-      { text: 'In the window, Maud’s smooth face fills back in, for one breath.', shot: { left: 'ilm', right: 'maud', exprR: 'sad' } },
+      { do: () => audio.scene('nameBreath'), text: 'In the window, Maud’s smooth face fills back in, for one breath.', shot: { left: 'ilm', right: 'maud', exprR: 'sad' } },
       { who: 'MAUD FERROW', text: 'Thank you. I’d forgotten what he looked like. I’d forgotten that I’d forgotten.', shot: { left: 'ilm', right: 'maud', exprR: 'sad', tearR: true } },
       { wait: 2 },
       { who: 'ILM', text: 'I know that lamp. I was there. I heard her take the breath.', shot: { left: 'ilm', right: 'maud', exprR: 'blank' } },
@@ -227,9 +228,9 @@ export function aubelGoesOut(): SceneSpec {
       { text: 'The face comes back. It looks at the lamp in Sera’s hands, and reads it.', shot: { left: 'sera', right: 'aubel', exprR: 'calm' } },
       { who: 'MOTHER AUBEL', text: 'Oh. There it is. It suits you.', shot: { left: 'sera', exprL: 'sad', tearL: true, right: 'aubel', exprR: 'smile' } },
       { wait: 2.2 },
-      { text: 'She goes out gently, into ash and cooling wax.' },
+      { do: () => audio.scene('waxOut'), text: 'She goes out gently, into ash and cooling wax.' },
       { wait: 1.6 },
-      { text: 'In the ash lies her knife.' },
+      { do: () => audio.scene('knifeInAsh'), text: 'In the ash lies her knife.' },
     ],
   };
 }
@@ -353,7 +354,7 @@ export function nightArm(company: HeroKey[]): SceneSpec {
           { who: 'SERA', text: 'Are you cold?', shot: { left: 'sera', right: 'ilm' } },
           { who: 'ILM', text: 'No. I never am. I… like to see them warm.', shot: { left: 'sera', right: 'ilm' } },
           { wait: 1.6 },
-          { text: 'There is frost on the stones where he sits, as there always is. The fire doesn’t touch it. He holds his hands out anyway, until it is nearly out.' },
+          { text: 'There is frost on the stones where he sits, as there always is. The fire doesn’t touch it. He holds his hands there all the same, till the embers go.' },
         ],
   };
 }
@@ -399,7 +400,7 @@ export function nightGlass(company: HeroKey[], kept: boolean): SceneSpec {
     lines: [
       { quiet: true },
       { text: 'They sleep in the rows, by a Waystone the gardeners keep lit. Wren sits up with her back to a tree that isn’t anyone, and talks to her hands.' },
-      { who: 'WREN', text: kept ? 'You’re higher tonight, left. Right, you’re sulking.' : 'You gave an inch back, left. Right, you’re sulking.', shot: { left: 'sera', right: 'wren' } },
+      { who: 'WREN', text: kept ? 'You’ve come up an inch, left. Right, you’re sulking.' : 'You gave an inch back, left. Right, you’re sulking.', shot: { left: 'sera', right: 'wren' } },
       { who: 'SERA', text: 'Do they answer?', shot: { left: 'sera', right: 'wren' } },
       { who: 'WREN', text: 'No. That’s how I know they’re mine.', shot: { left: 'sera', right: 'wren', exprR: 'smile' } },
       { wait: 1.6 },
@@ -483,8 +484,8 @@ export function lastHourClimb(party: HeroKey[]): SceneSpec {
       { who: 'SERA', text: party.length ? 'Last time we made it go. This time we wind it all the way round.' : 'Last time there were four of us, and we made it go. This time it goes all the way round.', shot: { left: 'sera' } },
       ...(has('bryn') ? [{ who: 'BRYN', text: 'All the way round to what?', shot: { left: 'sera' as const, right: 'bryn' as const } }] : []),
       { wait: 1.2 },
-      { text: party.length ? 'They wind it together. It takes the whole night, a turn of the great key each, and a rest, and another.' : 'She winds it alone. It takes the whole night: a turn of the great key, and a rest, and another.' },
-      { text: 'At the last turn the escapement lets go. The hands move.' },
+      { do: () => audio.scene('wound'), text: party.length ? 'They wind it together. It takes the whole night, a turn of the great key each, and a rest, and another.' : 'She winds it alone. It takes the whole night: a turn of the great key, and a rest, and another.' },
+      { do: () => audio.scene('wound', 1), text: 'At the last turn the escapement lets go. The hands move.' },
       { wait: 1.6 },
       { text: 'Not forward.' },
       { quiet: false },
@@ -506,8 +507,8 @@ export function lastHourVision(): SceneSpec {
     lines: [
       { quiet: true },
       { text: 'The hour comes up out of the water the way it went down. The Court of Names at dusk, the evening of the Reading, with every family’s lamp lit on its walls.' },
-      { text: 'This time she is not in her pew. She is in the great doors, looking in, the way the clock saw it from across the square.' },
-      { text: 'There she is in the third row, a novice an hour named. Dace in his good collar. Aubel with her hands in her lap.' },
+      { text: 'This time Sera is not in her pew. She is in the great doors, looking in, the way the clock saw it from across the square.' },
+      { text: 'There she is in the third row, the Lamplighters’ girl. Dace in his good collar. Aubel with her hands in her lap.' },
       { wait: 1.8 },
       { text: 'At the lectern a woman in a veil lifts the Reading to begin it.' },
       { text: 'Before the first name, before she turns it backwards, her lips move once, with no sound.', shot: { right: 'vespera' } },
@@ -530,13 +531,14 @@ export function lastHourChime(party: HeroKey[]): SceneSpec {
     party,
     title: 'THE LAST HOUR · THE BELL LOFT',
     music: null,
+    runs: true,
     lines: [
       { quiet: true },
-      { text: 'The hands come back round to now, and stop where they should. The tower ticks. Under the sea, the wheels below go on turning in the water.' },
+      { do: () => audio.scene('wound', 2), text: 'The hands come back round to now, and stop where they should. The tower ticks. Under the sea, the wheels below go on turning in the water.' },
       { who: 'SERA', text: 'She said goodbye to someone. Before she started.', shot: { left: 'sera', exprL: 'sad' } },
       ...(has('odalys') ? [{ who: 'ODALYS', text: 'Everyone does, at a pyre. Even the ones who light it.', shot: { left: 'sera' as const, right: 'odalys' as const } }] : has('linnet') ? [{ who: 'LINNET', text: 'Nobody wrote that down. (I’m writing it down.)', shot: { left: 'sera' as const, right: 'linnet' as const } }] : []),
       { wait: 1.4 },
-      { text: 'Where the Hour-Keeper was welded to the great bell, its chime still hangs by one rivet. It comes away in Sera’s hand, warm, and rings once, very quietly, at the right time.' },
+      { do: () => audio.scene('wound', 3), text: 'Where the Hour-Keeper was welded to the great bell, its chime still hangs by one rivet. It comes away in Sera’s hand, warm, and rings once, very quietly, at the right time.' },
       { text: 'The Hour: strike it in a fight and the clock comes when it is called.' },
       { quiet: false },
     ],

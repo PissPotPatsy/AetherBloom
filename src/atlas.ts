@@ -7,7 +7,10 @@ import { litView } from './lit/view';
 import { FACINGS, FACING_NAMES, facingOf } from './vista';
 import { litPage, litStage } from './lit/stage';
 import { lit } from './lit/index';
-import { countryAt, countryCell, countryModel } from './lit/country';
+import { countryAt, countryCell, countryModel, countryUnder } from './lit/country';
+import { hints, hit, press } from './hands';
+import { mapNames } from './mapnames';
+import { readFresh } from './reading';
 
 /**
  * The atlas: the whole world on one page, cell by cell, before or after the Flood. Move over any
@@ -76,12 +79,17 @@ export function drawAtlas(s: Screen, t: number): void {
   s.hline(0, 2, COLS, '-', INK.slate);
   s.text(2, 3, 'the Lethe-Vell, from Vell on its delta to the sea where the first names were sung', INK.lilac);
   litAtlas(s, t);
+  // Under a mouse, the cell pointed at is the one the page is about; a click shows the fight there.
+  hit(0, 4, 131, 42, (at) => {
+    const c = countryUnder(at, atlas.act);
+    if (c) [atlas.x, atlas.y] = c;
+  }, () => press('confirm'), { is: (at) => !!countryUnder(at, atlas.act) });
   // The cursor.
 
   const c = atlasCell();
   s.window(132, 5, 26, 36, 'CELL');
   s.text(134, 8, `${c.x},${c.y}`, INK.dust);
-  s.paragraph(134, 10, 23, c.name, INK.ink, 3);
+  s.readParagraph(134, 10, 23, c.name, readFresh('atlas', c.name, t, 40, 0.08), INK.ink, INK.brass, 3);
   s.text(134, 14, c.region.toUpperCase(), INK.brass);
   s.text(134, 16, c.terrain, INK.slate);
   if (c.landmark) s.text(134, 18, `story: ${c.landmark}`, INK.plum);
@@ -92,10 +100,10 @@ export function drawAtlas(s: Screen, t: number): void {
   s.text(134, 25, `wind ${Math.round(cl.wind * 100)}`, INK.slate);
   s.text(134, 26, `rain ${Math.round(cl.rain * 100)}`, INK.slate);
   s.text(134, 27, `fog  ${Math.round(cl.fog * 100)}`, INK.slate);
-  s.text(134, 32, 'ARROWS  move', INK.dust);
-  s.text(134, 34, 'Z  see a fight here', INK.dust);
-  s.text(134, 36, 'F  before / after', INK.dust);
-  s.text(134, 38, 'X  back', INK.dust);
+  hints(s, 134, 32, 'ARROWS  move', INK.dust, 23);
+  hints(s, 134, 34, 'Z  see a fight here', INK.dust);
+  hints(s, 134, 36, 'F  before / after', INK.dust);
+  hints(s, 134, 38, 'X  back', INK.dust);
   s.text(2, 43, '@ a place in the story    ~ water    " moor    & woods    m hamlets    : roads    ^ glass    A bells    # streets    | the Stacks', INK.lilac);
   s.text(2, 45, `${WORLD_W} by ${WORLD_H} cells, every one its own battleground, looking out at what can really be seen from it`, INK.lilac);
 }
@@ -112,6 +120,7 @@ function litAtlas(s: Screen, t: number): void {
     const [mx, my] = countryCell(p.x, p.y, atlas.act);
     s.set(mx, my, '@', INK.gold, INK.ink);
   }
+  mapNames(s, 'atlas', atlas.act, () => Object.values(PLACES).filter((p) => { const m = cellAt(p.x, p.y, atlas.act).landmark; return m && m !== 'shards'; }), [atlas.x, atlas.y], () => false, t);
   if (Math.sin(t * 6) > -0.3) {
     const [px, py] = countryAt(atlas.x, atlas.y, atlas.act);
     const mx = Math.floor(px / 6);
@@ -142,7 +151,8 @@ function drawPreview(s: Screen, t: number): void {
   s.text(2, 41, `LIGHT  ${LIGHTS[atlas.light].toUpperCase()}`, INK.bone);
   s.text(2, 43, `WEATHER  ${SKIES[atlas.sky].toUpperCase()}`, INK.bone);
   s.text(2, 45, `LOOKING  ${FACING_NAMES[facing].toUpperCase()}${atlas.facing === null ? '' : '  (turned)'}`, INK.bone);
-  s.text(2, 48, 'LEFT/RIGHT  light      UP/DOWN  weather      F  turn to look another way      Z/X  back to the atlas', INK.lilac);
+  hints(s, 2, 48, 'LEFT/RIGHT  light      UP/DOWN  weather      F  turn to look another way      Z/X  back to the atlas', INK.lilac);
+  ['right', 'down', 'still'].forEach((k, i) => hit(1, 40.5 + i * 2, 44, 42.5 + i * 2, undefined, () => press(k)));
 }
 
 /**

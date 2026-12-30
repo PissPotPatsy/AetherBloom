@@ -1,6 +1,7 @@
 import { Battle, hasStatus, Unit, weighing, weightMult } from './game';
 import { gaps, inv } from './shop';
 import { INK, Screen } from './render';
+import { hints, listFrom } from './hands';
 import { STATUS_INK, STATUS_LABEL, UNMADE_INK } from './data';
 
 export type MenuKind = 'command' | 'skill' | 'item' | 'target' | 'switch' | 'partner' | 'goal' | 'names' | 'nameHow' | 'lantern';
@@ -16,6 +17,8 @@ export interface HudState {
   reserves: Array<{ name: string; hp: string }>;
   /** The rows of the newer menus (together, names, the lantern), already worked out. */
   rows?: Array<{ label: string; ok: boolean; note?: string }>;
+  /** For the wheel of a mouse, over a list longer than its window. */
+  choose?: (i: number) => void;
 }
 
 const COMMANDS = ['Attack', 'Skill', 'Item', 'Defend', 'Switch', 'Together', 'Name', 'Lantern'];
@@ -181,8 +184,8 @@ export function drawCommandWindow(s: Screen, battle: Battle, hud: HudState, t: n
     s.text(3, 42, battle.active?.side === 'party' ? `${battle.active.def.name} acts.` : 'The dark takes its turn.', INK.ink);
     s.text(3, 45, 'The company is fighting', INK.slate);
     s.text(3, 46, 'on its own.', INK.slate);
-    s.text(3, 49, `${touchMenu.on ? 'Touch' : 'Z'} as a blow lands: guard.`, INK.slate);
-    s.text(3, 52, touchMenu.on ? 'Tap AUTO to take over.' : 'Q or tap AUTO to take over.', Math.sin(t * 3) > -0.3 ? INK.brass : INK.dust);
+    s.text(3, 49, touchMenu.on ? 'Touch as a blow lands: guard.' : 'E or click as a blow lands: guard.', INK.slate);
+    s.text(3, 52, touchMenu.on ? 'Tap AUTO to take over.' : 'Q or click AUTO to take over.', Math.sin(t * 3) > -0.3 ? INK.brass : INK.dust);
     commandHits.push({ x0: 1, x1: 37, y0: 38, y1: 57, idx: -2, ok: true });
     return;
   }
@@ -190,8 +193,8 @@ export function drawCommandWindow(s: Screen, battle: Battle, hud: HudState, t: n
     s.text(3, 42, 'The dark takes its turn.', INK.slate);
     s.text(3, 44, battle.active && battle.active.hp > 0 ? battle.active.def.name : 'The veil moves.', INK.ink);
     s.text(3, 47, 'Watch for the tell.', INK.dust);
-    s.text(3, 49, `${touchMenu.on ? 'Touch' : 'Z'} as it lands: guard.`, INK.slate);
-    if (!touchMenu.on) s.text(3, 55, 'C  codex     F  stillness', INK.dust);
+    s.text(3, 49, touchMenu.on ? 'Touch as it lands: guard.' : 'E or a click as it lands: guard.', INK.slate);
+    if (!touchMenu.on) hints(s, 3, 55, 'C  codex     F  stillness', INK.dust);
     return;
   }
   const y0 = 42;
@@ -259,7 +262,7 @@ export function drawCommandWindow(s: Screen, battle: Battle, hud: HudState, t: n
     // A long list (a full pack) is set tighter so it fits the window, and leaves room to say what the choice does.
     const step = rows.length > 4 ? 1 : 2;
     // A long list (a hero with many skills) scrolls: eight rows at a time, following the choice.
-    const first = rows.length > 8 ? Math.max(0, Math.min(hud.sel - 6, rows.length - 8)) : 0;
+    const first = listFrom(`fight:${hud.menu}`, rows.length > 8 ? Math.max(0, Math.min(hud.sel - 6, rows.length - 8)) : 0, hud.sel, 8, rows.length, (i) => hud.choose?.(i), [1, 38, 38, 58]);
     if (first > 0) s.text(33, y0 - 1, '^', INK.gold);
     if (first + 8 < rows.length) s.text(33, y0 + 8 * step - 1, 'v', INK.gold);
     rows.forEach((row, idx) => {
@@ -300,7 +303,8 @@ export function drawCommandWindow(s: Screen, battle: Battle, hud: HudState, t: n
     const lines = said.slice(0, Math.min(room, 6));
     lines.forEach((line, i) => s.text(3, top + i * gap, line, INK.slate));
   }
-  s.text(3, 55, touchMenu.on && hud.menu === 'target' ? 'touch a target · touch here: back' : 'Z  confirm     X  back', INK.dust);
+  if (touchMenu.on && hud.menu === 'target') s.text(3, 55, 'touch a target · touch here: back', INK.dust);
+  else hints(s, 3, 55, 'Z  confirm     X  back', INK.dust);
 }
 
 /** A tile's label in lines: the first as long as `first`, those after it as long as `rest`. */
@@ -333,14 +337,7 @@ function affinityNote(u: Unit): string {
 export function drawFooter(s: Screen): void {
   s.fill(0, 58, 160, 2, INK.ink);
   // (On a phone there are no keys in a fight, only the page.)
-  if (!touchMenu.on) {
-    s.text(2, 59, 'ARROWS  move', INK.dust);
-    s.text(20, 59, 'Z  confirm', INK.dust);
-    s.text(34, 59, 'X  back', INK.dust);
-    s.text(45, 59, 'C  codex', INK.dust);
-    s.text(57, 59, 'F  stillness', INK.dust);
-    s.text(71, 59, 'E  expand', INK.dust);
-  }
+  if (!touchMenu.on) hints(s, 2, 59, 'ARROWS  move     Z  confirm     X  back     C  codex     F  stillness     V  fullscreen', INK.dust, 89);
   // One click: the company fights on its own.
   s.fill(autoHit.x0, 59, autoHit.x1 - autoHit.x0 + 1, 1, autoBattle.on ? INK.gold : INK.ink);
   s.text(autoHit.x0 + 1, 59, autoBattle.on ? 'Q  AUTO  ON' : 'Q  AUTO', autoBattle.on ? INK.ink : INK.brass);

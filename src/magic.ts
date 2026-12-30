@@ -66,7 +66,7 @@ const OWN: Record<string, CoatName> = {
   'k:Weeps': 'salt', 'k:Rattle of Names': 'dust', 'k:Brine Spit': 'salt', 'k:Dust of Wings': 'dust', 'k:Shouts': 'throat', 'k:Says It Again': 'throat', 'k:Hiss of the Reeds': 'green',
   'k:Coils': 'throat', 'k:Steals the Light': 'lamp', 'k:Warms Its Hands': 'ash', 'k:Spores': 'dust', 'k:Raps on the Glass': 'pane', 'k:Throws You a Line': 'dust', 'k:Service at Eleven': 'choir',
   'k:Calls to Be Let In': 'choir', 'k:The Letting Song': 'choir', 'k:Never Mind': 'salt', 'k:Thinks of Legs': 'throat', 'k:Tries Having Teeth': 'throat', 'k:Bites': 'throat',
-  'b:Bite': 'throat', 'b:Sleeps': 'throat', 'b:Draws Breath': 'throat', 'b:The First Song': 'choir', 'b:Root-whip': 'green', 'b:Harmony': 'choir', 'b:Her Part': 'choir', 'b:Held Note': 'choir',
+  'b:Every Name at Once': 'choir', 'b:Bite': 'throat', 'b:Sleeps': 'throat', 'b:Draws Breath': 'throat', 'b:The First Song': 'choir', 'b:Root-whip': 'green', 'b:Harmony': 'choir', 'b:Her Part': 'choir', 'b:Held Note': 'choir',
 };
 
 /** A foe's stuff, by the ink it is drawn in, where its element says nothing. (INK's names, by hue.) */

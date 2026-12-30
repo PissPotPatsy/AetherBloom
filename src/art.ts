@@ -1,9 +1,11 @@
 
+import { hints, row } from './hands';
 import { litStage } from './lit/stage';
 import { early } from './lit/early';
 import { KIN, kinRows, kinSize } from './kin';
 import { BOSSES, bossRows } from './bosses';
-import { INK, ROWS, Screen } from './render';
+import { COLS, INK, ROWS, Screen } from './render';
+import { readIf } from './reading';
 import type { HeroKey } from './data';
 import {
   DeathKind, FolkStyle, PoseBlend,
@@ -436,8 +438,10 @@ export function drawTitleWords(s: Screen, t: number, menu?: TitleMenu): void {
 export interface TitleMenu {
   options: string[];
   sel: number;
-  /** On a phone's pad, which has no E: full screen is a button of its own. */
+  /** On a phone's pad, which has no V: full screen is a button of its own. */
   touch?: boolean;
+  /** For a mouse over one of them. */
+  choose?: (i: number) => void;
 }
 
 /** The title card's text: the menu (Continue, New game, Load), or the old prompt if there is none. */
@@ -449,10 +453,15 @@ function titleCard(s: Screen, t: number, menu?: TitleMenu): void {
     menu.options.forEach((o, i) => {
       const on = i === menu.sel;
       const label = on ? `>  ${o}  <` : o;
+      if (menu.choose) row(58, y0 + i * 2 - 0.6, 102, y0 + i * 2 + 1.4, on, () => menu.choose!(i));
       s.center(label, y0 + i * 2, on ? (Math.sin(t * 2.2) > -0.4 ? INK.bone : INK.gold) : INK.dust);
     });
   }
-  s.center(menu?.touch ? 'C  CODEX    M  SOUND' : 'C  CODEX    E  EXPAND    M  SOUND', 50, INK.gold);
+  if (menu?.touch) s.center('C  CODEX    M  SOUND', 50, INK.gold);
+  else {
+    const line = 'C  CODEX    V  FULLSCREEN    M  SOUND';
+    hints(s, Math.floor((COLS - line.length) / 2), 50, line, INK.gold);
+  }
 }
 
 
@@ -492,7 +501,9 @@ export function drawVellMap(s: Screen, t: number, nodes: MapNode[]): void {
     const lx = Math.max(2, Math.min(99 - n.name.length, n.x - Math.floor(n.name.length / 2)));
     const bg = n.selected ? INK.gold : INK.ink;
     s.fill(lx - (n.selected ? 3 : 1), n.y + 2, n.name.length + (n.selected ? 4 : 2), 1, bg);
-    s.text(lx, n.y + 2, n.name, n.selected ? INK.ink : n.state === 'lost' ? INK.dust : n.state === 'locked' ? INK.lilac : n.state === 'lit' ? INK.gold : INK.bone);
+    // In Vellish until the cursor comes to it or its lamps are lit again.
+    const read = readIf(n.name, n.name.length, n.selected || n.state === 'lit' || n.state === 'lost', t, n.state === 'lit' || n.state === 'lost');
+    s.sweep(lx, n.y + 2, n.name, read, n.selected ? INK.ink : n.state === 'lost' ? INK.dust : n.state === 'locked' ? INK.lilac : n.state === 'lit' ? INK.gold : INK.bone, n.selected ? INK.ink : INK.brass, INK.paper);
     if (n.selected) s.set(lx - 2, n.y + 2, Math.sin(t * 6) > -0.3 ? '>' : ' ', INK.ink);
   }
 }

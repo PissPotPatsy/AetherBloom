@@ -10,6 +10,7 @@ import { CAM, MAT, Mesh, P3, PointLight, RGB, metre, toPage } from './gl';
 import { C, Fig, mixc, mul } from './body';
 import { BODIES3, TAU } from './cast3';
 import { GROUND } from './ground';
+import { PALE, written } from './letters';
 import { Site, beehive, smoke, type Land, type Live } from './land';
 import { GLYPHS } from '../font';
 
@@ -119,23 +120,6 @@ function boulders(s: Site, x0: number, x1: number, z: number, n: number, size: n
       return [p[0] * b, p[1] * b, p[2] * b];
     });
   }
-}
-
-/** Letters cut or painted on something: each dot of the game's own type a small square. (x, y) is the middle of the line. */
-function word(g: Fig, text: string, x: number, y: number, z: number, high: number, c: RGB, glow = 0): void {
-  const d = high / 7;
-  const wide = text.length * 6 * d - d;
-  [...text].forEach((ch, i) => {
-    const rows = (GLYPHS[ch] ?? '').trim().split(/\s+/);
-    for (let r = 0; r < 7; r++) {
-      const bits = parseInt(rows[r] ?? '0', 2);
-      for (let k = 0; k < 5; k++) if (bits & (16 >> k)) {
-        const px = x - wide / 2 + (i * 6 + k + 0.5) * d;
-        const py = y + high / 2 - (r + 0.5) * d;
-        g.strip([[px, py - d * 0.55, z], [px, py + d * 0.55, z]], d * 1.1, [1, 0, 0], { c, mat: MAT.paper, glow, rim: 0 });
-      }
-    }
-  });
 }
 
 /** The Quiet: an open hull with nothing written on it, thwarts across her and a pole laid along. Low in the water, and moving on it. */
@@ -407,8 +391,6 @@ function kilnisle(s: Site, cells: number): Live {
   for (const [cell, w, hh] of [[62, 0.36, 1.45], [75.5, 0.33, 1.25], [136, 0.38, 1.5], [167, 0.42, 1.75], [189, 0.34, 1.3]]) pressed(s, s.stone(at(cell), -2.35 - s.r() * 0.3, hh, w, { c: stone, lean: 0 }), w, w * 0.52, 0.35, hh * 0.78);
   // The third from where the gate was: Merrin Fenn's.
   const mf = s.stone(at(89.5), -2.2, 1.85, 0.5, { c: mul(stone, 1.05), lean: 0, yaw: 0 });
-  word(mf, 'MERRIN', 0, 1.24, 0.272, 0.125, mul(C.ink, 0.7));
-  word(mf, 'FENN', 0, 1.04, 0.274, 0.125, mul(C.ink, 0.7));
   if (sea.coil) for (let i = 0; i < 4; i++) mf.tube([[0.1, 0.04 + i * 0.035, 0.5], [0.1, 0.07 + i * 0.035, 0.5]], [0.16 - i * 0.02, 0.13 - i * 0.016], { c: mul(C.bone, 0.85), mat: MAT.cloth, seg: 10 });
   // The new stones: hip-high, cut since the Flood, as close as people at a market.
   for (let i = 0; i < 58; i++) {
@@ -425,13 +407,10 @@ function kilnisle(s: Site, cells: number): Live {
   // The ring round the Kiln, a gap in it where hers was; and Hesk's.
   for (const [cell, z, hh] of [[212, -2.9, 1.15], [303, -2.8, 1.2], [226, -5.2, 1.3], [246, -6.4, 1.2], [276, -6.5, 1.35], [296, -5.4, 1.15]]) pressed(s, s.stone(at(cell), z, hh, 0.36, { c: mul(stone, 0.9), lean: 0 }), 0.36, 0.19, 0.4, hh * 0.78);
   if (sea.own) {
-    const o = s.stone(at(231), -1.75, 0.34, 0.15, { c: mul(C.slate, 0.55), lean: 0, yaw: 0 });
-    word(o, 'ODALYS', 0, 0.17, 0.085, 0.04, mul(C.ember, 0.8), 0.25);
+    s.stone(at(231), -1.75, 0.34, 0.15, { c: mul(C.slate, 0.55), lean: 0, yaw: 0 });
   }
   if (sea.out) {
-    const q = s.stone(at(240.5), -2.1, 1.2, 0.42, { c: mul(stone, 0.85), lean: 0, yaw: 0 });
-    const lit = sea.hesk === 'asked';
-    if (sea.hesk) for (const [i, line] of ['HESK', 'FENN'].entries()) word(q, line, 0, 0.82 - i * 0.2, 0.238, 0.13, lit ? mul(C.ember, 1.3) : mul(C.bone, 0.7), lit ? 0.9 : 0);
+    s.stone(at(240.5), -2.1, 1.2, 0.42, { c: mul(stone, 0.85), lean: 0, yaw: 0 });
   }
   // The Great Kiln: fed until the brick split. Stood up and gone, a ring of broken brick; put out, one side of it and the drift.
   const brick = mul(mixc(mixc(C.rose, C.brass, 0.5), C.dust, 0.3), 0.4);
@@ -475,6 +454,15 @@ function kilnisle(s: Site, cells: number): Live {
   if (sea.seed) sapling(s, at(215), -0.85, 0.5, mixc(C.teal, C.sage, 0.4));
   return ({ m, lights, t, letter, disc }) => {
     quiet(m, at(13.5), -1.5, t, { yaw: 0.04 });
+    // The names on the stones that have one to themselves.
+    written('merrin', 'MERRIN', at(89.5), 1.26, -1.92, 0.15);
+    written('merrin fenn', 'FENN', at(89.5), 1.02, -1.92, 0.15);
+    if (sea.own) written('odalys', 'ODALYS', at(231), 0.17, -1.66, 0.052);
+    if (sea.out && sea.hesk) {
+      // Asked for: the Kiln's own ember. Taken: cold ash.
+      written('hesk', 'HESK', at(240.5), 0.84, -1.86, 0.15, sea.hesk === 'asked' ? ASKED : PALE);
+      written('hesk fenn', 'FENN', at(240.5), 0.6, -1.86, 0.15, sea.hesk === 'asked' ? ASKED : PALE);
+    }
     if (!sea.out && !sea.up) {
       smoke([KX, 2.9, KZ], t, 0, 11, 1.5, mul(C.dust, 0.42), disc);
       const p = toPage([KX, 1.0, KZ + 2.2]);
@@ -503,6 +491,9 @@ function kilnisle(s: Site, cells: number): Live {
 
 // ---------------------------------------------------------------- the Still
 
+/** What the boards on the Still say. */
+const SHOP: Partial<Record<string, string>> = { post: 'POST', bread: 'BREAD', school: 'SCHOOL' };
+const ASKED: RGB = mul(C.ember, 1.5);
 /** Every one the same height, the same white, the same distance from the next. */
 const HOMES: Array<{ c: number; w: number; kind: 'house' | 'post' | 'bread' | 'school' | 'keeper' }> = [
   { c: 41, w: 1.95, kind: 'house' }, { c: 75, w: 1.95, kind: 'house' }, { c: 111, w: 2.2, kind: 'post' }, { c: 213, w: 2.2, kind: 'bread' },
@@ -565,11 +556,10 @@ function still(s: Site, cells: number, light: string): Live {
     // A bracket for a lamp over every door, and nothing burning in any of them.
     g.rod([[dx - 0.42, 1.95, D], [dx - 0.42, 2.0, D + 0.24]], 0.012, { c: mul(C.slate, 0.7), mat: MAT.metal });
     g.tube([[dx - 0.42, 1.96, D + 0.24], [dx - 0.42, 1.92, D + 0.24], [dx - 0.42, 1.72, D + 0.24], [dx - 0.42, 1.7, D + 0.24]], [0.02, 0.085, 0.06, 0.065], { c: mul(C.frost, 0.2), mat: MAT.glass, seg: 8 });
-    const sign = o.kind === 'post' ? 'POST' : o.kind === 'bread' ? 'BREAD' : o.kind === 'school' ? 'SCHOOL' : '';
+    const sign = SHOP[o.kind];
     if (sign) {
       const sy = o.kind === 'school' ? 2.2 : 2.12;
       g.box([0, sy, D + 0.17], [sign.length * 0.088 + 0.09, 0.125, 0.02], { c: mul(C.teal, 0.3), mat: MAT.wood });
-      word(g, sign, 0, sy, D + 0.2, 0.15, C.paper, 0.45);
     }
     if (o.kind === 'post') {
       // Pigeonholes through the open hatch, every one of them full.
@@ -662,7 +652,10 @@ function still(s: Site, cells: number, light: string): Live {
     l.tube([[0, 0.05, 0], [0, 0.16, 0]], [0.035, 0.03], { c: mul(C.bone, 0.8), mat: MAT.wax, seg: 8 });
   }
   void cells;
-  return ({ m, t }) => quiet(m, at(10.5), -1.55, t * 0.5, { yaw: 0 });
+  return ({ m, t }) => {
+    quiet(m, at(10.5), -1.55, t * 0.5, { yaw: 0 });
+    for (const o of HOMES) if (SHOP[o.kind]) written(o, SHOP[o.kind]!, at(o.c), o.kind === 'school' ? 2.2 : 2.12, -3.9 + 0.85 + 0.2, 0.15);
+  };
 }
 
 // ---------------------------------------------------------------- the Ink Sea

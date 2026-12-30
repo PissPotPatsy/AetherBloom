@@ -20,6 +20,7 @@ import { Desk } from './desk';
 import { Foley } from './foley';
 import type { Bell, Material, Set as Moments, Sfx, Surface, Weapon } from './foley';
 import { Magic } from './magic';
+import { SIGNS_MADE } from './moments/between';
 import { Players, Playing } from './music';
 import type { Room } from './acoustics';
 import { TRACKS, TrackId } from './score';
@@ -39,7 +40,7 @@ class Sounds {
     this.foley = new Foley(desk);
     this.magic = new Magic(desk);
     this.creatures = new Creatures(desk);
-    this.air = new Air(desk);
+    this.air = new Air(desk, () => this.foley.unpack());
   }
 }
 
@@ -267,10 +268,11 @@ class AudioEngine {
   stoneDoor(): void {
     this.maker?.foley.stoneDoor();
   }
-  voice(v: { wave: OscillatorType; pitch: number; spread: number; len: number }): void {
+  /** `below`: heard through the planks (the drowned, telling it). */
+  voice(v: { wave: OscillatorType; pitch: number; spread: number; len: number }, below = false): void {
     // (Whoever creatures.ts knows by their voice talks in their own; anybody else is drawn.)
     const m = this.maker;
-    if (m && !m.creatures.speak(v)) m.foley.voice(v);
+    if (m && !m.creatures.speak(v, below)) m.foley.voice(v);
   }
 
   /** A spell or move by its motif, in flight or landing; something laid on somebody; a foe heard. False: nothing made for it, so the caller's old sound stands. */
@@ -282,6 +284,20 @@ class AudioEngine {
   }
   cry(id: string, moment: Moment, x = 40): boolean {
     return this.maker?.creatures.cry(id, moment, x) ?? false;
+  }
+  /** One of the company says a name aloud to a foe, `n` syllables of it; or it was not theirs, and it comes `back`. */
+  called(who: string, n: number, back = false, x = 40): boolean {
+    return this.maker?.creatures.called(who, n, back, x) ?? false;
+  }
+  /** Something has seen the lantern, and is coming up to it; or (`passing`) the lamp is covered, and it goes by underneath. */
+  sign(id: string, passing = false): void {
+    const m = this.maker;
+    if (!m) return;
+    const made = passing ? -1 : SIGNS_MADE.indexOf(id);
+    if (made >= 0) return this.scene('sign', made);
+    const secs = m.creatures.sign(id, passing);
+    if (passing) this.scene('goneBy', secs || 2.5);
+    else if (secs && id !== 'lowing') this.scene('hullKnock', secs);
   }
   /** The air of wherever the company is. */
   air(a: AirOf): void {

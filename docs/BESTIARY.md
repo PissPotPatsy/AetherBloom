@@ -242,7 +242,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 **What it is.** One of the soft people of Old Lethe, the outlines in the light who go on with their day, gone hard: dark and heavy and crusted over with letters, standing where it stopped.
 
-**Why it is like this.** Lethe’s people let their names go, and became soft. But the surface held on for a thousand years, and the weight of every name it kept presses down through the stone and lands on them. Where it lands they harden. They are not angry. They are carrying something that was never theirs.
+**Why it is like this.** Lethe’s people let their names go, and became soft. But the surface held on for a thousand years, and the weight of every name it kept presses down through the stone and lands on them. Where it lands they harden, and have to carry it, and it was never theirs.
 
 **Attacks**
 
@@ -328,7 +328,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 **What it is.** Stilt-folk of the Reedways in long hoods, with a pole and a ring of name-tags at the belt. They take a name as toll at the crossings and fight anyone who won’t pay.
 
-**Why it is like this.** They learned it from the Ferrymen, who take names as fares and stay neutral. The Fare-takers kept the toll but lost the neutrality: they keep what they take in jars, and stopped being able to tell a fare from a theft.
+**Why it is like this.** They learned it from the Ferrymen, who take names as fares and stay neutral. The Fare-takers kept the toll but lost the neutrality: they keep what they take in jars, and can no longer tell a fare from a theft.
 
 **Attacks**
 
@@ -500,7 +500,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 **What it is.** Black birds with coals for eyes that steal lit things: wicks, lanterns, embers, Sera’s light.
 
-**Why it is like this.** On the Downs light means a name, and names are what everything there lives on. The crows learned to take the light without the trouble of the name. It is easier to steal a flame than to keep one.
+**Why it is like this.** On the Downs light means a name, and names are what everything there lives on. The crows learned to take the light without the trouble of the name.
 
 **Attacks**
 
@@ -803,7 +803,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 **What it is.** Iron bell-clappers on four legs, ringing as they run, loud enough to stop your mouth.
 
-**Why it is like this.** When the Bellwold’s bells cracked from ringing every name, every day, the clappers came loose. They still need to strike something to make the names sound, so they run until they find it.
+**Why it is like this.** Some of the Bellwold’s bells have cracked from ringing every name, every day, and the clappers came loose. They still need to strike something to make the names sound, so they run until they find it.
 
 **Attacks**
 
@@ -824,7 +824,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 **What it is.** Wax-eared townsfolk of the Bellwold who can’t hear their own names any more. They hit anything that speaks.
 
-**Why it is like this.** Hearing every name rung twice a day for a lifetime, they stopped their ears so they could sleep. Then the bells stopped saying their names, and they could not tell. Now any voice sounds like the bells.
+**Why it is like this.** Hearing every name rung twice a day for a lifetime, they stopped their ears so they could sleep. Then one by one the bells left their names out, and they could not tell. Now any voice sounds like the bells.
 
 **Attacks**
 
@@ -847,7 +847,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 **What it is.** Bats that hang still in the belfries and shriek on the hour, every hour, whether a bell rings or not.
 
-**Why it is like this.** They roosted in the towers through a thousand years of ringing and learned to keep the hours themselves. With the bells cracked, they are the last clocks in the Bellwold.
+**Why it is like this.** They roosted in the towers through a thousand years of ringing and learned to keep the hours themselves. The bells only say names now, so the bats are the last clocks in the Bellwold.
 
 **Attacks**
 
@@ -954,7 +954,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 **What it is.** Living people, cudgels and boots, who rob travellers of names and sell them to the Registry at a shilling apiece.
 
-**Why it is like this.** Quire pays for names, and the river country is poor. They are not monsters. They are what happens when a name becomes a thing that can be sold.
+**Why it is like this.** Quire pays for names, and the river country is poor. A shilling is a shilling, and at the Registry nobody asks whose name it was.
 
 **Attacks**
 
@@ -1065,7 +1065,7 @@ The same pages are in the game: open the codex with **C**, then the BESTIARY and
 
 **What it is.** An outline with nothing inside it. For a moment you can see straight through it.
 
-**Why it is like this.** This is what the aether looks like rising: the world not yet sung. It is not hostile. It is the shape of a thing before it has a name, and what touches it starts to lose its own.
+**Why it is like this.** This is what the aether looks like rising: the world not yet sung. It is the shape of a thing before it has a name, and whatever touches it starts to lose its own.
 
 **Attacks**
 
@@ -1492,7 +1492,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 **What it is.** Vespera Vey as she first comes to you: a woman-shaped absence behind a long veil. The veil is her spell list. She does not want to hurt anyone; she wants to set the whole world down.
 
-**Why it is like this.** She heard the Choir’s secret: names hold pain as well as people, and the world is breaking under a thousand years of it. She unmade her own family to stop grieving them, and she is partly right.
+**Why it is like this.** She heard the Choir’s secret: names hold pain as well as people, and the world is breaking under a thousand years of it. She is partly right. She unmade her own family to stop grieving them.
 
 **Attacks**
 
@@ -1503,7 +1503,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 **Armour.** Umbral heals her. Radiant is the thing she unmakes, so it burns.
 
-**Tell.** The veil drops three rows before Refrain. It gathers into a blade before Veil Rend.
+**Tell.** The veil drops before Refrain. It gathers into a blade before Veil Rend.
 
 ### Hesk Fenn
 
@@ -1626,7 +1626,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 **Attacks**
 
-- **Writes You Down** (`SLOW 2T · ONE`): Whoever is written in her register is held still. The quill lifts first.
+- **Writes You Down** (`SLOW 2T · ONE`): Whoever is written in her register is slowed. The quill lifts first.
 - **Every Wall** (`UMBRAL 12 · ALL`): The writing on every wall at once.
 - **Strikes Through** (`UMBRAL 18 · ONE`): Crosses a name out: it hits hard and unmakes.
 
@@ -1634,7 +1634,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 **Tell.** She lifts the quill before she writes someone down.
 
-**How the fight goes.** She writes the party into her register: whoever is written down is held still for a turn. Once her ink is half spent, her son’s name, read off the Tollhouse wall, can be given back to her.
+**How the fight goes.** She writes the party into her register: whoever is written down is slowed for two turns. Once her ink is half spent, her son’s name, read off the Tollhouse wall, can be given back to her.
 
 ### The Overgraft
 
@@ -1711,7 +1711,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 **Tell.** She raises the brand before she burns someone.
 
-**How the fight goes.** Every turn she loses a little more of herself. When she is low enough to listen, she asks Odalys to burn her name into a stone: say it, and it is kept, chosen rather than grabbed.
+**How the fight goes.** Every turn she loses a little more of herself. When she is low enough to listen, she asks Odalys to burn her name into a stone: say it, and it is kept.
 
 ### The three voices
 
@@ -1775,7 +1775,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 **What it is.** A serpent of every unmade name in the world, rising out of the Ink Sea under a red eclipse, written all over in glyphs. Some of them you know.
 
-**Why it is like this.** Everything the Choir unsang went into the aether, and the aether gathered it. The Leviathan is not cruel; it is what forgetting looks like with all the forgotten put back in one body.
+**Why it is like this.** Everything the Choir unsang went into the aether, and the aether gathered it. This is all of the forgotten, put back in one body.
 
 **Attacks**
 
@@ -1801,7 +1801,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 **What it is.** The weight itself, at the Sea’s Edge: every lamp, ash-stone, glass tree, bell, register page and salted body the world would not put down, fused into one shape that wants nothing ever to end.
 
-**Why it is like this.** It is not evil. It is love that would not let go, a thousand years of it. It speaks in every loving voice because every one of them helped make it.
+**Why it is like this.** This is a thousand years of people who loved somebody and would not let go. It speaks in all their voices because every one of them helped make it.
 
 **Attacks**
 
@@ -1812,7 +1812,7 @@ In story order. Several can be ended with a name instead of a blow.
 
 **Tell.** The layer that is speaking lights up before it acts.
 
-**How the fight goes.** Its phases are the regions in reverse: ink, bells, glass, salt, ash, lamps. Each is weak to whoever learned that place’s lesson: ink to Linnet, salt to Bryn, ash to Odalys, lamps to Sera, bells to Tollen, glass to Wren (and both to storm). Whoever is not there, that layer gives to nobody. Every round everything the company carries gets heavier: a little health off everyone, never the last of it. In its last phase it speaks in every loving voice.
+**How the fight goes.** Its phases are the regions in reverse: ink, bells, glass, salt, ash, lamps. Each is weak to whoever learned that place’s lesson: ink to Linnet, salt to Bryn, ash to Odalys, lamps to Sera, bells to Tollen, glass to Wren (and both to storm). If one of them is not with you, that layer gives to nobody. Every round everything the company carries gets heavier: a little health off everyone, never the last of it. In its last phase it speaks in every loving voice.
 
 ### The First Name
 

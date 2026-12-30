@@ -133,12 +133,13 @@ class Weather {
     }
   }
 
-  /** One stroke of lightning, from overhead (0) to the edge of hearing (1). */
-  bolt(d: number): void {
+  /** One stroke of lightning, from overhead (0) to the edge of hearing (1). `heard` false: whoever asked has a sound of their own for it. */
+  bolt(d: number, heard = true): void {
     this.flash = 1;
     this.boltX = 10 + Math.random() * (COLS - 20);
     // The light first, and then however far off it was.
     this.near = d < 0.2 ? 1 : d < 0.6 ? 0.6 : 0.2;
+    if (!heard) return;
     if (d < 0.2) audio.thunder('near', 0.12);
     else if (d < 0.6) audio.thunder('mid', 0.7 + Math.random() * 0.6);
     else audio.thunder('far', 1.6 + Math.random() * 1.6);

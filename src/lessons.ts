@@ -22,7 +22,7 @@ export const LESSONS: Lesson[] = [
     title: 'A FIGHT',
     lines: [
       'Three of you stand in the light at a time. The line along the top shows who acts next.',
-      'On your turn pick a command with the arrows and Z, then who it is aimed at. X goes back.',
+      'On your turn pick a command with the arrows and Z, then who it is aimed at; or click them. X, or a right click, goes back.',
       'ATTACK is a plain blow. SKILL spends MP on something stronger. ITEM uses what the party carries.',
       'The words under the menu always say what the highlighted choice does.',
       'Q lets the company fight on its own, until you press it again.',
@@ -42,7 +42,7 @@ export const LESSONS: Lesson[] = [
     lines: [
       'Every foe shows what it is about to do: a bell swings back, a censer rises, a wick gutters.',
       'Each has its own sound as well, so you can hear one coming.',
-      'Press Z just as the blow lands: a blow is turned aside and answered, a spell mostly turned.',
+      'Press Z, or click, just as the blow lands: a blow is turned aside and answered, a spell mostly turned.',
       'Too early and it is wasted ("too soon"). Wait for the swing, not the wind-up.',
     ],
     touch: [
@@ -160,7 +160,7 @@ export const LESSONS: Lesson[] = [
     order: 11,
     title: 'THE MAP OF VELL',
     lines: [
-      'Move between the streets and press Z to go to one. Each street you save stays lit.',
+      'Move between the streets and press Z to go to one, or click it. Each street you save stays lit.',
       'B is Nan Tolly\'s stall (items, weapons, things to wear). J sets out on the road.',
       'C opens the codex: the party, every foe, the bosses, the sounds, and this guide.',
       'X opens the pause menu: saving, loading, sound, and these tips. Fights give marks to spend and teach the party as they go.',

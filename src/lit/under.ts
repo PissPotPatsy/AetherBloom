@@ -789,7 +789,7 @@ export function drawUnder(v: UnderView): void {
       air: { sunDir: [0.2, 0.9, 0.4], sun: [0.05, 0.06, 0.09], amb: v.drowned ? [0.44, 0.56, 0.56] : [0.52, 0.5, 0.54], fog: [0.02, 0.022, 0.03], fogK: 0, matteK: 1, tint: [1, 1, 1] },
       // (Drowned, there is no oil lying in the channel to shine.)
       ground: v.drowned ? { kind: GROUND.earth, a: C.black, b: C.black, wet: 0 } : { kind: GROUND.water, a: [0.42, 0.23, 0.07], b: [0.3, 0.2, 0.1], wet: 1 },
-      t: v.t, wind: 0,
+      t: v.t, wind: 0, heads: true,
     });
   } finally {
     CAM.f = f;
